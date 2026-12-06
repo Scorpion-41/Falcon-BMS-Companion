@@ -228,7 +228,7 @@ fun ConfigScreen(nav: NavHostController) {
     Column(Modifier.fillMaxSize().background(Hud.Bg)) {
         BmsTopBar(
             "Config",
-            state?.configDir ?: "Falcon BMS settings on the PC",
+            state?.configDir?.let { shortConfigDir(it) } ?: "Falcon BMS settings on the PC",
             // (opened from Setup since the overhaul, no longer a rail section)
             onBack = { nav.popBackStack() },
             actions = {
@@ -309,22 +309,9 @@ private fun ConfigLocked(state: CfgState, busy: Boolean, onBackUp: () -> Unit) {
                     "means every setting at its Falcon BMS default.",
                 color = Hud.TextDim, fontSize = 13.sp,
             )
-            state.configDir?.let {
-                Spacer(Modifier.height(10.dp))
-                Text(it, color = Hud.TextFaint, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-            }
+            // (the folder is named once, under the page's title)
         }
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
-                .background(Hud.Surface2)
-                .border(1.dp, if (busy) Hud.Outline else Hud.Amber.copy(alpha = 0.75f), RoundedCornerShape(3.dp))
-                .clickable(enabled = !busy, onClick = onBackUp)
-                .padding(vertical = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Hud.Amber, strokeWidth = 2.dp)
-            else Text("BACK UP AND ENABLE", color = Hud.Text, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend)
-        }
+        BackUpKey(busy, onBackUp)
         // If the copy could not be taken — almost always Windows refusing to write where BMS is installed — the
         // reason goes here, where the button is, rather than the button simply doing nothing.
         state.error?.let {
@@ -333,24 +320,39 @@ private fun ConfigLocked(state: CfgState, busy: Boolean, onBackUp: () -> Unit) {
     }
 }
 
-/** The red line. It says the same thing in both places a pilot can meet this page. */
+/**
+ * The caution line, flat (the review, 2.6: no tinted, framed box): an icon and the sentence in the caution ink. It says
+ * the same thing in both places a pilot can meet this page.
+ */
 @Composable
 private fun Warning() {
-    Row(
-        Modifier.fillMaxWidth().clip(hudRound(12))
-            .background(Hud.Red.copy(alpha = 0.12f))
-            .border(1.dp, Hud.Red.copy(alpha = 0.55f), hudRound(12))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Default.Warning, null, tint = Hud.Red, modifier = Modifier.size(20.dp))
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Warning, null, tint = Hud.Caution, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text(
-            "Don't use this unless you know what you are doing. These are Falcon BMS's own settings, and a wrong one " +
-                "can stop BMS starting. Your original file is kept in BackUp.",
-            color = Hud.Red, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            "These are Falcon BMS's own settings. A wrong value can stop BMS from starting. Your original file is kept in BackUp.",
+            color = Hud.Caution, style = MaterialTheme.typography.bodyMedium,
         )
     }
+}
+
+/** The one key that unlocks the page: the primary key, at most 320 dp and to the left, a spinner in its place while busy. */
+@Composable
+private fun BackUpKey(busy: Boolean, onBackUp: () -> Unit) {
+    com.bmscompanion.app.ui.components.KeyButton(onClick = onBackUp, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Hud.Amber, strokeWidth = 2.dp)
+        else Text("BACK UP AND ENABLE")
+    }
+}
+
+/**
+ * The settings folder as the page's subtitle, from the Falcon BMS folder on ("Falcon BMS 4.38\User\Config"): the
+ * drive and the folders above the install say nothing here, and the whole path is the PC's to know.
+ */
+private fun shortConfigDir(dir: String): String {
+    val parts = dir.trimEnd('\\', '/').split('\\', '/')
+    val user = parts.indexOfLast { it.equals("User", ignoreCase = true) }
+    return if (user >= 1) parts.drop(user - 1).joinToString("\\") else dir
 }
 
 @Composable
@@ -360,12 +362,7 @@ private fun ConfigEmpty(title: String, text: String, action: String? = null, onA
             Text(title, style = MaterialTheme.typography.titleMedium, color = Hud.Text)
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, textAlign = TextAlign.Center)
             if (action != null && onAction != null) {
-                Text(
-                    action,
-                    Modifier.quietKey().clickable(onClick = onAction)
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
-                    color = Hud.Text, fontWeight = FontWeight.SemiBold,
-                )
+                com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = onAction) { Text(action.uppercase(java.util.Locale.US)) }
             }
         }
     }
@@ -519,11 +516,11 @@ private fun HeaderBand(
 ) {
     Column(Modifier.fillMaxWidth().background(Hud.Bg).padding(horizontal = 14.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Warning, null, tint = Hud.Red, modifier = Modifier.size(14.dp))
+            Icon(Icons.Default.Warning, null, tint = Hud.Caution, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                "Falcon BMS's own settings. A wrong one can stop BMS starting — your original is in BackUp.",
-                color = Hud.Red, fontSize = 11.sp, maxLines = 2,
+                "These are Falcon BMS's own settings. A wrong value can stop BMS from starting. Your original file is kept in BackUp.",
+                color = Hud.Caution, fontSize = 12.sp, maxLines = 2,
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -536,13 +533,13 @@ private fun HeaderBand(
                 Spacer(Modifier.width(5.dp))
                 CfgChip("VR", kind == "vr") { onKind("vr") }
             }
-            Spacer(Modifier.width(12.dp))
+            // groups 16 dp apart (the option keys carry 6 dp of air each side)
+            Spacer(Modifier.width(10.dp))
             Box(Modifier.size(width = 1.dp, height = 18.dp).background(Hud.Outline))
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(16.dp))
             CfgLabel("Profile")
             (1..3).forEach { n ->
                 CfgChip(if (state.of(kind).selected == n) "$n ●" else "$n", profile == n) { onProfile(n) }
-                Spacer(Modifier.width(5.dp))
             }
             Spacer(Modifier.weight(1f))
             var open by remember { mutableStateOf(false) }
@@ -568,14 +565,13 @@ private fun HeaderBand(
         if (!live) {
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Editing profile $profile — Falcon BMS reads ${state.of(kind).selected}.", color = Hud.Amber, fontSize = 11.sp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Use this one",
-                    Modifier.clip(RoundedCornerShape(6.dp)).background(Hud.Amber.copy(alpha = 0.18f))
-                        .clickable(enabled = !busy, onClick = onSelect).padding(horizontal = 8.dp, vertical = 2.dp),
-                    color = Hud.Amber, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                )
+                Text("Editing profile $profile. Falcon BMS reads profile ${state.of(kind).selected}.", color = Hud.Caution, fontSize = 12.sp)
+                Spacer(Modifier.width(10.dp))
+                com.bmscompanion.app.ui.components.KeyOutlinedButton(
+                    onClick = onSelect, enabled = !busy,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp),
+                ) { Text("USE THIS PROFILE") }
             }
         }
         // A file with no copy of its own: the VR one appears the first time BMS starts in a headset.
@@ -586,41 +582,27 @@ private fun HeaderBand(
                 color = Hud.TextDim, fontSize = 12.sp,
             )
             Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
-                    .background(Hud.Surface2)
-                    .border(1.dp, if (busy) Hud.Outline else Hud.Amber.copy(alpha = 0.75f), RoundedCornerShape(3.dp))
-                    .clickable(enabled = !busy, onClick = onBackUp)
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Hud.Amber, strokeWidth = 2.dp)
-                else Text("BACK UP AND ENABLE", color = Hud.Text, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend)
-            }
+            BackUpKey(busy, onBackUp)
         }
         // Whatever the PC could not do, in its own words — never a page that quietly does nothing.
         problem?.let {
             Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(hudRound(8)).background(Hud.Red.copy(alpha = 0.12f))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // flat: an icon and the PC's sentence, no tinted box
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Warning, null, tint = Hud.Red, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(7.dp))
-                Text(it, color = Hud.Red, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
+                Text(it, color = Hud.Red, fontSize = 12.sp, modifier = Modifier.weight(1f))
             }
         }
         note?.let {
             Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.fillMaxWidth().clip(hudRound(8)).background(Hud.Surface2)
-                    .clickable { onNote(null) }.padding(horizontal = 10.dp, vertical = 7.dp),
+                Modifier.fillMaxWidth().clickable { onNote(null) }.padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Default.Check, null, tint = Hud.Green, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(7.dp))
-                Text(it, color = Hud.TextDim, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
+                Text(it, color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -632,20 +614,10 @@ private fun CfgLabel(text: String) {
     Text("$text:", color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.padding(end = 7.dp))
 }
 
-/** A small chip: the file, or the profile. Smaller than [HudChip], because there are five of them in one row. */
+/** The file, or the profile: an option key (the brass bar under the one chosen). */
 @Composable
 private fun CfgChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Text(
-        text,
-        Modifier.clip(RoundedCornerShape(7.dp))
-            .background(if (selected) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, RoundedCornerShape(7.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
-        color = if (selected) Hud.Text else Hud.TextDim,
-        fontSize = 12.sp,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-    )
+    com.bmscompanion.app.ui.components.OptionKey(text, selected, onClick = onClick)
 }
 
 private fun matches(o: CfgOption, q: String): Boolean {
@@ -658,17 +630,17 @@ private fun matches(o: CfgOption, q: String): Boolean {
 private fun GroupHead(title: String, count: String, accent: Color) {
     // Sticky, so it must be opaque: the settings scroll underneath it. Large enough to be the thing you see first
     // when you stop scrolling, because on a list of three hundred lines the group is what tells you where you are.
-    Row(
-        Modifier.fillMaxWidth().background(Hud.Bg).padding(top = 10.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(width = 4.dp, height = 18.dp).background(accent, RoundedCornerShape(2.dp)))
-        Spacer(Modifier.width(9.dp))
-        Text(
-            title, color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            letterSpacing = 0.2.sp, modifier = Modifier.weight(1f),
-        )
-        Text(count, color = Hud.TextFaint, fontSize = 11.sp)
+    // a section heading as every page has it (the review, 2.6): the legend in the panel's grey over a hairline, no
+    // tick and no hue ([accent] is no longer drawn)
+    Column(Modifier.fillMaxWidth().background(Hud.Bg).padding(top = 12.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title.uppercase(java.util.Locale.US), color = Hud.TextDim,
+                style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend, modifier = Modifier.weight(1f),
+            )
+            Text(count, color = Hud.TextFaint, fontSize = 12.sp)
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(Hud.Outline))
     }
 }
 
@@ -692,9 +664,9 @@ private fun OptionRow(o: CfgOption, current: String?, inFile: Boolean, enabled: 
             .drawBehind {
                 val line = Hud.Outline.copy(alpha = 0.45f)
                 drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1f)
-                if (inFile) drawRect(Hud.Amber.copy(alpha = 0.75f), size = Size(3.dp.toPx(), size.height))
+                if (inFile) drawRect(Hud.Amber.copy(alpha = 0.75f), size = Size(2.dp.toPx(), size.height))
             }
-            .padding(start = if (inFile) 13.dp else 10.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
+            .padding(start = 10.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -702,7 +674,7 @@ private fun OptionRow(o: CfgOption, current: String?, inFile: Boolean, enabled: 
             // the file itself uses. What it does is prose: lighter, smaller, and plainly a different thing.
             Text(
                 o.k,
-                color = if (inFile) Hud.Amber else Hud.Text,
+                color = if (inFile) Hud.Text else Hud.TextDim,
                 fontSize = 13.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Medium,
@@ -719,11 +691,10 @@ private fun OptionRow(o: CfgOption, current: String?, inFile: Boolean, enabled: 
         }
         Spacer(Modifier.width(10.dp))
         when {
-            o.kind == "toggle" -> Switch(
+            o.kind == "toggle" -> com.bmscompanion.app.ui.components.PanelSwitch(
                 checked = value == "1",
                 enabled = enabled,
                 onCheckedChange = { on -> set(if (on) "1" else "0") },
-                colors = SwitchDefaults.colors(checkedTrackColor = Hud.Amber, checkedThumbColor = Hud.Bg),
             )
             o.c.isNotEmpty() -> ChoiceField(o, value, enabled) { set(it) }
             else -> ValueField(value, o.d, enabled) { set(it) }
@@ -738,7 +709,7 @@ private fun ChoiceField(o: CfgOption, value: String, enabled: Boolean, onSet: (S
     val label = o.c.firstOrNull { it.v == value }?.t ?: value
     Box {
         Row(
-            Modifier.clip(hudRound(10)).background(Hud.Surface2)
+            Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
                 .clickable(enabled = enabled) { open = true }
                 .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

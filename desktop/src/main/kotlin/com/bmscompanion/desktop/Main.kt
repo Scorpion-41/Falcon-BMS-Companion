@@ -15,6 +15,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -368,28 +371,61 @@ private fun AppMode(startRoute: String?, nav: NavHostController, pendingRoute: S
  * subscribe to and nothing to rebuild. Stacked in the bottom corner they used to sit right under the last section
  * and read as two more sections; at the two ends of the rail, with a gap either side, they read as what they are.
  */
+/**
+ * The window's own keys at the top of the rail, one group (the review, 2.16): full screen and keep on top, side by
+ * side as icon keys, each named under the mouse with its keyboard key. They are the window's controls, not places to
+ * go, so they sit apart from the sections; the Mission header no longer repeats them.
+ */
 private val railFullScreen: @Composable () -> Unit = {
     val actions = LocalPcActions.current
-    RailButton(
-        if (actions.isFullscreen()) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-        if (actions.isFullscreen()) "Window" else "Full screen",
-        actions.toggleFullscreen,
-    )
+    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        val full = actions.isFullscreen()
+        RailIconKey(
+            if (full) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+            if (full) "Leave full screen (F11)" else "Full screen (F11)",
+            lit = false, onClick = actions.toggleFullscreen,
+        )
+        val onTop = WindowControls.alwaysOnTop
+        RailIconKey(
+            if (onTop) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+            if (onTop) "Kept on top of other windows: press to release" else "Keep this window on top of other windows",
+            lit = onTop, onClick = { WindowControls.toggleOnTop() },
+        )
+    }
 }
 
 private val railServerPage: @Composable () -> Unit = {
     val actions = LocalPcActions.current
-    RailButton(Icons.Default.Dns, "Server", actions.switchToServer)
+    com.bmscompanion.desktop.ui.command.Tip("Server page: the light page that keeps serving your devices") {
+        RailButton(Icons.Default.Dns, "Server", actions.switchToServer)
+    }
+}
+
+/** A window key on the rail: an icon in a 32 dp cell, lit (on) in the legend's ink with a brass foot, else dim. */
+@Composable
+private fun RailIconKey(icon: ImageVector, tip: String, lit: Boolean, onClick: () -> Unit) {
+    val bar = Hud.Amber
+    com.bmscompanion.desktop.ui.command.Tip(tip) {
+        Box(
+            Modifier.size(32.dp).clip(RoundedCornerShape(3.dp))
+                .then(if (lit) Modifier.drawBehind { drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), size = size.copy(height = 2.dp.toPx())) } else Modifier)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, tip, tint = if (lit) Hud.Text else Hud.TextDim, modifier = Modifier.size(20.dp))
+        }
+    }
 }
 
 @Composable
 private fun RailButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.padding(vertical = 3.dp).clip(hudRound(12)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.padding(vertical = 3.dp).clip(RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, label, tint = Hud.TextDim, modifier = Modifier.size(22.dp))
-        Text(label, fontSize = 11.sp, color = Hud.TextDim, maxLines = 1)
+        androidx.compose.foundation.layout.Spacer(Modifier.size(3.dp))
+        Text(label.uppercase(java.util.Locale.US), style = com.bmscompanion.app.ui.railLegend(), color = Hud.TextDim, maxLines = 1)
     }
 }
 
@@ -406,7 +442,7 @@ private fun Scaled(content: @Composable () -> Unit) {
     }
 }
 
-/** Keep-on-top toggle (pin button in the Mission header). */
+/** Keep-on-top toggle (the pin key at the rail's top). */
 object WindowControls {
     var alwaysOnTop by mutableStateOf(Repo.getInt("pc_on_top", 0) == 1)
         private set

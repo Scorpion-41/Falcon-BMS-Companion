@@ -53,6 +53,11 @@ data class Skin(
     val outlineStrong: Color,
     /** A legend on a filled [amber] key. */
     val onAccent: Color,
+    /**
+     * Caution: a lamp or a line that asks the pilot to act. Apart from [amber] (brass), which is left to selection and
+     * the primary key, so a caution lamp never reads as the selection bar (the review, 2.9).
+     */
+    val caution: Color,
 )
 
 /**
@@ -66,7 +71,7 @@ private val MapDark = Skin(
     red = Color(0xFFFF5A5F), blue = Color(0xFF4F8DFF), magenta = Color(0xFFE07BFF),
     text = Color(0xFFE6EDF3), textDim = Color(0xFF93A4B4), textFaint = Color(0xFF5E7082),
     light = false,
-    outlineStrong = Color(0xFF3E5163), onAccent = Color(0xFF231500),
+    outlineStrong = Color(0xFF3E5163), onAccent = Color(0xFF231500), caution = Color(0xFFFFB547),
 )
 
 /**
@@ -83,7 +88,7 @@ private val PanelDark = Skin(
     red = Color(0xFFD06C58), blue = Color(0xFF7F95B5), magenta = Color(0xFFA28CA8),
     text = Color(0xFFDCDED5), textDim = Color(0xFFA0A598), textFaint = Color(0xFF80867A),
     light = false,
-    outlineStrong = Color(0xFF656D62), onAccent = Color(0xFF15130D),
+    outlineStrong = Color(0xFF656D62), onAccent = Color(0xFF15130D), caution = Color(0xFFC98A45),
 )
 
 /**
@@ -101,7 +106,7 @@ private val Paper = Skin(
     red = Color(0xFF8A3A2E), blue = Color(0xFF3B5470), magenta = Color(0xFF6A4A62),
     text = Color(0xFF2A2318), textDim = Color(0xFF5E5442), textFaint = Color(0xFF8C8168),
     light = true,
-    outlineStrong = Color(0xFF8C8168), onAccent = Color(0xFFFFFFFF),
+    outlineStrong = Color(0xFF8C8168), onAccent = Color(0xFFFFFFFF), caution = Color(0xFF8A4F1E),
 )
 
 /** Night: the same sheet under a dimmed floodlight. Nothing bright enough to leave an after-image. */
@@ -112,7 +117,7 @@ private val PaperNight = Skin(
     red = Color(0xFFA96A5F), blue = Color(0xFF7286A3), magenta = Color(0xFF98849C),
     text = Color(0xFFD3CBB6), textDim = Color(0xFF948B79), textFaint = Color(0xFF6A6252),
     light = false,
-    outlineStrong = Color(0xFF6A6252), onAccent = Color(0xFF15120B),
+    outlineStrong = Color(0xFF6A6252), onAccent = Color(0xFF15120B), caution = Color(0xFFA8743C),
 )
 
 /**
@@ -127,7 +132,7 @@ private val HudOnLight = Skin(
     red = Color(0xFFBE1B1B), blue = Color(0xFF123FA8), magenta = Color(0xFF7D25A8),
     text = Color(0xFF12151A), textDim = Color(0xFF3E444E), textFaint = Color(0xFF69707A),
     light = true,
-    outlineStrong = Color(0xFF69707A), onAccent = Color(0xFFFFFFFF),
+    outlineStrong = Color(0xFF69707A), onAccent = Color(0xFFFFFFFF), caution = Color(0xFFA85600),
 )
 
 /** Which skin is in use. Only kneeboard mode changes it; the app and the website are always the HUD. */
@@ -193,6 +198,8 @@ object Hud {
     val TextFaint: Color get() = HudSkin.current.textFaint
     val OutlineStrong: Color get() = HudSkin.current.outlineStrong
     val OnAccent: Color get() = HudSkin.current.onAccent
+    /** A lamp or line that asks the pilot to act (orange-brass); [Amber] is brass, for selection and the primary key. */
+    val Caution: Color get() = HudSkin.current.caution
 
     /** True while the app is drawing on paper rather than on a screen. */
     val onPaper: Boolean get() = HudSkin.board
@@ -280,9 +287,10 @@ private fun screenTypography(text: FontFamily?, title: FontFamily?, legend: Font
         titleLarge = base.titleLarge.copy(fontFamily = h, fontWeight = semi, fontSize = 20.sp, lineHeight = 24.sp).c(),
         titleMedium = base.titleMedium.copy(fontFamily = h, fontWeight = semi, fontSize = 17.sp, lineHeight = 22.sp).c(),
         titleSmall = base.titleSmall.copy(fontFamily = h, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp).c(),
-        bodyLarge = base.bodyLarge.copy(fontFamily = t, letterSpacing = 0.3.sp).c(),
-        bodyMedium = base.bodyMedium.copy(fontFamily = t, fontSize = 14.5.sp, lineHeight = 20.sp).c(),
-        bodySmall = base.bodySmall.copy(fontFamily = t, fontSize = 12.5.sp, lineHeight = 16.sp).c(),
+        // body text set close (the review, 2.8): Material's 0.25-0.5 sp tracking read as loose, most on a phone
+        bodyLarge = base.bodyLarge.copy(fontFamily = t, lineHeight = 22.sp, letterSpacing = 0.1.sp).c(),
+        bodyMedium = base.bodyMedium.copy(fontFamily = t, fontSize = 14.5.sp, lineHeight = 20.sp, letterSpacing = 0.sp).c(),
+        bodySmall = base.bodySmall.copy(fontFamily = t, fontSize = 12.5.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp).c(),
         labelLarge = base.labelLarge.copy(fontFamily = l, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.6.sp).c(),
         labelMedium = base.labelMedium.copy(fontFamily = t, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = 16.sp).c(),
         labelSmall = base.labelSmall.copy(fontFamily = l, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.8.sp).c(),

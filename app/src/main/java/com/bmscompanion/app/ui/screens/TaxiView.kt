@@ -2,6 +2,9 @@ package com.bmscompanion.app.ui.screens
 
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.material.icons.filled.FitScreen
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.automirrored.filled.RotateRight
@@ -288,12 +291,19 @@ fun TaxiView(
     val chartState = rememberChartState()
     val inks = TaxiPrefs.inks
 
+    // a phone held by finger (the review, 2.13): the choices in one row (field, runway, a two-position OUT / IN), and the
+    // chart keeps four keys of a finger's size, the rest behind its ⋯ key (Night and My jet among them)
+    val phone = com.bmscompanion.app.data.Platform.touchFirst && !com.bmscompanion.app.ui.components.isMedium()
+    val paper = Hud.onPaper
     Column(modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(if (paper) 8.dp else 4.dp),
+            verticalArrangement = Arrangement.spacedBy(if (paper) 6.dp else 2.dp),
+        ) {
             if (airports.isNotEmpty() && onAirport != null) {
                 var open by remember { mutableStateOf(false) }
                 Box {
-                    TaxiPill((airport?.icao ?: airport?.name ?: field.name) + "  ▾", false) { open = true }
+                    TaxiPicker(airport?.icao ?: airport?.name ?: field.name) { open = true }
                     DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 420.dp)) {
                         for (a in airports) DropdownMenuItem(
                             text = { Text(a.icao?.let { "$it — ${a.name}" } ?: a.name, fontSize = 13.sp) },
@@ -312,11 +322,25 @@ fun TaxiView(
                         radioSpot = null
                     }
                 }
-                TaxiPill("Taxi out", outbound) { outbound = true; radioSpot = null }
-                TaxiPill("Taxi in", !outbound) { outbound = false }
+                if (paper) {
+                    TaxiPill("Taxi out", outbound) { outbound = true; radioSpot = null }
+                    TaxiPill("Taxi in", !outbound) { outbound = false }
+                } else {
+                    // one way or the other, never neither: a two-position switch
+                    com.bmscompanion.app.ui.components.TwoPosition(
+                        if (phone) "Out" else "Taxi out", if (phone) "In" else "Taxi in", second = !outbound,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    ) { taxiIn -> outbound = !taxiIn; if (!taxiIn) radioSpot = null }
+                }
             }
-            TaxiPill(if (TaxiPrefs.darkChart) "Night chart" else "Day chart", false) { TaxiPrefs.darkChart = !TaxiPrefs.darkChart }
-            TaxiPill("My jet", TaxiPrefs.showJet) { TaxiPrefs.showJet = !TaxiPrefs.showJet }
+            if (paper) {
+                TaxiPill(if (TaxiPrefs.darkChart) "Night chart" else "Day chart", false) { TaxiPrefs.darkChart = !TaxiPrefs.darkChart }
+                TaxiPill("My jet", TaxiPrefs.showJet) { TaxiPrefs.showJet = !TaxiPrefs.showJet }
+            } else if (!phone) {
+                // two toggles, each a lamp and its word (on a phone they are in the chart's ⋯ key)
+                com.bmscompanion.app.ui.components.LampToggle("Night", TaxiPrefs.darkChart) { TaxiPrefs.darkChart = !TaxiPrefs.darkChart }
+                com.bmscompanion.app.ui.components.LampToggle("My jet", TaxiPrefs.showJet) { TaxiPrefs.showJet = !TaxiPrefs.showJet }
+            }
         }
         // what the radio last said to the flight, and so what the page took from it
         radioLine?.takeIf { !isShip }?.let { line ->
@@ -359,7 +383,8 @@ fun TaxiView(
                     Modifier.align(Alignment.TopEnd).size(52.dp).clip(hudRound(10))
                         .clickable { TaxiPrefs.turn = 0; chartState.reset() }.semantics { contentDescription = "North up" },
                 )
-                ZoomButtons(Modifier.align(Alignment.BottomEnd).padding(8.dp), inks, chartState, sideBySide = shortChart)
+                if (phone) PhoneChartKeys(Modifier.align(Alignment.BottomEnd).padding(8.dp), inks, chartState)
+                else ZoomButtons(Modifier.align(Alignment.BottomEnd).padding(8.dp), inks, chartState, sideBySide = shortChart)
             }
         }
 
@@ -497,8 +522,16 @@ fun taxiCardsWidth(wDp: Float): Float = (wDp * 0.385f).coerceIn(260f, 420f).coer
  */
 fun taxiChartHeight(hDp: Float, share: Float = TAXI_SHEET_SHARE): Float = hDp - TAXI_SHEET_HANDLE_DP - taxiSheetHeight(hDp, share)
 
+/**
+ * One of the page's choices (a runway, the way out or in): on a screen the option key, its legend lit and a brass bar
+ * beneath it when chosen; on paper (a kneeboard) the pill it always had.
+ */
 @Composable
 fun TaxiPill(text: String, selected: Boolean, onClick: () -> Unit) {
+    if (!Hud.onPaper) {
+        com.bmscompanion.app.ui.components.OptionKey(text, selected, onClick = onClick)
+        return
+    }
     Text(
         text,
         Modifier
@@ -511,6 +544,73 @@ fun TaxiPill(text: String, selected: Boolean, onClick: () -> Unit) {
         fontSize = 12.5.sp,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
     )
+}
+
+/** The airfield picker: a quiet framed key with the field and a drop-down arrow (a pill on paper). */
+@Composable
+private fun TaxiPicker(name: String, onClick: () -> Unit) {
+    if (Hud.onPaper) { TaxiPill("$name  ▾", false, onClick); return }
+    Row(
+        Modifier.padding(end = 6.dp)
+            .height(if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 32.dp)
+            .clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
+            .clickable(onClick = onClick).padding(start = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(name, style = LocalExtra.current.legend.copy(fontSize = 13.sp), color = Hud.Text, maxLines = 1)
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.ArrowDropDown, "Choose the airfield", tint = Hud.TextDim, modifier = Modifier.size(20.dp))
+    }
+}
+
+/**
+ * The chart's keys on a phone by finger (the review, 2.13): four keys of a finger's size in one column — north up, fit,
+ * the labels' size and ⋯ — and behind ⋯ what a pinch and a twist also do (turn, zoom) with Night and My jet. Eight keys
+ * covered a runway's end and four spots.
+ */
+@Composable
+private fun PhoneChartKeys(modifier: Modifier, inks: ChartInks, state: com.bmscompanion.app.ui.components.ChartState) {
+    var more by remember { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ChartKeys.gap)) {
+        val north = TaxiPrefs.turn == 0 && state.twist == 0f
+        buttonFace(inks, north, "North up, as on the map", { TaxiPrefs.turn = 0; state.reset() }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("▲", color = if (north) inks.ground else inks.ink, fontSize = 7.sp, lineHeight = 7.sp)
+                Text("N", color = if (north) inks.ground else inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        buttonFace(inks, false, "Fit the chart", { state.reset() }) { iconFace(inks, androidx.compose.material.icons.Icons.Default.FitScreen, false) }
+        val pct = com.bmscompanion.app.ui.components.MapLook.labelPct
+        buttonFace(inks, pct > 100, "Label size ${pct}% (press for larger)", {
+            val o = com.bmscompanion.app.ui.components.MapLook.labelOptions
+            com.bmscompanion.app.ui.components.MapLook.chooseLabelPct(o[(o.indexOf(pct) + 1).let { if (it <= 0 || it >= o.size) 0 else it }])
+        }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Aa", color = if (pct > 100) inks.ground else inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                Text("$pct", color = if (pct > 100) inks.ground else inks.dim, fontSize = 8.sp, lineHeight = 8.sp)
+            }
+        }
+        Box {
+            buttonFace(inks, more, "More: turn, zoom, night chart, my jet", { more = !more }) {
+                iconFace(inks, androidx.compose.material.icons.Icons.Default.MoreHoriz, more)
+            }
+            DropdownMenu(more, onDismissRequest = { more = false }, modifier = Modifier.background(Hud.Surface)) {
+                val fit = TaxiPrefs.turn == TaxiPrefs.TURN_FIT
+                @Composable
+                fun item(text: String, check: Boolean? = null, act: () -> Unit) = DropdownMenuItem(
+                    text = { Text(text, fontSize = 14.sp) },
+                    trailingIcon = check?.let { c -> { if (c) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Check, null, tint = Hud.Text) } },
+                    onClick = { act() },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+                item(if (fit) "North up" else "Turn the field to fill the chart") { TaxiPrefs.turn = if (fit) 0 else TaxiPrefs.TURN_FIT; state.reset(); more = false }
+                item("Turn 90°") { TaxiPrefs.turn = ((state.turnShown.roundToInt() + 90) % 360 + 360) % 360; state.reset(); more = false }
+                item("Zoom in") { state.zoomBy(com.bmscompanion.app.ui.components.ZoomMath.BUTTON) }
+                item("Zoom out") { state.zoomBy(1f / com.bmscompanion.app.ui.components.ZoomMath.BUTTON) }
+                item("Night chart", TaxiPrefs.darkChart) { TaxiPrefs.darkChart = !TaxiPrefs.darkChart }
+                item("My jet", TaxiPrefs.showJet) { TaxiPrefs.showJet = !TaxiPrefs.showJet }
+            }
+        }
+    }
 }
 
 @Composable
