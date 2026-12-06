@@ -168,9 +168,9 @@ object CommandUnitsCheck {
         }
         val ad = UnitBulk.battalionsOfRole(doc, -1, artillery = false)
         if (ad.isNotEmpty()) {
-            val on = ad.any { it.unitFlags and GroundOps.U_NO_PLANNING == 0 }
-            check("NoPlan ${if (on) "on" else "off"} for every air-defence battalion (${ad.size})", { UnitBulk.noPlanFor(doc, -1, artillery = false, on = on) }) {
-                if (ad.any { (it.unitFlags and GroundOps.U_NO_PLANNING != 0) != on }) "a battalion was left out" else null
+            val on = ad.any { GroundOps.setByHq(it) }
+            check("${if (on) "Held" else "Back to their HQ"}: every air-defence battalion (${ad.size})", { UnitBulk.holdFor(doc, -1, artillery = false, hold = on) }) {
+                if (ad.any { GroundOps.setByHq(it) == on }) "a battalion was left out" else null
             }
         }
         check("Set by HQ off for ${AirOps.nameOf(doc, sq)}", { GroundOps.setFlag(doc, listOf(sq), GroundOps.U_NOT_BY_HQ, GroundOps.setByHq(sq), "Set by HQ") }) {

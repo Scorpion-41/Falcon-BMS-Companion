@@ -1338,7 +1338,14 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
                                     .padding(horizontal = 2.dp).plannerProbe("Shell/Identity"),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
-                                Text(segs.joinToString("  ›  ") + "  ▾", color = Hud.Text, fontSize = rowText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                // the strip changes the flight; a framed word says so (a pilot looked for a button for it)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(segs.joinToString("  ›  "), color = Hud.Text, fontSize = rowText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                    Text(
+                                        if (wide) "Change flight ▾" else "Change ▾", color = Hud.Amber, fontSize = rowText, maxLines = 1, softWrap = false,
+                                        modifier = Modifier.padding(start = 8.dp).border(1.dp, Hud.Amber.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                                    )
+                                }
                             }
                             // Back to BMS briefing is not here: it is in the windows this strip opens (Pick a flight,
                             // like Open mission…), beside what they say is planned — one place for it

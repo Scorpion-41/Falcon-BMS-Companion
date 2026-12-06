@@ -348,3 +348,41 @@ private fun probeJson(): String {
         append("}}")
     }
 }
+
+/**
+ * OpenKneeboard's own drawing on a board (a forum wish: annotate a board with a pen, as VAICOM's kneeboard allows):
+ * [on] = `SetCursorEventsMode("DoodlesOnly")` — the pen draws OpenKneeboard's doodles and the page gets no clicks —,
+ * off = `"MouseEmulation"`, the pen presses the page again. Needs OpenKneeboard 1.9+ (experimental features
+ * `DoodlesOnly` 2024071802 and `SetCursorEventsMode` 2024071801, enabled once per page, like PageBasedContent).
+ * Answers at once; the outcome lands in `window.__bmscDrawState` ("on", "off" or why not).
+ */
+@JsFun("""(on) => {
+    try {
+        const api = window.OpenKneeboard;
+        if (!api || !api.SetCursorEventsMode && !api.EnableExperimentalFeatures) { window.__bmscDrawState = 'no OpenKneeboard drawing API'; return false; }
+        (async () => {
+            if (!window.__bmscDrawFeature) {
+                window.__bmscDrawFeature = (async () => {
+                    try {
+                        await api.EnableExperimentalFeatures([
+                            { name: 'DoodlesOnly', version: 2024071802 },
+                            { name: 'SetCursorEventsMode', version: 2024071801 },
+                        ]);
+                    } catch (ex) {
+                        const said = String((ex && ex.message) || ex);
+                        if (!/already enabled/i.test(said)) { window.__bmscDrawFeature = null; throw ex; }
+                    }
+                })();
+            }
+            await window.__bmscDrawFeature;
+            await api.SetCursorEventsMode(on ? 'DoodlesOnly' : 'MouseEmulation');
+            window.__bmscDrawState = on ? 'on' : 'off';
+        })().catch((ex) => { window.__bmscDrawState = 'drawing failed: ' + (ex && ex.message ? ex.message : ex); });
+        return true;
+    } catch (e) { window.__bmscDrawState = 'drawing threw: ' + e; return false; }
+}""")
+external fun okbSetDraw(on: Boolean): Boolean
+
+/** Whether the board is inside OpenKneeboard 1.9+ with its drawing switch (no API: an ordinary browser). */
+@JsFun("() => { const a = window.OpenKneeboard; return !!(a && (a.SetCursorEventsMode || a.EnableExperimentalFeatures)); }")
+external fun okbCanDraw(): Boolean

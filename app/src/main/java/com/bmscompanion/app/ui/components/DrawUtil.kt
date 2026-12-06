@@ -56,14 +56,15 @@ object MapText {
     /** [text] laid out in [style], at most [maxWidth] px wide (wrapping), at [scope]'s density. */
     fun label(scope: DrawScope, tm: TextMeasurer, text: String, style: TextStyle, maxWidth: Int = Int.MAX_VALUE): Label = synchronized(this) {
         val rtl = scope.layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
-        val key = Key(text, style, maxWidth, scope.density, scope.fontScale, rtl)
+        val fontScale = scope.fontScale * MapLook.labelScale
+        val key = Key(text, style, maxWidth, scope.density, fontScale, rtl)
         val found = labels[key]
         if (found != null) { found.used = ++clock; return found }
         val layout = tm.measure(
             text, style,
             constraints = if (maxWidth == Int.MAX_VALUE) androidx.compose.ui.unit.Constraints() else androidx.compose.ui.unit.Constraints(maxWidth = maxWidth),
             layoutDirection = scope.layoutDirection,
-            density = androidx.compose.ui.unit.Density(scope.density, scope.fontScale),
+            density = androidx.compose.ui.unit.Density(scope.density, fontScale),
         )
         val l = Label(layout).also { it.used = ++clock }
         labels[key] = l

@@ -111,12 +111,15 @@ class PerformanceLoadout(
     /** [addOne], answering the hardpoint the store went on (null when there was nowhere left). */
     fun addOneAt(seat: Int, key: String): Int? {
         val t = seats[seat]
+        // A free hardpoint first, a symmetric pair at a time, and only then a second on one already carrying it, as
+        // BMS spreads a loadout: stacking first hung four Mk-84s three to a TER on one wing (a forum report: "Mk-84 is
+        // loaded on a TER, three to a hardpoint") and two GBU-12s on one rack, and charged the TER's weight and drag.
+        for (hp in ORDER) {
+            if (t[hp] == null && max(hp, key) > 0) { t[hp] = Load(key, 1); return hp }
+        }
         for (hp in ORDER) {
             val cur = t[hp] ?: continue
             if (cur.key == key && cur.count < max(hp, key)) { t[hp] = cur.copy(count = cur.count + 1); return hp }
-        }
-        for (hp in ORDER) {
-            if (t[hp] == null && max(hp, key) > 0) { t[hp] = Load(key, 1); return hp }
         }
         return null
     }

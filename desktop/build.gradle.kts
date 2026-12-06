@@ -75,6 +75,8 @@ sourceSets.main {
     resources.srcDir(versionResources)
 }
 tasks.named("processResources") { dependsOn(webBundle, versionResource) }
+// the carriers' decks for the ground charts of an imported theater (importer/ex/ExShips.kt), from the extractor's own table
+tasks.named<ProcessResources>("processResources") { from(rootProject.file("tools/curated/carriers.json")) { into("importer") } }
 
 // Two things jpackage cannot do are done to the finished MSI by pc/finish-msi.ps1: its dialogs get the artwork in
 // desktop/installer (made by pc/make-installer-art.mjs), and the package gets a product code of its own so that

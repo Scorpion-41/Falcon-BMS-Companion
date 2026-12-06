@@ -80,7 +80,7 @@ private fun OrdersBlock(ctx: CmdContext, u: CmdGroundUnit, withElements: Boolean
     val sel = ctx.groundUnits(ctx.selection.refs).takeIf { l -> l.size > 1 && l.any { it === u } } ?: listOf(u)
     Buttons {
         SmallButton(if (sel.size > 1) "Halt the ${sel.size} selected — clear routes" else "Halt — clear the route", danger = true,
-            tip = "It stops where it stands at once: route cleared, destination its own cell, not moving${if (brigade) "; its battalions halt too" else ""}. Orders stay; set NoPlan to keep BMS's HQ from moving it on") {
+            tip = "It stops where it stands at once: route cleared, destination its own cell, not moving${if (brigade) "; its battalions halt too" else ""}. Orders stay; turn Set by HQ off to keep BMS's HQ from ordering it on") {
             ctx.apply(GroundOps.halt(doc, sel))
         }
     }
@@ -95,7 +95,7 @@ private fun PlanningLines(ctx: CmdContext, u: CmdGroundUnit) {
     val doc = ctx.core
     fun flag(bit: Int, on: Boolean, what: String) = ctx.apply(GroundOps.setFlag(doc, listOf(u), bit, on, "$what ${if (on) "on" else "off"}: ${AirOps.nameOf(doc, u)}"))
     Line("NoPlan") { CheckLine("", u.unitFlags and GroundOps.U_NO_PLANNING != 0) { flag(GroundOps.U_NO_PLANNING, it, "NoPlan") } }
-    Hint("BMS's planners leave it out: an air-defence site (HAWK, Patriot, a mobile SA-x) stops moving round, an artillery battery holds its station, ready to fire on call.")
+    Hint("Kept as BMS's campaigns set it, but Falcon BMS 4.38.2 reads NoPlan for squadrons only: on a ground unit it changes nothing. To hold a unit where it is, turn Set by HQ off.")
     Line("Set by HQ") { CheckLine("", GroundOps.setByHq(u)) { flag(GroundOps.U_NOT_BY_HQ, !it, "Set by HQ") } }
     Hint("Off: BMS's headquarters gives it no new orders; it keeps the orders set here.")
     Line("Temp destination") { CheckLine("", u.unitFlags and GroundOps.U_TEMP_DEST != 0) { flag(GroundOps.U_TEMP_DEST, it, "Temporary destination") } }

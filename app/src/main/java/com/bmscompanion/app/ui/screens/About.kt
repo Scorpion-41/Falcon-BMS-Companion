@@ -336,6 +336,18 @@ private fun CreditsCard(open: ((String) -> Unit)?) {
                 "MIT licence, Copyright (c) 2013 Panayiotis Lipiridis.",
             "https://github.com/lipis/flag-icons", open,
         )
+        Credit(
+            "Natural Earth",
+            "The borders, provinces and country names on the maps, including those of a theater imported on the PC. " +
+                "Public domain.",
+            "https://www.naturalearthdata.com/", open,
+        )
+        Credit(
+            "OurAirports",
+            "Real airports' positions, which the PC program uses to check how an imported theater lies on the globe " +
+                "before it draws borders there. Public domain.",
+            "https://ourairports.com/", open,
+        )
         PhotoCreditsList(open)
         Text(
             "The reference pages come from Falcon BMS and from published AIP documents.",

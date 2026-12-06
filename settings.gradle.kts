@@ -47,3 +47,4 @@ rootProject.name = "BMSCompanion"
 include(":app")
 include(":desktop")
 include(":web")
+include(":bms2d")

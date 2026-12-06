@@ -107,6 +107,18 @@ object MapLook {
     val light get() = isLight(style)
     /** [s] is a paper-light style: Chart, Topographic or BMS's own chart */
     fun isLight(s: String?) = s == "chart" || s == "topo" || BmsChart.isChart(s) || BmsMovingMap.isMoving(s)
+    /**
+     * The map labels' size in per cent (100-200): place names, steerpoints, fields, a ground chart's spot, taxiway
+     * and runway plates, for a small screen read at arm's length (an iPad mini on a kneeboard). This device's own
+     * (MissionPrefs leaves it out); never a printed page's ([labelScale] is 1 on paper).
+     */
+    var labelPct by prefIntState("map_label_pct") { Repo.getInt("map_label_pct", 100).coerceIn(100, 200) }
+        private set
+    fun chooseLabelPct(p: Int) { labelPct = p.coerceIn(100, 200); Repo.putInt("map_label_pct", labelPct) }
+    /** what a label's size is multiplied by now: 1 on paper (a kneeboard page, a board) */
+    val labelScale: Float get() = if (com.bmscompanion.app.ui.theme.Hud.onPaper) 1f else labelPct / 100f
+    val labelOptions = listOf(100, 125, 150, 175, 200)
+
     const val MISSION = 4
     /** menu order: value to label */
     val placeOptions = listOf(0 to "Off", MISSION to "Mission", 1 to "Cities", 2 to "Cities and towns", 3 to "All places")
@@ -957,6 +969,25 @@ fun MapLookMenuItems() {
                     color = Hud.TextDim, fontSize = 11.sp,
                 )
             }
+        }
+    }
+    MenuHeader("LABEL SIZE")
+    MapLabelSizeChips(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
+}
+
+/** 100 % … 200 %: the map labels' size on this device ([MapLook.labelPct]). */
+@Composable
+fun MapLabelSizeChips(modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        MapLook.labelOptions.forEach { p ->
+            val on = MapLook.labelPct == p
+            Text(
+                "$p%", color = if (on) Hud.Amber else Hud.TextDim, fontSize = 12.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                    .background(if (on) Hud.Amber.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .border(1.dp, if (on) Hud.Amber else Hud.Outline.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                    .clickable { MapLook.chooseLabelPct(p) }.padding(horizontal = 8.dp, vertical = 6.dp),
+            )
         }
     }
 }

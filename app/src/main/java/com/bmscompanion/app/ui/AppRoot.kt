@@ -197,6 +197,8 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     // the planning made on another device (the Planner's flight, the Upd Kneeboard plan, the Steps), taken from the PC
     // as this device links (PlannerShared, 1.4.2)
     com.bmscompanion.app.ui.screens.wdp.PlannerSharedWatcher()
+    // the theaters imported on the BMS PC: this device's data follows them (after 1.4.4)
+    com.bmscompanion.app.ui.screens.mission.ImportedTheatersWatcher()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: Routes.HOME
     val head = route.substringBefore('/').substringBefore('?')
@@ -322,6 +324,8 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                             ),
                         )
                     }
+                    // the pilot's shortcuts (Setup → Mission pages), none until chosen
+                    RailShortcutItems { r -> if (r == Routes.MISSION) onTab(r) else nav.go(r) }
                 }
                 val foot = railBottom
                 if (foot != null) {
@@ -439,11 +443,13 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                     }
                 }
               }
+              // the cockpit's kneeboard pages being written (EZBoards, Upd Kneeboard), top middle, on every page
+              if (!immersive && !knee) KneeboardBusyPill(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
               // A newer version, said once in the corner and nowhere else until it is wanted.
               if (!immersive && !knee) {
-                com.bmscompanion.app.ui.components.UpdateBadge(
+                com.bmscompanion.app.ui.components.UpdateIcon(
                     onClick = { nav.go(Routes.ABOUT) },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp),
                 )
               }
             }

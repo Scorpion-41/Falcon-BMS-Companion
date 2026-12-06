@@ -537,6 +537,17 @@ private fun ZoomButtons(modifier: Modifier, inks: ChartInks, state: com.bmscompa
             TaxiPrefs.turn = ((state.turnShown.roundToInt() + 90) % 360 + 360) % 360
             state.reset()
         }) { iconFace(inks, androidx.compose.material.icons.Icons.AutoMirrored.Filled.RotateRight, false) }
+        // the labels' size (MapLook.labelPct, the maps' too): each press a step larger, after 200 % back to 100 %
+        val pct = com.bmscompanion.app.ui.components.MapLook.labelPct
+        buttonFace(inks, pct > 100, "Label size ${pct}% (press for larger)", {
+            val o = com.bmscompanion.app.ui.components.MapLook.labelOptions
+            com.bmscompanion.app.ui.components.MapLook.chooseLabelPct(o[(o.indexOf(pct) + 1).let { if (it <= 0 || it >= o.size) 0 else it }])
+        }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Aa", color = if (pct > 100) inks.ground else inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                Text("${pct}", color = if (pct > 100) inks.ground else inks.dim, fontSize = 8.sp, lineHeight = 8.sp)
+            }
+        }
     }
     // the turn buttons in a column of their own beside the zoom ones when the chart is short, else above them
     if (sideBySide) {
@@ -564,8 +575,8 @@ private object ChartKeys {
     val gap get() = if (finger) 10.dp else 6.dp
     val groupGap get() = if (finger) 22.dp else 10.dp
     val glyph get() = if (finger) 20.sp else 15.sp
-    /** under this the turn buttons go beside the zoom ones: six keys stacked, their gaps and the corner's padding */
-    val shortBelow get() = if (finger) 380.dp else 330.dp
+    /** under this the turn buttons go beside the zoom ones: seven keys stacked, their gaps and the corner's padding */
+    val shortBelow get() = if (finger) 436.dp else 370.dp
 }
 
 @Composable

@@ -212,23 +212,25 @@ object CampaignPage : CmdPageView {
 
     @Composable
     private fun ShiftTimes(ctx: CmdContext) {
-        var text by remember { mutableStateOf("+1h") }
-        val ms = CampaignOps.parseShift(text)
-        EdRow("Shift by", tip = "+2h, -30m, +1d, or +1d 02:30") {
-            EdField(text, mono = true, width = 110.dp) { text = it }
-            Spacer(Modifier.width(8.dp))
-            DeskButton("Shift", enabled = ms != null && ms != 0L, tip = "Every time of the file moves together: the clock, every route, the teams' actions, the packages' times") {
-                ms?.let { d ->
-                    EdDialogs.ask = EdAsk(
-                        "Shift every time by ${CampaignOps.shiftText(d)}?",
-                        "The clock and every time of ${ctx.doc.file.name} move by ${CampaignOps.shiftText(d)}: every unit's route, the flights' and packages' times and the teams' actions. " +
-                            "Units stay where they are, so they are where the new clock expects them. Undo takes it back.",
-                        "Shift", false,
-                    ) { ctx.core.edits.run(CampaignOps.shiftTimes(ctx.core, d)) }
-                }
+        val amount = remember { ShiftAmount(hours = 1) }
+        val ms = amount.ms
+        val now = ctx.core.cmp?.currentTime ?: 0
+        EdRow("Shift by", tip = "Later or earlier, then days, hours and minutes — 2 h 25 min is 2 in hours and 25 in minutes") {
+            ShiftAmountPicker(amount)
+        }
+        EdRow("") {
+            DeskButton("Shift ${amount.words()}", enabled = ms != 0L, strong = ms != 0L, tip = "Every time of the file moves together: the clock, every route, the teams' actions, the packages' times") {
+                val d = ms
+                val words = amount.words()
+                EdDialogs.ask = EdAsk(
+                    "Shift every time $words?",
+                    "The clock and every time of ${ctx.doc.file.name} move $words (${CampaignOps.shiftText(d)}): every unit's route, the flights' and packages' times and the teams' actions. " +
+                        "Units stay where they are, so they are where the new clock expects them. Undo takes it back.",
+                    "Shift", false,
+                ) { ctx.core.edits.run(CampaignOps.shiftTimes(ctx.core, d)).also { if (it == null) amount.clear() } }
             }
         }
-        EdNote(if (ms == null) "\"$text\" does not read as a shift." else "Clock now ${CampaignArchive.clock(ctx.core.cmp?.currentTime ?: 0)} → ${CampaignArchive.clock((ctx.core.cmp?.currentTime ?: 0) + ms)}")
+        EdNote("Clock now ${CampaignArchive.clock(now)}" + if (ms != 0L) " → ${CampaignArchive.clock(now + ms)}" else "")
     }
 
     @Composable

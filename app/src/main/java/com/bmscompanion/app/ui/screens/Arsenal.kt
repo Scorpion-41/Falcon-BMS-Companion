@@ -151,7 +151,7 @@ internal fun ArsenalPage(nav: NavHostController) {
 
 @Composable
 private fun TheaterFilter(selected: String?, onSelect: (String?) -> Unit) {
-    val index by produceState<com.bmscompanion.app.data.DataIndex?>(null) { value = Repo.index() }
+    val index by produceState<com.bmscompanion.app.data.DataIndex?>(null, com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) { value = Repo.index() }
     var open by remember { mutableStateOf(false) }
     val name = index?.theaters?.firstOrNull { it.id == selected }?.name ?: "All theaters"
     Box {
@@ -164,7 +164,14 @@ private fun TheaterFilter(selected: String?, onSelect: (String?) -> Unit) {
         }
         DropdownMenu(open, { open = false }) {
             DropdownMenuItem({ Text("All theaters") }, { onSelect(null); open = false })
-            index?.theaters?.forEach { t -> DropdownMenuItem({ Text(com.bmscompanion.app.data.TheaterLabels.of(t.name)) }, { onSelect(t.id); open = false }) }
+            index?.theaters?.forEach { t ->
+                DropdownMenuItem({
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(com.bmscompanion.app.data.TheaterLabels.of(t.name))
+                        if (t.imported) ImportedMark(Modifier.padding(start = 6.dp))
+                    }
+                }, { onSelect(t.id); open = false })
+            }
         }
     }
 }
@@ -269,7 +276,7 @@ fun AircraftDetail(nav: NavHostController, key: String, onBack: (() -> Unit)?) {
     val ac by produceState<Aircraft?>(null, key) { value = Repo.aircraftMap()[key] }
     val weapons by produceState<Map<String, Weapon>?>(null) { value = Repo.weaponMap() }
     val ency by produceState<EncyEntry?>(null, ac) { value = ac?.tacref?.let { Repo.encyMap()[it] } }
-    val names by produceState<Map<String, String>>(emptyMap()) { value = Repo.theaterNames() }
+    val names by produceState<Map<String, String>>(emptyMap(), com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) { value = Repo.theaterNames() }
     val a = ac
     val wmap = weapons
     Column(Modifier.fillMaxSize()) {

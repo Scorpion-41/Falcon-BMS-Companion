@@ -185,6 +185,8 @@ object Bridge {
         running = true
         BridgeLog.info("Reading Falcon BMS on this PC (BMS Companion ${AppInfo.version})")
         apply()
+        // the theaters imported on this PC lend their terrains to the map levels (ImportedTheaters, after 1.4.4)
+        runCatching { com.bmscompanion.desktop.importer.ImportedTheaters.install() }
         // the plan the pilot last sent with the Planner's Send to Mission, kept in %APPDATA% (PlanStore): still read
         // for /api/plan, but since the two modes (1.3.8) no longer laid over the Mission section
         runCatching { PlanStore.load() }.onFailure { BridgeLog.warn("The sent plan could not be read back: ${it.message}") }
@@ -542,6 +544,8 @@ object Bridge {
             ),
             mission = MissionSource.info(if (briefing != null) briefingMtime else 0L),
             radio = RadioLog.status(install),
+            optIns = com.bmscompanion.app.data.mission.PcOptIns(vrPen = s.VrBoardPen, icpKeys = s.IcpKeysOn),
+            importedTheaters = if (install.baseDir == null) null else runCatching { com.bmscompanion.desktop.importer.ImportedTheaters.stamp() }.getOrNull(),
         )
     }
 
@@ -628,6 +632,8 @@ object Bridge {
             path == "/api/sync" -> return MissionSyncStore.handle(req)
             // the Falcon BMS installs on this PC and which one is read (Installs, 1.4.1); writes only the settings
             path == "/api/bms/installs" || path.startsWith("/api/bms/installs/") -> return Installs.handle(req)
+            // theaters imported from this install (after 1.4.4): the list, their files, and the import itself (ImportJob)
+            path.startsWith("/api/theaters/") -> return com.bmscompanion.desktop.importer.ImportedServe.handle(req)
         }
         return when (req.method to path) {
             "GET" to "/api/info" -> encode(BridgeInfo.serializer(), info())
@@ -650,6 +656,19 @@ object Bridge {
                 BridgeLog.info(if (on) "Hostile contacts from the live feed are on" else "Hostile contacts from the live feed are off")
                 encode(com.bmscompanion.app.data.mission.TacviewStatus.serializer(), info().tacview)
             }
+            // The opt-in features kept for every device (after 1.4.4): vrPen=1|0, icpKeys=1|0, any or both
+            "POST" to "/api/optins" -> {
+                fun flag(k: String) = req.query[k]?.let { it == "1" || it.equals("true", true) }
+                update(reapply = false) { s -> s.copy(VrBoardPen = flag("vrPen") ?: s.VrBoardPen, IcpKeysOn = flag("icpKeys") ?: s.IcpKeysOn) }
+                encode(com.bmscompanion.app.data.mission.PcOptIns.serializer(), info().optIns)
+            }
+            // The ICP keypad for the wind triangle (after 1.4.4, IcpInput): presses after since, assigning a key, clearing
+            "GET" to "/api/icpkeys" -> encode(
+                com.bmscompanion.app.data.mission.IcpKeysState.serializer(),
+                IcpInput.state(req.query["since"]?.toLongOrNull() ?: -1L, req.query["watch"] == "1"),
+            )
+            "POST" to "/api/icpkeys/learn" -> encode(com.bmscompanion.app.data.mission.IcpKeysState.serializer(), IcpInput.learn(req.query["key"].orEmpty()))
+            "POST" to "/api/icpkeys/clear" -> encode(com.bmscompanion.app.data.mission.IcpKeysState.serializer(), IcpInput.clear(req.query["key"].orEmpty()))
             // The Planner's settings the PC acts on (1.3.9: Start each opened mission with clean lines, PPTs and Open 1/2 steerpoints, ModeSwitchReset), from the
             // Planner's Settings window on any device
             "GET" to "/api/planner/settings" -> encode(com.bmscompanion.app.data.mission.PlannerPcSettings.serializer(), plannerSettings())

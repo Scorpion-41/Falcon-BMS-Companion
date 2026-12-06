@@ -170,7 +170,16 @@ object PcServer {
                 path.startsWith("/assets/") -> {
                     val rel = path.removePrefix("/assets/")
                     if (".." in rel || rel.split('/').firstOrNull() !in assetRoots) return send(ex, ApiResponse.notFound(), cache = false)
-                    sendResource(ex, "/$rel", contentType(rel), revalidate = false)
+                    // theaters imported on this PC (after 1.4.4): the index and the catalogue merged with them, and
+                    // their own files where the app ships none; with nothing imported, exactly the bundled files
+                    val merged = com.bmscompanion.desktop.importer.ImportedServe.merged(rel)
+                    when {
+                        merged != null -> sendBytes(ex, merged, contentType(rel), "merged:$rel")
+                        PcServer::class.java.getResource("/$rel") != null -> sendResource(ex, "/$rel", contentType(rel), revalidate = false)
+                        else -> com.bmscompanion.desktop.importer.ImportedTheaters.fileFor(rel)
+                            ?.let { f -> sendBytes(ex, f.readBytes(), contentType(rel), null) }
+                            ?: send(ex, ApiResponse.notFound(), cache = false)
+                    }
                 }
                 ".." !in path -> sendResource(ex, "/webapp$path", contentType(path), revalidate = true)
                 else -> send(ex, ApiResponse.notFound(), cache = false)
@@ -251,6 +260,22 @@ object PcServer {
         // the app files are revalidated with the ETag on every load; the BMS data can be kept for a day
         ex.responseHeaders.add("Cache-Control", if (revalidate) "no-cache" else "max-age=86400")
         send(ex, ApiResponse(200, type, body), cache = true, gzipKey = resource)
+    }
+
+    /**
+     * Bytes that can change while the program runs (an imported theater's files, the index merged with them): an ETag
+     * of their own content, revalidated on every load, so a rebuilt theater is never served from a browser's cache.
+     */
+    private fun sendBytes(ex: HttpExchange, body: ByteArray, type: String, key: String?) {
+        val etag = "\"${fingerprint(body)}\""
+        if (ex.requestHeaders.getFirst("If-None-Match") == etag) {
+            ex.responseHeaders.add("ETag", etag)
+            ex.sendResponseHeaders(304, -1)
+            return
+        }
+        ex.responseHeaders.add("ETag", etag)
+        ex.responseHeaders.add("Cache-Control", "no-cache")
+        send(ex, ApiResponse(200, type, body), cache = true, gzipKey = key?.let { it + "#" + etag })
     }
 
     /** Length plus an FNV-1a hash of the bytes: enough to change whenever a file does, and read once per file. */

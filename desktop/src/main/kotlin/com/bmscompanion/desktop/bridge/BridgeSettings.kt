@@ -64,6 +64,14 @@ data class BridgeSettings(
      * cockpit show. Set off once for everyone by step 3 of [migrate]. See `HostileContacts`.
      */
     val ShowHostiles: Boolean = false,
+    /**
+     * Opt-in (after 1.4.4, Setup → Opt-in features): the pen button on the VR boards, which switches OpenKneeboard
+     * between drawing its doodles and pressing the board. Off: the boards never touch OpenKneeboard's cursor mode.
+     */
+    val VrBoardPen: Boolean = false,
+    /** Opt-in (after 1.4.4): the pilot's ICP keys typing into the wind triangle ([IcpInput]); [IcpBindings] what presses each. */
+    val IcpKeysOn: Boolean = false,
+    val IcpBindings: List<com.bmscompanion.app.data.mission.IcpBinding> = emptyList(),
     /** What each VR board shows. Null until the pilot opens the VR board page, which starts from the defaults. */
     val Boards: com.bmscompanion.app.data.mission.BoardConfig? = null,
     /**

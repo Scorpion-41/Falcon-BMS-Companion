@@ -1,5 +1,155 @@
 # Changelog
 
+## 1.4.5 (BMS 4.38.2) — December 2026
+
+**Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **About → Download**, then **Install**; existing settings are kept. The user guide, `BMS-Companion-User-Guide-1.4.5.pdf`, is published beside them.
+
+Theaters the app does not ship can now be imported from the pilot's own Falcon BMS installation. Also in this release:
+Israel for ITO 1.08.2, airfield frequencies read live from `Stations+Ils.dat`, an **Opt-in features** card (with ICP
+keys for the wind triangle and a pen for the VR boards), shortcuts on the navigation rail, a label size for the maps,
+true runway headings on the ground charts, a VR board of the cockpit's kneeboard pages, and clearer tools in the Command
+section.
+
+Built for Falcon BMS 4.38.2, and for 4.38.2 only.
+
+### Theater import
+
+- **Import a theater the app does not ship.** Setup → **Theaters** lists every theater of the PC's Falcon BMS
+  installation. For one the app does not carry (a community theater, or an add-on released after this version),
+  **Import** makes the PC build its data from the installed files: the theater itself, airports with runways, navaids,
+  ILS, TACAN and radios, PPT types, ground charts, borders, provinces and towns, the Reference section's aircraft, stores
+  and encyclopedia entries with their TacRef pictures, and map pictures in all five styles. The imported theater then
+  works as a shipped one does: the Mission map, the Planner's maps and coordinates, the kneeboard route maps, the Taxi
+  page and the Reference section. Nothing is downloaded.
+- **The same data as a shipped theater.** The import follows the same rules as the data the app ships, now part of the
+  PC program; on the 20 shipped theaters it produces the same theater, airport and ground-chart files, byte for byte.
+- **Placed on the globe, and checked.** Before drawing borders, the importer compares the theater's airfields with real
+  airports (a public-domain airport list packed into the program). **Verified**: the terrain's own projection fits.
+  **Fitted**: a grid fitted to the airfields carries the borders, as MidEast needed. **Unverified**: nothing matches, so
+  towns are drawn but borders are left out, and the card says so.
+- **Map pictures** are built only for a theater whose terrain no shipped theater uses. A theater on a shared terrain
+  (Korea's, for example) uses that terrain's maps, and the card names the terrain.
+- **Progress:** a bar weighted by the work each stage takes, the stage it is on, the time so far and the time left;
+  **Cancel** stops it. A theater on a known terrain takes seconds; one with its own terrain a few minutes.
+- **Safe for the installation and for an earlier import.** The Falcon BMS folder is only read. An import is built apart
+  and swapped in whole once it is complete, so an import cut off by a crash, a closed program or a restart leaves the
+  previous import as it was, and what it left half done is put right at the next start. Imports are kept in
+  `%LOCALAPPDATA%\BMS Companion\Theaters`.
+- **On every device.** Android copies an imported theater from the PC; the browser reads it there. An imported theater
+  has a small green arrow beside its name in the theater picker, the Arsenal's theater filter and the Theaters card.
+- **Import again, Remove, Save log…** A theater whose files changed since its import is marked CHANGED SINCE and offers
+  **Import again**. **Remove** deletes the import and nothing else. **Save log…** writes a zip of the import's log
+  (what was read, what was missing, each decision with its figures) and the small input files it read.
+- **The shipped data always wins:** a theater, file or catalogue entry the app ships is used in place of an imported one
+  of the same name, so a theater shipped by a later version replaces its import.
+- **Limits:** instrument charts, reference photographs and the hand-made tables (threat guide, HOTAS, checklists,
+  carrier deck drawings beyond the ship classes the app knows) are not imported. A theater whose airfields match no
+  real airport gets no borders. A theater with an unusual layout may still show a wrong chart or a misplaced border;
+  its log is what a correction starts from.
+
+### Theaters and reference data
+
+- **Israel for ITO 1.08.2:** 131 airports with their runways, frequencies, ILS and PPT types; 131 ground charts, 117 of
+  them with the pavement of the field's own model; the new aircraft and stores (Nesher, MiG-21MF and MiG-21F-13, F-15C
+  Baz, F-15C+ Baz Beshupar, F-15I Raam; Gahem, Spice-250); the maps redrawn from the new terrain (coastline, Sinai), with
+  their borders and towns. ITO 1.08.2 ships moving-map pictures, so on the PC Israel also offers **BMS GNC chart**,
+  **BMS hillshade** and **BMS elevation**. ITO 1.08.2 has no 16K photoreal layer: zoomed in, the satellite map is
+  enlarged from its 4K tiles.
+- **Frequencies from the installation's own `Stations+Ils.dat`.** While a device reaches the PC, every airfield's radios,
+  TACAN and ILS are read live from the theater's `Stations+Ils.dat`, so an edited frequency shows as edited on the
+  airfield page's Info box, the Mission map's airfield card, the Planner's DTC and DataCard pages and the kneeboard
+  pages. Without the PC, the bundled 4.38.2 figures are used.
+- **About → Credits** names Natural Earth (borders and place names) and OurAirports (the airport positions an import is
+  checked against).
+
+### Maps and charts
+
+- **Label size.** Map labels can be made larger on each device: 100, 125, 150, 175 or 200 % under **LABEL SIZE** in the
+  map's menu, and the **Aa** button on the taxi chart steps through the same sizes. Place names, steerpoints, fields,
+  spot numbers and taxiway and runway plates all grow; printed kneeboard pages keep their size.
+- **True runway headings on the ground charts.** Each runway end's number has its true heading beside it ("09L 084°T"),
+  the same figure the Info box prints, wherever a ground chart is drawn: the Taxi page, the airfield page, the Ground
+  chart and Live taxi VR boards and printed kneeboard charts. It is left out where there is no room, and on carriers.
+
+### Mission section
+
+- **Shortcuts on the navigation rail.** Setup → Mission pages → **Shortcuts on the rail** adds small buttons under the
+  rail's sections for any of Field (the Taxi page at the mission's field), Map, Dash, Brief, Comms, Radio, Wx, Boards and
+  Wind (the wind triangle). None are on until chosen; each device keeps its own.
+- **Radio strip.** The last radio calls can run as a strip of one line each under every Mission page except the Radio
+  page itself: off, 1, 2, 3, 4 or 6 lines, chosen on the Radio page's header or Setup's radio card. Off by default; a
+  tap opens the Radio page.
+- **"No live picture" explained.** When the PC cannot reach BMS's real-time Tacview stream, the empty map says the stream
+  is off, names the line to add to `Falcon BMS User.cfg` (`set g_bTacviewRealTime 1`) and has a **Setup** button. With
+  the stream reached and no traffic yet, it still says to start ACMI recording (F).
+
+### Planner
+
+- **Change flight ▾.** The strip under the Planner's toolbar (theater › file › package › flight) ends in an amber
+  **Change flight ▾** button ("Change ▾" when narrow) that opens Pick a flight.
+- **Loadout: free hardpoints first.** A store added in the Performance page's Loadout window goes on a free hardpoint
+  first, in the order 1, 9, 2, 8, 3, 7, 4, 6, 5, and is stacked on a rack only when no free station takes it: two Mk-84s
+  go on stations 3 and 7 instead of one TER.
+
+### Command section (PC window)
+
+- **Time shifts in days, hours and minutes.** Shift Times (Campaign page) and a flight's route shift use one picker:
+  **Later +** / **Earlier −**, boxes for days, hours and minutes (arrows, mouse wheel, arrow keys) and preset chips. The
+  button says what it will do ("Shift 2 h 25 min later") and the Campaign page shows the clock before and after. A
+  typed shift also takes combinations such as `1d2h30m`.
+- **A flight's aircraft type.** The flight inspector's **Aircraft type** line lists every other allied squadron flying
+  another type ("<type> — <squadron> at <base>"); picking one moves the flight to that squadron. In BMS a flight's
+  aircraft are its squadron's, so this changes one flight without changing its squadron. The loadout is cleared.
+- **NoPlan as Falcon BMS 4.38.2 reads it.** NoPlan is read for squadrons only: it is the 2D screens' relocate switch the
+  other way round. With it, a squadron at an airbase is never moved to another base (a carrier's squadron still moves
+  when its task force falls under half strength), and a squadron based off the map flies only with it. Missions are
+  planned either way. On ground units it changes nothing, and their inspectors say so.
+- **Hold air defence and artillery where they are.** The bulk tool now turns **Set by HQ** off for a team's air-defence
+  or artillery battalions, so BMS's headquarters gives them no new orders; **Give them back to their HQ** undoes it. It
+  used to set NoPlan, which BMS ignores on ground units. **Halt** says the same: turn Set by HQ off to keep a unit halted.
+- **Squadron stores:** the stores fold notes that a store set to 0 is saved as set, but the campaign may refill it in a
+  later supply cycle.
+
+### Kneeboards and VR boards
+
+- **Cockpit kneeboard pages board.** A new VR board kind shows every cockpit kneeboard page Falcon BMS will show,
+  whoever wrote it (EZBoards, Upd Kneeboard, HTML Briefing), one OpenKneeboard page per half. BMS's untouched original
+  pages are left out, and the board follows each page as it changes.
+- **A pen on the VR boards (experimental, opt-in).** With Setup → **Opt-in features** → **Pen on the VR boards
+  (experimental)** on, each board has a pen button at its bottom left inside OpenKneeboard 1.9 or later. It hands the VR
+  cursor or tablet pen to OpenKneeboard's own drawing; the next page turn ends the drawing and still turns the page. A board can be kept in drawing mode (its **PEN** choice on the PC's VR boards list: **Always
+  drawing**). The drawings are OpenKneeboard's and stay with its pages until the board lays out new ones. Credit to
+  **oakdesign**, whose OpenKneeboard drawing-toggle demonstration this switch is built on. Limit: not yet tried in a
+  headset.
+- **Kneeboard being made:** a small amber pill at the top of every page while EZBoards runs on the PC or this device's
+  Upd Kneeboard prints.
+
+### Setup and devices
+
+- **Opt-in features.** One card on the Setup page of every device holds every switch for something the app does only
+  when asked, each marked **this device** or **every device**: the AWACS page, the Config section, hostile contacts
+  from the live feed, the VR boards' pen and the ICP keys. The every-device switches are kept on the PC and are greyed
+  while the device is not linked. Setup → Mission pages keeps the Files page and the rail shortcuts.
+- **ICP keys for the wind triangle (opt-in).** **Assign keys…** gives the ICP keys (0-9, CLR, ENTR, DCS up and down) any
+  key on the PC's keyboard or any button or hat direction of a game controller. While a wind triangle (Tools → Wind) is
+  on screen on any device, the digits type into the marked box, CLR takes back or empties it, and ENTR and DCS move
+  between the boxes. The PC reads the inputs only while a wind triangle is shown or a key is being assigned. Falcon BMS
+  sees the same presses; while BMS is in 3D a line under the triangle says so.
+- **Update icon.** While a newer version is out, a small round icon at the top right of every page opens About, whose
+  first card downloads it.
+- **User guide (PDF):** a guide to every section, with pictures and an index, published with each release from this
+  one on.
+
+### Fixes
+
+- **Fuel plan: take-off fuel per theater.** An aircraft name can be a different jet in another theater (the F-16CJ-50
+  carries 10,700 lb internal in EF2000 BTO and 7,162 lb in the Balkans). The fuel plan and the DataCard's Loadout window
+  take the variant of the mission's theater, and the name as written first, so the F-5A+ is no longer taken for the
+  F-5A.
+- **Ground charts: each field's own pavement.** A field's taxiway model was recognised by its number alone, so a field
+  could be drawn with the pavement of another theater's model of the same number. Many Balkans fields, and some of Korea
+  TvT's, Hellas's and Israel's, now show their own pavement.
+
 ## 1.4.4 (BMS 4.38.2) — November 2026
 
 **Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **About → Download**, then **Install**; existing settings are kept.

@@ -101,6 +101,12 @@ object SelfTest {
         "--wxviewrender" to "--wxviewrender <a copy of the BMS folder> <out folder>",
         "--astrotest" to "--astrotest out.txt",
         "--fuelplantest" to "--fuelplantest out.txt [briefing.txt]",
+        "--stationstest" to "--stationstest out.txt <a BMS folder>",
+        "--importparity" to "--importparity <BMS folder, or - for BMSC_IMPORT_BMS> <out folder> [theater ids]",
+        "--importparity-geo" to "--importparity-geo <BMS folder, or - for BMSC_IMPORT_BMS> <out folder> [map ids]",
+        "--importparity-catalog" to "--importparity-catalog <BMS folder, or - for BMSC_IMPORT_BMS> <out folder> [theater ids]",
+        "--importparity-airfields" to "--importparity-airfields <BMS folder, or - for BMSC_IMPORT_BMS> <out folder> [theater ids]",
+        "--importtest" to "--importtest <BMS folder, or - for BMSC_IMPORT_BMS> <out folder = BMSC_THEATERS_DIR> <theater names separated by |, or - for BMSC_IMPORT_NAMES>",
     )
 
     /** Writes a check's report, and marks the run failed when a line of it starts with FAIL. */
@@ -127,6 +133,8 @@ object SelfTest {
         com.bmscompanion.app.data.mission.PlannerSync.enabled = false
         // nor the Mission section's values (MissionSync, 1.4.2; --syncstatetest drives its own clients)
         com.bmscompanion.app.data.mission.MissionSync.enabled = false
+        // nor the airports the PC's own Stations+Ils.dat would lay over the bundled ones (LiveStations; --stationstest calls it itself)
+        com.bmscompanion.app.data.mission.LiveStations.enabled = false
         val json = Bridge.json
         when {
             args.size == 2 && args[0] == "--selftest" -> {
@@ -738,6 +746,40 @@ object SelfTest {
             args.size == 3 && args[0] == "--cmdverify" -> report(File(args[2], "cmdverify.txt"), com.bmscompanion.desktop.bridge.command.CommandVerify.run(File(args[1]), File(args[2])))
             args.size >= 3 && args[0] == "--camdump" -> report(File(args[2]), CampTest.dump(File(args[1]), args.drop(3)))
             args.size == 3 && args[0] == "--supportsidetest" -> report(File(args[1]), SupportSideTest.run(File(args[2])))
+            // --stationstest out.txt <a BMS folder> : every theater's Stations+Ils.dat as /api/campaign/stations serves it, laid
+            // over the bundled airports by the devices' overlay, against the bundled figures (read only; StationsTest.kt)
+            args.size == 3 && args[0] == "--stationstest" -> report(File(args[1]), StationsTest.run(File(args[2])))
+            // --importparity <BMS folder> <out folder> [ids] : the importer's Kotlin port of the extractor, dumped per theater for
+            // tools/extractor/src/paritycompare.mjs against paritydump.mjs (importer/ex/ExParity.kt; read only)
+            // --importtest <BMS folder> <out folder> <names> : bundled theaters imported as unknown (BMSC_IMPORT_AS_UNKNOWN) through the
+            // Import button's own run, compared with the bundled data (importer/ImportCheck.kt; reads the BMS folder only)
+            args.size >= 4 && args[0] == "--importtest" -> File(args[2]).let { d ->
+                d.mkdirs()
+                val bms = File(if (args[1] == "-") System.getenv("BMSC_IMPORT_BMS").orEmpty() else args[1])
+                val names = (if (args[3] == "-") System.getenv("BMSC_IMPORT_NAMES").orEmpty() else args.drop(3).joinToString(" ")).split('|').map { it.trim() }.filter { it.isNotEmpty() }
+                report(File(d, "importtest.txt"), com.bmscompanion.desktop.importer.ImportCheck.run(bms, d, names))
+            }
+            // --importparity-geo <BMS folder> <out folder> [map ids] : the importer's borders/towns and georef decision per bundled terrain (importer/ex/ExGeoParity.kt; read only)
+            args.size >= 3 && args[0] == "--importparity-geo" -> File(args[2]).let { d ->
+                d.mkdirs(); report(File(d, "importparity-geo.txt"), com.bmscompanion.desktop.importer.ex.ExGeoParity.run(args[1], d, args.getOrNull(3)))
+            }
+            // --importparity-catalog <BMS folder> <out folder> [ids] : each bundled theater's catalogue rows and TacRef pictures as the importer
+            // builds them, merged back into the bundled lists by ImportedData (importer/ex/ExCatalogCheck.kt; read only)
+            args.size >= 3 && args[0] == "--importparity-catalog" -> File(args[2]).let { d ->
+                d.mkdirs(); report(File(d, "importparity-catalog.txt"), com.bmscompanion.desktop.importer.ex.ExCatalogCheck.run(args[1], d, args.getOrNull(3)))
+            }
+            args.size >= 3 && args[0] == "--importparity-airfields" -> File(args[2]).let { d -> d.mkdirs(); report(File(d, "importparity-airfields.txt"), com.bmscompanion.desktop.importer.ex.ExAirfieldParity.run(args[1], d, args.getOrNull(3))) }
+            args.size >= 3 && args[0] == "--importparity" -> File(args[2]).let { d ->
+                d.mkdirs(); report(File(d, "importparity.txt"), com.bmscompanion.desktop.importer.ex.ExParity.run(args[1], d, args.getOrNull(3)))
+            }
+            // --fillmeasure <a BMS folder> out.txt : each terrain's share of painted fill in its 4K cells (the importer's fill-through rule; read only)
+            args.size >= 3 && args[0] == "--fillmeasure" -> report(File(args[2]), buildString {
+                for ((id, rel) in MapTiles.SOURCES) {
+                    val dir = Theaters.resolveDir(File(args[1]), rel)
+                    val m = dir?.let { MapTiles.measureFill(it) }
+                    appendLine("$id: ${m?.let { "%.4f over %d cells".format(it.first, it.second) } ?: "no 4K cells"}${if (id == "falklands") " (fills through)" else ""}")
+                }
+            })
             // --atotargettest <a copy of a BMS folder> out.txt [save] [theater] : the ATO Target List from a save (AtoTargetsTest.kt)
             args.size >= 3 && args[0] == "--atotargettest" -> report(File(args[2]), AtoTargetsTest.run(File(args[1]), args.drop(3)))
             args.size >= 3 && args[0] == "--camsource" -> report(File(args[1]), CamSourceTest.run(File(args[2]), args.drop(3)))
@@ -794,6 +836,7 @@ object SelfTest {
                 com.bmscompanion.app.ui.screens.wdp.PlannerLeftovers.testAnswer = null
                 com.bmscompanion.app.data.mission.PlannerSync.enabled = true
                 com.bmscompanion.app.data.mission.MissionSync.enabled = true
+                com.bmscompanion.app.data.mission.LiveStations.enabled = true
                 return false
             }
         }

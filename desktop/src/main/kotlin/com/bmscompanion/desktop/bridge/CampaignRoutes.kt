@@ -29,6 +29,8 @@ import kotlinx.serialization.builtins.serializer
  *   not found)
  * - `GET /api/campaign/magvar[?theater=]` → `CampMagVar` (BMS's magnetic variation map, [MagVarMap]; 404 when the
  *   theater has none)
+ * - `GET /api/campaign/stations[?theater=<ids, comma separated>][&set=<airport set id>]` → `CampStations` (the
+ *   theater's `Stations+Ils.dat` live, [AirfieldStations]; 404 when it has none, 400 for theaters BMS does not know)
  *
  * `theater` is a theater-definition name from the listing and `file` a plain file name in that theater's campaign
  * folder, checked against the folder's own listing; a client never sends a path. A request that cannot be answered
@@ -42,20 +44,22 @@ object CampaignRoutes {
     val ROUTES = listOf(
         "GET /api/campaign/files", "GET /api/campaign/ato", "GET /api/campaign/flight", "GET /api/campaign/objectives",
         "GET /api/campaign/features", "GET /api/campaign/ground", "GET /api/campaign/atotargets",
-        "GET /api/campaign/mapintel", "GET /api/campaign/magvar",
+        "GET /api/campaign/mapintel", "GET /api/campaign/magvar", "GET /api/campaign/stations",
     )
 
     fun handle(req: ApiRequest): ApiResponse {
         val path = req.path.trimEnd('/')
         val known = path == "/api/campaign/files" || path == "/api/campaign/ato" || path == "/api/campaign/flight" ||
             path == "/api/campaign/objectives" || path == "/api/campaign/features" || path == "/api/campaign/ground" ||
-            path == "/api/campaign/atotargets" || path == "/api/campaign/mapintel" || path == "/api/campaign/magvar"
+            path == "/api/campaign/atotargets" || path == "/api/campaign/mapintel" || path == "/api/campaign/magvar" ||
+            path == "/api/campaign/stations"
         if (!known) return ApiResponse.notFound()
         if (req.method != "GET") return error("Only GET is answered on $path: the campaign files are read, never written.", 405)
         return try {
             val ctx = CampaignFiles.context()
             if (path == "/api/campaign/ground") return ground(ctx, req.query["theater"], req.query["at"])
             if (path == "/api/campaign/magvar") return magVar(ctx, req.query["theater"])
+            if (path == "/api/campaign/stations") return stations(ctx, req.query["theater"], req.query["set"])
             if (path == "/api/campaign/mapintel") return answer(
                 CampMapIntel.serializer(), seenOnly(MapIntel.answer(ctx, req.query["theater"], req.query["file"], req.query["flight"], req.query["team"])),
             )
@@ -98,6 +102,16 @@ object CampaignRoutes {
             ?: return error("There is no theater called \"${want ?: ctx.curTheater ?: "?"}\" in Falcon BMS's theater list.", 400)
         val found = MagVarMap.of(set, t)
         return found.value?.let { encode(CampMagVar.serializer(), it) } ?: error(found.reason ?: "Falcon BMS has no magnetic variation map for ${t.name}.", 404)
+    }
+
+    /** The airfield radios of [theater] (app ids or names, comma separated) or of airport set [setId] ([AirfieldStations]). */
+    private fun stations(ctx: CampaignFiles.Context, theater: String?, setId: String?): ApiResponse {
+        val set = ctx.set ?: return error("No Falcon BMS folder is set, so there is no Stations+Ils.dat to read.", 409)
+        val ids = theater.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val t = AirfieldStations.choose(set, ctx.curTheater, ids, setId)
+            ?: return error("None of the theaters asked for (${(ids.ifEmpty { listOfNotNull(setId) }).joinToString(", ")}) is in Falcon BMS's theater list.", 400)
+        val r = AirfieldStations.read(set, t)
+        return r.value?.let { encode(com.bmscompanion.app.data.mission.CampStations.serializer(), it) } ?: error(r.reason ?: "No stations.", r.status)
     }
 
     /** The ground under [at] ("north,east;north,east…", theater feet, at most 200 points) in [theater], else BMS's own. */

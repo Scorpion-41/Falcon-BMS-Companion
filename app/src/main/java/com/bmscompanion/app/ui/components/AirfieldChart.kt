@@ -359,6 +359,8 @@ fun AirfieldChart(
     // left the search field on the page behind unclickable until the window was minimised and reopened.
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { focus.clearFocus(force = true) } }
+    // the device's map label size (MapLook.labelPct) on a chart that is worked: the Taxi page, the airfield page
+    @Suppress("NAME_SHADOWING") val labelScale = if (interactive) labelScale * com.bmscompanion.app.ui.components.MapLook.labelScale else labelScale
     val tm = rememberTextMeasurer(cacheSize = 256)
     val tap by rememberUpdatedState(onTapSpot)
     val activeRoute by rememberUpdatedState(route)
@@ -769,6 +771,18 @@ private fun runwayLabels(field: Airfield, v: ChartView, inks: ChartInks, labels:
                     text = end.designator, anchor = lp, away = Offset(0f, -1f),
                     size = 14f * labelScale, ink = inks.ground, fill = inks.ink,
                     weight = FontWeight.Bold, leader = false, priority = 90,
+                ),
+            )
+            // The true heading beside it (BMS's "true" is the grid's north, the course of the strip as drawn, which
+            // equals the airport record's headingTrue the Info box prints). It leans away from the runway along its
+            // axis, so the board sets it just beyond the designator, and leaves it out where there is no room.
+            val beyond = v.at(end.at.e - sin(rd) * 1400, end.at.n - cos(rd) * 1400) - lp
+            labels.add(
+                ChartLabel(
+                    text = "${Fmt.hdg(end.course)}T", anchor = lp,
+                    away = if (beyond.getDistance() > 0.01f) beyond else Offset(0f, 1f),
+                    size = 11f * labelScale, ink = inks.ink, fill = null,
+                    weight = FontWeight.Medium, leader = false, priority = 89,
                 ),
             )
         }

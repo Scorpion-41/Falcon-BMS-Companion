@@ -64,6 +64,7 @@ The app sends the UDP datagram `BMSC_DISCOVER` to the broadcast address(es) on p
 | GET | `/api/campaign/ground?theater=&at=` | when an attack page gets a mission: the ground under its steerpoints (1.3.8) | `CampGround` |
 | GET | `/api/campaign/mapintel?theater=&file=&flight=[&team=]` | when the Planner's Map page opens or the save changes (1.3.8) | `CampMapIntel` (see *Map intel*) |
 | GET | `/api/campaign/magvar?theater=` | when the Map page opens a theater (1.3.8) | `CampMagVar` |
+| GET | `/api/campaign/stations?theater=<ids>&set=` | when an airport set is first loaded, then at most every 30 s while it is (1.4.5) | `CampStations` (see *Airfield radios from the PC*) |
 | GET | `/api/plan` | before the two modes (1.3.8): when the Planner opened | `PlanOverlay` (`id` 0 when there is none) — still answered, no longer merged into `/api/mission` |
 | POST | `/api/plan` | before the two modes: on user tap (Send to Mission, now gone) | body: `PlanSend` → `PlanOverlay` |
 | POST | `/api/plan/files[?from=]` | before the two modes: Send to Mission → files on the PC | no body → `PlanOverlay` |
@@ -845,6 +846,41 @@ CampMagVar    {theater, file (relative to the BMS folder), xKm[], yKm[], deg[]} 
   row placed by its own first value, ascending); `deg[r * xKm.size + c]` is the variation at (`yKm[r]` north,
   `xKm[c]` east). `CampMagVar.at(northFt, eastFt)` interpolates bilinearly (km = ft / 3279.98), clamped to the grid.
 
+### Airfield radios from the PC (`/api/campaign/stations`, 1.4.5)
+The bundled airports carry each theater's `Stations+Ils.dat` as it was when the data was extracted; pilots edit that
+file (an approach frequency changed for playability), and WDP read it live. So while a device reaches the PC, every
+airport set it loads (`Repo.airportSet`, all three copies) is laid over with the PC's file (`LiveStations`): the
+radios, the TACAN and each runway end's ILS. Without a PC, or with an older one (404), the bundled data stands.
+
+- `GET /api/campaign/stations[?theater=<app ids or names, comma separated>][&set=<airport set id>]` → `CampStations`.
+  The PC reads the theater of `theater` that BMS is set to when it is one of them, else the first it knows; with no
+  `theater`, the theaters whose bundled airport set is `set` (its own `index.json`), the same way; with neither, the
+  one BMS is set to. Devices send both: every theater of their own `index.json` sharing the set, and the set. 400
+  `{"error"}` when none of the theaters is in BMS's list, 404 when the theater's campaign folder has no
+  `Stations+Ils.dat` or `CampObjData.XML`, 409 without a BMS folder or for a file that cannot be read. Read only,
+  cached by the files' path, size and time. Devices wait up to 1.5 s the first time (not at all while the link is
+  down), keep the answer per set and ask again in the background after 30 s (60 s after a refusal).
+
+```
+CampStations  {theater (BMS's name), theaterId (the app's id), file (relative to the BMS folder), modified,
+               stations[CampStation]}
+CampStation   {campId, label?, tacan?: {channel, band, rangeNm (as written, 0 = none)}, freqs: {towerUhf, towerVhf,
+               groundUhf, approachUhf, opsUhf, lsoUhf, atisVhf}, ils[4] (slots as written), ends[CampStationEnd]}
+CampStationEnd {rwy (RunwayNumber), hdg (course, rounded to 0.1 as the bundled headingTrue), ils?}
+```
+
+Every line is read exactly as the extractor reads it (`airports.mjs`: `parseStations`, `stationFor`, `ilsEnds`), so an
+unchanged file gives the bundled figures to the digit (`--stationstest out.txt <a BMS folder>`): only lines whose
+campaign id is an objective of `CampObjData.XML`; frequencies as the app shows them ("292.30", "251.250", ILS
+"108.10", 0 = none); the TACAN null for channel 0 and for BMS's placeholder channel 1 with range 0; of two lines for
+one id the one whose comment alone names the objective, else the last. `ends` are the objective's runway headers (PHD
+type 1, from the theater's `objectdir`) with the ILS slot the sim gives each one's end: within each RunwayNumber q (at
+most the OCD's `DataRate` runways, held to 2) slot 2q is the last header's end, 2q + 1 the first's; empty when the
+objective's data cannot be read. The device lays it over by campaign id (`LiveStations.patch`): a field with no line
+has no radios and no ILS; its TACAN is its own line's, else the nearest TACAN navaid of the set within 4 nm (each
+navaid with its own line's TACAN now); a runway end takes the ILS of the header with its RunwayNumber and course (a
+carrier's deck, whose runways share courses: the header of that course with an ILS) and keeps the bundled figure when none matches. Names and positions stay bundled.
+
 ### Send to Mission (`/api/plan`)
 Replaced within 1.3.8 by the two modes (*Mission source*): the Planner has no Send to Mission button any more, and
 `/api/mission` never carries this plan. The routes below still answer as they did, so an older client is not refused,
@@ -1229,6 +1265,7 @@ guards as above; only `txt log ini cfg md csv json xml lst tdf b` (text), `html 
 |---|---|---|
 | POST | `/api/ezboards/auto?on=1\|0` | turns EZBoards on PRINT on or off from any device → `EzStatus` (in WDP mode it stays suspended whatever it is set to) |
 | POST | `/api/contacts/hostiles?on=1\|0` | **Show hostile contacts (live)** on or off from any device's Setup page (1.3.8) → `TacviewStatus`, whose `hostiles` (also `info.tacview.hostiles`, additive; absent from an older PC = off) says which it is. Kept on the PC (`BridgeSettings.ShowHostiles`, off by default, set off once by settings layout 3), so every device and VR board follows it; while off `/api/contacts` carries no hostile contact (see the table above), and each device strips the same again and says so on its map, Picture card, AWACS page and Picture board |
+| POST | `/api/optins?vrPen=1\|0&icpKeys=1\|0` | The PC-wide **opt-in features** (1.4.5; Setup → Opt-in features), either or both → `PcOptIns`, also `info.optIns` (additive; absent = both off). `vrPen`: the pen button on the VR boards (OpenKneeboard's doodles; a board also sets the cursor back to pressing as it starts). `icpKeys`: the ICP keypad below. Kept in `bridge-settings.json` (`VrBoardPen`, `IcpKeysOn`) |
 | GET / POST | `/api/planner/settings[?openedLeftovers=ask\|clean\|keep][?cleanOpened=1\|0]` | the Planner's settings the PC keeps because it acts on them (1.3.9) → `PlannerPcSettings {cleanOpened, openedLeftovers}`. **1.4.1**: `openedLeftovers` is the pilot's choice — `ask` (not chosen: the Planner asks once at the next Open mission… of another campaign flight, Clear them / Keep them, and posts the answer; a new install and settings layout 5), `clean`, `keep` (`BridgeSettings.OpenedLeftovers`); `cleanOpened=1\|0` sets clean/keep; `cleanOpened` answers true only for `clean`; an older PC sends no `openedLeftovers` (empty) and never asks. Before 1.4.1: **Start each opened mission with clean lines, PPTs and Open 1/2 steerpoints** (`BridgeSettings.CleanOpenedMission`, on by default, set on once by settings layout 4; acted on at `POST /api/mission/opened?clean=1`), shown and set in the Planner's Settings window on every device; an older PC answers 404 and the window greys the switch. See *The cartridge ledger* |
 | GET / POST | `/api/taxi` | what the Taxi page is showing (`TaxiSelection {airportId, runway, outbound, spot?, at, radio?}`), so a VR board can follow it. `radio` (1.3.8, additive, GET only): the last controller's call to the pilot's own flight from BMS's debug log (`RadioTaxi`, see *The radio*), served only when the PC heard it after the last POST; the live taxi board applies it over the selection. A POSTed `radio` is ignored. `runway` is the runway taxied to, or for the way in (`outbound` false) the runway landed on; `spot` is BMS Ground's number in the network drawn for that trip — the runway's own, or for the way in the reciprocal end's taxi-in network (`routeShown` in `TaxiRouting.kt`); POST sets it (400 for anything else). In memory only, and **per mission**: a GET answers an empty selection once the mission it was made for is no longer the one `/api/mission` serves (a new PRINT in EZBoards mode, a Populate or a switch of mode — `MissionData.missionKey`), so the last mission's runway and spot never stand for the next |
 | GET / POST | `/api/boards` | the VR boards' configuration (`BoardConfig`), set by the PC's VR boards page and kept in `bridge-settings.json` as `Boards` |
@@ -1349,6 +1386,35 @@ else BMS's current one).
 | GET | `/api/targets/system?name=<names>` | `TargetGroup`: one system's battalion; `name` may hold several names separated by `\|` (the threat guide's TacRef name, its name, its aliases), tried in order: the exact vehicle name, then its system ("SA-6"), then any other telling word of it ("MIM-104 Patriot" → "Patriot"). `items` empty and `note` the reason when none is found |
 | GET | `/api/targets/catalog[?theater=]` | `TargetCatalog {theater, categories[{name, items[]}], error?}`: every land and sea vehicle and every building of the theater with a model, each name once, by category (SAM launchers, Radars, Air-defence support, Anti-aircraft guns, Tanks, APCs and IFVs, Artillery and rockets, Surface-to-surface missiles, Trucks, Infantry, Other vehicles, Ships, Buildings and structures) |
 | GET | `/api/targets/picture?key=ct<n>&view=fr\|rl&look=plain\|intel&w=<px>[&theater=]` | `image/jpeg`, `w` × `w·5/8` (`w` 160-1600, default 640): the model from the front right or the rear left, 30° from above, orthographic; `plain` a grey model on a sand ground with its shadow and a scale bar, `intel` a black-and-white targeting-pod picture (contrast, blur, noise, reticle, the name). 400 for a key that is not `ct<n>`, 404 for a class with no model in this install, 422 when the model cannot be read, 503 when Falcon BMS's folder is unknown — each with `{error}` |
+
+### The ICP keypad (`/api/icpkeys`, 1.4.5)
+
+Opt-in (`icpKeys` above). The pilot assigns inputs on the PC to the ICP's keys — `0`-`9`, `CLR`, `ENTR`, `UP`, `DOWN` (the DCS switch) — and a device showing the wind triangle types with them. The PC reads the keyboard's state and up to sixteen game controllers (32 buttons each and the hat's four directions), and only while a device has asked with `watch=1` in the last 3 s or a key is being assigned. Nothing is sent to Falcon BMS and nothing is swallowed: BMS sees the same presses.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/icpkeys?since=<n>[&watch=1]` | `IcpKeysState`: `on`, `bindings` [{key, input, label}], `presses` [{n, key}] after `n` (none for `since=-1`; at most the last 32), `last` (the next `since`), `note` (an elevated BMS may hide the keyboard). `watch=1` keeps the PC reading |
+| POST | `/api/icpkeys/learn?key=<KEY>` | Waits up to 10 s for the next input pressed on the PC and gives it to `KEY` (taken off any other key; Escape on the keyboard cancels) → `IcpKeysState` with `learned`, or `note` saying why not |
+| POST | `/api/icpkeys/clear?key=<KEY>\|all` | Takes the input away → `IcpKeysState` |
+
+An input is `kb:<virtual key>`, `joy:<id>:<button 1-32>` or `joy:<id>:pov-up|right|down|left`.
+
+### Importing a theater (`/api/theaters/…`, 1.4.5)
+
+A theater the PC's Falcon BMS has and the app does not ship can be imported: the PC builds its data from its own Falcon BMS files (read only), in the developer's extractor's formats, into `%LOCALAPPDATA%\BMS Companion\Theaters\<install tag>\<theater id>\` (`data/…`, `maps/…`, `img/…`, `catalog/<aircraft|weapons|encyclopedia>.json`, `theater.json` = the index entry, `manifest.json` written last, `import-log.txt`). The bundled data always wins; an imported theater only adds files. One import at a time, on the PC.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/theaters/import` | `TheaterImportState`: `theaters` [`ImportCandidate`: `name`, `id`, `status` built-in / imported / changed / importable / unavailable, `why`, `current`, `sharesTerrainWith`, `importedAt`, `sizeBytes`, `stages`, `georef`], `job` (`ImportProgress`: `theater`, `running`, `stage`, `step`/`steps`, `done`/`total`, `line`, `ok`, `error`, `startedAt`/`endedAt`; 1.4.5: `percent` 0-100 with each stage weighed by what it usually takes, -1 from an older PC, `elapsedS`, `leftS` -1 while too early), `note` |
+| POST | `/api/theaters/import?name=<theater name>` | Starts an import (409 while another runs, for a built-in theater or one whose folders are missing) → `{"ok":true}` |
+| POST | `/api/theaters/import/cancel` | Stops the running import at its next step; the previous import of that theater, if any, is kept |
+| POST | `/api/theaters/remove?id=<theater id>` | Deletes the importer's folder of that theater (never anything else) |
+| GET | `/api/theaters/log?id=` | The last run's log of that theater as a zip (`import-log.txt` and the small raw inputs it read: the `.tdf`, `Theater.txt`, the station and radio tables …); paths are written `<BMS>`, `<HOME>` |
+| POST | `/api/theaters/savelog?id=&path=` | Writes that zip to `path` on the PC (the routes' path rules; never inside the Falcon BMS folder) → `{"ok":true,"path":…}` |
+| GET | `/api/theaters/imported` | `ImportedList`: `stamp`, `theaters` [{`entry` (the index entry), `files` [{`path`, `size`}], `catalog`}] — what Android copies |
+| GET | `/api/theaters/file?path=` | One imported file (`data/…`, `maps/…`, `img/…`, `charts/…`, or `catalog/<theater id>/<name>.json`) |
+
+`BridgeInfo.importedTheaters` is a stamp that changes whenever an import is made, rebuilt or removed: Android then fetches `/api/theaters/imported` and the files it lacks into its own folder; the browser reads `/assets/data/index.json` and the three catalogue lists, which the PC answers merged while anything is imported, and the imported files under `/assets/` as if bundled.
 
 ## Browser version (same port)
 

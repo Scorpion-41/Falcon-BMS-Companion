@@ -252,17 +252,17 @@ object UnitDialogs {
                     Hint("${plan.place.size} objective${if (plan.place.size == 1) "" else "s"} get a battalion; ${plan.skipped.size} left out" + (plan.skipped.firstOrNull()?.let { " (${GroundOps.objName(doc, it.first)}: ${it.second}${if (plan.skipped.size > 1) " …" else ""})" } ?: "") + ".")
                     MiniWrap { SmallButton("Place them", enabled = plan.place.isNotEmpty()) { ctx.apply(UnitBulk.addAirDefence(doc, adOwner, plan)) } }
 
-                    Section("NoPlan for ground units")
+                    Section("Hold air defence and artillery where they are")
                     var npOwner by remember { mutableStateOf(-1) }
                     var npOff by remember { mutableStateOf(false) }
                     ChoiceLine("Team", npOwner, listOf(-1 to "Every team") + teams) { npOwner = it }
-                    CheckLine("Take NoPlan off them instead", npOff) { npOff = it }
+                    CheckLine("Give them back to their HQ instead", npOff) { npOff = it }
                     val ad = UnitBulk.battalionsOfRole(doc, npOwner, artillery = false)
                     val art = UnitBulk.battalionsOfRole(doc, npOwner, artillery = true)
-                    Hint("With NoPlan BMS's planners leave a battalion where it is: an air-defence site (HAWK, Patriot, a mobile SA-x) stops moving round, an artillery battery holds its station, ready to fire on call.")
+                    Hint("Set by HQ off: BMS's headquarters gives them no new orders, so an air-defence site (HAWK, Patriot, a mobile SA-x) stops moving round and an artillery battery holds its station, ready to fire on call. (NoPlan does not do this: Falcon BMS reads it for squadrons only.)")
                     MiniWrap {
-                        SmallButton("Air-defence battalions (${ad.count { (it.unitFlags and GroundOps.U_NO_PLANNING != 0) == npOff }} of ${ad.size})", enabled = ad.isNotEmpty()) { ctx.apply(UnitBulk.noPlanFor(doc, npOwner, artillery = false, on = !npOff)) }
-                        SmallButton("Artillery, rockets, missiles (${art.count { (it.unitFlags and GroundOps.U_NO_PLANNING != 0) == npOff }} of ${art.size})", enabled = art.isNotEmpty()) { ctx.apply(UnitBulk.noPlanFor(doc, npOwner, artillery = true, on = !npOff)) }
+                        SmallButton("Air-defence battalions (${ad.count { GroundOps.setByHq(it) == npOff }} of ${ad.size})", enabled = ad.isNotEmpty()) { ctx.apply(UnitBulk.holdFor(doc, npOwner, artillery = false, hold = !npOff)) }
+                        SmallButton("Artillery, rockets, missiles (${art.count { GroundOps.setByHq(it) == npOff }} of ${art.size})", enabled = art.isNotEmpty()) { ctx.apply(UnitBulk.holdFor(doc, npOwner, artillery = true, hold = !npOff)) }
                     }
 
                     Section("Fix every unit issue")

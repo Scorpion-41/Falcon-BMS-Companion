@@ -49,9 +49,34 @@ object Repo {
         }
     }
 
+    /**
+     * A bundled file, else the same path in a theater imported on this PC (after 1.4.4, `ImportedTheaters`): the
+     * bundled data always wins, and an imported theater only ever adds files the app does not ship.
+     */
     private fun open(path: String): InputStream =
         Repo::class.java.classLoader.getResourceAsStream(path)
+            ?: com.bmscompanion.desktop.importer.ImportedTheaters.fileFor(path)?.inputStream()
             ?: throw java.io.FileNotFoundException(path)
+
+    /**
+     * Forgets what depends on the imported theaters (the index, the catalogue, a file asked for before it was there),
+     * after an import is made, rebuilt or removed. The bundled files stay cached.
+     */
+    /** The devices' hook ([com.bmscompanion.app.data.mission.BridgeInfo.importedTheaters]): the PC's own window reads its imports in-process, so nothing to do. */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun importedStamp(stamp: String) {}
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun importedChanged() {
+        val keys = listOf("data/index.json", "data/aircraft.json", "data/weapons.json", "data/encyclopedia.json",
+            "aircraftList", "weaponList", "encyList", "weaponMap", "aircraftMap", "encyMap", "mergedIndex")
+        keys.forEach { cache.remove(it) }
+        // every file an import may have given (not on the classpath) is read again: a re-import or Remove changes it
+        cache.keys.filter { (it.startsWith("data/") && Repo::class.java.classLoader.getResource(it) == null) || it.contains('@') }.forEach { cache.remove(it) }
+        // a file an earlier read found missing (null) is asked for again
+        cache.entries.removeIf { (k, v) -> v.isCompleted && runCatching { v.getCompleted() == null }.getOrDefault(false) && (k.startsWith("data/") || k.startsWith("text:")) }
+        synchronized(bitmaps) { bitmaps.keys.filter { it.startsWith("maps/x-") || it.startsWith("img/") }.forEach { k -> bitmaps.remove(k)?.let { bitmapBytes -= it.byteCount } } }
+    }
 
     private inline fun <reified T> load(path: String): Deferred<T?> {
         @Suppress("UNCHECKED_CAST")
@@ -64,12 +89,32 @@ object Repo {
         } as Deferred<T?>
     }
 
-    suspend fun index(): DataIndex = load<DataIndex>("data/index.json").await() ?: DataIndex()
+    /** The imported theaters' stamp, in the merged caches' keys: an import, a Remove or an install switch is never served stale. */
+    private fun importedKey(): String = runCatching { com.bmscompanion.desktop.importer.ImportedTheaters.stamp() }.getOrDefault("")
+
+    /** The bundled index with this PC's imported theaters appended (`ImportedData.mergeIndex`). */
+    suspend fun index(): DataIndex = mapCache("mergedIndex@" + importedKey()) {
+        ImportedData.mergeIndex(load<DataIndex>("data/index.json").await() ?: DataIndex(),
+            runCatching { com.bmscompanion.desktop.importer.ImportedTheaters.entries() }.getOrDefault(emptyList()))
+    }
     // BMS's empty slots ("*free", "--Free Slot--") never reach a list: `Placeholders` in Models.kt
-    suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList") { Placeholders.aircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty()) }
-    suspend fun weapons(): List<Weapon> = mapCache("weaponList") { Placeholders.weapons(load<List<Weapon>>("data/weapons.json").await().orEmpty()) }
-    suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList") { Placeholders.named(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty()) { it.name } }
-    suspend fun airportSet(id: String): AirportSet = load<AirportSet>("data/airports/$id.json").await() ?: AirportSet()
+    // the imported theaters' rows are laid over the bundled ones (ImportedData)
+    private fun importedCatalog() = runCatching { com.bmscompanion.desktop.importer.ImportedTheaters.catalog() }.getOrNull()
+    suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList@" + importedKey()) {
+        Placeholders.aircraft(ImportedData.mergeAircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty(), importedCatalog()?.aircraft.orEmpty()))
+    }
+    suspend fun weapons(): List<Weapon> = mapCache("weaponList@" + importedKey()) {
+        Placeholders.weapons(ImportedData.mergeWeapons(load<List<Weapon>>("data/weapons.json").await().orEmpty(), importedCatalog()?.weapons.orEmpty()))
+    }
+    suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList@" + importedKey()) {
+        Placeholders.named(ImportedData.mergeEncyclopedia(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty(), importedCatalog()?.encyclopedia.orEmpty())) { it.name }
+    }
+    /** An airport set, its radios, TACAN and ILS laid over with the PC's `Stations+Ils.dat` while the PC answers ([com.bmscompanion.app.data.mission.LiveStations]). */
+    suspend fun airportSet(id: String): AirportSet =
+        com.bmscompanion.app.data.mission.LiveStations.apply(id, bundledAirportSet(id))
+
+    /** The airport set as the app ships it (the developer checks compare BMS's files with it). */
+    suspend fun bundledAirportSet(id: String): AirportSet = load<AirportSet>("data/airports/$id.json").await() ?: AirportSet()
 
     /** Which ground chart file each field uses, by campaign objective id (the airport's own id). */
     suspend fun airfieldIndex(setId: String): Map<String, String> = load<Map<String, String>>("data/airfields/$setId.json").await().orEmpty()
@@ -115,9 +160,9 @@ object Repo {
         }.getOrDefault(emptyList())
     }
 
-    suspend fun weaponMap(): Map<String, Weapon> = mapCache("weaponMap") { weapons().associateBy { it.key } }
-    suspend fun aircraftMap(): Map<String, Aircraft> = mapCache("aircraftMap") { aircraft().associateBy { it.key } }
-    suspend fun encyMap(): Map<String, EncyEntry> = mapCache("encyMap") { encyclopedia().associateBy { it.key } }
+    suspend fun weaponMap(): Map<String, Weapon> = mapCache("weaponMap@" + importedKey()) { weapons().associateBy { it.key } }
+    suspend fun aircraftMap(): Map<String, Aircraft> = mapCache("aircraftMap@" + importedKey()) { aircraft().associateBy { it.key } }
+    suspend fun encyMap(): Map<String, EncyEntry> = mapCache("encyMap@" + importedKey()) { encyclopedia().associateBy { it.key } }
     /** The Reference section's photographs and their credits (Wikimedia Commons), by picture id. */
     suspend fun photoCredits(): Map<String, PhotoCredit> = mapCache("photoCredits") {
         load<PhotoCredits>("data/credits/photos.json").await()?.photos.orEmpty().associateBy { it.id }

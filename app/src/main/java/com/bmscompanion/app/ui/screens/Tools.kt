@@ -44,6 +44,10 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.bmscompanion.app.data.Airport
 import com.bmscompanion.app.data.Repo
+import com.bmscompanion.app.data.mission.IcpKeys
+import com.bmscompanion.app.data.mission.MissionLink
+import com.bmscompanion.app.ui.components.IcpKeypadListener
+import androidx.compose.runtime.collectAsState
 import com.bmscompanion.app.ui.components.BmsTopBar
 import com.bmscompanion.app.ui.components.CollapsibleCard
 import com.bmscompanion.app.ui.components.ContentColumn
@@ -62,14 +66,16 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 @Composable
-private fun NumField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, suffix: String? = null) {
+private fun NumField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, suffix: String? = null, marked: Boolean = false) {
     OutlinedTextField(
         value = value, onValueChange = { v -> onChange(v.filter { it.isDigit() || it == '.' || it == '-' }) },
-        label = { Text(label) }, singleLine = true, modifier = modifier,
+        // marked: the box the ICP keypad types into, framed like the DED's asterisks
+        label = { Text(if (marked) "✱ $label ✱" else label, color = if (marked) Hud.Amber else androidx.compose.ui.graphics.Color.Unspecified) },
+        singleLine = true, modifier = modifier,
         suffix = suffix?.let { { Text(it, color = Hud.TextDim) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         textStyle = LocalExtra.current.mono,
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Hud.Amber, unfocusedBorderColor = Hud.Outline, focusedLabelColor = Hud.Amber, cursorColor = Hud.Amber),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Hud.Amber, unfocusedBorderColor = if (marked) Hud.Amber else Hud.Outline, focusedLabelColor = Hud.Amber, cursorColor = Hud.Amber),
     )
 }
 
@@ -181,8 +187,35 @@ private fun Wind() {
     var crs by rememberSaveable { mutableStateOf("090") }
     var wdir by rememberSaveable { mutableStateOf("270") }
     var wspd by rememberSaveable { mutableStateOf("40") }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumField("TAS", tas, { tas = it }, Modifier.weight(1f), "kt"); NumField("Course", crs, { crs = it }, Modifier.weight(1f), "°") }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumField("Wind from", wdir, { wdir = it }, Modifier.weight(1f), "°"); NumField("Wind speed", wspd, { wspd = it }, Modifier.weight(1f), "kt") }
+    // The ICP keypad (Setup → Opt-in features, IcpKeypadListener): the DED's way — digits type into the marked box (the
+    // first replaces what it held), CLR takes back what was typed or empties it, ENTR and DCS down move to the next
+    // box, DCS up to the one before.
+    var box by rememberSaveable { mutableStateOf(0) }
+    var typing by remember { mutableStateOf(false) }
+    var before by remember { mutableStateOf("") }
+    fun get(i: Int) = when (i) { 0 -> tas; 1 -> crs; 2 -> wdir; else -> wspd }
+    fun put(i: Int, v: String) { when (i) { 0 -> tas = v; 1 -> crs = v; 2 -> wdir = v; else -> wspd = v } }
+    val icp = IcpKeypadListener { k ->
+        when (k) {
+            IcpKeys.CLR -> { if (typing) put(box, before) else put(box, ""); typing = false }
+            IcpKeys.ENTR, IcpKeys.DOWN -> { typing = false; box = (box + 1) % 4 }
+            IcpKeys.UP -> { typing = false; box = (box + 3) % 4 }
+            else -> if (k.length == 1 && k[0].isDigit()) {
+                if (!typing) { before = get(box); put(box, k); typing = true }
+                else if (get(box).length < (if (box == 0) 4 else 3)) put(box, get(box) + k)
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumField("TAS", tas, { tas = it }, Modifier.weight(1f), "kt", icp && box == 0); NumField("Course", crs, { crs = it }, Modifier.weight(1f), "°", icp && box == 1) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { NumField("Wind from", wdir, { wdir = it }, Modifier.weight(1f), "°", icp && box == 2); NumField("Wind speed", wspd, { wspd = it }, Modifier.weight(1f), "kt", icp && box == 3) }
+    if (icp) {
+        val flying = MissionLink.info.collectAsState().value?.bms?.flying == true
+        Paragraph(
+            "ICP: 0-9 type into the marked box, CLR clears, ENTR and DCS move between the boxes." +
+                if (flying) " Falcon BMS is in 3D: keys bound there reach the DED too." else "",
+            if (flying) Hud.Amber else Hud.TextDim,
+        )
+    }
     val v = tas.d() ?: 0.0; val c = Math.toRadians(crs.d() ?: 0.0); val wd = Math.toRadians(wdir.d() ?: 0.0); val ws = wspd.d() ?: 0.0
     if (v > ws) {
         val wca = asin((ws * sin(wd - c)) / v)

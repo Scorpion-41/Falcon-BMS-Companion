@@ -198,7 +198,7 @@ fun rememberMissionEnv(nav: NavHostController): MissionEnv {
             populatedIn ?: info?.bms?.theater ?: liveState.value?.theater
         }
     }
-    val theater by produceState<Theater?>(null, theaterName) {
+    val theater by produceState<Theater?>(null, theaterName, com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) {
         val all = Repo.index().theaters
         value = resolveTheater(all, theaterName) ?: all.firstOrNull { it.id == Repo.selectedTheater.value }
     }
@@ -327,6 +327,9 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
     }
     // WDP mode before the first Populate: one empty state on every view of the mission, nothing else
     if (tab in missionViewTabs && mission?.awaitingPopulate == true) { NotPopulatedPane(onTab); return }
+    // the last radio calls under every page but the Radio page itself (RadioStripPrefs; off until chosen)
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxWidth().weight(1f)) {
     when (tab) {
         MissionTab.DASH -> MissionDashboardPane(env, mapState, mapSel, { mapSel = it }, onOpenTab = onTab)
         MissionTab.MAP -> MissionMapPane(env, mapState, mapSel, { mapSel = it }, onOpenTab = onTab)
@@ -339,6 +342,9 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
         MissionTab.WEATHER -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env)
         MissionTab.PLANNER -> if (info.wdpMode) com.bmscompanion.app.ui.screens.wdp.WdpPane(env, onOpenTab = onTab) else PlannerLockedPane()
         MissionTab.FILES -> MissionFilesPane(env)
+    }
+    }
+    if (tab != MissionTab.RADIO && !com.bmscompanion.app.ui.Kneeboard.on) RadioStrip { onTab(MissionTab.RADIO) }
     }
 }
 
@@ -428,7 +434,7 @@ fun AcmiReminder(modifier: Modifier = Modifier) {
  * the ownship symbol keep working whether or not the recording runs.
  */
 @Composable
-fun AcmiCenterNotice(modifier: Modifier = Modifier) {
+fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = null) {
     val info by MissionLink.info.collectAsState()
     val live by MissionLink.live.collectAsState()
     val contacts by MissionLink.contacts.collectAsState()
@@ -450,9 +456,21 @@ fun AcmiCenterNotice(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(8.dp))
         Text("No live picture", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        // Two causes, told apart by whether the PC reaches BMS's stream at all: connected with nothing in it is a
+        // recording not started; not connected (with F pressed and an .acmi file written, a pilot's report) is BMS's
+        // real-time telemetry switched off in its cfg, which pressing F never fixes.
+        val reached = contacts?.connected == true || i.tacview.connected
         Text(
-            "BMS streams traffic only while ACMI is recording. Press F in the cockpit to start it.",
+            if (reached) "BMS streams traffic only while ACMI is recording. Press F in the cockpit to start it."
+            else "Pressed F and still nothing? BMS's real-time stream is off: add set g_bTacviewRealTime 1 to " +
+                "Falcon BMS User.cfg and restart BMS. Setup has the steps.",
             color = Hud.TextDim, fontSize = 11.5.sp, textAlign = TextAlign.Center,
+        )
+        if (!reached && onSetup != null) Text(
+            "Setup",
+            Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Cyan, RoundedCornerShape(8.dp))
+                .clickable(onClick = onSetup).padding(horizontal = 14.dp, vertical = 5.dp),
+            color = Hud.Cyan, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
         )
     }
 }
@@ -466,51 +484,12 @@ fun OverlayPill(text: String, color: Color = Hud.Text, modifier: Modifier = Modi
 }
 
 /**
- * Which Mission pages this pilot wants. One card on Setup, on the phone and on the PC alike.
- *
- * The AWACS page is the only one that hides: it is a GCI console, and the pilots who want it know they do. Everything
- * on it — the picture, the bullseye calls — a Dashboard card shows as well.
+ * Which Mission pages this pilot wants. One card on Setup, on the phone and on the PC alike: the Files page and the rail
+ * shortcuts. The pages that stay away until asked for (AWACS, Config) are switched in [OptInCard] since after 1.4.4.
  */
 @Composable
 fun TabsCard() {
     com.bmscompanion.app.ui.components.SectionCard("Mission pages", accent = Hud.Cyan) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Show the AWACS page", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(
-                    "A GCI station: the whole picture, ranges and bearings between contacts, and the calls to read out. " +
-                        "The Dashboard's Picture card covers the everyday need.",
-                    color = Hud.TextDim, fontSize = 12.sp,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            androidx.compose.material3.Switch(
-                checked = MissionTabPrefs.showAwacs,
-                onCheckedChange = { MissionTabPrefs.showAwacs = it },
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Show the Config section", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(
-                    "Falcon BMS's own settings files, with what every line does and three profiles to switch between. " +
-                        "It is the one part of this program that writes into the BMS folder, and it copies your file " +
-                        "before it changes anything.",
-                    color = Hud.TextDim, fontSize = 12.sp,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            androidx.compose.material3.Switch(
-                checked = MissionTabPrefs.showConfig,
-                onCheckedChange = { MissionTabPrefs.showConfig = it },
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
-        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Show the Files page", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -525,6 +504,10 @@ fun TabsCard() {
                 onCheckedChange = { FilesTabPrefs.shown = it },
             )
         }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
+        Spacer(Modifier.height(14.dp))
+        com.bmscompanion.app.ui.RailShortcutsChooser()
     }
 }
 

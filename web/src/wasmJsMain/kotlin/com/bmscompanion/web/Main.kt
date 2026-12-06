@@ -116,6 +116,8 @@ fun main() {
         // and the sections as pages, so the board can be flipped through without a pointer
         com.bmscompanion.app.ui.Kneeboard.publishPages = { slot, want, w, h -> okbPublishPages(slot, want, w, h) }
         com.bmscompanion.app.ui.Kneeboard.takePage = { okbTakePage() }
+        com.bmscompanion.app.ui.Kneeboard.setDraw = { on -> okbSetDraw(on) }
+        com.bmscompanion.app.ui.Kneeboard.canDraw = { okbCanDraw() }
         com.bmscompanion.app.ui.Kneeboard.setTitle = { t -> setDocumentTitle(t) }
         com.bmscompanion.app.ui.Kneeboard.lastError = { okbLastError() }
         com.bmscompanion.app.ui.Kneeboard.roundCorners = { px -> setBoardCorner(px) }

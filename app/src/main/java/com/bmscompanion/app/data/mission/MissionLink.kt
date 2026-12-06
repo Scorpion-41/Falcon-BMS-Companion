@@ -490,6 +490,17 @@ object MissionLink {
     suspend fun campaignMagVar(theater: String?): PcAnswer<CampMagVar> =
         answer("GET", "/api/campaign/magvar" + (theater?.let { "?theater=" + enc(it) } ?: ""), CampMagVar.serializer(), timeoutMs = 15_000)
 
+    /**
+     * The airfield radios of the theater whose `Stations+Ils.dat` the PC reads for these [theaters] (app ids; BMS's own
+     * theater first when it is one of them) or, with none, for airport set [set] ([LiveStations]); 404 from an older PC.
+     */
+    suspend fun campaignStations(theaters: List<String>, set: String?): PcAnswer<CampStations> {
+        val q = listOfNotNull(
+            theaters.takeIf { it.isNotEmpty() }?.let { "theater=" + enc(it.joinToString(",")) }, set?.let { "set=" + enc(it) },
+        ).joinToString("&")
+        return answer("GET", "/api/campaign/stations" + (if (q.isEmpty()) "" else "?$q"), CampStations.serializer(), timeoutMs = 15_000)
+    }
+
     // ---- the Mission section's source: EZBoards mode or WDP mode (docs/PROTOCOL.md, "Mission source") ----
 
     /** The mode and WDP mode's snapshot as the PC has them now; [info] carries the same (`BridgeInfo.mission`) on every poll. */
@@ -669,6 +680,48 @@ object MissionLink {
     /** Keeps the noteboards on the PC for the mission they name (`POST /api/notes`); answers the mission now's. */
     suspend fun saveNotes(doc: NotesDoc): PcAnswer<NotesState> =
         answer("POST", "/api/notes", NotesState.serializer(), Repo.json.encodeToString(NotesDoc.serializer(), doc), timeoutMs = 8_000)
+
+    /** An opt-in feature the PC keeps for every device (after 1.4.4): [name] `vrPen` or `icpKeys`; `/api/info` is read again after it. */
+    suspend fun setOptIn(name: String, on: Boolean): PcAnswer<PcOptIns> {
+        val a = answer("POST", "/api/optins?$name=" + (if (on) "1" else "0"), PcOptIns.serializer(), timeoutMs = 8_000)
+        runCatching { get<BridgeInfo>("/api/info") }.onSuccess { _info.value = it }
+        return a
+    }
+
+    // ---------- importing a theater (after 1.4.4, Setup → Theaters; docs/PROTOCOL.md "Importing a theater") ----------
+
+    /** Every theater of the PC's Falcon BMS with what the app has for it, and the import running now. */
+    suspend fun theaterImports(): PcAnswer<TheaterImportState> =
+        answer("GET", "/api/theaters/import", TheaterImportState.serializer(), timeoutMs = 10_000)
+
+    /** Starts importing theater [name] (as Falcon BMS names it) on the PC. */
+    suspend fun startImport(name: String): PcAnswer<PcDone> =
+        answer("POST", "/api/theaters/import?name=" + enc(name), PcDone.serializer(), timeoutMs = 10_000)
+
+    suspend fun cancelImport(): PcAnswer<PcDone> = answer("POST", "/api/theaters/import/cancel", PcDone.serializer(), timeoutMs = 10_000)
+
+    /** Removes the imported theater [id] from the PC (only the importer's own folder); `/api/info` is read again after it. */
+    suspend fun removeImport(id: String): PcAnswer<PcDone> {
+        val a = answer("POST", "/api/theaters/remove?id=" + enc(id), PcDone.serializer(), timeoutMs = 30_000)
+        runCatching { get<BridgeInfo>("/api/info") }.onSuccess { _info.value = it }
+        return a
+    }
+
+    /** Writes the last import log of theater [id] (a zip) to [path] on the PC (chosen with `PcFiles.save`, which asked before replacing a file). */
+    suspend fun saveImportLog(id: String, path: String): PcAnswer<PcDone> =
+        answer("POST", "/api/theaters/savelog?id=" + enc(id) + "&path=" + enc(path) + "&overwrite=1", PcDone.serializer(), timeoutMs = 30_000)
+
+    /** The ICP keypad's presses after [since] (-1: none, only `last`); [watch] keeps the PC reading the keys ([IcpKeysState]). */
+    suspend fun icpKeys(since: Long, watch: Boolean): PcAnswer<IcpKeysState> =
+        answer("GET", "/api/icpkeys?since=$since" + (if (watch) "&watch=1" else ""), IcpKeysState.serializer(), timeoutMs = 4_000)
+
+    /** Waits (up to 10 s on the PC) for the input that becomes ICP key [key]'s. */
+    suspend fun icpLearn(key: String): PcAnswer<IcpKeysState> =
+        answer("POST", "/api/icpkeys/learn?key=$key", IcpKeysState.serializer(), timeoutMs = 15_000)
+
+    /** Takes [key]'s input away (`all`: every key's). */
+    suspend fun icpClear(key: String): PcAnswer<IcpKeysState> =
+        answer("POST", "/api/icpkeys/clear?key=$key", IcpKeysState.serializer(), timeoutMs = 8_000)
 
     /** The planning the PC keeps for every device (`GET /api/planner/state`, 1.4.2; [PlannerSync]). */
     suspend fun plannerState(): PcAnswer<PlannerStateAll> = answer("GET", "/api/planner/state", PlannerStateAll.serializer(), timeoutMs = 8_000)

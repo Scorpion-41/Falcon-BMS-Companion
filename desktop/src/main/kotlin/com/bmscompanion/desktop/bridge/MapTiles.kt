@@ -83,6 +83,22 @@ object MapTiles {
         "mideast" to "Data/Add-On Mideast128/Terrdata/ObjectsNT",
     )
 
+    /**
+     * A terrain the PC draws besides the six above: an imported theater's (after 1.4.4, `ImportedTheaters`), by its map
+     * id — its terrain and object folders relative to the BMS folder, and whether its 4K/16K fills show the
+     * GlobalColorMap under them ([FILL_THROUGH], measured at import).
+     */
+    class ExtraTerrain(val dir: String, val objects: String?, val fillThrough: Boolean = false)
+
+    /** The imported terrains, set by the importer's registry; asked each time (the registry caches). */
+    @Volatile var extraSources: () -> Map<String, ExtraTerrain> = { emptyMap() }
+
+    /** [id]'s terrain folder relative to the BMS folder: a bundled map's, else an imported one's. */
+    fun sourceOf(id: String): String? = SOURCES[id] ?: runCatching { extraSources()[id]?.dir }.getOrNull()
+    private fun objectsOf(id: String): String? = OBJECTS[id] ?: runCatching { extraSources()[id]?.objects }.getOrNull()
+    /** Every map id the PC draws: the bundled six, then the imported ones. */
+    fun allIds(): List<String> = SOURCES.keys.toList() + runCatching { extraSources().keys.filter { it !in SOURCES } }.getOrDefault(emptyList())
+
     /** A check's BMS folder (read only); the program itself reads the install it found. */
     @Volatile var rootOverride: File? = null
     private fun root(): File? = rootOverride ?: Bridge.install.baseDir?.let(::File)
@@ -96,7 +112,7 @@ object MapTiles {
         val z = req.query["z"]?.toIntOrNull()
         val r = req.query["r"]?.toIntOrNull()
         val c = req.query["c"]?.toIntOrNull()
-        if (id !in SOURCES || (style !in STYLES && style !in MOVING) || z == null || r == null || c == null || z !in 0..MAX_Z || r !in 0 until (1 shl z) || c !in 0 until (1 shl z))
+        if (sourceOf(id) == null || (style !in STYLES && style !in MOVING) || z == null || r == null || c == null || z !in 0..MAX_Z || r !in 0 until (1 shl z) || c !in 0 until (1 shl z))
             return ApiResponse.json("""{"error":"no such tile"}""", 404)
         val t = tile(id, style, z, r, c)
         return t.bytes?.let { ApiResponse(200, "image/jpeg", it) }
@@ -165,6 +181,8 @@ object MapTiles {
         @Volatile var levels: IntArray? = null
         /** BMS's terrain levelling under the airbases ([TerrainLevelling]), applied to every height read */
         @Volatile var flattening: TerrainLevelling.Levels? = null
+        /** whether the 4K/16K fills show the GlobalColorMap under them, when the import measured it; else [FILL_THROUGH] */
+        @Volatile var fillThrough: Boolean? = null
         fun has(sub: String, name: String): Boolean = names.getOrPut(sub) {
             photo?.let { Theaters.resolveDir(it, sub) }?.list()?.map { it.lowercase() }?.toSet() ?: emptySet()
         }.contains(name.lowercase())
@@ -207,11 +225,11 @@ object MapTiles {
     fun terrain(id: String): Terrain? {
         val base = root() ?: return null
         terrains[id]?.takeIf { it.dir.path.startsWith(base.path, ignoreCase = true) }?.let { return it }
-        val rel = SOURCES[id] ?: return null
+        val rel = sourceOf(id) ?: return null
         val dir = Theaters.resolveDir(base, rel) ?: return null
         val km = sizeKmOf(Theaters.resolveDir(dir, "NewTerrain")) ?: 1024.0
         return Terrain(id, dir, km).also {
-            it.flattening = TerrainLevelling.ofObjects(OBJECTS[id]?.let { rel -> Theaters.resolveDir(base, rel) })
+            it.flattening = TerrainLevelling.ofObjects(objectsOf(id)?.let { rel -> Theaters.resolveDir(base, rel) })
             terrains[id] = it
         }
     }
@@ -464,7 +482,7 @@ object MapTiles {
     fun movingFile(id: String, style: String): File? {
         val base = root() ?: return null
         val name = MOVING[style] ?: return null
-        val rel = SOURCES[id] ?: return null
+        val rel = sourceOf(id) ?: return null
         val folders = if (id == "korea") listOf("Data/Art/CkptArt/MovingMap")
             else rel.split('/').take(2).joinToString("/").let { listOf("$it/Art/CkptArt/MovingMap", "$it/CkptArt/MovingMap") }
         for (f in folders) {
@@ -484,7 +502,7 @@ object MapTiles {
 
     /** `GET /api/movingmap/info`: per terrain the pictures it has and each one's own level (log2 of its width / 512). */
     fun movingInfo(): ApiResponse {
-        val maps = SOURCES.keys.mapNotNull { id ->
+        val maps = allIds().mapNotNull { id ->
             val styles = MOVING.keys.mapNotNull { s ->
                 val f = movingFile(id, s) ?: return@mapNotNull null
                 val w = runCatching {
@@ -1139,7 +1157,7 @@ object MapTiles {
     private fun detailGain(t: Terrain, global: IntArray, gw: Int, gh: Int): IntArray {
         val none = intArrayOf(1000, 1000, 1000)
         // a fill-through terrain's cells are blended onto the GlobalColorMap where they are sea ([paintGrid]): left as they are
-        if (gw <= 0 || gh <= 0 || t.id in FILL_THROUGH) return none
+        if (gw <= 0 || gh <= 0 || fillsThrough(t)) return none
         val g4 = (t.sizeKm / 64).roundToInt().takeIf { it > 0 } ?: return none
         val names = (1..g4 * g4).filter { t.has("4K", "$it.dds") }
         if (names.isEmpty()) return none
@@ -1191,6 +1209,7 @@ object MapTiles {
      * nothing under their fills to show.
      */
     private val FILL_THROUGH = setOf("falklands")
+    private fun fillsThrough(t: Terrain) = t.fillThrough ?: (t.id in FILL_THROUGH || runCatching { extraSources()[t.id]?.fillThrough == true }.getOrDefault(false))
 
     private fun photoLayers(t: Terrain): List<PhotoLayer> {
         val km = t.sizeKm
@@ -1200,7 +1219,7 @@ object MapTiles {
         val g4 = (km / 64).roundToInt()
         val g16 = (km / 32).roundToInt()
         val gh = km.roundToInt()
-        val through = t.id in FILL_THROUGH
+        val through = fillsThrough(t)
         return listOf(
             PhotoLayer(if (global != null) 1 else 0, 0) { _, _ -> global },
             PhotoLayer(g4, 5, fillThrough = through) { row, col -> "${row * g4 + col + 1}.dds".takeIf { t.has("4K", it) }?.let { t.file("4K", it) } },
@@ -1239,6 +1258,76 @@ object MapTiles {
             out[i] = argb((((v shr 16) and 0xFF) - lo) * k, (((v shr 8) and 0xFF) - lo) * k, ((v and 0xFF) - lo) * k)
         }
         return out
+    }
+
+    // ================================================================ an imported terrain's levels
+
+    /**
+     * How much of a terrain's 4K photoreal cells is painted fill, 0..1 (the theater importer's fill-through decision):
+     * up to [samples] cells spread over the folder, each through [fillMap] (blocks of its mip level 1 that are a fill,
+     * patches under [FILL_MIN_METRES] dropped), averaged. Null when the terrain has no 4K cells. Read only.
+     */
+    fun measureFill(terrainDir: File, samples: Int = 32): Pair<Double, Int>? {
+        val k4 = Theaters.resolveDir(terrainDir, "NewTerrain/Photoreal/4K") ?: return null
+        val cells = k4.listFiles { f -> f.isFile && f.name.endsWith(".dds", ignoreCase = true) }.orEmpty().sortedBy { it.name }
+        if (cells.isEmpty()) return null
+        val step = max(1, cells.size / samples)
+        var sum = 0.0; var n = 0
+        for (i in cells.indices step step) {
+            val f = cells[i]
+            runCatching {
+                java.io.RandomAccessFile(f, "r").use { raf ->
+                    val ch = raf.channel
+                    val d = dxt(f, ch) ?: return@use
+                    val m = fillMap(f, ch, d, 64_000.0) ?: return@use
+                    sum += m.bits.cardinality().toDouble() / (m.bw.toLong() * m.bh); n++
+                }
+            }
+            if (n >= samples) break
+        }
+        return if (n == 0) null else (sum / n) to n
+    }
+
+    /**
+     * The bundled levels of an imported theater's terrain (after 1.4.4, the theater importer): for each of [styles]
+     * the 1,024 px overview `maps/<mapId>/<style>.webp` and the tiles `maps/<mapId>/<style>/<z>/<r>_<c>.webp` for
+     * z = 2 … [maxZ] of that style — the same pictures the app ships for its own theaters (the extractor's maps.mjs
+     * draws theirs with the same ramps), so the levels the PC draws past them join. [dirRel]/[objectsRel] are the
+     * terrain's and the levelling's folders relative to [base]; each picture goes to [put] (the importer's writer).
+     * Answers null when every picture was drawn, else why not; [cancelled] stops it between tiles.
+     */
+    fun importLevels(
+        base: File, dirRel: String, objectsRel: String?, mapId: String, fillThrough: Boolean,
+        styles: List<String>, maxZ: (String) -> Int,
+        put: (String, ByteArray) -> Boolean, tick: (done: Int, total: Int) -> Unit, cancelled: () -> Boolean,
+    ): String? {
+        val dir = Theaters.resolveDir(base, dirRel) ?: return "The terrain folder $dirRel was not found."
+        val km = sizeKmOf(Theaters.resolveDir(dir, "NewTerrain")) ?: 1024.0
+        val t = Terrain(mapId, dir, km)
+        t.flattening = TerrainLevelling.ofObjects(objectsRel?.let { Theaters.resolveDir(base, it) })
+        t.fillThrough = fillThrough
+        if (t.heightFile == null) return "The terrain has no NewTerrain\\HeightMaps\\HeightMap.raw."
+        val total = styles.sumOf { s -> 1 + (2..maxZ(s)).sumOf { z -> 1 shl (2 * z) } }
+        var done = 0
+        val missing = ArrayList<String>()
+        for (style in styles) {
+            if (cancelled()) return "cancelled"
+            val ov = render(t, style, 0, 0, 0, 1024)
+            if (ov == null || !put("maps/$mapId/$style.webp", encode(ov, 1024, EncodedImageFormat.WEBP, 82))) missing += "$style overview"
+            tick(++done, total)
+            for (z in 2..maxZ(style)) {
+                val count = 1 shl z
+                var lost = 0
+                for (r in 0 until count) for (c in 0 until count) {
+                    if (cancelled()) return "cancelled"
+                    val px = runCatching { render(t, style, z, r, c, TILE) }.getOrNull()
+                    if (px == null || !put("maps/$mapId/$style/$z/${r}_$c.webp", encode(px, TILE, EncodedImageFormat.WEBP, 82))) lost++
+                    tick(++done, total)
+                }
+                if (lost > 0) missing += "$style z$z: $lost of ${count * count} tiles"
+            }
+        }
+        return missing.takeIf { it.isNotEmpty() }?.joinToString("; ")
     }
 
     // ================================================================ the bundled topographic levels

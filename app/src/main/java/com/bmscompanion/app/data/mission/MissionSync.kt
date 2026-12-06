@@ -283,7 +283,7 @@ class MissionSyncClient(
 object MissionPrefs {
     val EXCLUDED_KEYS: Set<String> = setOf(
         // the device's hardware and display
-        "perf_easy", "small_tiles", "mfd_live", "mfd_fps",
+        "perf_easy", "small_tiles", "map_label_pct", "rail_shortcuts", "radio_strip_lines", "mfd_live", "mfd_fps",
         "kneeboard", "kneeboard_night", "kneeboard_text", "kneeboard_shape",
         "bridge_host", "bridge_port",
         // laid out for this device's screen

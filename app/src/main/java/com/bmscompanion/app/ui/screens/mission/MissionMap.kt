@@ -734,7 +734,7 @@ fun LiveMap(
         ) { FlightStrip(d.live, d.bull) }
         // The picture is missing whenever BMS is not recording, and a VR board has no pointer to dismiss a corner
         // pill with, so the warning sits in the middle of the map on every copy of it and leaves when data arrives.
-        AcmiCenterNotice(Modifier.align(Alignment.Center))
+        AcmiCenterNotice(Modifier.align(Alignment.Center), onSetup = if (bare) null else ({ env.nav.go(com.bmscompanion.app.ui.Routes.SETUP) }))
         // recenter
         if (!bare) Box(
             Modifier.align(Alignment.BottomEnd).padding(12.dp).size(46.dp).clip(RoundedCornerShape(23.dp)).background(Hud.Surface.copy(alpha = 0.95f))

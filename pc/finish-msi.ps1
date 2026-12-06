@@ -34,7 +34,10 @@
 param(
     [Parameter(Mandatory = $true)][string]$Msi,
     [Parameter(Mandatory = $true)][string]$Banner,
-    [Parameter(Mandatory = $true)][string]$Dialog
+    [Parameter(Mandatory = $true)][string]$Dialog,
+    # The program's name: its exe ("<App>.exe") is closed and its old desktop shortcuts cleared. BMS Companion by
+    # default; the BMS 2D Modernization Mod (bms2d) passes its own. Only BMS Companion has runtime files to tidy.
+    [string]$App = 'BMS Companion'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -181,7 +184,7 @@ function Add-Action($id, $target, $sequence) {
     Invoke-Com $view 'Close' 'InvokeMethod' $null | Out-Null
 }
 
-Add-Action 'JpCloseRunningApp' 'cmd.exe /c taskkill /F /IM "BMS Companion.exe"' 1450
+Add-Action 'JpCloseRunningApp' "cmd.exe /c taskkill /F /IM `"$App.exe`"" 1450
 # What a pilot set up is theirs, and an upgrade keeps it: the folders (BMS, EZBoards, HTML Briefing, screenshots),
 # the VR boards, the Dashboard layouts, the network port. Only what belongs to the copy being replaced is cleared —
 # the lock and port files of the instance just closed. The update cache is NOT touched here: this installer is very
@@ -189,12 +192,12 @@ Add-Action 'JpCloseRunningApp' 'cmd.exe /c taskkill /F /IM "BMS Companion.exe"' 
 # three hundred megabytes again. The app clears that cache itself, once the new version is running and the download
 # has therefore done its job. Settings are read defensively (unknown keys are ignored, a layout that no longer parses
 # falls back to the default), so a file written by an older version cannot stop a newer one from starting.
-Add-Action 'JpTidyRuntimeFiles' 'cmd.exe /c del /q /f "%APPDATA%\BMS Companion\app.lock" "%APPDATA%\BMS Companion\app.port"' 1460
+Add-Action 'JpTidyRuntimeFiles' "cmd.exe /c del /q /f `"%APPDATA%\$App\app.lock`" `"%APPDATA%\$App\app.port`"" 1460
 # One desktop shortcut, however many times this is installed. The installer writes its shortcut to the shared desktop;
 # a copy left on this user's own desktop by an earlier version (or by a version that installed per user) is a second
 # icon pointing at a program that is no longer there. Every place a desktop can be — the shared one, the profile, and
 # a profile whose desktop OneDrive has taken over — is cleared here, and the install then puts exactly one back.
-Add-Action 'JpRemoveOldShortcuts' 'cmd.exe /c del /q "%PUBLIC%\Desktop\BMS Companion.lnk" "%USERPROFILE%\Desktop\BMS Companion.lnk" "%OneDrive%\Desktop\BMS Companion.lnk"' 1470
+Add-Action 'JpRemoveOldShortcuts' "cmd.exe /c del /q `"%PUBLIC%\Desktop\$App.lnk`" `"%USERPROFILE%\Desktop\$App.lnk`" `"%OneDrive%\Desktop\$App.lnk`"" 1470
 
 # ---------------- 5. the version in the installer's own words ----------------
 function Get-Property($name) {

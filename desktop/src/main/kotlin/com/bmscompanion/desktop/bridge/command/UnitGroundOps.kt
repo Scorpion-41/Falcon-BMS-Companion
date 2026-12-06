@@ -373,7 +373,7 @@ object GroundOps {
      * Halt: the battalions and brigades of [units] stop where they stand — route cleared (current waypoint 0), the
      * destination their own cell (+ 1, BMS's way of storing it), not moving and no temporary destination (with one,
      * BattalionClass::MoveUnit picks the final place from the orders again). A brigade's battalions halt with it when
-     * [withElements]. Orders and objective stay; BMS's HQ may order the unit on later unless NoPlan is set.
+     * [withElements]. Orders and objective stay; BMS's HQ may order the unit on later unless Set by HQ is off.
      */
     fun halt(doc: CommandSave, units: List<CmdUnit>, withElements: Boolean = true): CommandEdit {
         val ground = units.filterIsInstance<CmdGroundUnit>()

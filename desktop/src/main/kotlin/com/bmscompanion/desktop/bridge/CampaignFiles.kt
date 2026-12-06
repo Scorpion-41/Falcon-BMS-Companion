@@ -880,7 +880,8 @@ object CampaignFiles {
         val map = attempt(emptyMap<Int, Airport>()) {
             kotlinx.coroutines.runBlocking {
                 val t = Repo.index().theaters.firstOrNull { it.id == appId } ?: return@runBlocking emptyMap()
-                Repo.airportSet(t.airportSet).airports.associateBy { it.id }
+                // the bundled set: the PC's own routes never go through the device-side radio overlay (LiveStations)
+                Repo.bundledAirportSet(t.airportSet).airports.associateBy { it.id }
             }
         }
         if (map.isNotEmpty()) airportCache[appId] = map

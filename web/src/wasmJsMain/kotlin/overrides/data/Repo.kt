@@ -65,7 +65,9 @@ object Repo {
     suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList") { Placeholders.aircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty()) }
     suspend fun weapons(): List<Weapon> = mapCache("weaponList") { Placeholders.weapons(load<List<Weapon>>("data/weapons.json").await().orEmpty()) }
     suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList") { Placeholders.named(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty()) { it.name } }
-    suspend fun airportSet(id: String): AirportSet = load<AirportSet>("data/airports/$id.json").await() ?: AirportSet()
+    /** An airport set, its radios, TACAN and ILS laid over with the PC's `Stations+Ils.dat` while the PC answers ([com.bmscompanion.app.data.mission.LiveStations]). */
+    suspend fun airportSet(id: String): AirportSet =
+        com.bmscompanion.app.data.mission.LiveStations.apply(id, load<AirportSet>("data/airports/$id.json").await() ?: AirportSet())
 
     /** Which ground chart file each field uses, by campaign objective id (the airport's own id). */
     suspend fun airfieldIndex(setId: String): Map<String, String> = load<Map<String, String>>("data/airfields/$setId.json").await().orEmpty()
@@ -133,6 +135,22 @@ object Repo {
             scope.async { runCatching { open(path) }.getOrNull() }
         } as Deferred<String?>
         return d.await()
+    }
+
+    /**
+     * The PC's imported theaters changed ([com.bmscompanion.app.data.mission.BridgeInfo.importedTheaters], after
+     * 1.4.4): the PC serves them merged under `/assets`, so what depends on them is read again.
+     */
+    private var importedSeen = ""
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    suspend fun importedStamp(stamp: String) {
+        if (stamp == importedSeen) return
+        importedSeen = stamp
+        listOf("data/index.json", "data/aircraft.json", "data/weapons.json", "data/encyclopedia.json",
+            "aircraftList", "weaponList", "encyList", "weaponMap", "aircraftMap", "encyMap").forEach { cache.remove(it) }
+        // the browser cannot tell a bundled file from an imported one: every data file is read again (the HTTP cache keeps it cheap)
+        cache.keys.filter { it.startsWith("data/") || it.startsWith("text:") }.forEach { cache.remove(it) }
+        bitmaps.keys.filter { it.startsWith("maps/x-") || it.startsWith("img/") }.forEach { k -> bitmaps.remove(k)?.let { bitmapBytes -= it.byteCount } }
     }
 
     // ---------- images ----------

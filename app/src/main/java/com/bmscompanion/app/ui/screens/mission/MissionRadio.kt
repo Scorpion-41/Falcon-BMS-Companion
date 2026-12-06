@@ -127,6 +127,8 @@ fun MissionRadioPane(env: MissionEnv) {
             Spacer(Modifier.height(4.dp))
             Text(it, color = Hud.TextDim, fontSize = 12.sp)
         }
+        Spacer(Modifier.height(4.dp))
+        RadioStripChooser()
         Spacer(Modifier.height(8.dp))
         SearchField(query, { query = it }, "Search the calls (callsign, runway, words)")
         Spacer(Modifier.height(6.dp))
@@ -245,6 +247,8 @@ fun RadioLogCard() {
             }
             Switch(checked = RadioTabPrefs.showAlways, onCheckedChange = { RadioTabPrefs.showAlways = it })
         }
+        Spacer(Modifier.height(6.dp))
+        RadioStripChooser()
         Spacer(Modifier.height(10.dp))
         val c = st.cleanup
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -280,5 +284,59 @@ fun RadioLogCard() {
         )
         if (c.lastRun > 0) Text("Last clean-up: ${c.lastDeleted} files, ${(c.lastBytes / 1024 / 1024)} MB to the Recycle Bin.", color = Hud.TextDim, fontSize = 12.sp)
         (said ?: c.error)?.let { Text(it, color = Hud.Red, fontSize = 12.sp) }
+    }
+}
+
+/**
+ * The last radio calls kept in view under every Mission page (a forum suggestion), [lines] of them, one line each,
+ * newest at the bottom; a press opens the Radio page. Off (0) until the pilot picks a number on the Radio page or
+ * Setup's radio card ([RadioStripPrefs]); each device its own.
+ */
+object RadioStripPrefs {
+    private const val KEY = "radio_strip_lines"
+    var lines by com.bmscompanion.app.data.mission.prefIntState(KEY) { Repo.getInt(KEY, 0).coerceIn(0, 6) }
+        private set
+    fun choose(n: Int) { lines = n.coerceIn(0, 6); Repo.putInt(KEY, lines) }
+    val OPTIONS = listOf(0, 1, 2, 3, 4, 6)
+}
+
+/** "Strip under every page: Off 1 2 3 4 6" — the radio strip's choice, as small chips. */
+@Composable
+fun RadioStripChooser() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Last calls under every Mission page", color = Hud.TextDim, fontSize = 12.sp)
+        RadioStripPrefs.OPTIONS.forEach { n -> HudChip(if (n == 0) "Off" else "$n", RadioStripPrefs.lines == n) { RadioStripPrefs.choose(n) } }
+    }
+}
+
+@Composable
+fun RadioStrip(onOpen: () -> Unit) {
+    val n = RadioStripPrefs.lines
+    if (n <= 0) return
+    val info by MissionLink.info.collectAsState()
+    val status = info?.radio ?: RadioLogStatus()
+    RadioPolling(on = status.state != RadioLogStatus.OFF || RadioFeed.log.messages.isNotEmpty())
+    val last = RadioFeed.log.messages.takeLast(n)
+    Column(
+        Modifier.fillMaxWidth().background(Hud.Surface).clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
+        Spacer(Modifier.height(3.dp))
+        if (last.isEmpty()) Text(
+            if (status.state == RadioLogStatus.OFF) "Radio: no BMS debug log on the PC (Setup → Radio log)" else "Radio: no calls yet",
+            color = Hud.TextFaint, fontSize = 11.5.sp, maxLines = 1,
+        )
+        last.forEach { m ->
+            val c = radioColor(m.category)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(m.time, color = Hud.TextFaint, style = LocalExtra.current.monoSmall, modifier = Modifier.width(60.dp), maxLines = 1)
+                Box(Modifier.size(width = 3.dp, height = 12.dp).background(c, RoundedCornerShape(2.dp)))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    m.text, color = if (m.mine) Hud.Text else Hud.Text.copy(alpha = 0.85f), fontSize = 12.5.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.SystemUpdate
 import com.bmscompanion.app.data.update.Updates
 import com.bmscompanion.app.ui.theme.Hud
 
@@ -49,6 +50,31 @@ fun UpdateBadge(onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boo
             color = Hud.Amber,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/**
+ * The corner's small icon (1.4.5): a round amber button with the update arrow and a dot, shown on every page only while
+ * a newer version is out; a press opens About, whose first card downloads it. The version is said to a screen reader.
+ */
+@Composable
+fun UpdateIcon(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val state by Updates.state.collectAsState()
+    val version = state.latest?.version ?: return
+    val words = "BMS Companion $version is out: open About to update"
+    androidx.compose.foundation.layout.Box(
+        modifier.size(34.dp).clip(CircleShape).background(Hud.Surface)
+            .border(1.5.dp, Hud.Amber, CircleShape)
+            .clickable(onClickLabel = words, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Default.SystemUpdate, contentDescription = words,
+            tint = Hud.Amber, modifier = Modifier.size(18.dp),
+        )
+        androidx.compose.foundation.layout.Box(
+            Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp).size(8.dp).clip(CircleShape).background(Hud.Red),
         )
     }
 }

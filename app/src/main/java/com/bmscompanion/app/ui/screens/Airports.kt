@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -125,7 +126,7 @@ fun bearingRange(ax: Double, ay: Double, bx: Double, by: Double): Pair<Double, D
  */
 @Composable
 fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boolean = false, fill: Boolean = false, onPick: (String) -> Unit) {
-    val index by produceState<DataIndex?>(null) { value = Repo.index() }
+    val index by produceState<DataIndex?>(null, com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) { value = Repo.index() }
     var open by remember { mutableStateOf(false) }
     val t = index?.theaters?.firstOrNull { it.id == current }
     Box(modifier) {
@@ -142,7 +143,10 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
                 // stretched across the line, the name takes the room and the count and the arrow sit at the far end
                 Column(Modifier.weight(1f, fill = fill)) {
                     Text("THEATER", color = Hud.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
-                    Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Cyan, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Cyan, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (t?.imported == true) ImportedMark(Modifier.padding(start = 6.dp))
+                    }
                 }
                 t?.airportCount?.let { Text("$it airfields", color = Hud.TextDim, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp)) }
                 Icon(Icons.Default.ArrowDropDown, "Change theater", tint = Hud.Cyan)
@@ -155,6 +159,7 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
                 Icon(Icons.Default.Public, null, tint = Hud.Cyan, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Cyan, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                if (t?.imported == true) ImportedMark(Modifier.padding(start = 4.dp))
                 Icon(Icons.Default.ArrowDropDown, null, tint = Hud.TextDim)
             }
         }
@@ -163,7 +168,10 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
                 DropdownMenuItem(
                     text = {
                         Column(Modifier.widthIn(max = 320.dp)) {
-                            Text(com.bmscompanion.app.data.TheaterLabels.of(th.name), color = if (th.id == current) Hud.Cyan else Color.Unspecified)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(com.bmscompanion.app.data.TheaterLabels.of(th.name), color = if (th.id == current) Hud.Cyan else Color.Unspecified)
+                                if (th.imported) ImportedMark(Modifier.padding(start = 6.dp))
+                            }
                             Text("${th.airportCount} airfields", fontSize = 11.sp, color = Hud.TextDim)
                         }
                     },
@@ -844,4 +852,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.placeLabel(
     placed += r
     com.bmscompanion.app.ui.components.MapText.draw(this, l, topLeft)
     return true
+}
+
+/**
+ * The mark of a theater imported on the PC (after 1.4.4): a small green download arrow beside its name, wherever a
+ * theater is named; a theater that comes with the app has none.
+ */
+@Composable
+fun ImportedMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 14.dp) {
+    Icon(Icons.Default.Download, contentDescription = "Imported on the PC", tint = Hud.Green, modifier = modifier.size(size))
 }

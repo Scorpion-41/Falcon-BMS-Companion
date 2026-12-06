@@ -82,6 +82,19 @@ object FlightInspector : CmdInspector {
                 ChoiceLine("Mission", f.mission, (0 until 50).mapNotNull { m -> doc.string(CampaignArchive.MISSION_STRINGS + m)?.trim()?.takeIf { it.isNotEmpty() }?.let { m to it } }) { m -> ctx.apply(AirOps.setMission(doc, f, m)) }
                 ChoiceLine("Owner", f.owner, ctx.teamOptions(), lead = { ctx.teamFlag(it) }) { t -> ctx.apply(AirOps.field(doc, f, "Owner of ${doc.callsign(f)}") { owner = t }) }
                 Line("Aircraft") { MiniWrap { (1..4).forEach { n -> MiniChip("$n", f.aircraft == n) { ctx.apply(AirOps.setAircraft(doc, f, n)) } } } }
+                // A flight flies its squadron's aircraft (BMS keeps no type of its own for it), so another type is
+                // another squadron: listed by type first, so the choice reads as "change the aircraft".
+                val others = remember(com.bmscompanion.desktop.ui.command.CommandSession.version, f.id) {
+                    doc.squadrons.filter { it.id != f.squadronId && AirOps.allied(doc, f.owner, it.owner) && cls.flightTypeFor(it.type) != null }
+                        .map { s -> s to (cls.leadVcd(s.type)?.name ?: "type ${s.type}") }
+                        .sortedWith(compareBy({ if (it.first.type == sq?.type) 0 else 1 }, { it.second }))
+                }
+                ChoiceLine<CmdSquadron?>(
+                    "Aircraft type", null,
+                    listOf<Pair<CmdSquadron?, String>>(null to (cls.leadVcd(f.type)?.name ?: doc.aircraft(f) ?: "aircraft ${f.type}")) +
+                        others.map { (s, type) -> s to "$type — ${ctx.world.unit(s.id.toString())?.name ?: AirOps.nameOf(doc, s)}${(doc.objective(s.airbaseId)?.let { com.bmscompanion.desktop.bridge.command.ObjectiveOps.displayName(doc, it) } ?: doc.unit(s.airbaseId)?.let { com.bmscompanion.desktop.bridge.command.UnitNames.short(doc, it) })?.let { " at $it" }.orEmpty()}" },
+                    tip = "A flight flies its squadron's aircraft. Another type moves this flight alone to a squadron flying it (its pilots, base and paint follow); the loadout is cleared — set it again under Loadout",
+                ) { s -> if (s != null) ctx.apply(AirOps.assignSquadron(doc, f, s)) }
                 NumLine("Priority", f.priority.toLong(), 0L..255L) { v -> ctx.apply(AirOps.field(doc, f, "Priority of ${doc.callsign(f)}") { priority = v.toInt() }) }
                 ClockLine("Time on target", f.timeOnTarget) { v -> ctx.apply(AirOps.field(doc, f, "Time on target of ${doc.callsign(f)}") { timeOnTarget = v }) }
                 ShiftLine(ctx, "the whole route") { ms -> AirOps.shiftTimes(doc, listOf(f), ms, "Shift the times of ${doc.callsign(f)}") }

@@ -1,6 +1,7 @@
 package com.bmscompanion.desktop.ui.command.inspectors
 
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -85,7 +86,7 @@ object SquadronInspector : CmdInspector {
                 if (sq.ver >= 105) NumLine("Paint", sq.texSet.toLong(), -1L..99L, tip = "The skin set its aircraft wear") { v -> ctx.apply(GroundOps.squadron(doc, sq, "Paint of ${AirOps.nameOf(doc, sq)}") { texSet = v.toInt() }) }
                 NumLine("Fuel", sq.fuel.toLong(), 0L..Int.MAX_VALUE.toLong(), unit = "lb") { v -> ctx.apply(GroundOps.squadron(doc, sq, "Fuel of ${AirOps.nameOf(doc, sq)}") { fuel = v.toInt() }) }
                 val offMap = GroundOps.offMap(doc, sq)
-                Line("NoPlan", tip = "On: BMS's air tasking plans no missions from this squadron. Every squadron based off the map needs it") {
+                Line("NoPlan", tip = "BMS's 2D relocate switch the other way round. On: BMS never moves the squadron to another base (toward or away from the front, off a damaged base, or when its base is lost); a squadron on a carrier still moves when the task force falls below half strength. Missions are planned from it either way. A squadron with no airbase in the theater needs it: without NoPlan BMS's air tasking leaves such a squadron out") {
                     CheckLine(if (offMap && sq.unitFlags and GroundOps.U_NO_PLANNING == 0) "needed: based off the map" else "", sq.unitFlags and GroundOps.U_NO_PLANNING != 0) { on ->
                         ctx.apply(GroundOps.setFlag(doc, listOf(sq), GroundOps.U_NO_PLANNING, on, "NoPlan ${if (on) "on" else "off"}: ${AirOps.nameOf(doc, sq)}"))
                     }
@@ -93,7 +94,7 @@ object SquadronInspector : CmdInspector {
                 Line("Set by HQ", tip = "BMS's own name (flag 0x80 clear): its headquarters may task and use the squadron as it sees fit. Off, BMS passes it over where the HQ chooses squadrons. Not the same as NoPlan") {
                     CheckLine("", GroundOps.setByHq(sq)) { on -> ctx.apply(GroundOps.setFlag(doc, listOf(sq), GroundOps.U_NOT_BY_HQ, !on, "Set by HQ ${if (on) "on" else "off"}: ${AirOps.nameOf(doc, sq)}")) }
                 }
-                if (offMap) Hint("Based off the map (no airbase in the theater): BMS's own campaigns set NoPlan on such squadrons.")
+                if (offMap) Hint("Based off the map (no airbase in the theater): BMS's air tasking takes such a squadron only with NoPlan set, as BMS's own campaigns have it.")
                 Line("Active", tip = "An inactive squadron waits (a reinforcement)") {
                     CheckLine("", sq.unitFlags and GroundOps.U_INACTIVE == 0) { on -> ctx.apply(GroundOps.squadron(doc, sq, "Active ${AirOps.nameOf(doc, sq)}") { unitFlags = if (on) unitFlags and GroundOps.U_INACTIVE.inv() else unitFlags or GroundOps.U_INACTIVE }) }
                 }
@@ -169,6 +170,12 @@ object SquadronInspector : CmdInspector {
                 }
             }
             Buttons { SmallButton("Resupply", tip = "Every store as the class's template has it") { ctx.apply(GroundOps.resupply(doc, sq)) } }
+            // a store set to 0 holds in the save as written, but BMS's campaign keeps supplying its squadrons
+            Text(
+                "Saved as set, but the campaign may refill these in a future supply cycle once BMS runs it. " +
+                    "To keep a weapon from a squadron for good, its aircraft's loadout data has to change.",
+                color = Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }

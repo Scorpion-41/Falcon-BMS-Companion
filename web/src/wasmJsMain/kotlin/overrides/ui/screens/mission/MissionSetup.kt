@@ -72,7 +72,8 @@ fun MissionSetupPane(onConnected: () -> Unit) {
             }
             MissionSourceCard()
             BmsInstallsCard()
-            HostilesCard()
+            TheaterImportCard()
+            OptInCard()
             MfdSetupCard()
             RadioLogCard()
             GuideStep(1, "Use it like an app", Hud.Amber) {

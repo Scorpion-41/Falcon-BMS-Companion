@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 import java.util.concurrent.ConcurrentHashMap
@@ -30,6 +31,7 @@ object Repo {
 
     fun init(context: Context) {
         app = context.applicationContext
+        ImportedCopy.init(java.io.File(app.filesDir, "imported"))
         prefs = app.getSharedPreferences("bmscompanion", Context.MODE_PRIVATE)
         _favorites.value = prefs.getStringSet("favorites", emptySet())!!.toSet()
         selectedTheater.value = prefs.getString("theater", "korea-kto") ?: "korea-kto"
@@ -48,7 +50,7 @@ object Repo {
         return cache.getOrPut(path) {
             scope.async {
                 runCatching {
-                    app.assets.open(path).use { stream ->
+                    openAsset(path).use { stream ->
                         val text = stream.readBytes().decodeToString()
                         json.decodeFromString(serializer<T>(), text)
                     }
@@ -57,12 +59,51 @@ object Repo {
         } as Deferred<T?>
     }
 
-    suspend fun index(): DataIndex = load<DataIndex>("data/index.json").await() ?: DataIndex()
+    private suspend fun bundledTheaterIds(): Set<String> = load<DataIndex>("data/index.json").await()?.theaters?.mapTo(HashSet()) { it.id }.orEmpty()
+
+    /** The bundled index with the theaters imported on the linked PC appended (`ImportedData.mergeIndex`, [ImportedCopy]). */
+    suspend fun index(): DataIndex = mapCache("mergedIndex") {
+        ImportedData.mergeIndex(load<DataIndex>("data/index.json").await() ?: DataIndex(), ImportedCopy.list().theaters.map { it.entry })
+    }
     // BMS's empty slots ("*free", "--Free Slot--") never reach a list: `Placeholders` in Models.kt
-    suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList") { Placeholders.aircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty()) }
-    suspend fun weapons(): List<Weapon> = mapCache("weaponList") { Placeholders.weapons(load<List<Weapon>>("data/weapons.json").await().orEmpty()) }
-    suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList") { Placeholders.named(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty()) { it.name } }
-    suspend fun airportSet(id: String): AirportSet = load<AirportSet>("data/airports/$id.json").await() ?: AirportSet()
+    // the imported theaters' rows are laid over the bundled ones (ImportedData)
+    suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList") {
+        Placeholders.aircraft(ImportedData.mergeAircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty(), ImportedCopy.catalog("aircraft", Aircraft.serializer(), bundledTheaterIds())))
+    }
+    suspend fun weapons(): List<Weapon> = mapCache("weaponList") {
+        Placeholders.weapons(ImportedData.mergeWeapons(load<List<Weapon>>("data/weapons.json").await().orEmpty(), ImportedCopy.catalog("weapons", Weapon.serializer(), bundledTheaterIds())))
+    }
+    suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList") {
+        Placeholders.named(ImportedData.mergeEncyclopedia(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty(), ImportedCopy.catalog("encyclopedia", EncyEntry.serializer(), bundledTheaterIds()))) { it.name }
+    }
+
+    /**
+     * A bundled asset, else the same path in this device's copy of the theaters imported on the linked PC (after
+     * 1.4.4, [ImportedCopy]): the bundled data always wins.
+     */
+    private fun openAsset(path: String): java.io.InputStream =
+        try { app.assets.open(path) } catch (e: java.io.FileNotFoundException) { ImportedCopy.file(path)?.inputStream() ?: throw e }
+
+    /**
+     * The linked PC's imported theaters changed ([com.bmscompanion.app.data.mission.BridgeInfo.importedTheaters]):
+     * the copy is brought up to date, then what depends on it is read again.
+     */
+    suspend fun importedStamp(stamp: String) {
+        ImportedCopy.sync(stamp)?.let(::importedChanged)
+    }
+
+    /** Forgets what depends on the imported theaters; the bundled files stay cached. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun importedChanged(paths: Set<String>) {
+        listOf("mergedIndex", "aircraftList", "weaponList", "encyList", "weaponMap", "aircraftMap", "encyMap").forEach { cache.remove(it) }
+        // the imported files read before (a re-import or a Remove changed them)
+        paths.forEach { cache.remove(it); cache.remove("text:$it") }
+        cache.entries.removeIf { (k, v) -> v.isCompleted && runCatching { v.getCompleted() == null }.getOrDefault(false) && (k.startsWith("data/") || k.startsWith("text:")) }
+        bitmaps.snapshot().keys.filter { it.startsWith("maps/x-") || it.startsWith("img/") }.forEach { bitmaps.remove(it) }
+    }
+    /** An airport set, its radios, TACAN and ILS laid over with the PC's `Stations+Ils.dat` while the PC answers ([com.bmscompanion.app.data.mission.LiveStations]). */
+    suspend fun airportSet(id: String): AirportSet =
+        com.bmscompanion.app.data.mission.LiveStations.apply(id, load<AirportSet>("data/airports/$id.json").await() ?: AirportSet())
 
     /** Which ground chart file each field uses, by campaign objective id (the airport's own id). */
     suspend fun airfieldIndex(setId: String): Map<String, String> = load<Map<String, String>>("data/airfields/$setId.json").await().orEmpty()
@@ -131,7 +172,7 @@ object Repo {
     suspend fun text(path: String): String? {
         @Suppress("UNCHECKED_CAST")
         val d = cache.getOrPut("text:$path") {
-            scope.async { runCatching { app.assets.open(path).use { it.readBytes().decodeToString() } }.getOrNull() }
+            scope.async { runCatching { openAsset(path).use { it.readBytes().decodeToString() } }.getOrNull() }
         } as Deferred<String?>
         return d.await()
     }
@@ -147,7 +188,7 @@ object Repo {
         bitmaps.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            runCatching { app.assets.open(path).use { BitmapFactory.decodeStream(it, null, opts) } }.getOrNull()?.also { bitmaps.put(key, it) }
+            runCatching { openAsset(path).use { BitmapFactory.decodeStream(it, null, opts) } }.getOrNull()?.also { bitmaps.put(key, it) }
         }
     }
 
@@ -272,4 +313,97 @@ object Labels {
         "SHIP" to "Ships",
         "OTHER" to "Other",
     )
+}
+
+/**
+ * This device's copy of the theaters imported on the linked BMS PC (after 1.4.4; Android only — the PC reads its own,
+ * the browser reads the PC's merged files through `/assets`): `files/<path>` mirrors the PC's imported files
+ * (`data/…`, `maps/…`, `img/…`), `catalog/<theater>/<name>.json` their catalogue rows, `list.json` the list last
+ * taken, written last. [sync] fetches what the PC's list holds and this copy lacks (same path and size are kept),
+ * deletes what it no longer lists, and is skipped while its stamp is the copy's.
+ */
+private object ImportedCopy {
+    private var dir: java.io.File? = null
+    @Volatile private var cached: ImportedList? = null
+    private val lock = kotlinx.coroutines.sync.Mutex()
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true; explicitNulls = false }
+
+    fun init(d: java.io.File) { dir = d }
+
+    fun list(): ImportedList = cached ?: if (dir == null) ImportedList() else runCatching {
+        json.decodeFromString(ImportedList.serializer(), java.io.File(dir, "list.json").readText())
+    }.getOrDefault(ImportedList()).also { cached = it }
+
+    /** The copy's file at [rel], or null; never outside the copy. */
+    fun file(rel: String): java.io.File? {
+        val d = dir ?: return null
+        val clean = rel.replace('\\', '/').trim('/')
+        if (clean.isEmpty() || clean.split('/').any { it == ".." || it == "." } || ':' in clean) return null
+        if (list().theaters.isEmpty()) return null
+        return java.io.File(d, "files/$clean").takeIf { it.isFile }
+    }
+
+    /** The catalogue rows of every theater copied, but one this app ships ([skip]: a PC older than the app imported
+     *  a theater this version bundles — the bundled data wins whole). */
+    fun <T> catalog(name: String, ser: kotlinx.serialization.KSerializer<T>, skip: Set<String>): List<T> = list().theaters.filter { it.catalog && it.entry.id !in skip }.flatMap { t ->
+        runCatching { json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ser), java.io.File(dir, "catalog/${t.entry.id}/$name.json").readText()) }.getOrDefault(emptyList())
+    }
+
+    /**
+     * Brings the copy to the PC's [stamp]: the paths that changed (to be read again), or null when nothing did. The
+     * new list is kept only when every file arrived — else the copy keeps its stamp and the next link tries again
+     * (a file already fetched is not fetched twice: same path, size and PC time as the list kept).
+     */
+    suspend fun sync(stamp: String): Set<String>? = lock.withLock {
+        val d = dir ?: return null
+        val was = list()
+        if (stamp == was.stamp) return null
+        val now = if (stamp.isEmpty()) ImportedList() else {
+            val bytes = com.bmscompanion.app.data.mission.MissionLink.fetchBytes("/api/theaters/imported") ?: return null
+            runCatching { json.decodeFromString(ImportedList.serializer(), bytes.decodeToString()) }.getOrNull() ?: return null
+        }
+        val known = was.theaters.flatMap { it.files }.associateBy { it.path }
+        var complete = true
+        val changed = HashSet<String>()
+        withContext(Dispatchers.IO) {
+            val keep = HashSet<String>()
+            for (t in now.theaters) {
+                for (f in t.files) {
+                    val target = java.io.File(d, "files/" + f.path).takeIf { safe(d, it) } ?: continue
+                    keep += target.canonicalPath
+                    val k = known[f.path]
+                    if (k != null && k.size == f.size && k.mtime == f.mtime && target.isFile && target.length() == f.size) continue
+                    val b = com.bmscompanion.app.data.mission.MissionLink.fetchBytes("/api/theaters/file?path=" + java.net.URLEncoder.encode(f.path, "UTF-8"), 60_000)
+                    if (b == null || b.size.toLong() != f.size || !put(target, b)) { complete = false; continue }
+                    changed += f.path
+                }
+                if (t.catalog) for (name in listOf("aircraft", "weapons", "encyclopedia")) {
+                    val target = java.io.File(d, "catalog/${t.entry.id}/$name.json").takeIf { safe(d, it) } ?: continue
+                    keep += target.canonicalPath
+                    val b = com.bmscompanion.app.data.mission.MissionLink.fetchBytes("/api/theaters/file?path=" + java.net.URLEncoder.encode("catalog/${t.entry.id}/$name.json", "UTF-8"), 60_000)
+                    if (b == null || !put(target, b)) complete = false
+                }
+            }
+            if (complete) {
+                // what the PC no longer lists goes
+                for (sub in listOf("files", "catalog")) java.io.File(d, sub).takeIf { it.isDirectory }?.walkBottomUp()?.forEach { f ->
+                    if (f.isFile && f.canonicalPath !in keep) f.delete()
+                    else if (f.isDirectory && f.list()?.isEmpty() == true) f.delete()
+                }
+                if (!put(java.io.File(d, "list.json"), json.encodeToString(ImportedList.serializer(), now).toByteArray())) complete = false
+            }
+        }
+        if (!complete) return null
+        cached = now
+        changed + known.keys + now.theaters.flatMap { t -> t.files.map { it.path } }
+    }
+
+    private fun safe(d: java.io.File, f: java.io.File) = runCatching { f.canonicalPath.startsWith(d.canonicalPath + java.io.File.separator) }.getOrDefault(false)
+
+    private fun put(f: java.io.File, b: ByteArray): Boolean = runCatching {
+        f.parentFile?.mkdirs()
+        val tmp = java.io.File(f.parentFile, f.name + ".part")
+        java.io.FileOutputStream(tmp).use { o -> o.write(b); o.fd.sync() }
+        tmp.renameTo(f) || (f.delete() && tmp.renameTo(f))
+    }.getOrDefault(false)
 }

@@ -23,6 +23,7 @@ import com.bmscompanion.desktop.bridge.command.CmdUnit
 import com.bmscompanion.desktop.bridge.command.CmdWaypoint
 import com.bmscompanion.desktop.bridge.command.UnitClasses
 import com.bmscompanion.desktop.ui.command.CheckLine
+import com.bmscompanion.desktop.ui.command.DeskButton
 import com.bmscompanion.desktop.ui.command.CmdContext
 import com.bmscompanion.desktop.ui.command.CmdKind
 import com.bmscompanion.desktop.ui.command.CmdRef
@@ -166,13 +167,16 @@ private fun TargetFields(ctx: CmdContext, u: CmdUnit, i: Int, w: CmdWaypoint, ai
     if (current == null && w.hasTarget && !w.targetId.isNone) Hint("Its target ${w.targetId} is not in the file.")
 }
 
-/** "+00:30", "-1 02:00": a shift for a flight's or a package's times. */
+/** A shift for a flight's or a package's times: later/earlier, days, hours and minutes, then Shift. */
 @Composable
 fun ShiftLine(ctx: CmdContext, label: String, run: (Long) -> com.bmscompanion.desktop.bridge.command.CommandEdit) {
-    Line("Shift times", tip = "Moves every time by this much: \"+00:30\", \"-0:15\", \"+1 02:00\" (a day and hours) or minutes") {
-        EditBox("+00:00", Modifier.width(90.dp), mono = true, resetAfter = true) { t ->
-            val ms = AirOps.parseShift(t) ?: return@EditBox "A shift: +00:30, -0:15 or +1 02:00."
-            ctx.apply(run(ms))
+    val amount = remember { ShiftAmount() }
+    Line("Shift times", tip = "Moves $label by this much, later or earlier") {
+        ShiftAmountPicker(amount, presets = false)
+    }
+    Line("") {
+        DeskButton("Shift ${amount.words()}", enabled = amount.ms != 0L, tip = "Moves $label; Undo takes it back") {
+            if (ctx.apply(run(amount.ms)) == null) amount.clear()
         }
         Text("  $label", color = Hud.TextFaint, fontSize = 11.sp)
     }

@@ -135,7 +135,7 @@ private fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: andr
 
 @Composable
 fun HomeScreen(nav: NavHostController) {
-    val index by produceState<DataIndex?>(null) { value = Repo.index() }
+    val index by produceState<DataIndex?>(null, com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) { value = Repo.index() }
     val best = Repo.getInt("bullseye_best", 0)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         // Hero
@@ -308,7 +308,7 @@ fun EncyDetailRoute(nav: NavHostController, key: String) = EncyDetail(nav, key) 
 @Composable
 fun EncyDetail(nav: NavHostController, key: String, onBack: (() -> Unit)?) {
     val e by produceState<EncyEntry?>(null, key) { value = Repo.encyMap()[key] }
-    val names by produceState<Map<String, String>>(emptyMap()) { value = Repo.theaterNames() }
+    val names by produceState<Map<String, String>>(emptyMap(), com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) { value = Repo.theaterNames() }
     Column(Modifier.fillMaxSize()) {
         BmsTopBar(e?.name ?: "Entry", e?.let { listOfNotNull(it.catName, it.subName).joinToString(" · ") }, onBack = onBack, actions = { FavoriteButton("en:$key") })
         val en = e ?: run { LoadingBox(); return@Column }

@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -154,6 +158,15 @@ enum class BoardKind(
      * Kneeboard, read from the PC every few seconds. One page per noteboard ("board" option: 1, 2 or both).
      */
     NOTES("notes", "Notes", "Your Noteboard: notes, laser codes and figures, as you wrote them on any device.", 2, configurable = true),
+
+    /**
+     * The cockpit's own kneeboard pages, half by half in BMS's order (page 1 left knee, page 1 right knee, …), as the
+     * files in KoreaObj hold them now — whoever wrote them: Upd Kneeboard (the Planner's DataCard, briefing and
+     * coordination card, the Noteboard, target pictures…), EZBoards, html_brief. A forum wish: the WDP pages in
+     * OpenKneeboard for a VR pilot. Pages that are BMS's own on both knees are left out; refreshed when a writer runs.
+     * Thirty-two pages: sixteen page files of two halves.
+     */
+    COCKPIT("cockpit", "Cockpit kneeboard pages", "The kneeboard pages BMS shows in 3D, half by half, as Upd Kneeboard, EZBoards or html_brief wrote them.", 32),
 
     ;
 
@@ -321,12 +334,38 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
     // nobody had asked for and then had no second title to take it down again. It is also taken down here rather
     // than by a waiting coroutine, so it cannot outlive the thing that put it up.
     val title = rememberUpdatedState(turnedTo)
+    // The pen: OpenKneeboard's own doodles drawn over the board (Kneeboard.setDraw), opt-in on the PC (PcOptIns.vrPen,
+    // Setup → Opt-in features). While drawing OpenKneeboard sends the page no clicks, so no button on it can end the
+    // drawing: the pilot's page binding does — **one press is still one page turn**, and the turn that ends the
+    // drawing also turns the page (OpenKneeboard has already moved to its next page, so staying put would show the old
+    // sheet on the new page and skip a sheet at the next press). A board option "draw" = "1" keeps the board drawing.
+    // The drawings belong to OpenKneeboard's pages (kept per page by OpenKneeboard, there again on turning back) and go
+    // when the board lays out new pages.
+    val penInfo by MissionLink.info.collectAsState()
+    val penOn = penInfo?.optIns?.vrPen == true
+    val canDraw = penOn && Kneeboard.canDraw?.invoke() == true
+    val drawBoard = canDraw && board?.options?.get("draw") == "1"
+    var drawing by remember(slot) { mutableStateOf(false) }
+    LaunchedEffect(slot, canDraw, drawBoard) {
+        when {
+            // the cursor mode outlives the page in OpenKneeboard: a board that starts, or a pen turned off on the PC,
+            // hands the cursor back to the board, so a view left drawing by an earlier load never stays deaf
+            drawBoard -> { Kneeboard.setDraw?.invoke(true); drawing = true }
+            canDraw || drawing -> { Kneeboard.setDraw?.invoke(false); drawing = false }
+        }
+    }
     LaunchedEffect(slot, want) {
         var showing = 0
         var announce = false
+        var penEnded = false
         while (true) {
             delay(150)
             val turned = Kneeboard.takePage?.invoke() ?: -1
+            if (turned >= 0 && drawing && !drawBoard) {
+                Kneeboard.setDraw?.invoke(false)
+                drawing = false
+                penEnded = true
+            }
             // a ring: past the last sheet is the first one again, which is what a pilot expects of a kneeboard
             if (turned >= 0 && want != null && want > 0) {
                 page = ((turned % want) + want) % want
@@ -334,7 +373,8 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
             } else if (announce) {
                 // a tick later, so the title is the one the turn arrived at rather than the one it left
                 announce = false
-                bubble = title.value
+                bubble = if (penEnded) "Pen off · " + title.value else title.value
+                penEnded = false
                 showing = 15
             } else if (showing > 0 && --showing == 0) {
                 bubble = null
@@ -347,6 +387,18 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
         // the tab has more pages than this board is using: say so rather than showing the last one again
         if (sheet != null) sheet.content() else BoardNotice("Nothing on this page", "Turn back for what this board has.")
         PageBubble(bubble)
+        // the pen button: only with the PC's opt-in on and inside OpenKneeboard 1.9+, which has the switch
+        if (canDraw && !drawBoard && !drawing) {
+            Box(
+                Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 6.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
+                    .background(Hud.Bg.copy(alpha = 0.55f)).clickable {
+                        Kneeboard.setDraw?.invoke(true)
+                        drawing = true
+                        bubble = "Drawing · the next page turn ends it"
+                    },
+                contentAlignment = Alignment.Center,
+            ) { androidx.compose.material3.Icon(Icons.Default.Edit, "Draw on the board", tint = Hud.Text.copy(alpha = 0.7f), modifier = Modifier.size(16.dp)) }
+        }
 
         // Which sheet of how many, because nothing else on the board says so and the binding that turns them is the
         // pilot's own — but it is a corner of the page, not a strip taken off the board for it. On the map it is the
@@ -400,6 +452,7 @@ private fun boardPages(kind: BoardKind, slot: BoardSlot, env: MissionEnv, step: 
     BoardKind.PICTURE -> picturePages(env)
     BoardKind.EXPORTED -> exportedPages()
     BoardKind.NOTES -> notesPages(slot)
+    BoardKind.COCKPIT -> cockpitPages()
 }
 
 /**
@@ -1860,6 +1913,40 @@ private fun exportedPages(): List<BoardPage> {
     })
     return (0 until kb.pages).map { i ->
         BoardPage("Page ${i + 1}") { ExportedPage(i, kb.exported, kb.stale && i == 0) }
+    }
+}
+
+/** [BoardKind.COCKPIT]: one board page per half of the cockpit's kneeboard pages that is not BMS's own. */
+@Composable
+private fun cockpitPages(): List<BoardPage> {
+    com.bmscompanion.app.ui.screens.mission.PollCockpitKneeboards()
+    val c = com.bmscompanion.app.ui.screens.mission.CockpitKneeboards
+    val st = c.state
+    val halves = com.bmscompanion.app.data.mission.KbCockpit.halves(st, skipOriginal = true)
+    if (halves.isEmpty()) return listOf(BoardPage("Cockpit kneeboard") {
+        BoardNotice(
+            "No kneeboard pages of this mission yet",
+            c.error ?: if (!c.loaded) "Reading the page files on the PC…"
+            else "Every page file is BMS's own. Print pages with Upd Kneeboard (the Planner, or Mission → Kneeboards), or let EZBoards make them at PRINT.",
+        )
+    })
+    return halves.map { (n, side) ->
+        val slot = st!!.pages.first { it.n == n }
+        BoardPage("Page $n " + if (side == 'L') "left" else "right") {
+            CockpitHalfPage(com.bmscompanion.app.data.mission.KbCockpit.picturePath(slot, side, 1024, st.aircraft ?: com.bmscompanion.app.data.mission.KbAircraft.F16))
+        }
+    }
+}
+
+@Composable
+private fun CockpitHalfPage(path: String) {
+    val bmp by produceState<android.graphics.Bitmap?>(null, path) {
+        value = MissionLink.fetchBytes(path, timeoutMs = 20_000)?.let { Repo.decodeBitmap(it) }
+    }
+    Box(Modifier.fillMaxSize().padding(PLATE_MARGIN)) {
+        val b = bmp
+        if (b != null) com.bmscompanion.app.ui.screens.ZoomableBitmap(b, Modifier.fillMaxSize(), background = androidx.compose.ui.graphics.Color.White)
+        else BoardNotice("Kneeboard page", "Fetching it from the PC…")
     }
 }
 

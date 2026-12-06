@@ -100,14 +100,15 @@ object UnitBulk {
     }
 
     /**
-     * NoPlan set (or cleared, [on] false) on every air-defence or artillery battalion of a team: BMS's planners leave
-     * them where they are (an air-defence site stops moving round, a battery holds its station).
+     * Every air-defence or artillery battalion of a team held where it is ([hold]) or handed back to its headquarters:
+     * **Set by HQ** off (0x80 set) — `BattalionClass::SetUnitOrders` returns at once then, so no new orders move it.
+     * Up to 1.4.4 this set NoPlan, which Falcon BMS 4.38.2 reads for squadrons only (relocation; GroundOps.U_NO_PLANNING).
      */
-    fun noPlanFor(doc: CommandSave, owner: Int, artillery: Boolean, on: Boolean): CommandEdit {
+    fun holdFor(doc: CommandSave, owner: Int, artillery: Boolean, hold: Boolean): CommandEdit {
         val list = battalionsOfRole(doc, owner, artillery)
         val what = if (artillery) "artillery battalions" else "air-defence battalions"
-        if (list.isEmpty()) return Edits.failing("NoPlan", "uni", "there are no $what${if (owner >= 0) " of that team" else ""}")
-        return GroundOps.setFlag(doc, list, GroundOps.U_NO_PLANNING, on, "NoPlan ${if (on) "on" else "off"}: ${list.size} $what")
+        if (list.isEmpty()) return Edits.failing("Set by HQ", "uni", "there are no $what${if (owner >= 0) " of that team" else ""}")
+        return GroundOps.setFlag(doc, list, GroundOps.U_NOT_BY_HQ, hold, "${if (hold) "Held" else "Back to their HQ"}: ${list.size} $what")
     }
 }
 

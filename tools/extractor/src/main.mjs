@@ -189,7 +189,7 @@ ground charts: ${airfieldFiles.size} fields, all agreeing with their airport rec
   // reaches the app inside the ground charts and the config catalogue, so the files themselves are not shipped
   // threat_pictures.json reaches the app as each threat's `tacref`, photos.json as pictures and photo_credits.json as
   // data/credits/photos.json (photos.mjs); the threats were read above
-  const EXTRACTOR_ONLY = new Set(['carriers.json', 'cfgnotes.json', 'threat_pictures.json', 'threat_radars.json', 'photos.json', 'photo_credits.json']);
+  const EXTRACTOR_ONLY = new Set(['carriers.json', 'cfgnotes.json', 'threat_pictures.json', 'threat_radars.json', 'photos.json', 'photo_credits.json', 'georef.json']);
   for (const f of fs.existsSync(CURATED) ? fs.readdirSync(CURATED) : []) {
     if (!f.endsWith('.json') || EXTRACTOR_ONLY.has(f)) continue;
     let obj = JSON.parse(fs.readFileSync(path.join(CURATED, f), 'utf8'));

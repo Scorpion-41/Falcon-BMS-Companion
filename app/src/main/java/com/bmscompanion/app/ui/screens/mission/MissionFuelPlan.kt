@@ -90,13 +90,18 @@ data class FuelLoad(val internalLb: Double?, val tanksLb: Double, val tanks: Int
     val words: String get() = listOfNotNull(aircraft, if (tanks > 0) "$tanks tank" + (if (tanks == 1) "" else "s") else null).joinToString(" + ")
 }
 
-suspend fun fuelLoad(b: Briefing?, callsign: String?): FuelLoad {
+suspend fun fuelLoad(b: Briefing?, callsign: String?, theater: String? = THIS_MISSION): FuelLoad {
+    val theaterId = if (theater == THIS_MISSION) missionTheaterId() else theater
     if (b == null) return FuelLoad(null, 0.0, 0, null)
     val own = b.ownFlight(callsign)
     val type = own?.aircraft?.trim()?.replace(Regex("^\\d+\\s+"), "")?.trim()
     val aircraft = Repo.aircraft()
-    val ac = type?.norm()?.let { t -> aircraft.firstOrNull { it.name.norm() == t } ?: aircraft.firstOrNull { it.name.norm().startsWith(t) || t.startsWith(it.name.norm()) && it.name.length >= 5 } }
-    val internal = ac?.variants?.firstNotNullOfOrNull { it.spec.internalFuelLbs }
+    // the name as written first: letters and digits alone make "F-5A+" the F-5A, another jet with other fuel
+    val ac = type?.let { n -> aircraft.firstOrNull { it.name.trim().equals(n, ignoreCase = true) } } ?: type?.norm()?.let { t -> aircraft.firstOrNull { it.name.norm() == t } ?: aircraft.firstOrNull { it.name.norm().startsWith(t) || t.startsWith(it.name.norm()) && it.name.length >= 5 } }
+    // the mission theater's own variant: one name can be another jet elsewhere (EF2000 BTO's F-16CJ-50 carries
+    // 10,700 lb, Balkans' 7,162 — the plan once took the first and gave a clean Balkans CJ 10,700 lb at take-off)
+    val internal = (ac?.variants?.firstOrNull { theaterId != null && theaterId in it.theaters }?.spec?.internalFuelLbs)
+        ?: ac?.variants?.firstNotNullOfOrNull { it.spec.internalFuelLbs }
     val cs = (own?.callsign ?: b.overview.flight)?.norm()
     val flight = b.ordnance.firstOrNull { it.flight.norm() == cs } ?: b.ordnance.firstOrNull()
     val weapons = Repo.weapons().filter { it.category == "FUEL_TANK" }.associateBy { it.name.norm() }
@@ -108,6 +113,16 @@ suspend fun fuelLoad(b: Briefing?, callsign: String?): FuelLoad {
         fuel += s.qty * (w.strength ?: 0.0)
     }
     return FuelLoad(internal, fuel, tanks, ac?.name ?: type)
+}
+
+/** [fuelLoad]: the Mission section's theater */
+private const val THIS_MISSION = "@mission"
+
+/** The app's id of the theater the Mission section shows (WDP mode: the populated mission's; else BMS's). */
+suspend fun missionTheaterId(): String? {
+    val info = MissionLink.info.value
+    val name = MissionLink.mission.value?.populated?.theater?.takeIf { info.wdpMode && it.isNotBlank() } ?: info?.bms?.theater
+    return runCatching { resolveTheater(Repo.index().theaters, name)?.id }.getOrNull()
 }
 
 /** The airport set of the theater the Mission section shows (as [rememberMissionEnv] finds it), for a page with no env. */

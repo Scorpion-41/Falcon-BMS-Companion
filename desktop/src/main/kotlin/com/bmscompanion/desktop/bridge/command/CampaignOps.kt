@@ -27,9 +27,10 @@ object CampaignOps {
         if (t.isEmpty()) return null
         val sign = if (t.startsWith("-")) -1 else 1
         val b = t.trimStart('+', '-')
-        Regex("^(\\d+)([dhms])$").find(b)?.let { m ->
-            val n = m.groupValues[1].toLong()
-            return sign * n * when (m.groupValues[2]) { "d" -> DAY_MS; "h" -> 3_600_000L; "m" -> 60_000L; else -> 1000L }
+        // "2h", "25m", and any run of them in order: "2h25m", "1d2h30min"
+        Regex("^(?:(\\d+)d)?(?:(\\d+)h)?(?:(\\d+)m(?:in)?)?(?:(\\d+)s)?$").find(b)?.takeIf { m -> (1..4).any { m.groupValues[it].isNotEmpty() } }?.let { m ->
+            fun g(i: Int) = m.groupValues[i].takeIf { it.isNotEmpty() }?.toLong() ?: 0L
+            return sign * (g(1) * DAY_MS + g(2) * 3_600_000L + g(3) * 60_000L + g(4) * 1000L)
         }
         val m = Regex("^(?:(\\d+)d)?(\\d{1,3}):(\\d{2})(?::(\\d{2}))?$").find(b) ?: return null
         val d = m.groupValues[1].takeIf { it.isNotEmpty() }?.toLong() ?: 0L

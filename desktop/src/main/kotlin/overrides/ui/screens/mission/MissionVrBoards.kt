@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.data.mission.BoardConfig
 import com.bmscompanion.app.data.mission.BoardSlot
+import androidx.compose.runtime.collectAsState
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.ui.Kneeboard
 import com.bmscompanion.app.ui.board.BoardKind
@@ -243,6 +244,7 @@ private fun BoardRow(
     var tuning by remember { mutableStateOf(false) }
     var copied by remember(slot.n) { mutableStateOf(false) }
     val url = address?.let { "$it/kneeboard/${slot.n}" }
+    val penOn = MissionLink.info.collectAsState().value?.optIns?.vrPen == true
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Hud.Surface2)
             .border(1.dp, Hud.Outline, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
@@ -299,6 +301,12 @@ private fun BoardRow(
         if (tuning && kind == BoardKind.PLATES) Column(Modifier.padding(top = 8.dp)) { FieldsOption(slot.options, onOptions, "Every page of every instrument chart of each field, departure first.") }
         if (tuning && kind == BoardKind.LIVETAXI) LiveTaxiOptions(slot.options, onOptions)
         if (tuning && kind == BoardKind.NOTES) NotesOptions(slot.options, onOptions)
+        // the pen (Setup → Opt-in features): a button on the board, or a board that is always drawn on
+        if (penOn) Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("PEN", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Choice("Button on the board", slot.options["draw"] != "1") { onOptions(slot.options - "draw") }
+            Choice("Always drawing", slot.options["draw"] == "1") { onOptions(slot.options + ("draw" to "1")) }
+        }
     }
 }
 

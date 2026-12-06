@@ -97,31 +97,36 @@ function tiles(tris) {
   return union > 0 && sum / union <= MAX_PILE_UP;
 }
 
-const known = new Map();      // graphics index -> ground triangles, or null
+// model file (lower case) -> ground triangles, or null. Keyed by the file, not the graphics number: a theater's own 3D
+// folder may hold another model under the same number (up to 1.4.4 a later theater took the first one's, and many
+// Balkans fields were paved with Korea's taxiways).
+const known = new Map();
 
 /** The ground triangles of one model, in its own feet: six numbers per triangle, east and north. */
 export function modelGround(th, graphicsIdx) {
-  if (known.has(graphicsIdx)) return known.get(graphicsIdx);
-  let out = null;
+  let file = null;
   const bases = [path.join(th.data3dDir, 'Models'), path.join(th.objectDir, 'Models'), path.join(DATA, 'TerrData/Objects/Models')];
   for (const base of bases) {
     const dir = findFileCI(base, String(graphicsIdx));
     if (!dir) continue;
-    const file = findFileCI(dir, 'Model_0.bml') || findFileCI(dir, 'Model_1.bml') || findFileCI(dir, 'Model_2.bml');
-    if (!file) continue;
-    stats.models++;
-    const got = groundTriangles(file);
-    if (!got) stats.unreadable++;
-    else {
-      stats.read++;
-      if (!got.xz.length) out = null;
-      else if (!tiles(got.xz)) { stats.doesNotTile++; out = null; }
-      else { stats.withGround++; out = got.xz; }
-    }
-    break;
+    file = findFileCI(dir, 'Model_0.bml') || findFileCI(dir, 'Model_1.bml') || findFileCI(dir, 'Model_2.bml');
+    if (file) break;
+  }
+  if (!file) return null;
+  const key = file.toLowerCase();
+  if (known.has(key)) return known.get(key);
+  let out = null;
+  stats.models++;
+  const got = groundTriangles(file);
+  if (!got) stats.unreadable++;
+  else {
+    stats.read++;
+    if (!got.xz.length) out = null;
+    else if (!tiles(got.xz)) { stats.doesNotTile++; out = null; }
+    else { stats.withGround++; out = got.xz; }
   }
   // A field's own pavement model is used once and never again, so only the small shared ones are worth keeping.
-  if (!out || out.length < 20000) known.set(graphicsIdx, out);
+  if (!out || out.length < 20000) known.set(key, out);
   return out;
 }
 

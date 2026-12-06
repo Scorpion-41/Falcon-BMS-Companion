@@ -497,20 +497,24 @@ internal class LoadoutWindow(private val aircraftType: String, private val jets:
         fill()
         scope.launch {
             weapons = runCatching { Repo.weapons().associateBy { norm(it.name) } }.getOrNull().orEmpty()
-            spec = runCatching { specOf(Repo.aircraft()) }.getOrNull()
+            spec = runCatching { specOf(Repo.aircraft(), com.bmscompanion.app.ui.screens.mission.missionTheaterId()) }.getOrNull()
             fill()
             version++
         }
     }
 
     /** The aircraft's own data: the type the briefing names ("2 F-16CM-40" is the F-16CM-40), by name or by its .dat file. */
-    private fun specOf(all: List<com.bmscompanion.app.data.Aircraft>): com.bmscompanion.app.data.AircraftSpec? {
-        val type = norm(aircraftType.trim().replace(Regex("^\\d+\\s+"), ""))
+    private fun specOf(all: List<com.bmscompanion.app.data.Aircraft>, theaterId: String?): com.bmscompanion.app.data.AircraftSpec? {
+        val named = aircraftType.trim().replace(Regex("^\\d+\\s+"), "").trim()
+        val type = norm(named)
         if (type.isEmpty()) return null
-        val a = all.firstOrNull { norm(it.name) == type }
+        // the name as written first: letters and digits alone make "F-5A+" the F-5A, another jet with other fuel
+        val a = all.firstOrNull { it.name.trim().equals(named, ignoreCase = true) }
+            ?: all.firstOrNull { norm(it.name) == type }
             ?: all.firstOrNull { a -> a.variants.any { v -> v.spec.datFile?.let { norm(it) } == type } }
             ?: all.firstOrNull { type.startsWith(norm(it.name)) && norm(it.name).length >= 4 }
-        return a?.variants?.firstOrNull()?.spec
+        // the mission theater's own variant (one name is another jet elsewhere: the F-16CJ-50's fuel differs)
+        return (a?.variants?.firstOrNull { theaterId != null && theaterId in it.theaters } ?: a?.variants?.firstOrNull())?.spec
     }
 
     /** The Arsenal's entry for a store the briefing names: by its whole name, else by its designation ("GBU-12"). */

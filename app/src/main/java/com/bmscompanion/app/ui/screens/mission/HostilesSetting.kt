@@ -30,29 +30,3 @@ fun rememberHostilesOn(): Boolean {
     val info by MissionLink.info.collectAsState()
     return HostileContacts.on(info)
 }
-
-/**
- * The setting itself, on all three Setup pages: one switch, kept on the PC for every device and VR board
- * (`POST /api/contacts/hostiles`).
- */
-@Composable
-fun HostilesCard() {
-    val info by MissionLink.info.collectAsState()
-    val link by MissionLink.state.collectAsState()
-    val linked = link is LinkState.Online && info != null
-    val on = HostileContacts.on(info)
-    SectionCard("Live picture", accent = Hud.Cyan) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(HostileContacts.TITLE, color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(HostileContacts.LINE, color = Hud.TextDim, fontSize = 12.sp)
-            }
-            Spacer(Modifier.width(12.dp))
-            Switch(checked = on, enabled = linked, onCheckedChange = { MissionLink.setHostiles(it) })
-        }
-        if (!linked) Text(
-            "Connect to BMS Companion on the PC to change it: the setting is kept there.",
-            color = Hud.Amber, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
-        )
-    }
-}

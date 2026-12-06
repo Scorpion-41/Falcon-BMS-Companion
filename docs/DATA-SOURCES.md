@@ -94,6 +94,8 @@ the wrong way makes triangles out of vertices that are not neighbours, and those
 field whose pavement cannot be trusted falls back to its taxi network instead of being given a wrong picture.
 **1,485 of 1,720 fields** have pavement that passes; the rest keep the network drawn at real width.
 
+**A model is known by its file, not its graphics number** (1.4.5, `pavement.mjs` `known`): a theater's own 3D folder may hold another model under a number Korea also uses. Up to 1.4.4 the cache took the first theater's, and many Balkans fields (and a few of Korea TvT's, Hellas's and Israel's) were paved with another field's taxiways, covering 1-34 % of their own taxi routes. The importer's port (`ExPavement`) keys it the same way, and the bundled sets now equal what an import of those theaters makes.
+
 The triangles are rasterised on a 3 ft grid, their union traced with `outline.mjs` and simplified at 9 ft, and
 what the app stores is a list of closed rings filled even-odd — a few kilobytes a field, exact edges, crisp at any
 zoom. The taxiway centre line drawn over it is BMS's own ground network, which is also what the routing walks.
@@ -169,7 +171,9 @@ the Balkans navaid list. 226 pairs agree (per theater set: KTO 56, Hellas and LH
 EF2000 49 each); the 11 that do not are listed as the documents' own slips (`KNOWN_SLIPS`: the AIP's three at Sunan
 and a Wonju frequency BMS does not have; Israel's Nevatim, Ramon and Ovda; the Balkans list's Forli, Miramare, Palese
 and a Nis ILS BMS does not have). The 1.4.0 sets fail 164 pairs. A live check in the sim (tune the frequency, read the
-course and the runway on the HSI) is NOT TESTED.
+course and the runway on the HSI) is NOT TESTED. Israel ITO v1.08.2 (December 2026) renamed its list
+`BASIC NAVAIDS LIST v1.08.2.pdf` and prints it as pictures with no text layer, so Israel's 24 pairs are no longer
+checked on an install of that version (the check says so and goes on; the figures above are v1.08's).
 
 **Arresting cables** are BMS's "Arrestor System" objects (variants 1, 2, 4 and 5; "Arrestor Cable Sign" is the
 marker beside one). Each is laid across a runway, its heading across the strip, and goes to the runway it lies
@@ -292,6 +296,35 @@ version added — and that the group counts have not collapsed into "Other".
       header's `SaveFile` still names it.
 - [ ] `--ddstest` on a copy holding the new pages (a new texture layout shows as an unreadable or unwritable line),
       and `--kbprinttest` section 1 (the shipped copies' folders still found).
+
+## A theater imported on the PC (1.4.5)
+
+A theater the app does not ship (a new community theater, an add-on released after the app) is built **on the pilot's
+PC, from their own install**, by the **Import** button on the Setup page's **Theaters** card (any device; the PC does the work). The importer is the
+extractor ported to Kotlin (`desktop/.../importer/ex/`), so an imported theater gets the same data a bundled one does,
+made by the same rules; nothing of the extractor runs (no Node), and nothing is read from the internet.
+
+| Part | Read from | Ported from | Proven by |
+|---|---|---|---|
+| Theater, airports, navaids, ILS, radios, PPT types, the index entry | the theater definition, campaign folder, object folder, terrain's `Theater.txt` (as the rows above) | `theaters.mjs`, `airports.mjs`, `db.mjs`, `projection.mjs`, `elevation.mjs`, `tld.mjs`, `main.mjs`'s entry (`ExTheaters`, `ExAirports`, `ExDb`, `ExProjection`, `ExIndex`) | `--importparity <BMS> <out>`: every theater's files byte for byte against the extractor's own output (`paritydump.mjs`, `paritycompare.mjs`) |
+| Ground charts (`af-*`, `ai-*`) | the objectives' OCD/FED/PHD/PDX, the 3D models, `carriers.json` (shipped inside the program) | `airfields.mjs`, `pavement.mjs`, `outline.mjs`, `footprint.mjs`, `ships.mjs`, `bml.mjs` (`ExAirfields*`, `ExPavement`, `ExOutline`, `ExFootprint`, `ExShips`, `ExBml`) | `--importparity-airfields <BMS> <out>`: all 20 theaters equal to the extractor and to the bundled files (`paritydump-airfields.mjs`, `paritycompare-airfields.mjs --bundled`) |
+| Map pictures (five styles, z2-z4; Topographic z2-z3), on a terrain no bundled theater flies | the terrain's height map, levelling and photoreal textures | the PC's own `MapTiles` (`importLevels`), whose top levels already join the bundled ones | the Falklands drawn as if unknown (`BMSC_IMPORT_OWN_TERRAIN=1`): overview and z4 tiles as the bundled ones; 79 s, 289 MB of 512. The 4K cells' sea is drawn as BMS draws it (no fill-through: the share of painted fill does not tell, `--fillmeasure`) |
+| Borders, provinces, countries, regions, towns (`data/geo/x-<id>.json`) | Natural Earth 10m, packed into the program (`importer/ne10m.bin.gz`, `nepack.mjs`: lines as Natural Earth's points, polygons simplified at 0.003°, 1e-5° steps); towns are the theater's own objectives | `geo.mjs` (`ExGeo`, `ExGeoPack`) | `--importparity-geo <BMS> <out>`: the six terrains against the bundled files within the pack's tolerance (lines within feet, labels within a label cell) |
+| How the theater lies on the globe (`georef`: verified / fitted / unverified) | the theater's airfields against OurAirports' airports, packed into the program (`importer/airports.csv.gz`, `airportpack.mjs`: position, type, codes, names); matched by ICAO, else by name within 150 km (Hellas, Israel and MidEast carry no ICAO codes) | new (`ExGeoref`) | `--importparity-geo`: Korea, Balkans, Hellas, Israel, Falklands **verified** (median 0.3-0.6 km over 30-98 fields); MidEast **fitted** (sinusoidal, 0.58 km on held-out fields, within ~1,000 ft of `georef.json`'s); no matches → **unverified**, towns only |
+| Reference catalogue (aircraft, weapons, encyclopedia) and TacRef pictures | the theater's class tables, TacRef and `Art\TacRData` | `catalog.mjs`, `reference.mjs`, `images.mjs` (`ExCatalog*`, `ExReference*`, `ExImages*`) | `--importparity-catalog <BMS> <out>`: each bundled theater's rows built alone and merged back (`ImportedData`) equal the bundled lists |
+
+What an import never has: instrument charts (the PDFs of `Docs`), reference photographs and the curated tables
+(threats, HOTAS, checklists, carriers' decks beyond `carriers.json`) — those are the developer's, by hand.
+
+**The log** (`import-log.txt` in the import, and **Save log…** writes a zip of it with the small input files it read —
+the definition, `theater.lst`, `Theater.txt`, the campaign tables) says, stage by stage, what was read, what was
+missing and every decision with its figures (each matched airfield and its distance, the georef fit, the GlobalColorMap
+and the share of fill in its cells). It is what to ask a pilot for when a theater imports poorly: the inputs in it
+reproduce most stages without their install.
+
+The data never touches the BMS folder: an import is built in `%LOCALAPPDATA%\BMS Companion\Theaters\<install>\.staging-<id>`
+and swapped in whole (the old one kept until the new one is in place). A bundled theater always wins over an import of
+the same id, and so does a bundled file of the same name.
 
 ## Rules that hold everywhere
 

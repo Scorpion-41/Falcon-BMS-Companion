@@ -148,6 +148,14 @@ object Kneeboard {
     /** The section the pilot has just flipped to, or -1. Polled: the event itself arrives in JavaScript. */
     var takePage: (() -> Int)? = null
 
+    /**
+     * OpenKneeboard's drawing switch (the browser in OpenKneeboard 1.9+; null elsewhere): true lets the pen draw
+     * OpenKneeboard's doodles over the board, false lets it press the board. While drawing the board gets no clicks,
+     * so a page turn (the pilot's next/previous binding) is what hands the pen back (VrBoardScreen).
+     */
+    var setDraw: ((Boolean) -> Unit)? = null
+    var canDraw: (() -> Boolean)? = null
+
     /** Why page turning is not working, if it is not: shown on the board, where there is no console to read. */
     var lastError: (() -> String)? = null
 

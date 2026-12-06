@@ -22,6 +22,22 @@ data class BridgeInfo(
     val mission: MissionSourceInfo = MissionSourceInfo(),
     /** BMS's debug log, read for the Radio page and the Taxi page's automation (1.3.8); [RadioLogStatus.OFF] without one */
     val radio: RadioLogStatus = RadioLogStatus(),
+    /** the PC-wide opt-in features (after 1.4.4): Setup → Opt-in features; [PcOptIns] */
+    val optIns: PcOptIns = PcOptIns(),
+    /** changes whenever a theater is imported, rebuilt or removed on this PC (`ImportedTheaters.stamp`, after 1.4.4); a device fetches `/api/theaters/imported` again; empty with none, null when unknown (an older PC, or the PC could not tell): leave the copy as it is */
+    val importedTheaters: String? = null,
+)
+
+/**
+ * The opt-in features the PC keeps for every device (after 1.4.4; Setup → **Opt-in features**, `OptInCard`), each off
+ * until the pilot turns it on: [vrPen] = the pen button on the VR boards (OpenKneeboard's doodles), [icpKeys] = the
+ * pilot's ICP keypad (keys or joystick buttons the PC reads) typing into the wind triangle (`IcpKeys`). Set with
+ * `POST /api/optins?vrPen=1|0&icpKeys=1|0`. The hostiles switch keeps its own route and place (`TacviewStatus.hostiles`).
+ */
+@Serializable
+data class PcOptIns(
+    val vrPen: Boolean = false,
+    val icpKeys: Boolean = false,
 )
 
 /**

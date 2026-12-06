@@ -9,7 +9,7 @@
  * each frequency, and this compares the shipped airport sets (`data/airports/ap-*.json`) with every pair they print:
  *   KTO      Docs/03 KTO Charts/KTO_AIP.pdf, 1.2.3 ILS                 "Cheongju ICHG 111.7 ILS 24L"
  *   Hellas   Add-On Hellas/Docs/HTO_Navaid_438.pdf (ILS 1-4 columns)   "111.90, Rwy 24 110.30, Rwy 06 …"
- *   Israel   Add-On Israel/Docs/01 ITO Charts/BASIC NAVAIDS_LIST_*.pdf "110.90, Rwy 08 108.70, Rwy 26 …"
+ *   Israel   Add-On Israel/Docs/01 ITO Charts/BASIC NAVAIDS[_ ]LIST*.pdf "110.90, Rwy 08 108.70, Rwy 26 …"
  *   Balkans  Add-On Balkans/Docs/Balkans Navaids List.pdf              "108.30 (29)"
  * A printed runway is matched to an end by its designator, else by the nearest number within one (the lists name some
  * runways from their ATC files: Ramat David's "33" is BMS's 32). Every pair whose end holds another frequency fails,
@@ -170,7 +170,7 @@ function endFor(a, rwy) {
 const DOCS = [
   { theaters: ['korea-kto'], file: 'Docs/03 KTO Charts/KTO_AIP.pdf', read: ktoAip },
   { theaters: ['hellas', 'lhto'], file: 'Data/Add-On Hellas/Docs/HTO_Navaid_438.pdf', read: (f) => slotList(f, false) },
-  { theaters: ['israel'], dir: 'Data/Add-On Israel/Docs/01 ITO Charts', match: /^BASIC NAVAIDS_LIST.*\.pdf$/i, read: (f) => slotList(f, true) },
+  { theaters: ['israel'], dir: 'Data/Add-On Israel/Docs/01 ITO Charts', match: /^BASIC NAVAIDS[_ ]LIST.*\.pdf$/i, read: (f) => slotList(f, true) },
   // "Balkans Navaids List.pdf" up to the Balkans' 4.38.1 release, "Balkans Navaids List 4.38.pdf" since its 4.38.2 one
   { theaters: ['balkans', 'ef2000-bto'], dir: 'Data/Add-On Balkans/Docs', match: /^Balkans Navaids List.*\.pdf$/i, read: balkansList },
 ];

@@ -46,6 +46,13 @@ data class Theater(
     val pptSet: String? = null,
     /** whether the extractor could build everything the Planner reads for this theater; null in older data */
     val planner: PlannerReadiness? = null,
+    /**
+     * Imported on the BMS PC from the pilot's own install (after 1.4.4, Setup → Theaters), not shipped with the app:
+     * its data comes from the PC (`ImportedTheaters`; Android keeps a copy). Absent in the bundled index.
+     */
+    val imported: Boolean = false,
+    /** For an imported theater: how sure the importer is of its latitude/longitude frame ("verified", "fitted", "unverified"); borders and towns are drawn only when not "unverified". */
+    val georef: String? = null,
 )
 
 /**

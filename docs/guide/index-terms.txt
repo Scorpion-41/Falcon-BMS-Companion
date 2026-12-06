@@ -1,0 +1,107 @@
+# Index terms: one per line.
+#   Display term | search phrase ; another phrase
+# Without "|" the term itself is searched. Search is case-sensitive unless the line starts with "~".
+# Pages of the title, contents and index are never listed; at most 8 pages per term.
+ACMI recording | ACMI
+Add to Open bank…
+Add to kneeboard
+Airfield card | airfield card
+Airfields (Reference) | Reference → [[Airfields]] ; Airfields
+Arresting cables | arresting cable
+Arsenal
+ATO Targets
+Attack pages | Attack
+AWACS
+Bingo
+BMS chart
+Browser access
+Browser version | browser version ; browser
+Campaign start | campaign start
+Carriers | Carriers ; carrier
+Cartridge (DTC) | cartridge
+Checks (Command) | Checks
+Command section
+Config section | Config
+Comms
+Coordination Card
+Dashboard
+DataCard
+DED
+Debug log | debug log
+DTC page | DTC page ; DTC tab
+Edit BMS's campaign start
+EZBoards
+EZBoards mode
+F-15C
+F-15 SIT lines
+Files tab | Files
+Find BMS PC
+Firewall | Firewall ; firewall
+Fuel plan | fuel plan ; Fuel plan
+GENERATE NOW
+Graphics
+Ground charts | ground chart
+Guide (Planner) | Guide
+HARM & RWR
+Hostile contacts | Show hostile contacts (live)
+HTML Briefing
+Info box
+Joker
+Kneeboards
+Live taxi
+Loadout
+Map styles | Topographic ; Satellite
+Media
+MFDs | MFD
+Mission set
+Mission weather
+Noteboard
+Open mission…
+OpenKneeboard
+Overwrite…
+Pick a flight
+Planner
+Populate from Planner
+Ports | 47474
+PPT
+PRINT
+Put BMS's page back
+Radio tab | Radio
+Recycle Bin
+Restore BMS's original
+Save as…
+Save to DTC
+Server page | server page
+Setup section | Setup
+Start with Windows
+Steps
+Sync between devices | Sync between devices ; follows you
+Tacview stream | Tacview
+TAKEOFF
+Target pictures
+Taxi page | Taxi
+Threats
+Upd Kneeboard
+Updates | Download
+VR boards | VR board
+Weather generator | Make weather ; weather generator
+WDP mode
+Change flight ▾
+Cockpit kneeboard pages
+ICP keys | ICP keys ; ICP keypad
+Imported theater | imported ; Importing a theater ; Import again ; Import for one
+Label size
+NoPlan
+Opt-in features
+Pen (VR boards) | Pen on the VR boards ; pen button
+Radio strip | radio strip ; Radio strip
+Rail shortcuts | Shortcuts on the rail
+Save log…
+Set by HQ
+Shift Times
+Stations+Ils.dat
+Theaters (Setup) | Setup → Theaters ; Theaters card
+Time shift | Shift Times ; Shift 2 h
+True runway heading | true heading
+Update icon | update arrow
+Wind triangle | wind triangle
