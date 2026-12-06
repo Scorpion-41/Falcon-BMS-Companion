@@ -53,7 +53,14 @@ data class Theater(
     val imported: Boolean = false,
     /** For an imported theater: how sure the importer is of its latitude/longitude frame ("verified", "fitted", "unverified"); borders and towns are drawn only when not "unverified". */
     val georef: String? = null,
-)
+) {
+    /**
+     * Listed among the theaters a pilot chooses from: a main theater, and every imported one (the owner, 12-06: an
+     * imported theater appears in every list like a normal theater, with its mark) — even one flying a bundled
+     * theater's terrain, which the importer enters as that theater's add-on (`mainTheater`, not `primary`).
+     */
+    val listed: Boolean get() = primary || imported
+}
 
 /**
  * The terrain BMS flies a theater on, as its `NewTerrain` folder describes it (`tools/extractor/src/projection.mjs`):

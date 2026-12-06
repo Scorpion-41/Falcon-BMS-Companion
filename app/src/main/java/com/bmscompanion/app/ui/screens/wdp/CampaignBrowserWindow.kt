@@ -421,6 +421,11 @@ private fun TheaterHeader(g: BrowserGroup, open: Boolean, files: CampFiles) {
     ) {
         Text(if (open) "▾" else "▸", color = Hud.TextDim, fontSize = 13.sp, modifier = Modifier.width(16.dp))
         Text(com.bmscompanion.app.data.TheaterLabels.of(t.name), color = Hud.Text, fontSize = fingerSp(13f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        // a theater imported on Setup carries its mark, as in every list of theaters
+        val imported by androidx.compose.runtime.produceState(false, t.name, t.appTheater, com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) {
+            value = runCatching { com.bmscompanion.app.data.Repo.index().theaters.any { it.imported && (it.id == t.appTheater || it.name.trim().equals(t.name.trim(), true)) } }.getOrDefault(false)
+        }
+        if (imported) com.bmscompanion.app.ui.screens.ImportedMark(Modifier.padding(start = 6.dp))
         if (t.current) {
             Spacer(Modifier.width(8.dp))
             PlannerTag("BMS is set to this", Hud.Green)

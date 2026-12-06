@@ -195,7 +195,7 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
                 )
                 androidx.compose.material3.HorizontalDivider(color = Hud.Outline)
             }
-            index?.theaters?.filter { it.primary }?.forEach { th ->
+            index?.theaters?.filter { it.listed }?.forEach { th ->
                 DropdownMenuItem(
                     text = {
                         Column(Modifier.widthIn(max = 320.dp)) {

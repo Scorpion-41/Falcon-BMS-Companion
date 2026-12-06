@@ -367,6 +367,10 @@ internal fun urlEnc(s: String): String = buildString {
 private fun TheaterPicker(s: WeatherState, chosen: String, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val here = s.theaters.firstOrNull { it.id == chosen }
+    // the theaters imported on Setup carry their mark here too, as in every list of theaters
+    val imported by androidx.compose.runtime.produceState(emptySet<String>(), com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) {
+        value = runCatching { com.bmscompanion.app.data.Repo.index().theaters.filter { it.imported }.map { it.id }.toSet() }.getOrDefault(emptySet())
+    }
     Box {
         Row(
             // the outlined picker (sign-off S6): a hairline edge, no fill, the name in the panel's ink
@@ -377,6 +381,7 @@ private fun TheaterPicker(s: WeatherState, chosen: String, onPick: (String) -> U
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(here?.name ?: "Choose", color = Hud.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (here != null && here.id in imported) com.bmscompanion.app.ui.screens.ImportedMark(Modifier.padding(start = 6.dp))
             if (here != null && here.id == s.current) {
                 Spacer(Modifier.width(8.dp))
                 Text("running", color = Hud.TextDim, fontSize = 10.5.sp, maxLines = 1)
@@ -401,6 +406,7 @@ private fun TheaterPicker(s: WeatherState, chosen: String, onPick: (String) -> U
                                     fontSize = 13.sp,
                                     fontWeight = if (t.id == chosen) FontWeight.Bold else FontWeight.Normal,
                                 )
+                                if (t.id in imported) com.bmscompanion.app.ui.screens.ImportedMark(Modifier.padding(start = 6.dp))
                                 if (t.id == s.current) {
                                     Spacer(Modifier.width(10.dp))
                                     Text("running", color = Hud.Cyan, fontSize = 10.5.sp)

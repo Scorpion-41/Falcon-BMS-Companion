@@ -153,6 +153,8 @@ object SetupAnchor {
     const val LIVE_TRAFFIC = "live-traffic"
     /** the ACMI recordings' folder (the PC's BMS settings) */
     const val ACMI = "acmi"
+    /** the Theaters section (import a theater), Falcon BMS page: the theater pickers' "Import a theater" line */
+    const val THEATERS = "theaters"
 }
 
 /**

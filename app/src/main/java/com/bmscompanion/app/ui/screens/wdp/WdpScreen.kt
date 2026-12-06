@@ -1415,9 +1415,9 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
                 } else null
                 when {
                     // the app's own page: a map, not a fitted form (it pans and zooms itself, so no WdpZoom)
-                    current == WdpPage.MAP -> WdpMapPage(mission, Modifier.fillMaxSize())
+                    current == WdpPage.MAP -> PlannerPageType { WdpMapPage(mission, Modifier.fillMaxSize()) }
                     // the app's own page too: WDP's ATO Target List as a page
-                    current == WdpPage.ATO -> AtoTargetsPage(Modifier.fillMaxSize())
+                    current == WdpPage.ATO -> PlannerPageType { AtoTargetsPage(Modifier.fillMaxSize()) }
                     f == null -> Text("Loading ${current.label}…", color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                     else -> WdpFormView(
                         f, values, Modifier.fillMaxSize().padding(start = rail?.reserve ?: 0.dp), zoom = zoom, footMargin = true, onScale = { pageScale = it },

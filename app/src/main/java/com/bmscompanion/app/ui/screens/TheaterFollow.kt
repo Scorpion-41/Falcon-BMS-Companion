@@ -24,7 +24,7 @@ fun TheaterFollow() {
     LaunchedEffect(follow, name, com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) {
         val id = if (!follow || name == null) null else runCatching {
             val all = Repo.index().theaters
-            resolveTheater(all, name)?.let { t -> if (t.primary) t.id else t.mainTheater ?: t.id }
+            resolveTheater(all, name)?.let { t -> if (t.listed) t.id else t.mainTheater ?: t.id }
         }.getOrNull()
         // a pick made meanwhile pins (follow off): never put BMS's back over it
         if (!Repo.followBms.value) return@LaunchedEffect

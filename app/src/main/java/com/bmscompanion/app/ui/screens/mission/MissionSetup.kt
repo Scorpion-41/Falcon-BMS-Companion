@@ -74,8 +74,8 @@ fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNEC
                 SetupPage.BMS -> {
                     lead()
                     Scoped(SettingScope.EVERY_DEVICE) { BmsInstallsCard() }
+                    com.bmscompanion.app.ui.screens.SetupAnchored(com.bmscompanion.app.ui.screens.SetupAnchor.THEATERS) { Scoped(SettingScope.EVERY_DEVICE) { TheaterImportCard() } }
                     LiveTrafficCard()
-                    Scoped(SettingScope.EVERY_DEVICE) { TheaterImportCard() }
                     Scoped(SettingScope.THIS_DEVICE) { MfdSetupCard() }
                     Scoped(SettingScope.EVERY_DEVICE) { RadioLogCard() }
                 }

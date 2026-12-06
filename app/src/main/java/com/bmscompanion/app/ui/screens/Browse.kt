@@ -430,7 +430,7 @@ private suspend fun searchAll(q: String): List<Hit> {
     Repo.weapons().forEach { w -> val s = score(w.name); if (s > 0) out += Hit("Stores", w.name, Labels.weaponCategory[w.category] ?: w.category, Routes.weapon(w.key), s) }
     val index = Repo.index()
     val seenSets = HashSet<String>()
-    for (t in index.theaters.filter { it.primary }) {
+    for (t in index.theaters.filter { it.listed }) {
         if (!seenSets.add(t.airportSet)) continue
         val set = Repo.airportSet(t.airportSet)
         set.airports.forEach { a ->

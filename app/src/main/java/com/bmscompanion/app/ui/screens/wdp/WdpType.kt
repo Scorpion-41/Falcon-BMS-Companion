@@ -1,6 +1,10 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 
@@ -30,4 +34,18 @@ object WdpType {
     /** how a designer picture (the DataCard's printed captions are one) is resampled to the page's scale (WdpForm.kt's
      *  `PICTURE_FILTER`, which says why High); `--wdpsharp` sets Low for its "before" */
     var pictures: FilterQuality = FilterQuality.High
+}
+
+/**
+ * The Planner's own pages (the Map page, ATO Targets) set their body type as the WDP pages around them: WDP's Arial
+ * ([WdpType.face]) with its rasterisation ([WdpType.platform]). Drawn the default way in the app's Barlow, the Map
+ * page's 11-13 px side bar had every stem across two grey columns and looked soft beside the WDP pages (the owner,
+ * 12-06: "the WDP map section's side bar text"); Barlow with full hinting alone was barely better. Text given its own
+ * style (the section legends) keeps it. Android sets neither, so nothing changes there.
+ */
+@Composable
+internal fun PlannerPageType(content: @Composable () -> Unit) {
+    val p = WdpType.platform
+    if (p == null) content()
+    else CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(platformStyle = p, fontFamily = WdpType.face)), content = content)
 }

@@ -41,7 +41,7 @@ object Repo {
             // Airfield/map pickers only offer main theaters; migrate an old add-on selection to its main theater.
             val idx = index()
             val cur = idx.theaters.firstOrNull { it.id == selectedTheater.value }
-            if (cur != null && !cur.primary) cur.mainTheater?.let { m -> kotlinx.coroutines.withContext(Dispatchers.Main) { migratePin(m) } }
+            if (cur != null && !cur.listed) cur.mainTheater?.let { m -> kotlinx.coroutines.withContext(Dispatchers.Main) { migratePin(m) } }
             aircraft(); weapons()
         }
     }
@@ -142,7 +142,7 @@ object Repo {
         load<PhotoCredits>("data/credits/photos.json").await()?.photos.orEmpty().associateBy { it.id }
     }
     suspend fun theater(id: String): Theater? = index().theaters.firstOrNull { it.id == id }
-    suspend fun mainTheaters(): List<Theater> = index().theaters.filter { it.primary }
+    suspend fun mainTheaters(): List<Theater> = index().theaters.filter { it.listed }
 
     @Suppress("UNCHECKED_CAST")
     private suspend fun <T> mapCache(key: String, build: suspend () -> T): T =

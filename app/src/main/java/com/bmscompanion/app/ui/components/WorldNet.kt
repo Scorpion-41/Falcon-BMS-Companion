@@ -1,13 +1,17 @@
 package com.bmscompanion.app.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -115,16 +119,31 @@ data class WorldNode(val id: String, val label: String, val lat: Double, val lon
 /**
  * A situation display behind Home's title: the world's land as dots over a 15° graticule, the theaters as nodes, brass
  * links from the [focus] theater to the others with a pulse running along each, the focus bracketed with its
- * coordinates, a scan band crossing the screen and faint scanlines. Muted inks of the panel (never bright); with
- * [animate] false (Perf.easy) it is still.
+ * coordinates, a scan band crossing the screen and faint scanlines. Muted inks of the panel (never bright).
+ *
+ * What it costs (the owner, 12-06: "make sure it's not a battery eater"): everything that does not move — the dots,
+ * the grid, the links, the nodes, the names, the scanlines — is recorded once per size into two graphics layers and
+ * replayed; a frame draws only the scan band, the pulses and the focus ring over them. The motion is slow, so it is
+ * stepped at [FPS] frames a second rather than the screen's 60-120, and it stops while the banner is off the screen
+ * (scrolled away), while the window is not the one in use (another app in front, a phone's screen off) and with
+ * [animate] false (Perf.easy): then it is one still picture.
  */
 @Composable
 fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier = Modifier, animate: Boolean = true) {
-    val phase: State<Float> = if (animate) {
-        rememberInfiniteTransition(label = "worldnet").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart), label = "phase",
-        )
-    } else remember { mutableStateOf(0.36f) }
+    val phase = remember { mutableFloatStateOf(0.36f) }
+    var onScreen by remember { mutableStateOf(true) }
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val running = animate && onScreen && focused
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
+        // carry on from where it stopped: the time base is shifted so the phase does not jump
+        val from = phase.floatValue
+        val t0 = withFrameMillis { it } - (from * CYCLE_MS).toLong()
+        while (true) {
+            delay(1000L / FPS)
+            withFrameMillis { t -> phase.floatValue = ((t - t0) % CYCLE_MS).toFloat() / CYCLE_MS }
+        }
+    }
     val measurer = rememberTextMeasurer()
     val dotInk = Hud.Cyan
     val gridInk = Hud.Outline
@@ -132,9 +151,11 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
     val nodeInk = Hud.Green
     val textInk = Hud.TextDim
     val bg = Hud.Bg
-    Canvas0(modifier.clipToBounds().drawWithCache {
+    Canvas0(modifier.clipToBounds().onGloballyPositioned { c -> onScreen = c.boundsInWindow().height > 1f }.drawWithCache {
         val w = size.width
         val h = size.height
+        // nothing to draw before the banner has a size (a first layout pass, a window being made)
+        if (w < 2f || h < 2f) return@drawWithCache onDrawBehind { }
         val f = nodes.firstOrNull { it.id == focus } ?: nodes.firstOrNull()
         // degrees to pixels: the whole width is at most 360°, the height at least 108° (82°N to 26°S at the widest)
         val s = max(w / 360f, h / 108f)
@@ -170,7 +191,6 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
             val len = sqrt((p.x - hub.x) * (p.x - hub.x) + (p.y - hub.y) * (p.y - hub.y))
             Triple(hub, Offset(mid.x, mid.y - len * 0.26f), p)
         }
-        val linkPaths = links.map { (a, c, b) -> Path().apply { moveTo(a.x, a.y); quadraticTo(c.x, c.y, b.x, b.y) } }
         val labelStyle = TextStyle(fontFamily = Mono, fontSize = 9.5.sp, color = textInk)
         val focusStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = linkInk)
         val focusName = f?.let { measurer.measure(it.label.uppercase(), focusStyle) }
@@ -199,25 +219,14 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
             taken += Rect(at.x, at.y, at.x + lw, at.y + lh)
             at to l
         }
-        val scanW = 140.dp.toPx()
-        onDrawBehind {
-            val t = phase.value
+        // the still picture, recorded once for this size: ground, grid, land, links, nodes, names, the focus's words
+        val still = obtainGraphicsLayer()
+        still.record {
             drawRect(Brush.verticalGradient(listOf(bg, Color(0xFF131813), bg)))
             drawPath(grid, gridInk.copy(alpha = 0.6f), style = Stroke(1f))
             drawPoints(dots, PointMode.Points, dotInk.copy(alpha = 0.55f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-            // the scan band: a soft sweep, its leading edge a hairline
-            val sx = (t * 1.25f) * (w + scanW) - scanW
-            drawRect(
-                Brush.horizontalGradient(listOf(Color.Transparent, dotInk.copy(alpha = 0.07f)), startX = sx, endX = sx + scanW),
-                topLeft = Offset(sx, 0f), size = Size(scanW, h),
-            )
-            drawLine(dotInk.copy(alpha = 0.22f), Offset(sx + scanW, 0f), Offset(sx + scanW, h), 1f)
-            linkPaths.forEach { drawPath(it, linkInk.copy(alpha = 0.32f), style = Stroke(1.2.dp.toPx())) }
-            links.forEachIndexed { i, (a, c, b) ->
-                val u = (t * 2f + i * 0.23f) % 1f
-                val q = quad(a, c, b, u)
-                drawCircle(linkInk.copy(alpha = 0.18f), 5.dp.toPx(), q)
-                drawCircle(linkInk.copy(alpha = 0.85f), 1.8.dp.toPx(), q)
+            links.forEach { (a, c, b) ->
+                drawPath(Path().apply { moveTo(a.x, a.y); quadraticTo(c.x, c.y, b.x, b.y) }, linkInk.copy(alpha = 0.32f), style = Stroke(1.2.dp.toPx()))
             }
             placed.forEach { (n, p) ->
                 if (n.id == f?.id) return@forEach
@@ -227,9 +236,6 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
             }
             labels.forEach { (at, l) -> drawText(l, topLeft = at) }
             if (hub != null) {
-                // the focus: a pulsing ring, a bracket and its name and coordinates
-                val ring = (t * 3f) % 1f
-                drawCircle(linkInk.copy(alpha = 0.55f * (1f - ring)), (6f + 24f * ring) * density, hub, style = Stroke(1.2.dp.toPx()))
                 drawCircle(linkInk, 2.6.dp.toPx(), hub)
                 bracket(hub, 13.dp.toPx(), 5.dp.toPx(), linkInk.copy(alpha = 0.9f))
                 if (focusName != null && focusPos != null && focusAt != null) {
@@ -237,13 +243,44 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
                     drawText(focusPos, topLeft = Offset(focusAt.x, focusAt.y + focusName.size.height))
                 }
             }
-            // scanlines, as on a display
+        }
+        // the scanlines over everything, also recorded once
+        val lines = obtainGraphicsLayer()
+        lines.record {
             val pitch = 3.dp.toPx()
             var y = 0f
             while (y < h) { drawLine(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Offset(w, y), 1f); y += pitch }
         }
+        val scanW = 140.dp.toPx()
+        val band = Brush.horizontalGradient(listOf(Color.Transparent, dotInk.copy(alpha = 0.07f)), startX = 0f, endX = scanW)
+        val edge = dotInk.copy(alpha = 0.22f)
+        val pulseOuter = linkInk.copy(alpha = 0.18f)
+        val pulseInner = linkInk.copy(alpha = 0.85f)
+        val r5 = 5.dp.toPx(); val r18 = 1.8.dp.toPx(); val ringW = 1.2.dp.toPx()
+        onDrawBehind {
+            val t = phase.floatValue
+            drawLayer(still)
+            // the scan band: a soft sweep, its leading edge a hairline
+            val sx = (t * 1.25f) * (w + scanW) - scanW
+            translate(left = sx) { drawRect(band, size = Size(scanW, h)) }
+            drawLine(edge, Offset(sx + scanW, 0f), Offset(sx + scanW, h), 1f)
+            links.forEachIndexed { i, (a, c, b) ->
+                val q = quad(a, c, b, (t * 2f + i * 0.23f) % 1f)
+                drawCircle(pulseOuter, r5, q)
+                drawCircle(pulseInner, r18, q)
+            }
+            if (hub != null) {
+                val ring = (t * 3f) % 1f
+                drawCircle(linkInk.copy(alpha = 0.55f * (1f - ring)), (6f + 24f * ring) * density, hub, style = Stroke(ringW))
+            }
+            drawLayer(lines)
+        }
     })
 }
+
+/** The banner's step rate and the length of one sweep. */
+private const val FPS = 20
+private const val CYCLE_MS = 9000L
 
 /** A box for the canvas modifier (Canvas itself wants a size modifier; the banner gives one). */
 @Composable

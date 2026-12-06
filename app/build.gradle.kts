@@ -19,7 +19,7 @@ android {
         applicationId = "com.bmscompanion.app.overhaul" // the overhaul build installs beside the release one
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
+        versionCode = 20
         versionName = "${appVersionConst("NAME")} (BMS ${appVersionConst("BMS")})"
     }
 
