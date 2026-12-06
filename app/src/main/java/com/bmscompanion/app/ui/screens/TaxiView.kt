@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -574,8 +575,8 @@ private fun PhoneChartKeys(modifier: Modifier, inks: ChartInks, state: com.bmsco
         val north = TaxiPrefs.turn == 0 && state.twist == 0f
         buttonFace(inks, north, "North up, as on the map", { TaxiPrefs.turn = 0; state.reset() }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("▲", color = if (north) inks.ground else inks.ink, fontSize = 7.sp, lineHeight = 7.sp)
-                Text("N", color = if (north) inks.ground else inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                Text("▲", color = inks.ink, fontSize = 7.sp, lineHeight = 7.sp)
+                Text("N", color = inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         buttonFace(inks, false, "Fit the chart", { state.reset() }) { iconFace(inks, androidx.compose.material.icons.Icons.Default.FitScreen, false) }
@@ -585,8 +586,8 @@ private fun PhoneChartKeys(modifier: Modifier, inks: ChartInks, state: com.bmsco
             com.bmscompanion.app.ui.components.MapLook.chooseLabelPct(o[(o.indexOf(pct) + 1).let { if (it <= 0 || it >= o.size) 0 else it }])
         }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Aa", color = if (pct > 100) inks.ground else inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
-                Text("$pct", color = if (pct > 100) inks.ground else inks.dim, fontSize = 8.sp, lineHeight = 8.sp)
+                Text("Aa", color = inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                Text("$pct", color = inks.dim, fontSize = 8.sp, lineHeight = 8.sp)
             }
         }
         Box {
@@ -626,8 +627,8 @@ private fun ZoomButtons(modifier: Modifier, inks: ChartInks, state: com.bmscompa
             state.reset()
         }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("▲", color = if (north) inks.ground else inks.ink, fontSize = 7.sp, lineHeight = 7.sp)
-                Text("N", color = if (north) inks.ground else inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                Text("▲", color = inks.ink, fontSize = 7.sp, lineHeight = 7.sp)
+                Text("N", color = inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
         buttonFace(inks, fit, if (fit) "North up" else "Turn the field to fill the chart", {
@@ -645,8 +646,8 @@ private fun ZoomButtons(modifier: Modifier, inks: ChartInks, state: com.bmscompa
             com.bmscompanion.app.ui.components.MapLook.chooseLabelPct(o[(o.indexOf(pct) + 1).let { if (it <= 0 || it >= o.size) 0 else it }])
         }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Aa", color = if (pct > 100) inks.ground else inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
-                Text("${pct}", color = if (pct > 100) inks.ground else inks.dim, fontSize = 8.sp, lineHeight = 8.sp)
+                Text("Aa", color = inks.ink, fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                Text("${pct}", color = inks.dim, fontSize = 8.sp, lineHeight = 8.sp)
             }
         }
     }
@@ -680,11 +681,16 @@ private object ChartKeys {
     val shortBelow get() = if (finger) 436.dp else 370.dp
 }
 
+/** the brass of a lit chart key (Hud's, read when drawn) */
+private val brassKey: androidx.compose.ui.graphics.Color get() = Hud.Amber
+
 @Composable
 private fun buttonFace(inks: ChartInks, on: Boolean, describe: String, action: () -> Unit, face: @Composable () -> Unit) = Box(
+    // lit = a brass bar along the key's foot over the same ground, never a solid fill (the overhaul's rule)
     Modifier.size(ChartKeys.key).clip(hudRound(8))
-        .background(if (on) inks.accent.copy(alpha = 0.9f) else inks.ground.copy(alpha = 0.88f))
-        .border(1.dp, inks.dim.copy(alpha = 0.5f), hudRound(8))
+        .background(inks.ground.copy(alpha = 0.88f))
+        .then(if (on) Modifier.drawBehind { val h = 3.dp.toPx(); drawRect(brassKey, Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h)) } else Modifier)
+        .border(1.dp, if (on) brassKey.copy(alpha = 0.8f) else inks.dim.copy(alpha = 0.5f), hudRound(8))
         .clickable(onClick = action)
         .semantics { contentDescription = describe },
     contentAlignment = Alignment.Center,
@@ -692,7 +698,7 @@ private fun buttonFace(inks: ChartInks, on: Boolean, describe: String, action: (
 
 @Composable
 private fun iconFace(inks: ChartInks, v: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean) =
-    androidx.compose.material3.Icon(v, null, tint = if (on) inks.ground else inks.ink, modifier = Modifier.size(18.dp))
+    androidx.compose.material3.Icon(v, null, tint = inks.ink, modifier = Modifier.size(18.dp))
 
 /** Zoom in, zoom out, fit — the fit button an icon: the browser's font has no ⤢ (CLAUDE.md, the glyph gotcha). */
 @Composable

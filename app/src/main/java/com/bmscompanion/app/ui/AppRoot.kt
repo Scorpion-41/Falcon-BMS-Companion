@@ -572,7 +572,13 @@ private fun RailItem(t: Tab, selected: Boolean, onClick: () -> Unit) {
     ) {
         Icon(t.icon, t.label, tint = iconInk, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(3.dp))
-        Text(t.label.uppercase(), color = ink, style = railLegend(), maxLines = 1, softWrap = false)
+        // seven sections across a phone leave ~56 dp each: a legend wider than its item steps down half a point at a
+        // time (to 10.5 sp) rather than running into the next one ("COMMAND REFERENCE")
+        val sp = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(12f) }
+        Text(
+            t.label.uppercase(), color = ink, style = railLegend().copy(fontSize = sp.floatValue.sp, letterSpacing = 0.4.sp), maxLines = 1, softWrap = false,
+            onTextLayout = { if (it.hasVisualOverflow && sp.floatValue > 10.5f) sp.floatValue -= 0.5f },
+        )
     }
 }
 
@@ -603,6 +609,12 @@ private fun BarItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -
     ) {
         Icon(t.icon, t.label, tint = iconInk, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(3.dp))
-        Text(t.label.uppercase(), color = ink, style = railLegend(), maxLines = 1, softWrap = false)
+        // seven sections across a phone leave ~56 dp each: a legend wider than its item steps down half a point at a
+        // time (to 10.5 sp) rather than running into the next one ("COMMAND REFERENCE")
+        val sp = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(12f) }
+        Text(
+            t.label.uppercase(), color = ink, style = railLegend().copy(fontSize = sp.floatValue.sp, letterSpacing = 0.4.sp), maxLines = 1, softWrap = false,
+            onTextLayout = { if (it.hasVisualOverflow && sp.floatValue > 10.5f) sp.floatValue -= 0.5f },
+        )
     }
 }

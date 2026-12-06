@@ -121,13 +121,13 @@ fun ChecklistsScreen(nav: NavHostController) {
                         if (row.heading != null) {
                             Text(
                                 row.heading.uppercase(), color = Hud.TextDim, style = LocalExtra.current.legend,
-                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp),
+                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
                             )
                         } else {
                             val s = groups[row.group].orEmpty()
                             val n = s.size
                             ListRow(
-                                row.name, "$n ${if (n == 1) "section" else "sections"} · ${s.sumOf { it.items.size }} items",
+                                row.name, "$n ${if (n == 1) "section" else "sections"} · ${s.sumOf { it.items.size }.let { k -> "$k ${if (k == 1) "item" else "items"}" }}",
                                 onClick = { nav.go(Routes.checklist(c.id + "|" + row.group)) },
                             )
                         }
@@ -146,8 +146,14 @@ private class ChecklistRow(val group: String, val name: String, val heading: Str
  * heading where the first of them stands, each named by the part after " - ", and a name used more than once numbered.
  */
 private fun checklistRows(groups: List<String>): List<ChecklistRow> {
-    fun prefix(g: String) = g.substringBefore(" - ", "").trim()
-    fun rest(g: String) = (if (prefix(g).isEmpty()) g else g.substringAfter(" - ")).trim().ifBlank { "Procedures" }
+    val heads = groups.map { it.substringBefore(" - ", "").trim() }.filter { it.isNotEmpty() }.toSet()
+    // a group named as a heading itself (the F-15C's plain "Emergency Procedures") goes under it as "General"
+    fun prefix(g: String) = if (g.trim() in heads) g.trim() else g.substringBefore(" - ", "").trim()
+    fun rest(g: String) = when {
+        g.trim() in heads -> "General"
+        prefix(g).isEmpty() -> g.trim().ifBlank { "Procedures" }
+        else -> g.substringAfter(" - ").trim().ifBlank { "Procedures" }
+    }
     val counts = groups.groupingBy { prefix(it) to rest(it) }.eachCount()
     val seen = HashMap<Pair<String, String>, Int>()
     val out = ArrayList<ChecklistRow>()
