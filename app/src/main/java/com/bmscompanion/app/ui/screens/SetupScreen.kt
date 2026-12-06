@@ -84,7 +84,7 @@ fun SetupScreen(nav: NavHostController) {
         val phone = !isMedium()
         PageKeys(
             SetupPage.entries.filter { it != SetupPage.VR || vr != null }
-                .map { p -> PageKey(p.label, if (phone) null else p.icon, p == page) { SetupNav.select(p) } },
+                .map { p -> PageKey(if (phone) p.short else p.label, if (phone) null else p.icon, p == page) { SetupNav.select(p) } },
             Modifier.fillMaxWidth().padding(horizontal = 10.dp),
             equalWidths = phone,
         )
@@ -136,12 +136,12 @@ private fun AboutEntryCard(nav: NavHostController) {
  * Setup's pages (the overhaul). Persisted by name as the pref setup_page, each device its own (MissionPrefs). [VR] is
  * shown only where the platform sets [vrBoardsPane] (the PC); every platform's `MissionSetupPane` draws nothing for it.
  */
-enum class SetupPage(val label: String, val icon: ImageVector) {
-    CONNECTION("Connection", Icons.Default.Wifi),
-    BMS("Falcon BMS", Icons.Default.Memory),
-    VR("VR boards", Icons.Default.ViewInAr),
-    PREFS("Preferences", Icons.Default.Tune),
-    HELP("Help", Icons.Default.QuestionMark),
+enum class SetupPage(val label: String, val icon: ImageVector, val short: String) {
+    CONNECTION("Connection", Icons.Default.Wifi, "Link"),
+    BMS("Falcon BMS", Icons.Default.Memory, "BMS"),
+    VR("VR boards", Icons.Default.ViewInAr, "VR"),
+    PREFS("Preferences", Icons.Default.Tune, "Prefs"),
+    HELP("Help", Icons.Default.QuestionMark, "Help"),
 }
 
 /** Places on a Setup page a press elsewhere can scroll to ([SetupNav.open], [SetupAnchored]). */
