@@ -412,10 +412,12 @@ fun PlannerNotLinked(gate: PlannerGate, host: String?, reason: String?, onSetup:
 private fun NoteButton(text: String, primary: Boolean, probe: String, onClick: () -> Unit) {
     val finger = WdpTouch.device
     Box(
-        Modifier.heightIn(min = if (finger) 48.dp else 0.dp).clip(RoundedCornerShape(10.dp)).background(if (primary) Hud.Amber else Hud.Surface3)
+        // a key as KeyButton/KeyOutlinedButton draw it: no fill, a brass edge and legend for the primary one
+        Modifier.heightIn(min = if (finger) 48.dp else 0.dp).clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick).padding(horizontal = if (finger) 22.dp else 18.dp, vertical = 9.dp).plannerProbe(probe),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (primary) Hud.Bg else Hud.Text, fontWeight = FontWeight.Bold, fontSize = if (finger) 15.sp else 14.sp, maxLines = 1) }
+    ) { Text(text.uppercase(), color = if (primary) Hud.Amber else Hud.Text, fontWeight = FontWeight.Bold, fontSize = if (finger) 15.sp else 14.sp, maxLines = 1) }
 }
 
 // ==================================================================================================== the pane
@@ -914,10 +916,10 @@ internal fun missionShows(info: com.bmscompanion.app.data.mission.MissionSourceI
     return if (short) s else "Mission: $s"
 }
 
-/** [missionShows]'s ink: cyan while the Mission section shows what was populated, amber before the first Populate. */
+/** [missionShows]'s ink: the dim text ink while the Mission section shows what was populated, caution before the first Populate. */
 internal fun missionShowsInk(info: com.bmscompanion.app.data.mission.MissionSourceInfo?): Color {
     val p = info?.populated
-    return if (info?.wdp == true && p != null) Hud.Cyan else Hud.Amber
+    return if (info?.wdp == true && p != null) Hud.TextDim else Hud.Caution
 }
 
 /**
@@ -1482,6 +1484,20 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
     }
 }
 
+/**
+ * A toolbar key's ground (the review, 2.6): no fill; a key that is on (a window it opened is up) a thin brass bar along
+ * its foot, a hovered one a faint hairline. Sizes are untouched ([MouseBar], which [shellFit] adds up).
+ */
+private fun Modifier.shellLit(on: Boolean, hovered: Boolean = false): Modifier = drawBehind {
+    if (on) {
+        val h = 2.dp.toPx()
+        drawRect(Hud.Amber, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
+    } else if (hovered) {
+        val r = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+        drawRoundRect(Hud.Outline, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+    }
+}
+
 /** A toolbar action: an icon (named beside it when [named]; else named on hover and on a long press, [onHint]). */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
@@ -1515,9 +1531,9 @@ private fun ShellButton(
     val finger = WdpTouch.device && !named && short != null
     if (finger) {
         Column(
-            Modifier.padding(horizontal = 1.dp).height(44.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
-                .background(if (on) Hud.Amber.copy(alpha = 0.16f) else Hud.Surface)
-                .then(if (mark) Modifier.border(1.5.dp, Hud.Amber, RoundedCornerShape(8.dp)) else Modifier)
+            Modifier.padding(horizontal = 1.dp).height(44.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(3.dp))
+                .shellLit(on)
+                .then(if (mark) Modifier.border(1.5.dp, Hud.Amber, RoundedCornerShape(3.dp)) else Modifier)
                 .combinedClickable(enabled = !busy, onClick = { onHint(label, false); onClick() }, onLongClick = { if (!tipped) pressedLong = true })
                 .alpha(if (busy) 0.5f else 1f)
                 .padding(horizontal = 6.dp)
@@ -1525,17 +1541,17 @@ private fun ShellButton(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, label, tint = tint ?: if (on) Hud.Amber else Hud.TextDim, modifier = Modifier.size(20.dp))
-            Text(short ?: label, color = if (on || tint != null) (tint ?: Hud.Amber) else Hud.TextDim, style = shellType(10.5.sp), maxLines = 1, softWrap = false)
+            Icon(icon, label, tint = tint ?: if (on) Hud.Text else Hud.TextDim, modifier = Modifier.size(20.dp))
+            Text(short ?: label, color = if (on || tint != null) (tint ?: Hud.Text) else Hud.TextDim, style = shellType(10.5.sp), maxLines = 1, softWrap = false)
         }
         return
     }
     // with a mouse the compact toolbar's measures (MouseBar: shellFit adds them up to choose what fits)
     val m = !WdpTouch.device
     Row(
-        Modifier.padding(horizontal = if (m) MouseBar.OUTER else 2.dp).height(if (m) MouseBar.HEIGHT else 44.dp).clip(RoundedCornerShape(if (m) 7.dp else 8.dp))
-            .background(if (on) Hud.Amber.copy(alpha = 0.16f) else Hud.Surface)
-            .then(if (mark) Modifier.border(1.5.dp, Hud.Amber, RoundedCornerShape(if (m) 7.dp else 8.dp)) else Modifier)
+        Modifier.padding(horizontal = if (m) MouseBar.OUTER else 2.dp).height(if (m) MouseBar.HEIGHT else 44.dp).clip(RoundedCornerShape(3.dp))
+            .shellLit(on, hovered)
+            .then(if (mark) Modifier.border(1.5.dp, Hud.Amber, RoundedCornerShape(3.dp)) else Modifier)
             .hoverable(src)
             .combinedClickable(enabled = !busy, onClick = { onHint(label, false); onClick() }, onLongClick = { if (!named && !tipped) pressedLong = true })
             .alpha(if (busy) 0.5f else 1f)
@@ -1543,7 +1559,7 @@ private fun ShellButton(
             .plannerProbe(probe),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, label, tint = tint ?: if (on) Hud.Amber else Hud.TextDim, modifier = Modifier.size(if (m) MouseBar.ICON else 18.dp))
+        Icon(icon, label, tint = tint ?: if (on || hovered) Hud.Text else Hud.TextDim, modifier = Modifier.size(if (m) MouseBar.ICON else 18.dp))
         if (named) {
             Spacer(Modifier.width(if (m) MouseBar.GAP else 6.dp))
             Text(shown ?: label, Modifier.capsCentred(if (m) MouseBar.FONT else 13.sp), color = Hud.Text, style = shellType(if (m) MouseBar.FONT else 13.sp), maxLines = 1, softWrap = false)
@@ -1569,9 +1585,9 @@ private fun SaveButton(count: Int, named: Boolean, onHint: (String, Boolean) -> 
     // with a mouse the compact toolbar's measures (MouseBar), which shellFit adds up
     val m = !WdpTouch.device
     Row(
-        Modifier.padding(horizontal = if (m) MouseBar.OUTER else 2.dp).height(if (m) MouseBar.HEIGHT else 44.dp).clip(RoundedCornerShape(if (m) 7.dp else 8.dp))
-            .background(if (count > 0) Hud.Amber.copy(alpha = 0.16f) else Hud.Surface)
-            .then(if (mark) Modifier.border(1.5.dp, Hud.Amber, RoundedCornerShape(if (m) 7.dp else 8.dp)) else Modifier),
+        Modifier.padding(horizontal = if (m) MouseBar.OUTER else 2.dp).height(if (m) MouseBar.HEIGHT else 44.dp).clip(RoundedCornerShape(3.dp))
+            .shellLit(false, hovered)
+            .then(if (mark) Modifier.border(1.5.dp, Hud.Amber, RoundedCornerShape(3.dp)) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -1584,9 +1600,9 @@ private fun SaveButton(count: Int, named: Boolean, onHint: (String, Boolean) -> 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (finger) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(Icons.Default.Save, "Save to DTC", tint = if (count > 0) Hud.Amber else Hud.TextDim, modifier = Modifier.size(20.dp))
-                Text("Save", color = if (count > 0) Hud.Amber else Hud.TextDim, style = shellType(10.5.sp), maxLines = 1, softWrap = false)
-            } else Icon(Icons.Default.Save, "Save to DTC", tint = if (count > 0) Hud.Amber else Hud.TextDim, modifier = Modifier.size(if (m) MouseBar.ICON else 18.dp))
+                Icon(Icons.Default.Save, "Save to DTC", tint = if (count > 0) Hud.Caution else Hud.TextDim, modifier = Modifier.size(20.dp))
+                Text("Save", color = if (count > 0) Hud.Caution else Hud.TextDim, style = shellType(10.5.sp), maxLines = 1, softWrap = false)
+            } else Icon(Icons.Default.Save, "Save to DTC", tint = if (count > 0) Hud.Caution else Hud.TextDim, modifier = Modifier.size(if (m) MouseBar.ICON else 18.dp))
             if (named) {
                 Spacer(Modifier.width(if (m) MouseBar.GAP else 6.dp))
                 Text("Save to DTC", Modifier.capsCentred(if (m) MouseBar.FONT else 13.sp), color = Hud.Text, style = shellType(if (m) MouseBar.FONT else 13.sp), maxLines = 1, softWrap = false)
@@ -1594,9 +1610,10 @@ private fun SaveButton(count: Int, named: Boolean, onHint: (String, Boolean) -> 
             if (count > 0) {
                 Spacer(Modifier.width(5.dp))
                 Box(
-                    Modifier.clip(CircleShape).background(Hud.Amber).padding(horizontal = 5.dp, vertical = 1.dp).plannerProbe("Shell/SaveCount"),
+                    // the count of edits not saved: a caution figure in a hairline frame, not a filled badge
+                    Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Caution, RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp).plannerProbe("Shell/SaveCount"),
                     contentAlignment = Alignment.Center,
-                ) { Text(if (count > 99) "99+" else count.toString(), Modifier.capsCentred(10.sp), color = Hud.Bg, style = shellType(10.sp, FontWeight.Bold), maxLines = 1) }
+                ) { Text(if (count > 99) "99+" else count.toString(), Modifier.capsCentred(10.sp), color = Hud.Caution, style = shellType(10.sp, FontWeight.Bold), maxLines = 1) }
             }
         }
         if (onMenu != null) {
@@ -1743,29 +1760,29 @@ private fun AttackGlyph(page: WdpPage, ink: Color, modifier: Modifier) {
 @Composable
 private fun ShellChip(text: String, probe: String, arrow: Boolean, warn: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.height(if (WdpTouch.device) 44.dp else 32.dp).clip(RoundedCornerShape(8.dp)).background(Hud.Surface).clickable(onClick = onClick)
+        Modifier.height(if (WdpTouch.device) 44.dp else 32.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Outline, RoundedCornerShape(3.dp)).clickable(onClick = onClick)
             .padding(start = 10.dp, end = 4.dp).plannerProbe(probe),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (warn) { Icon(Icons.Default.Warning, "Notice", tint = Hud.Amber, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
+        if (warn) { Icon(Icons.Default.Warning, "Notice", tint = Hud.Caution, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp)) }
         Text(text, color = Hud.Text, style = shellType(if (WdpTouch.device) 13.sp else 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).capsCentred(if (WdpTouch.device) 13.sp else 12.sp))
         if (arrow) Icon(Icons.Default.ArrowDropDown, null, tint = Hud.TextDim, modifier = Modifier.size(18.dp))
     }
 }
 
-/** An amber notice in row B: one line; a press shows what it means in full. */
+/** A caution notice in row B: one line, a hairline frame in the caution ink (no tinted fill); a press shows it in full. */
 @Composable
 private fun NoticeChip(n: ShellNotice, probe: String, short: Boolean) {
     val finger = WdpTouch.device
     Row(
         Modifier.height(if (finger) 30.dp else 20.dp).then(if (finger) Modifier.widthIn(min = 36.dp) else Modifier)
-            .clip(RoundedCornerShape(if (finger) 15.dp else 10.dp)).background(Hud.Amber.copy(alpha = 0.14f))
+            .clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Caution.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
             .clickable { n.press() }.padding(horizontal = if (finger) 10.dp else 7.dp).plannerProbe(probe),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(Icons.Default.Warning, null, tint = Hud.Amber, modifier = Modifier.size(if (finger) 15.dp else 12.dp))
-        if (!short) { Spacer(Modifier.width(4.dp)); Text(n.label, color = Hud.Amber, style = shellType(if (finger) 12.5.sp else 10.5.sp), maxLines = 1, modifier = Modifier.widthIn(max = 280.dp).capsCentred(if (finger) 12.5.sp else 10.5.sp), overflow = TextOverflow.Ellipsis) }
+        Icon(Icons.Default.Warning, null, tint = Hud.Caution, modifier = Modifier.size(if (finger) 15.dp else 12.dp))
+        if (!short) { Spacer(Modifier.width(4.dp)); Text(n.label, color = Hud.Caution, style = shellType(if (finger) 12.5.sp else 10.5.sp), maxLines = 1, modifier = Modifier.widthIn(max = 280.dp).capsCentred(if (finger) 12.5.sp else 10.5.sp), overflow = TextOverflow.Ellipsis) }
     }
 }
 
