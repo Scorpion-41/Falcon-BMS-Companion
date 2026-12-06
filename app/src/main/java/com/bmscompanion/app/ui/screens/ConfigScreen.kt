@@ -638,11 +638,11 @@ private fun CfgChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         text,
         Modifier.clip(RoundedCornerShape(7.dp))
-            .background(if (selected) Hud.Amber.copy(alpha = 0.18f) else Hud.Surface2)
-            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(7.dp))
+            .background(if (selected) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp, vertical = 4.dp),
-        color = if (selected) Hud.Amber else Hud.TextDim,
+        color = if (selected) Hud.Text else Hud.TextDim,
         fontSize = 12.sp,
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
     )

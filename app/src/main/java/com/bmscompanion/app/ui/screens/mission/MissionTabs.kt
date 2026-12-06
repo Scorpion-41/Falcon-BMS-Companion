@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.data.mission.ownFlight
@@ -556,9 +557,9 @@ fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = nul
         )
         if (!reached && onSetup != null) Text(
             "Setup",
-            Modifier.padding(top = 8.dp).clip(hudRound(8)).border(1.dp, Hud.Cyan, hudRound(8))
+            Modifier.padding(top = 8.dp).quietKey()
                 .clickable(onClick = onSetup).padding(horizontal = 14.dp, vertical = 5.dp),
-            color = Hud.Cyan, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
+            color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
         )
     }
 }

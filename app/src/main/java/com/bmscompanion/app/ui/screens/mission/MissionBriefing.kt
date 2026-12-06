@@ -157,7 +157,7 @@ fun OverviewCard(b: Briefing, flight: String?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text((o.flight ?: mine?.callsign ?: "—").uppercase(), style = MaterialTheme.typography.headlineSmall, color = Hud.Text)
             Spacer(Modifier.width(10.dp))
-            o.mission?.let { Tag(it, Hud.Amber, filled = true) }
+            o.mission?.let { Tag(it, Hud.Amber, filled = Hud.onPaper) }
         }
         listOfNotNull(mine?.count?.let { "$it × ${mine.aircraft}" } ?: mine?.aircraft, o.packageMission).takeIf { it.isNotEmpty() }?.let {
             Text(it.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim)
@@ -183,10 +183,11 @@ fun BigRow(items: List<Pair<String, String>>) {
     if (items.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (k, v) ->
-            Column(Modifier.weight(1f).clip(hudRound(10)).background(Hud.Surface2).padding(horizontal = 10.dp, vertical = 7.dp)) {
+            // on screen a figure under its label over a hairline (the overhaul: no tinted tiles); paper as before
+            Column(if (Hud.onPaper) Modifier.weight(1f).clip(hudRound(10)).background(Hud.Surface2).padding(horizontal = 10.dp, vertical = 7.dp) else Modifier.weight(1f).ruledRow().padding(horizontal = 2.dp, vertical = 6.dp)) {
                 Text(k, fontSize = 10.sp, color = Hud.TextDim, fontWeight = FontWeight.SemiBold)
                 // times come as "03:43:00z": drop the z so they fit on one line on phones (label says Z)
-                Text(v.removeSuffix("z").removeSuffix("Z"), style = LocalExtra.current.mono.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = Hud.Amber, maxLines = 1, softWrap = false)
+                Text(v.removeSuffix("z").removeSuffix("Z"), style = LocalExtra.current.mono.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = if (Hud.onPaper) Hud.Amber else Hud.Text, maxLines = 1, softWrap = false)
             }
         }
     }

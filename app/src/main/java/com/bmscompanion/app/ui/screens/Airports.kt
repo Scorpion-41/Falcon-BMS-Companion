@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Canvas
@@ -156,12 +157,13 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
             }
         } else {
             Row(
-                Modifier.clip(hudRound(10)).background(Hud.Surface2).clickable { open = true }.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                // a quiet key (the overhaul): a hairline box, no tint, the legend in the panel's ink
+                Modifier.heightIn(min = 38.dp).quietKey().clickable { open = true }.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Public, null, tint = Hud.Cyan, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Public, null, tint = Hud.TextDim, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Cyan, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 if (t?.imported == true) ImportedMark(Modifier.padding(start = 4.dp))
                 Icon(Icons.Default.ArrowDropDown, null, tint = Hud.TextDim)
             }
@@ -224,7 +226,7 @@ internal fun AirfieldsPage(nav: NavHostController) {
             indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Hud.Amber) },
         ) {
             listOf("Airfields", "Navaids", "Radio").forEachIndexed { i, l ->
-                Tab(tab == i, { saved = i }, text = { Text(l, maxLines = 1) }, unselectedContentColor = Hud.TextDim)
+                Tab(tab == i, { saved = i }, text = { Text(l, maxLines = 1) }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim)
             }
         }
     }
@@ -484,9 +486,9 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
                     Text(a.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(listOfNotNull(a.icao, a.runways.joinToString(" ") { it.name }.ifBlank { null }, a.freqs?.towerUhf?.let { "TWR $it" }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
                 }
-                a.tacan?.let { Tag(it.label, Hud.Green, filled = true) }
+                a.tacan?.let { Tag(it.label, Hud.Green) }
                 Spacer(Modifier.width(8.dp))
-                Text("OPEN ›", color = Hud.Amber, style = MaterialTheme.typography.labelLarge)
+                Text("OPEN ›", color = Hud.TextDim, style = MaterialTheme.typography.labelLarge)
             }
         }
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -759,7 +761,7 @@ private fun GroundChartCard(nav: NavHostController, theaterId: String, a: Airpor
 
 @Composable
 private fun RunwayEndCard(e: RunwayEnd, cables: List<Int>? = null, cablesKnown: Boolean = false) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(hudRound(10)).background(Hud.Surface2).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).then(if (Hud.onPaper) Modifier.clip(hudRound(10)).background(Hud.Surface2) else Modifier.ruledRow()).padding(horizontal = 2.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("RWY ${e.designator}", style = LocalExtra.current.mono, color = Hud.Amber, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("${Fmt.hdg(e.headingTrue)} T", style = LocalExtra.current.monoSmall, color = Hud.TextDim)

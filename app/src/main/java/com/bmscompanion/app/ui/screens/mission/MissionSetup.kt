@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.IndeterminateCheckBox
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -202,14 +206,14 @@ private fun ConnectionCard(onConnected: () -> Unit) {
             if (list.isEmpty()) Text("No BMS PC answered. Enter its address manually below.", color = Hud.Amber, fontSize = 13.sp)
             list.forEach { f ->
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(hudRound(10)).background(Hud.Surface2).clickable { host = f.host; port = f.port.toString(); connect(f.host, f.port) }.padding(10.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)).clickable { host = f.host; port = f.port.toString(); connect(f.host, f.port) }.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(f.name, fontWeight = FontWeight.SemiBold)
                         Text("${f.host}:${f.port} · BMS Companion ${f.version}", style = LocalExtra.current.monoSmall, color = Hud.TextDim)
                     }
-                    Text("Connect ›", color = Hud.Amber, fontWeight = FontWeight.SemiBold)
+                    Text("Connect ›", color = Hud.Text, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -292,9 +296,15 @@ private fun Bullet(text: String) {
 @Composable
 private fun Check(on: Boolean?, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            when (on) { true -> "☑"; false -> "☐"; null -> "◇" }, fontSize = 18.sp,
-            color = when (on) { true -> Hud.Green; false -> Hud.Red; null -> Hud.TextFaint },
+        // drawn, not the ☑ ☐ ◇ glyphs: Windows drew ☑ as a violet emoji, and the three sat at different sizes
+        androidx.compose.material3.Icon(
+            when (on) {
+                true -> androidx.compose.material.icons.Icons.Default.CheckBox
+                false -> androidx.compose.material.icons.Icons.Default.CheckBoxOutlineBlank
+                null -> androidx.compose.material.icons.Icons.Default.IndeterminateCheckBox
+            },
+            null, Modifier.size(18.dp),
+            tint = when (on) { true -> Hud.Green; false -> Hud.Red; null -> Hud.TextFaint },
         )
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.Text)

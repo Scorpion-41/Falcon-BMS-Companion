@@ -445,16 +445,16 @@ private fun ModeMeaning(mode: String, name: String, says: String, on: Boolean) {
 /** "WDP MODE" / "EZBOARDS MODE" in the mode's ink. */
 @Composable
 fun ModeTag(mode: String) {
-    com.bmscompanion.app.ui.components.Tag(if (mode == MissionMode.WDP) "WDP MODE" else "EZBOARDS MODE", modeInk(mode), filled = true)
+    com.bmscompanion.app.ui.components.Tag(if (mode == MissionMode.WDP) "WDP MODE" else "EZBOARDS MODE", modeInk(mode))
 }
 
 @Composable
 private fun NumberedLine(n: String, text: String) {
     Row(verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).border(1.dp, Hud.Cyan.copy(alpha = 0.5f), RoundedCornerShape(6.dp)),
+            Modifier.size(22.dp).clip(RoundedCornerShape(2.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(2.dp)),
             contentAlignment = Alignment.Center,
-        ) { Text(n, color = Hud.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+        ) { Text(n, color = Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.width(10.dp))
         Text(text, Modifier.padding(top = 2.dp), color = Hud.Text, fontSize = 13.sp, lineHeight = 18.sp)
     }

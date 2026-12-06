@@ -338,20 +338,18 @@ fun KneeboardViewSection(nav: NavHostController, boardTables: List<BoardTable>, 
     var view by com.bmscompanion.app.data.mission.rememberPrefState("kb_view_tab") { Repo.getString("kb_view_tab") ?: "cockpit" }
     if (view !in views) view = "cockpit"
     val current = KbCockpit.pages(s).count { KbCockpit.current(s, it) && !KbCockpit.allOriginal(it) }
-    Surface(
-        Modifier.fillMaxWidth(), color = Hud.Surface, shape = hudRound(16),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Hud.Outline.copy(alpha = 0.6f)),
-    ) {
-        Column {
+    // a section like every other (the overhaul): no box, the plate's tick and legend, a hairline under it
+    run {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 10.dp)) {
             Row(
                 Modifier.fillMaxWidth().clickable { open = !open; Repo.putInt("open_kb_view", if (open) 1 else 0) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp).plannerProbe("Kneeboards/ViewFold"),
+                    .padding(vertical = 4.dp).plannerProbe("Kneeboards/ViewFold"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(width = 3.dp, height = 14.dp).background(Hud.Green, RoundedCornerShape(2.dp)))
-                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(width = 2.dp, height = 11.dp).background(com.bmscompanion.app.ui.components.quietAccent(Hud.Green)))
+                Spacer(Modifier.width(7.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Kneeboards for this mission", style = MaterialTheme.typography.titleSmall)
+                    Text("KNEEBOARDS FOR THIS MISSION", style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend, color = Hud.TextDim)
                     if (!open) Text(
                         if (s == null) "What BMS shows in the cockpit, and the HTML Briefing pages."
                         else if (current > 0) "$current ${if (current == 1) "page" else "pages"} made for this mission, as BMS shows them in the cockpit."
@@ -361,7 +359,8 @@ fun KneeboardViewSection(nav: NavHostController, boardTables: List<BoardTable>, 
                 }
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Hud.TextDim)
             }
-            if (open) Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp)) {
+            Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(1.dp).background(Hud.Outline))
+            if (open) Column(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
                 ViewChips(views, view) { view = it; Repo.putString("kb_view_tab", it) }
                 Spacer(Modifier.height(10.dp))
                 when (view) {
@@ -388,8 +387,9 @@ private fun ViewChips(views: List<String>, view: String, onPick: (String) -> Uni
             val on = v == view
             Text(
                 when (v) { "html" -> "HTML Briefing"; "tables" -> "EZBoards tables"; else -> "In the cockpit" },
-                Modifier.clip(hudRound(16)).background(if (on) Hud.Green.copy(alpha = 0.18f) else Hud.Surface2)
-                    .border(1.dp, if (on) Hud.Green.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.5f), hudRound(16))
+                // a key (the overhaul): the one shown on the raised grey with a brass edge, the others a hairline
+                Modifier.clip(RoundedCornerShape(3.dp)).background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+                    .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
                     .clickable { onPick(v) }.padding(horizontal = 14.dp, vertical = 7.dp).plannerProbe("Kneeboards/ViewTab/$v"),
                 color = if (on) Hud.Text else Hud.TextDim, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
             )
@@ -428,8 +428,8 @@ private fun CockpitPages(nav: NavHostController, wdp: Boolean) {
             val on = ac == acNow
             Text(
                 com.bmscompanion.app.data.mission.KbAircraft.name(ac),
-                Modifier.clip(hudRound(8)).background(if (on) Hud.Amber.copy(alpha = 0.2f) else Hud.Surface2)
-                    .border(1.dp, if (on) Hud.Amber else Hud.Outline.copy(alpha = 0.4f), hudRound(8))
+                Modifier.clip(hudRound(8)).background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+                    .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(8))
                     .clickable(enabled = !on && !com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.busy) {
                         com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.switchAircraft(ac, byHand = true)
                     }
@@ -527,8 +527,8 @@ fun CockpitKneeboardCard(nav: NavHostController, onOpenTab: (MissionTab) -> Unit
                     val ink = when { KbCockpit.current(s, p) -> Hud.Green; KbCockpit.earlier(s, p) -> Hud.Amber; else -> Hud.TextDim }
                     Text(
                         "${p.n}",
-                        Modifier.clip(hudRound(8)).background(if (on) ink.copy(alpha = 0.22f) else Hud.Surface2)
-                            .border(1.dp, if (on) ink else Hud.Outline.copy(alpha = 0.4f), hudRound(8))
+                        Modifier.clip(hudRound(8)).background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+                            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(8))
                             .clickable { pick = p.n; Repo.putInt("dash_kb_page", p.n) }
                             .padding(horizontal = 11.dp, vertical = 6.dp).plannerProbe("Dash/Kneeboards/${p.n}"),
                         color = if (on) Hud.Text else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -632,8 +632,8 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
                     val on = k == idx
                     Text(
                         "$pn$ps",
-                        Modifier.clip(hudRound(9)).background(if (on) ink.copy(alpha = 0.25f) else Hud.Surface2)
-                            .border(1.dp, if (on) ink else Color.Transparent, hudRound(9))
+                        Modifier.clip(hudRound(9)).background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+                            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.Outline, hudRound(9))
                             .clickable { i = k }.padding(horizontal = 10.dp, vertical = 8.dp),
                         color = if (on) Hud.Text else ink, fontSize = 13.sp,
                     )

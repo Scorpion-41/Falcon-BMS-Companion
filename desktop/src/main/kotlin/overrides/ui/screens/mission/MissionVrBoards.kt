@@ -489,10 +489,10 @@ private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
         label,
         Modifier.clip(hudRound(8))
-            .background(if (on) Hud.Amber.copy(alpha = 0.18f) else Hud.Surface3)
-            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.6f) else Hud.Outline, hudRound(8))
+            .background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(8))
             .clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 5.dp),
-        color = if (on) Hud.Amber else Hud.TextDim, fontSize = 12.sp,
+        color = if (on) Hud.Text else Hud.TextDim, fontSize = 12.sp,
     )
 }
 

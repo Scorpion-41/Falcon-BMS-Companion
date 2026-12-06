@@ -198,8 +198,8 @@ private fun InstallRow(e: BmsInstallEntry, enabled: Boolean, onPick: () -> Unit,
     val canPick = enabled && !e.active && e.exists
     Row(
         Modifier.fillMaxWidth().clip(shape)
-            .background(if (e.active) Hud.Green.copy(alpha = 0.10f) else Hud.Surface2)
-            .border(1.dp, if (e.active) Hud.Green.copy(alpha = 0.65f) else Hud.Outline.copy(alpha = 0.5f), shape)
+            .background(if (e.active) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.dp, if (e.active) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, shape)
             .clickable(enabled = canPick, onClick = onPick)
             .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

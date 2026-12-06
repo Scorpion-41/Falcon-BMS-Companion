@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,8 +137,8 @@ internal fun ArsenalPage(nav: NavHostController) {
                     contentColor = Hud.Amber,
                     indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Hud.Amber) },
                 ) {
-                    Tab(tab == 0, { tab = 0 }, text = { Text("Aircraft") }, unselectedContentColor = Hud.TextDim)
-                    Tab(tab == 1, { tab = 1 }, text = { Text("Weapons & Stores") }, unselectedContentColor = Hud.TextDim)
+                    Tab(tab == 0, { tab = 0 }, text = { Text("Aircraft") }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim)
+                    Tab(tab == 1, { tab = 1 }, text = { Text("Weapons & Stores") }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim)
                 }
                 if (tab == 0) AircraftList(selectedAc) { key -> if (wide) selectedAc = key else nav.go(Routes.aircraft(key)) }
                 else WeaponList(selectedWp) { key -> if (wide) selectedWp = key else nav.go(Routes.weapon(key)) }
@@ -392,13 +393,13 @@ private fun VariantPicker(variants: List<AircraftVariant>, idx: Int, names: Map<
         Box(Modifier.fillMaxWidth().arsenalProbe("variants")) {
             Row(
                 Modifier.fillMaxWidth().clip(hudRound(10)).background(Hud.Surface2)
-                    .border(1.dp, Hud.Cyan.copy(alpha = 0.45f), hudRound(10))
+                    .border(1.dp, Hud.OutlineStrong, hudRound(10))
                     .clickable { open = true }.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     label(variants[idx.coerceIn(0, variants.lastIndex)]), Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium, color = Hud.Cyan, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = Hud.Text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Text("${idx + 1} of ${variants.size}", style = LocalExtra.current.monoSmall, color = Hud.TextFaint, modifier = Modifier.padding(horizontal = 6.dp))
                 Icon(Icons.Default.ArrowDropDown, null, tint = Hud.TextDim)
@@ -487,13 +488,13 @@ private fun StationStrip(stations: List<Pair<Int, String>>, current: Int, onPick
             val sel = n == current
             Column(
                 Modifier.clip(hudRound(10))
-                    .background(if (sel) Hud.Amber.copy(alpha = 0.2f) else Hud.Surface2)
-                    .border(1.dp, if (sel) Hud.Amber else Hud.Outline, hudRound(10))
+                    .background(if (sel) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+                    .border(1.dp, if (sel) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(10))
                     .clickable { onPick(n) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("$n", style = LocalExtra.current.mono, color = if (sel) Hud.Amber else Hud.Text, fontWeight = FontWeight.Bold)
+                Text("$n", style = LocalExtra.current.mono, color = if (sel) Hud.Text else Hud.TextDim, fontWeight = FontWeight.Bold)
                 Text(label.take(10), fontSize = 9.sp, color = Hud.TextDim, maxLines = 1)
             }
         }

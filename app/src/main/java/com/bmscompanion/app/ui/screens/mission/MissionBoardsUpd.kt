@@ -107,13 +107,12 @@ private fun BigButton(label: String, enabled: Boolean, accent: androidx.compose.
     Box(
         Modifier.widthIn(min = 150.dp).heightIn(min = 44.dp).clip(hudRound(12))
             .background(if (enabled) Hud.Surface3 else Hud.Surface2)
-            .border(1.dp, if (enabled) accent.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.5f), hudRound(12))
+            .border(1.dp, if (!enabled) Hud.Outline.copy(alpha = 0.5f) else if (accent == Hud.Amber) accent.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(12))
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 18.dp, vertical = 12.dp)
             .plannerProbe(probe),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        Column {
-            Text(label, color = if (enabled) accent else Hud.TextFaint.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        }
+        Text(label, color = if (enabled) Hud.Text else Hud.TextFaint.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
     }
 }

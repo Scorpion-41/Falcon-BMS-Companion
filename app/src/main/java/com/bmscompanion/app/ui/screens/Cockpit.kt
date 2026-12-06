@@ -443,7 +443,7 @@ fun CommsScreen(nav: NavHostController) {
         ScrollableTabRow(
             selectedTabIndex = tab, containerColor = Hud.Bg, contentColor = Hud.Amber, edgePadding = 12.dp,
             indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Hud.Amber) },
-        ) { tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }, unselectedContentColor = Hud.TextDim) } }
+        ) { tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim) } }
         val c = comms ?: run { LoadingBox(); return@Column }
         when (tab) {
             0 -> SearchableList(q, { q = it }, "Search brevity (BANDIT, SPIKED…)", c.brevity.map { Triple(it.word, it.meaning, it.bmsUsage) })
@@ -574,7 +574,7 @@ fun HarmRwrScreen(nav: NavHostController, startTab: Int = 0) {
         ScrollableTabRow(
             selectedTabIndex = tab, containerColor = Hud.Bg, contentColor = Hud.Amber, edgePadding = 12.dp,
             indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Hud.Amber) },
-        ) { tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }, unselectedContentColor = Hud.TextDim) } }
+        ) { tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim) } }
         val h = harm; val r = rwr
         if (h == null || r == null) { LoadingBox(); return@Column }
         when (tab) {

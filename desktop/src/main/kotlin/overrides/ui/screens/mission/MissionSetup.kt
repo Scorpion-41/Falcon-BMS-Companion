@@ -32,6 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.IndeterminateCheckBox
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -296,9 +299,15 @@ private fun Bullet(text: String) {
 @Composable
 private fun Check(on: Boolean?, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            when (on) { true -> "☑"; false -> "☐"; null -> "◇" }, fontSize = 18.sp,
-            color = when (on) { true -> Hud.Green; false -> Hud.Red; null -> Hud.TextFaint },
+        // drawn, not the ☑ ☐ ◇ glyphs: Windows drew ☑ as a violet emoji, and the three sat at different sizes
+        androidx.compose.material3.Icon(
+            when (on) {
+                true -> androidx.compose.material.icons.Icons.Default.CheckBox
+                false -> androidx.compose.material.icons.Icons.Default.CheckBoxOutlineBlank
+                null -> androidx.compose.material.icons.Icons.Default.IndeterminateCheckBox
+            },
+            null, Modifier.size(18.dp),
+            tint = when (on) { true -> Hud.Green; false -> Hud.Red; null -> Hud.TextFaint },
         )
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.Text)

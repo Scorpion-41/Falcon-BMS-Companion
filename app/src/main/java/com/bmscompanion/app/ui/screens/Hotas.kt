@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.animation.animateContentSize
 import com.bmscompanion.app.ui.go
@@ -149,7 +150,7 @@ fun HotasScreen(nav: NavHostController, ac: String) {
             selectedTabIndex = controlIdx, containerColor = Hud.Bg, contentColor = Hud.Amber,
             indicator = { pos -> if (controlIdx < pos.size) TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[controlIdx]), color = Hud.Amber) },
         ) {
-            f.controls.forEachIndexed { i, c -> Tab(controlIdx == i, { controlIdx = i }, text = { Text(c.name, maxLines = 1) }, unselectedContentColor = Hud.TextDim) }
+            f.controls.forEachIndexed { i, c -> Tab(controlIdx == i, { controlIdx = i }, text = { Text(c.name, maxLines = 1) }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim) }
         }
         val control = f.controls.getOrNull(controlIdx) ?: return@Column
         val modes = remember(f) {
@@ -231,7 +232,7 @@ private fun ButtonCard(number: Int, b: HotasButton, mode: String?, expanded: Boo
         if (open) {
             Spacer(Modifier.height(10.dp))
             b.actions.forEach { a ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(hudRound(10)).background(Hud.Surface2).padding(10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).then(if (Hud.onPaper) Modifier.clip(hudRound(10)).background(Hud.Surface2) else Modifier.ruledRow()).padding(horizontal = 2.dp, vertical = 8.dp)) {
                     Text(a.input, style = LocalExtra.current.mono, color = Hud.Green, fontWeight = FontWeight.Bold)
                     if (a.general.isNotBlank()) Text(a.general, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
                     a.byMode.forEach { m ->

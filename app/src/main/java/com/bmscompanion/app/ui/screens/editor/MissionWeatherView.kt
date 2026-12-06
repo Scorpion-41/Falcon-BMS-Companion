@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.editor
 
+import com.bmscompanion.app.ui.components.quietKey
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -144,10 +145,9 @@ fun MissionWeatherMapButton() {
     if (Hud.onPaper || com.bmscompanion.app.ui.Kneeboard.on) return
     Text(
         "MAP ›",
-        Modifier.clip(RoundedCornerShape(4.dp)).clickable { WeatherTabPage.openMission() }
-            .border(1.dp, Hud.Cyan.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+        Modifier.quietKey().clickable { WeatherTabPage.openMission() }
             .padding(horizontal = 8.dp, vertical = 3.dp),
-        color = Hud.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        color = Hud.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
     )
 }
 

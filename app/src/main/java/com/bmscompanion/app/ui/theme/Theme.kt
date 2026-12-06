@@ -14,11 +14,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
@@ -266,22 +269,23 @@ private fun screenTypography(text: FontFamily?, title: FontFamily?, legend: Font
     val h = title ?: t
     val l = legend ?: t
     val semi = FontWeight.SemiBold
+    val c: TextStyle.() -> TextStyle = { if (text != null) capsCentred() else this }
     return Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = h, fontWeight = semi),
-        displayMedium = base.displayMedium.copy(fontFamily = h, fontWeight = semi),
-        displaySmall = base.displaySmall.copy(fontFamily = l, fontWeight = semi, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = 0.5.sp),
-        headlineLarge = base.headlineLarge.copy(fontFamily = h, fontWeight = semi),
-        headlineMedium = base.headlineMedium.copy(fontFamily = h, fontWeight = semi, fontSize = 26.sp, lineHeight = 30.sp),
-        headlineSmall = base.headlineSmall.copy(fontFamily = h, fontWeight = semi, fontSize = 22.sp, lineHeight = 26.sp),
-        titleLarge = base.titleLarge.copy(fontFamily = h, fontWeight = semi, fontSize = 20.sp, lineHeight = 24.sp),
-        titleMedium = base.titleMedium.copy(fontFamily = h, fontWeight = semi, fontSize = 17.sp, lineHeight = 22.sp),
-        titleSmall = base.titleSmall.copy(fontFamily = h, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp),
-        bodyLarge = base.bodyLarge.copy(fontFamily = t, letterSpacing = 0.3.sp),
-        bodyMedium = base.bodyMedium.copy(fontFamily = t, fontSize = 14.5.sp, lineHeight = 20.sp),
-        bodySmall = base.bodySmall.copy(fontFamily = t, fontSize = 12.5.sp, lineHeight = 16.sp),
-        labelLarge = base.labelLarge.copy(fontFamily = l, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.6.sp),
-        labelMedium = base.labelMedium.copy(fontFamily = t, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = 16.sp),
-        labelSmall = base.labelSmall.copy(fontFamily = l, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.8.sp),
+        displayLarge = base.displayLarge.copy(fontFamily = h, fontWeight = semi).c(),
+        displayMedium = base.displayMedium.copy(fontFamily = h, fontWeight = semi).c(),
+        displaySmall = base.displaySmall.copy(fontFamily = l, fontWeight = semi, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = 0.5.sp).c(),
+        headlineLarge = base.headlineLarge.copy(fontFamily = h, fontWeight = semi).c(),
+        headlineMedium = base.headlineMedium.copy(fontFamily = h, fontWeight = semi, fontSize = 26.sp, lineHeight = 30.sp).c(),
+        headlineSmall = base.headlineSmall.copy(fontFamily = h, fontWeight = semi, fontSize = 22.sp, lineHeight = 26.sp).c(),
+        titleLarge = base.titleLarge.copy(fontFamily = h, fontWeight = semi, fontSize = 20.sp, lineHeight = 24.sp).c(),
+        titleMedium = base.titleMedium.copy(fontFamily = h, fontWeight = semi, fontSize = 17.sp, lineHeight = 22.sp).c(),
+        titleSmall = base.titleSmall.copy(fontFamily = h, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp).c(),
+        bodyLarge = base.bodyLarge.copy(fontFamily = t, letterSpacing = 0.3.sp).c(),
+        bodyMedium = base.bodyMedium.copy(fontFamily = t, fontSize = 14.5.sp, lineHeight = 20.sp).c(),
+        bodySmall = base.bodySmall.copy(fontFamily = t, fontSize = 12.5.sp, lineHeight = 16.sp).c(),
+        labelLarge = base.labelLarge.copy(fontFamily = l, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.6.sp).c(),
+        labelMedium = base.labelMedium.copy(fontFamily = t, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = 16.sp).c(),
+        labelSmall = base.labelSmall.copy(fontFamily = l, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.8.sp).c(),
     )
 }
 
@@ -295,9 +299,38 @@ data class ExtraStyles(val mono: TextStyle, val monoSmall: TextStyle, val overli
 private fun screenExtra(legend: FontFamily?, mono: FontFamily): ExtraStyles = ExtraStyles(
     mono = TextStyle(fontFamily = mono, fontSize = 15.sp, fontWeight = FontWeight.Medium),
     monoSmall = TextStyle(fontFamily = mono, fontSize = 12.sp),
-    overline = TextStyle(fontFamily = legend ?: FontFamily.Default, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp),
-    legend = TextStyle(fontFamily = legend ?: FontFamily.Default, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.9.sp),
+    overline = TextStyle(fontFamily = legend ?: FontFamily.Default, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp)
+        .let { if (legend != null) it.capsCentred() else it },
+    legend = TextStyle(fontFamily = legend ?: FontFamily.Default, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.9.sp)
+        .let { if (legend != null) it.capsCentred() else it },
 )
+
+/**
+ * Barlow's capitals centred in their line box (the owner, 12-06: legends sat low in their keys and beside their icons).
+ * Barlow's line is 1.0 em above the baseline and 0.2 below, its capitals 0.7 em: centred on the glyph box, as
+ * Compose places a line, a capital's middle sits 0.05 em under the box's middle (Roboto's, 0.01 em above it), so a
+ * legend looked a dp low in every key, pill and box. Here the line is at least 1.3 em, the line height in em (so a
+ * Text that sets only its size keeps it right), and the extra space is laid so that a single line is exactly 1.3 em
+ * with the capitals' middle on its middle: the top of the first line is trimmed and the leading put [r] above, 1 - r
+ * below, with (1 - r) × extra = 0.1 em. Lines after the first keep the style's own spacing. Barlow's three families
+ * share these metrics (head, hhea and OS/2 read from the shipped files: 1000 / -200, cap height 700).
+ */
+private fun TextStyle.capsCentred(): TextStyle {
+    if (!fontSize.isSp) return this
+    val asked = when {
+        lineHeight.isSp -> lineHeight.value / fontSize.value
+        lineHeight.isEm -> lineHeight.value
+        else -> 0f
+    }
+    val em = if (asked < 1.3f) 1.3f else asked
+    val extra = em - 1.2f
+    val r = (1f - 0.1f / extra).coerceIn(0f, 1f)
+    return copy(
+        lineHeight = em.em,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment(r), LineHeightStyle.Trim.FirstLineTop),
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
+}
 
 val LocalExtra = staticCompositionLocalOf { screenExtra(null, FontFamily.Monospace) }
 

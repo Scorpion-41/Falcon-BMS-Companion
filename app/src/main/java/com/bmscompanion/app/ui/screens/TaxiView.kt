@@ -503,11 +503,11 @@ fun TaxiPill(text: String, selected: Boolean, onClick: () -> Unit) {
         text,
         Modifier
             .clip(hudRound(8))
-            .background(if (selected) Hud.Cyan.copy(alpha = 0.18f) else Hud.Surface)
-            .border(1.dp, if (selected) Hud.Cyan.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), hudRound(8))
+            .background(if (Hud.onPaper) (if (selected) Hud.Cyan.copy(alpha = 0.18f) else Hud.Surface) else if (selected) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.dp, if (Hud.onPaper) (if (selected) Hud.Cyan.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f)) else if (selected) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(8))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
-        color = if (selected) Hud.Cyan else Hud.Text,
+        color = if (Hud.onPaper) (if (selected) Hud.Cyan else Hud.Text) else if (selected) Hud.Text else Hud.TextDim,
         fontSize = 12.5.sp,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
     )

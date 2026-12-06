@@ -347,15 +347,16 @@ fun DataSourceCard(onSwitchToServer: () -> Unit) {
 private fun SourceChoice(icon: ImageVector, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(hudRound(12))
-            .background(if (selected) Hud.Amber.copy(alpha = 0.14f) else Hud.Surface2)
-            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.75f) else Hud.Outline.copy(alpha = 0.6f), hudRound(12))
+            // the overhaul: the one chosen on the raised grey with a brass edge, the other a hairline; no tint
+            .background(if (selected) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
+            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(12))
             .clickable(onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (selected) Hud.Amber else Hud.TextDim, modifier = Modifier.size(26.dp))
+        Icon(icon, null, tint = if (selected) Hud.Text else Hud.TextDim, modifier = Modifier.size(26.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = if (selected) Hud.Amber else Hud.Text)
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = if (selected) Hud.Text else Hud.TextDim)
             Text(sub, fontSize = 12.sp, color = Hud.TextDim, lineHeight = 16.sp)
         }
     }

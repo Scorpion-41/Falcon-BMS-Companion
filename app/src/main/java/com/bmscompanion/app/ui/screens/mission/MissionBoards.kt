@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -248,8 +249,8 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
             ) {
                 Box(
                     Modifier.size(width = 38.dp, height = 22.dp).clip(hudRound(11))
-                        .background(if (auto) Hud.Green.copy(alpha = 0.35f) else Hud.Surface2)
-                        .border(1.dp, if (auto) Hud.Green else Hud.Outline, hudRound(11)),
+                        .background(if (auto) Hud.Surface3 else Hud.Surface2)
+                        .border(1.dp, if (auto) Hud.Green.copy(alpha = 0.6f) else Hud.Outline, hudRound(11)),
                     contentAlignment = if (auto) Alignment.CenterEnd else Alignment.CenterStart,
                 ) {
                     Box(Modifier.padding(horizontal = 3.dp).size(16.dp).clip(hudRound(8))
@@ -396,14 +397,14 @@ private fun KneeboardState(last: EzRun?, running: Boolean, printed: Boolean, pri
         else -> "Print the briefing in BMS, then generate them below."
     }
     Row(
-        Modifier.fillMaxWidth().clip(hudRound(12)).background(col.copy(alpha = 0.10f))
-            .border(1.dp, col.copy(alpha = 0.45f), hudRound(12)).padding(12.dp),
+        // a state line (the overhaul): its lamp, the words in the panel's ink, a hairline under it; no tinted box
+        Modifier.fillMaxWidth().ruledRow().padding(horizontal = 2.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (done) Icons.Default.CheckCircle else Icons.Default.ErrorOutline, null, tint = col, modifier = Modifier.size(20.dp))
+        com.bmscompanion.app.ui.components.Lamp(col)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = col, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(title, color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(detail, color = Hud.TextDim, fontSize = 12.sp)
         }
     }
@@ -415,8 +416,8 @@ private fun Step(n: String, title: String, text: String) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Text(
             n,
-            Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, Hud.Cyan.copy(alpha = 0.5f), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 1.dp),
-            color = Hud.Cyan, style = LocalExtra.current.monoSmall,
+            Modifier.clip(RoundedCornerShape(2.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(2.dp)).padding(horizontal = 7.dp, vertical = 1.dp),
+            color = Hud.TextDim, style = LocalExtra.current.monoSmall,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {

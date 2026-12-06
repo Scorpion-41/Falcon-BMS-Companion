@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.data.mission.ownFlight
@@ -575,14 +576,19 @@ fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 fun SmallButton(text: String, icon: ImageVector?, primary: Boolean, onClick: () -> Unit) {
+    // On screen a hairline key (a primary one framed in brass), its legend in the text ink; paper keeps the filled key.
+    val paper = Hud.onPaper
+    val fill = if (paper) { if (primary) Hud.Amber else Hud.Surface2 } else Hud.Surface2
+    val edge = if (paper) { if (primary) Color.Transparent else Hud.Amber.copy(alpha = 0.55f) } else if (primary) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong
+    val ink = if (paper) { if (primary) Hud.Bg else Hud.Amber } else Hud.Text
     Row(
-        Modifier.clip(hudRound(10)).background(if (primary) Hud.Amber else Hud.Surface2)
-            .border(1.dp, if (primary) Color.Transparent else Hud.Amber.copy(alpha = 0.55f), hudRound(10))
+        Modifier.clip(hudRound(10)).background(fill)
+            .border(1.dp, edge, hudRound(10))
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) { Icon(icon, null, tint = if (primary) Hud.Bg else Hud.Amber, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, color = if (primary) Hud.Bg else Hud.Amber, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        if (icon != null) { Icon(icon, null, tint = if (paper) ink else Hud.TextDim, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
+        Text(text, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
 }
 
@@ -715,7 +721,7 @@ fun SmallLink(text: String, onClick: () -> Unit) {
 /** Big value with a small label, for glanceable cards. */
 @Composable
 fun BigStat(label: String, value: String, modifier: Modifier = Modifier, color: Color = Hud.Text, sub: String? = null) {
-    Column(modifier.clip(hudRound(10)).background(Hud.Surface2).padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(modifier.then(if (Hud.onPaper) Modifier.clip(hudRound(10)).background(Hud.Surface2) else Modifier.ruledRow()).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(label, fontSize = 10.sp, color = Hud.TextDim, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Text(value, style = LocalExtra.current.mono.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), color = color, maxLines = 1)
         if (sub != null) Text(sub, fontSize = 11.sp, color = Hud.TextFaint, maxLines = 1)
