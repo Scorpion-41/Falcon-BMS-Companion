@@ -307,6 +307,7 @@ fun RadioStripChooser() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Last calls under every Mission page", color = Hud.TextDim, fontSize = 12.sp)
         RadioStripPrefs.OPTIONS.forEach { n -> HudChip(if (n == 0) "Off" else "$n", RadioStripPrefs.lines == n) { RadioStripPrefs.choose(n) } }
+        ScopeTag(SettingScope.THIS_DEVICE) // each device its own (the review, #27)
     }
 }
 

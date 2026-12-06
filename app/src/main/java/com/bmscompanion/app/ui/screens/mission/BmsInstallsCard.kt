@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -130,11 +131,11 @@ fun BmsInstallsCard(source: BmsInstallsSource = LinkInstalls, linkedOverride: Bo
         if (rows.isEmpty()) {
             Text(
                 when {
-                    !linked -> "Connect to BMS Companion on the PC to see its Falcon BMS installs: they are kept there."
+                    !linked -> "Link this device to BMS Companion on the PC to see its Falcon BMS installs: they are kept there."
                     list == null && error == null -> "Reading…"
                     else -> "No Falcon BMS folder is known on the PC. Add its folder."
                 },
-                color = if (!linked) Hud.Amber else Hud.TextDim, fontSize = 12.sp, lineHeight = 16.sp,
+                color = Hud.TextDim, fontSize = 12.sp, lineHeight = 16.sp,
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -148,13 +149,13 @@ fun BmsInstallsCard(source: BmsInstallsSource = LinkInstalls, linkedOverride: Bo
         Spacer(Modifier.padding(top = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (linked) {
-                SmallButton("Add folder…", Icons.Default.CreateNewFolder, primary = false) {
+                SetupKey("Add folder…", Icons.Default.CreateNewFolder) {
                     run {
                         val start = rows.firstOrNull { it.active }?.path?.trimEnd('\\')?.substringBeforeLast('\\', "")?.takeIf { it.length > 2 }
                         source.pickFolder(start)?.let { p -> source.change("add", mapOf("path" to p)) }
                     }
                 }
-                SmallButton("Refresh", Icons.Default.Refresh, primary = false) { run { source.list(true) } }
+                SetupKey("Refresh", Icons.Default.Refresh) { run { source.list(true) } }
             }
             if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = Hud.Green, strokeWidth = 2.dp)
         }
@@ -175,16 +176,16 @@ fun BmsInstallsCard(source: BmsInstallsSource = LinkInstalls, linkedOverride: Bo
                 }
             },
             confirmButton = {
-                TextButton({ renaming = null; run { source.change("label", mapOf("id" to e.id, "label" to text.trim())) } }) {
-                    Text("Save", color = Hud.Green, fontWeight = FontWeight.Bold)
+                com.bmscompanion.app.ui.components.KeyButton({ renaming = null; run { source.change("label", mapOf("id" to e.id, "label" to text.trim())) } }) {
+                    Text("SAVE")
                 }
             },
             dismissButton = {
-                Row {
-                    if (e.label != null) TextButton({ renaming = null; run { source.change("label", mapOf("id" to e.id, "label" to "")) } }) {
-                        Text("Its own name", color = Hud.TextDim)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (e.label != null) com.bmscompanion.app.ui.components.KeyOutlinedButton({ renaming = null; run { source.change("label", mapOf("id" to e.id, "label" to "")) } }) {
+                        Text("ITS OWN NAME")
                     }
-                    TextButton({ renaming = null }) { Text("Cancel", color = Hud.TextDim) }
+                    com.bmscompanion.app.ui.components.KeyOutlinedButton({ renaming = null }) { Text("CANCEL") }
                 }
             },
             containerColor = Hud.Surface,
@@ -194,20 +195,16 @@ fun BmsInstallsCard(source: BmsInstallsSource = LinkInstalls, linkedOverride: Bo
 
 @Composable
 private fun InstallRow(e: BmsInstallEntry, enabled: Boolean, onPick: () -> Unit, onRename: () -> Unit, onRemove: () -> Unit) {
-    val shape = hudRound(10)
     val canPick = enabled && !e.active && e.exists
+    // a flat ruled row (the overhaul), the install in use marked by the brass bar and its lit lamp; a press on another uses it
     Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(if (e.active) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-            .border(1.dp, if (e.active) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, shape)
+        Modifier.fillMaxWidth()
+            .ruledRow(marked = e.active)
             .clickable(enabled = canPick, onClick = onPick)
             .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            if (e.active) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null,
-            tint = if (e.active) Hud.Green else if (e.exists) Hud.TextDim else Hud.TextFaint, modifier = Modifier.size(20.dp),
-        )
+        com.bmscompanion.app.ui.components.Lamp(Hud.Green, on = e.active)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,7 +226,7 @@ private fun InstallRow(e: BmsInstallEntry, enabled: Boolean, onPick: () -> Unit,
             Text(facts, color = Hud.TextFaint, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             when {
                 !e.exists -> Text("Folder not found", color = Hud.Red, fontSize = 11.sp, lineHeight = 15.sp)
-                !e.looksLikeBms -> Text("Does not look like a Falcon BMS folder (no Falcon BMS.exe, no Data\\TerrData)", color = Hud.Amber, fontSize = 11.sp, lineHeight = 15.sp)
+                !e.looksLikeBms -> Text("Does not look like a Falcon BMS folder (no Falcon BMS.exe, no Data\\TerrData)", color = Hud.Caution, fontSize = 11.sp, lineHeight = 15.sp)
             }
         }
         if (enabled) {

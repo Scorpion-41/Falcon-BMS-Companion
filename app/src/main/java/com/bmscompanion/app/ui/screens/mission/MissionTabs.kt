@@ -520,7 +520,7 @@ fun OverlayPill(text: String, color: Color = Hud.Text, modifier: Modifier = Modi
  */
 @Composable
 fun TabsCard() {
-    com.bmscompanion.app.ui.components.SectionCard("Mission pages", accent = Hud.Cyan) {
+    com.bmscompanion.app.ui.components.SectionCard("Pages and shortcuts", accent = Hud.Cyan) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Show the Files page", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -530,13 +530,13 @@ fun TabsCard() {
                 )
             }
             Spacer(Modifier.width(12.dp))
-            androidx.compose.material3.Switch(
+            com.bmscompanion.app.ui.components.PanelSwitch(
                 checked = FilesTabPrefs.shown,
                 onCheckedChange = { FilesTabPrefs.shown = it },
             )
         }
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
         Spacer(Modifier.height(14.dp))
         com.bmscompanion.app.ui.RailShortcutsChooser()
     }

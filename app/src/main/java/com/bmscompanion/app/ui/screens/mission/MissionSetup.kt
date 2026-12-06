@@ -64,22 +64,25 @@ import kotlinx.coroutines.launch
 fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNECTION, lead: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Masonry(minColumn = 440.dp, maxColumns = 2) {
-            // Setup's four pages (the overhaul): each card as it was, on the page it answers
+            // Setup's pages (the overhaul): each card on the page it answers, its heading saying whether its settings
+            // are this device's or kept on the PC for every device (the review, #27)
             when (page) {
                 SetupPage.CONNECTION -> {
-                    ConnectionCard(onConnected)
+                    Scoped(SettingScope.THIS_DEVICE) { ConnectionCard(onConnected) }
                     StatusCard()
                 }
                 SetupPage.BMS -> {
                     lead()
-                    BmsInstallsCard()
-                    TheaterImportCard()
-                    MfdSetupCard()
-                    RadioLogCard()
+                    Scoped(SettingScope.EVERY_DEVICE) { BmsInstallsCard() }
+                    LiveTrafficCard()
+                    Scoped(SettingScope.EVERY_DEVICE) { TheaterImportCard() }
+                    Scoped(SettingScope.THIS_DEVICE) { MfdSetupCard() }
+                    Scoped(SettingScope.EVERY_DEVICE) { RadioLogCard() }
                 }
+                SetupPage.VR -> {} // the PC's only
                 SetupPage.PREFS -> {
-                    MissionSourceCard()
-                    TabsCard()
+                    Scoped(SettingScope.EVERY_DEVICE) { MissionSourceCard() }
+                    Scoped(SettingScope.THIS_DEVICE) { TabsCard() }
                     OptInCard()
                 }
                 SetupPage.HELP -> {
@@ -117,7 +120,7 @@ private fun Guides() {
             GuideStep(5, "Live flight data", Hud.Cyan) {
                 Para("Nothing to configure. BMS always publishes shared memory, and position, fuel, RWR, DED, bullseye and steerpoints stream as soon as you are in the 3D world.")
             }
-            GuideStep(6, "AWACS picture (other aircraft)", Hud.Cyan) {
+            GuideStep(6, "Live traffic (other aircraft)", Hud.Cyan) {
                 Para("Other aircraft come from BMS's built-in **Tacview real-time telemetry** server (Tacview itself is not needed). Add to **User\\Config\\Falcon BMS User.cfg**:")
                 Code("set g_bTacviewRealTime 1\nset g_bTacviewAcmi 1")
                 Para("The stream only runs while **ACMI recording** is on: start it in the cockpit (default key **F**) or enable recording in the Launcher.")
@@ -125,25 +128,25 @@ private fun Guides() {
             }
             GuideStep(7, "EZBoards kneeboards", Hud.Magenta) {
                 Para("EZBoards is a separate tool by Logic, available from the Falcon BMS forum, and needs the **.NET 8 runtime**. BMS Companion finds it in **Tools\\EZBoards**; if you keep it elsewhere, pick the folder in its settings on the PC.")
-                Para("After PRINT, tap **Generate kneeboards** on the Boards tab (or its Dashboard card). The console runs hidden on the PC and you get a success or error message here. You can also turn on **Generate kneeboards automatically** on the PC.")
+                Para("After PRINT, tap **Generate kneeboards** on Plan › Kneeboards (or its Dashboard card). The console runs hidden on the PC and you get a success or error message here. You can also turn on **Generate kneeboards automatically** on the PC.")
                 Para("To see the kneeboards in the cockpit, enable the 3D pilot model (Setup → Graphics → Pilot Model).")
             }
             GuideStep(8, "VR: the app on your knee", Hud.Cyan) {
                 Para("Flying in VR? BMS Companion can be your kneeboard there too — not from this tablet, but through **OpenKneeboard** (openkneeboard.com) on the BMS PC, which places the board on your knee, drags, resizes and rotates it and toggles it with your own key.")
                 Bullet("Turn **Browser access** on in BMS Companion on the PC.")
                 Bullet("In OpenKneeboard: **Settings → Tabs → Add a tab → Web Dashboard**.")
-                Bullet("Addresses: **BMS Companion on the PC → Mission → Kneeboards → VR boards** lists one address per board, with a copy button. Add one OpenKneeboard tab per board.")
+                Bullet("Addresses: **BMS Companion on the PC → Setup → VR boards** lists one address per board, with a copy button. Add one OpenKneeboard tab per board.")
                 Para("You can try the layout without a headset: open that address in any browser and make the window small (about 800 x 800). The buttons fade a couple of seconds after the mouse stops — move it to bring them back.")
                 Para("**In the headset you flip the board, you do not press it.** OpenKneeboard supports graphics tablets and nothing else — its own FAQ says \"Mice are not supported in-game\" — so bind a button (HOTAS, keyboard, StreamDeck) to OpenKneeboard's **next page** and **previous page** and it walks through BMS Companion's sections: Mission, Arsenal, Threats, Airfields, Cockpit. Nothing to aim at. A graphics tablet, if you have one, points at the board as well.")
                 Para("**Print too small?** The board is drawn at a headset-friendly resolution, and **☰ → Print size** decides how large that resolution is used — Normal, Large or Very large. It is remembered per board.")
                 Para("OpenKneeboard gives a web tab a landscape page and will not let you reproportion it — the page has to ask. This one asks for an upright board, and **☰ → Board shape** on the board itself offers the others (5:8 like a real kneeboard, 3:4, square, landscape). The board remembers which one it is.")
-                Para("**/kneeboard** is what makes the board layout. It lays the page out for a board: the content gets all of it, a small **☰** in the corner opens the sections and the Mission tabs, each page’s own options sit behind **⋯** beside it, and both fade away when the mouse stops. The map fills the board. Left out are the things you would not use in the cockpit: the AWACS/GCI page, the Boards tab (the briefing has the same tables), the setup guides, Home and Media.")
+                Para("**/kneeboard** is what makes the board layout. It lays the page out for a board: the content gets all of it, a small **☰** in the corner opens the sections and the Mission tabs, each page’s own options sit behind **⋯** beside it, and both fade away when the mouse stops. The map fills the board. Left out are the things you would not use in the cockpit: the AWACS/GCI page, the Kneeboards page (the briefing has the same tables), the setup guides, Home and Media.")
             }
             GuideStep(9, "Troubleshooting", Hud.Red) {
                 Bullet("**No link / timed out**: BMS Companion isn't running on the PC, the firewall blocks it, or the device is on a guest or other network.")
                 Bullet("**Briefing empty**: PRINT not pressed, HTML briefings still on, or g_sBriefingsDirectory points somewhere else (it is followed while BMS runs).")
-                Bullet("**No AWACS feed**: check g_bTacviewRealTime and that ACMI recording is running in 3D.")
-                Bullet("**EZBoards fails**: open the log on the Boards tab. Common causes are a missing .NET 8 runtime or no briefing printed.")
+                Bullet("**No live traffic**: check g_bTacviewRealTime and that ACMI recording is running in 3D.")
+                Bullet("**EZBoards fails**: open the log on Plan › Kneeboards. Common causes are a missing .NET 8 runtime or no briefing printed.")
                 Bullet("**Map shows the wrong theater**: the app follows the theater BMS reports; add-on theaters use their base map.")
             }
 }
@@ -181,10 +184,10 @@ private fun ConnectionCard(onConnected: () -> Unit) {
             is LinkState.Online -> Hud.Green to "Connected to ${s.host}:${MissionLink.port}"
             is LinkState.Offline -> Hud.Red to "Can't reach ${s.host}: ${s.reason}"
             LinkState.Connecting -> Hud.Amber to "Connecting…"
-            LinkState.Idle -> Hud.TextFaint to (MissionLink.host?.let { "Saved: $it:${MissionLink.port}" } ?: "Not set up yet")
+            LinkState.Idle -> Hud.TextFaint to (MissionLink.host?.let { "Saved: $it:${MissionLink.port}" } ?: "Not linked")
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+            com.bmscompanion.app.ui.components.Lamp(dot)
             Spacer(Modifier.width(8.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.Text)
         }
@@ -206,14 +209,14 @@ private fun ConnectionCard(onConnected: () -> Unit) {
             if (list.isEmpty()) Text("No BMS PC answered. Enter its address manually below.", color = Hud.Amber, fontSize = 13.sp)
             list.forEach { f ->
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)).clickable { host = f.host; port = f.port.toString(); connect(f.host, f.port) }.padding(10.dp),
+                    Modifier.fillMaxWidth().ruledRow().clickable { host = f.host; port = f.port.toString(); connect(f.host, f.port) }.padding(horizontal = 4.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(f.name, fontWeight = FontWeight.SemiBold)
                         Text("${f.host}:${f.port} · BMS Companion ${f.version}", style = LocalExtra.current.monoSmall, color = Hud.TextDim)
                     }
-                    Text("Connect ›", color = Hud.Text, fontWeight = FontWeight.SemiBold)
+                    Text("CONNECT ›", style = LocalExtra.current.legend.copy(fontSize = 13.sp), color = Hud.Amber)
                 }
             }
         }
@@ -246,7 +249,7 @@ private fun StatusCard() {
         Row2("Theater", com.bmscompanion.app.data.TheaterLabels.ui(i.bms.theater) ?: "—", i.bms.theater != null)
         Row2("Briefing", if (i.briefing.available) "printed ${i.briefing.generated ?: ""}" else "not printed yet", i.briefing.available)
         Row2("DTC file", if (i.briefing.dtcModified > 0) "found" else "not saved yet", i.briefing.dtcModified > 0)
-        Row2("AWACS feed", if (i.tacview.connected) "connected · ${i.tacview.objects} objects" else i.tacview.state, i.tacview.connected)
+        Row2("Live traffic", if (i.tacview.connected && i.tacview.objects > 0) "on · ${i.tacview.objects} objects" else if (i.tacview.enabled) "standby" else "off", i.tacview.connected && i.tacview.objects > 0)
         Row2("EZBoards", if (i.ezBoards.configured) i.ezBoards.path ?: "ok" else "folder not set", i.ezBoards.configured)
     }
 }
@@ -254,7 +257,8 @@ private fun StatusCard() {
 @Composable
 private fun Row2(label: String, value: String, ok: Boolean) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ok) Hud.Green else Hud.Amber))
+        // green when it is so, grey otherwise: nothing here is a fault of its own (the review, 2.3)
+        com.bmscompanion.app.ui.components.Lamp(if (ok) Hud.Green else Hud.TextFaint, on = ok)
         Spacer(Modifier.width(8.dp))
         Text(label, Modifier.width(96.dp), fontSize = 13.sp, color = Hud.TextDim)
         // single line: status text changes every poll and must not resize the cards below
@@ -264,15 +268,9 @@ private fun Row2(label: String, value: String, ok: Boolean) {
 
 @Composable
 private fun ActionButton(text: String, primary: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Text(
-        text,
-        Modifier.clip(hudRound(10))
-            .background(if (primary && enabled) Hud.Amber else if (primary) Hud.Surface3 else Color.Transparent)
-            .border(1.dp, if (primary) Color.Transparent else Hud.Amber.copy(alpha = if (enabled) 0.7f else 0.25f), hudRound(10))
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        color = if (primary) (if (enabled) Hud.Bg else Hud.TextFaint) else if (enabled) Hud.Amber else Hud.TextFaint,
-        fontWeight = FontWeight.Bold,
-    )
+    // the Panel's keys (the overhaul): the brass-edged primary key, or a plain key
+    if (primary) com.bmscompanion.app.ui.components.KeyButton(onClick = onClick, enabled = enabled) { Text(text.uppercase()) }
+    else com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = onClick, enabled = enabled) { Text(text.uppercase()) }
 }
 
 @Composable

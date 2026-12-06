@@ -277,6 +277,15 @@ object PlannerSteps {
         return listOf(r?.theater.orEmpty().trim(), r?.file.orEmpty().lowercase(), f.row.callsign).joinToString("|")
     }
 
+    /**
+     * Home's sortie list (the overhaul, #14): the same [Facts] the Steps panel works from, read only — the ticks as kept,
+     * the Planner's own count of unsaved edits while its pages exist (none before).
+     */
+    fun factsNow(info: MissionSourceInfo?, printedBriefing: Long): Facts {
+        load()
+        return facts(PlannerPopulate.unsaved(), info, printedBriefing)
+    }
+
     /** What the app knows now ([Facts]), with [unsaved] the toolbar's count and [info] what the Mission section shows. */
     fun facts(unsaved: Int, info: MissionSourceInfo?, printedBriefing: Long): Facts {
         val now = missionKey()

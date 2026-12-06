@@ -64,7 +64,6 @@ import com.bmscompanion.app.data.update.Progress
 import com.bmscompanion.app.data.update.formatBytes
 import com.bmscompanion.app.data.update.Updates
 import com.bmscompanion.app.ui.components.SectionCard
-import com.bmscompanion.app.ui.screens.mission.SmallButton
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.LocalExtra
 import com.bmscompanion.desktop.AutoStart
@@ -129,7 +128,8 @@ fun rememberPcStatus(): PcStatus {
 @Composable
 fun StatusRow(label: String, value: String, ok: Boolean, labelWidth: Int = 104) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ok) Hud.Green else Hud.Amber))
+        // green when it is so, grey otherwise (the review, 2.3: a lamp is never brass)
+        com.bmscompanion.app.ui.components.Lamp(if (ok) Hud.Green else Hud.TextFaint, on = ok)
         Spacer(Modifier.width(8.dp))
         Text(label, Modifier.width(labelWidth.dp), fontSize = 13.sp, color = Hud.TextDim)
         Text(value, fontSize = 13.sp, color = Hud.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -444,7 +444,8 @@ fun SetupChecklistCard(status: PcStatus) {
     val install = Bridge.install
     val cfg = status.cfg
 
-    data class Step(val title: String, val state: Check, val text: String, val actions: List<Pair<String, () -> Unit>> = emptyList(), val code: String? = null, val content: (@Composable () -> Unit)? = null)
+    // required: the app needs it; optional: a feature of its own (the review, #28) — an optional step left undone is grey, not a fault
+    data class Step(val title: String, val state: Check, val text: String, val actions: List<Pair<String, () -> Unit>> = emptyList(), val code: String? = null, val content: (@Composable () -> Unit)? = null, val required: Boolean = true, val anchor: String? = null)
     val userCfg = install.configDir?.let { File(it, "Falcon BMS User.cfg") }
     val steps = buildList {
         add(
@@ -484,20 +485,20 @@ fun SetupChecklistCard(status: PcStatus) {
                 info?.bms?.flying == true -> Step("Live flight data", Check.OK, "Receiving live data (${info.bms.aircraft ?: "aircraft"}, ${info.bms.theater}).")
                 info?.bms?.running == true -> Step("Live flight data", Check.INFO, "BMS is running (in the UI). Live data starts in 3D.")
                 else -> Step("Live flight data", Check.INFO, "Start Falcon BMS. Nothing to set up.")
-            }
+            }.copy(required = false)
         )
         val rt = cfg["g_bTacviewRealTime"]
         val acmi = cfg["g_bTacviewAcmi"]
         val tvActions = listOfNotNull(userCfg?.let { f -> "Edit Falcon BMS User.cfg" to { if (f.isFile) SystemTools.openInNotepad(f.path) else SystemTools.open(f.parent) } })
         add(
             when {
-                !s.TacviewEnabled -> Step("AWACS picture", Check.TODO, "Reading the Tacview stream is switched off (settings below).")
-                info?.tacview?.connected == true -> Step("AWACS picture", Check.OK, "Connected to the AWACS feed (${info.tacview.objects} objects).")
-                rt != "1" -> Step("AWACS picture", Check.TODO, "Add these lines to Falcon BMS User.cfg, then restart BMS:", tvActions, "set g_bTacviewRealTime 1\nset g_bTacviewAcmi 1")
-                acmi == "0" -> Step("AWACS picture", Check.PROBLEM, "g_bTacviewAcmi is 0: set it to 1 (the real-time stream needs ACMI recording).", tvActions)
-                info?.bms?.flying == true -> Step("AWACS picture", Check.TODO, "Config is right. Start ACMI recording in 3D (default key F).")
-                else -> Step("AWACS picture", Check.OK, "Config is right. The feed connects in 3D while ACMI recording is on.")
-            }
+                !s.TacviewEnabled -> Step("Live traffic", Check.TODO, "Reading the Tacview stream is switched off (settings below).")
+                info?.tacview?.connected == true -> Step("Live traffic", Check.OK, "Live traffic on (${info.tacview.objects} objects).")
+                rt != "1" -> Step("Live traffic", Check.TODO, "Add these lines to Falcon BMS User.cfg, then restart BMS:", tvActions, "set g_bTacviewRealTime 1\nset g_bTacviewAcmi 1")
+                acmi == "0" -> Step("Live traffic", Check.PROBLEM, "g_bTacviewAcmi is 0: set it to 1 (the real-time stream needs ACMI recording).", tvActions)
+                info?.bms?.flying == true -> Step("Live traffic", Check.TODO, "Config is right. Start ACMI recording in 3D (default key F).")
+                else -> Step("Live traffic", Check.OK, "Config is right. The feed connects in 3D while ACMI recording is on.")
+            }.copy(required = false, anchor = com.bmscompanion.app.ui.screens.SetupAnchor.LIVE_TRAFFIC)
         )
         val kb = info?.kneeboard
         val kbPick = "Choose HTML Briefing folder…" to {
@@ -507,14 +508,14 @@ fun SetupChecklistCard(status: PcStatus) {
         }
         add(
             when {
-                kb == null || !kb.configured -> Step("HTML Briefing kneeboard (optional)", Check.TODO,
+                kb == null || !kb.configured -> Step("HTML Briefing kneeboard", Check.TODO,
                     "UOAF's HTML Briefing tool (a separate download; BMS Companion looks for it in Tools\\html_brief_win) turns a briefing into kneeboard pages. Choose its folder and its pages show in Briefing, on your devices and as a VR board.", listOf(kbPick))
-                !kb.available -> Step("HTML Briefing kneeboard (optional)", Check.TODO,
+                !kb.available -> Step("HTML Briefing kneeboard", Check.TODO,
                     "Folder found: ${kb.path}. Nothing exported yet — export in the HTML Briefing window after printing the briefing.", listOf(kbPick))
-                kb.stale -> Step("HTML Briefing kneeboard (optional)", Check.INFO,
+                kb.stale -> Step("HTML Briefing kneeboard", Check.INFO,
                     "${kb.pages} pages from ${kb.path}, but the briefing has been printed since.", listOf(kbPick))
-                else -> Step("HTML Briefing kneeboard (optional)", Check.OK, "${kb.pages} pages, ready: ${kb.path}", listOf(kbPick))
-            }
+                else -> Step("HTML Briefing kneeboard", Check.OK, "${kb.pages} pages, ready: ${kb.path}", listOf(kbPick))
+            }.copy(required = false)
         )
         val last = info?.ezBoards?.lastRun
         val ezPick = "Choose EZBoards folder…" to {
@@ -522,38 +523,52 @@ fun SetupChecklistCard(status: PcStatus) {
         }
         add(
             when {
-                !EzBoardsRunner.isValidDir(s.EzBoardsDir) -> Step("EZBoards kneeboards (optional)", Check.TODO, "EZBoards folder not set (a separate download from the Falcon BMS forum).", listOf(ezPick))
-                !status.dotNet8 -> Step("EZBoards kneeboards (optional)", Check.PROBLEM, "Folder OK, but the .NET 8 runtime was not found. EZBoards will not run without it.",
+                !EzBoardsRunner.isValidDir(s.EzBoardsDir) -> Step("EZBoards kneeboards", Check.TODO, "EZBoards folder not set (a separate download from the Falcon BMS forum).", listOf(ezPick))
+                !status.dotNet8 -> Step("EZBoards kneeboards", Check.PROBLEM, "Folder OK, but the .NET 8 runtime was not found. EZBoards will not run without it.",
                     listOf("Get .NET 8 runtime" to { SystemTools.openUrl("https://dotnet.microsoft.com/en-us/download/dotnet/8.0") }))
-                last != null && !last.ok -> Step("EZBoards kneeboards (optional)", Check.PROBLEM, "Last run failed: ${last.message}", listOf(ezPick))
-                else -> Step("EZBoards kneeboards (optional)", Check.OK, "Ready: ${s.EzBoardsDir}")
-            }
+                last != null && !last.ok -> Step("EZBoards kneeboards", Check.PROBLEM, "Last run failed: ${last.message}", listOf(ezPick))
+                else -> Step("EZBoards kneeboards", Check.OK, "Ready: ${s.EzBoardsDir}")
+            }.copy(required = false)
         )
     }
-    val counted = steps.filter { it.state != Check.INFO }
+    // the count is of what the app needs: an optional feature left off is not a step missed
+    val counted = steps.filter { it.required && it.state != Check.INFO }
     val done = counted.count { it.state == Check.OK }
 
     SectionCard(
         "Setup checklist", accent = Hud.Green,
-        trailing = { Text("$done of ${counted.size} done", fontSize = 12.sp, color = if (done == counted.size) Hud.Green else Hud.TextDim, fontWeight = FontWeight.Bold) },
+        trailing = { Text("$done of ${counted.size} required done", fontSize = 12.sp, color = if (done == counted.size) Hud.Green else Hud.TextDim, fontWeight = FontWeight.Bold) },
     ) {
         if (info == null) {
             Text("Falcon BMS is not read on this PC (it is a client). The checklist applies to the BMS PC.", fontSize = 13.sp, color = Hud.TextDim)
             return@SectionCard
         }
         steps.forEachIndexed { i, st ->
+          val row: @Composable () -> Unit = {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                val (mark, color) = when (st.state) { Check.OK -> "✓" to Hud.Green; Check.PROBLEM -> "✕" to Hud.Red; Check.TODO -> "●" to Hud.Amber; Check.INFO -> "i" to Hud.TextDim }
-                Box(Modifier.size(24.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    Text(mark, color = color, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                // a lamp per step (the review, 2.3): green done, red a fault, caution a required step to do, grey the rest
+                val (color, lit) = when (st.state) {
+                    Check.OK -> Hud.Green to true
+                    Check.PROBLEM -> Hud.Red to true
+                    Check.TODO -> if (st.required) Hud.Caution to true else Hud.TextFaint to false
+                    Check.INFO -> Hud.TextFaint to false
                 }
+                com.bmscompanion.app.ui.components.Lamp(color, on = lit, modifier = Modifier.padding(top = 3.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("${i + 1}. ${st.title}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Hud.Text)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}. ${st.title}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Hud.Text, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (st.required) "REQUIRED" else "OPTIONAL",
+                            Modifier.border(1.dp, Hud.Outline, RoundedCornerShape(2.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+                            style = LocalExtra.current.legend.copy(fontSize = 10.5.sp, lineHeight = 13.sp), color = if (st.required) Hud.Text else Hud.TextDim, maxLines = 1,
+                        )
+                    }
                     Text(st.text, fontSize = 12.sp, color = if (st.state == Check.PROBLEM) Hud.Red else Hud.TextDim, lineHeight = 16.sp)
                     st.code?.let {
-                        Text(it, Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF05090C)).padding(horizontal = 8.dp, vertical = 5.dp),
-                            style = LocalExtra.current.monoSmall, color = Hud.Green)
+                        Text(it, Modifier.border(1.dp, Hud.Outline, RoundedCornerShape(2.dp)).background(Hud.Bg).padding(horizontal = 8.dp, vertical = 5.dp),
+                            style = LocalExtra.current.monoSmall, color = Hud.Text)
                     }
                     if (st.actions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         st.actions.forEach { (label, action) -> SmallButton(label, null, primary = false) { scope.launch { action() } } }
@@ -561,9 +576,17 @@ fun SetupChecklistCard(status: PcStatus) {
                     st.content?.invoke()
                 }
             }
+          }
+            val a = st.anchor
+            if (a != null) com.bmscompanion.app.ui.screens.SetupAnchored(a) { row() } else row()
         }
     }
 }
+
+/** The PC cards' keys (the overhaul): the Panel's keys through [SetupKey], in the call shape the cards had. */
+@Composable
+private fun SmallButton(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, primary: Boolean, onClick: () -> Unit) =
+    com.bmscompanion.app.ui.screens.mission.SetupKey(text, icon, primary = primary, onClick = onClick)
 
 /**
  * What else this PC needs for the parts of BMS Companion that lean on something Windows may not have.
@@ -609,7 +632,7 @@ fun PrerequisitesCard(status: PcStatus) {
     }
 }
 
-/** Settings of the part that reads Falcon BMS: folders, AWACS feed, EZBoards, port. */
+/** Settings of the part that reads Falcon BMS: folders, live traffic, EZBoards, port. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BmsSettingsCard() {
@@ -632,7 +655,7 @@ fun BmsSettingsCard() {
         if (ez != s.EzBoardsDir.orEmpty()) SmallButton("Save folder", null, primary = true) { Bridge.update { it.copy(EzBoardsDir = ez.trim().ifEmpty { null }) } }
         Toggle("Generate kneeboards automatically when the briefing is printed", null, s.AutoEzBoardsOnPrint) { on -> Bridge.update { it.copy(AutoEzBoardsOnPrint = on) } }
 
-        Overline("AWACS PICTURE (TACVIEW REAL-TIME STREAM)")
+        Overline("LIVE TRAFFIC (BMS'S ACMI STREAM)")
         Toggle("Read other aircraft from BMS's Tacview stream", "Needs set g_bTacviewRealTime 1 and ACMI recording in 3D", s.TacviewEnabled) { on -> Bridge.update { it.copy(TacviewEnabled = on) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Field("Host", tvHost, { tvHost = it }, Modifier.weight(1f))
@@ -676,8 +699,12 @@ fun BmsSettingsCard() {
             color = if (kb?.stale == true) Hud.Amber else Hud.TextDim, fontSize = 12.sp,
         )
 
-        Overline("ACMI RECORDINGS")
-        AcmiRow()
+        com.bmscompanion.app.ui.screens.SetupAnchored(com.bmscompanion.app.ui.screens.SetupAnchor.ACMI) {
+            Column {
+                Overline("ACMI RECORDINGS")
+                AcmiRow()
+            }
+        }
 
         Overline("FOLDERS AND ADVANCED")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -820,7 +847,7 @@ fun PcStatusCard(status: PcStatus) {
             StatusRow("Falcon BMS", when { i.bms.running -> "running ${i.bms.version ?: ""} · ${if (i.bms.flying) "3D" else "UI"}"; i.bms.installed -> "installed, not running"; else -> "not found" } +
                 (i.bms.install?.takeIf { i.bms.installs > 1 }?.let { " · $it" } ?: ""), i.bms.running)
             StatusRow("Briefing", if (i.briefing.available) "printed ${i.briefing.generated ?: ""}" else "not printed yet", i.briefing.available)
-            StatusRow("AWACS feed", if (i.tacview.connected) "connected · ${i.tacview.objects} objects" else i.tacview.state, i.tacview.connected)
+            StatusRow("Live traffic", if (i.tacview.connected && i.tacview.objects > 0) "on · ${i.tacview.objects} objects" else if (i.tacview.enabled) "standby" else "off", i.tacview.connected && i.tacview.objects > 0)
         }
         StatusRow("Devices", if (status.devices.isEmpty()) "none connected" else status.devices.joinToString { "${it.kind} ${it.address}" }, status.devices.isNotEmpty())
     }
