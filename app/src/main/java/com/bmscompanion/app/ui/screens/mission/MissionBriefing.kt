@@ -384,7 +384,8 @@ private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: St
     SectionCard("Loadout", accent = Hud.Amber) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             b.ordnance.forEach { f ->
-                Text(f.flight, style = LocalExtra.current.overline, color = Hud.Green)
+                // plain ink on screen (green and brass mean something else now); paper keeps its inks
+                Text(f.flight, style = LocalExtra.current.overline, color = if (Hud.onPaper) Hud.Green else Hud.Text)
                 // Identical jets are merged ("×2") to keep the card short.
                 f.aircraft.groupBy { a -> a.stores }.forEach { (stores, jets) ->
                     Column(if (Hud.onPaper) Modifier.fillMaxWidth().clip(hudRound(10)).background(Hud.Surface2).padding(10.dp) else Modifier.fillMaxWidth().ruledRow().padding(horizontal = 2.dp, vertical = 8.dp)) {
@@ -394,7 +395,7 @@ private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: St
                         }
                         if (fig != null) Text(
                             "Drag index ${fig.drag} · load ${"%,d".format(java.util.Locale.US, fig.loadLb)} lb (stores, pylons and racks)",
-                            fontSize = 11.sp, color = Hud.Amber, modifier = Modifier.padding(top = 2.dp),
+                            fontSize = 11.sp, color = if (Hud.onPaper) Hud.Amber else Hud.TextDim, modifier = Modifier.padding(top = 2.dp),
                         )
                         Spacer(Modifier.height(4.dp))
                         TagFlow {
@@ -405,7 +406,7 @@ private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: St
                                         .clickable(enabled = w != null) { onWeapon(w!!) }.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("${s.qty}×", style = LocalExtra.current.monoSmall, color = Hud.Amber)
+                                    Text("${s.qty}×", style = LocalExtra.current.monoSmall, color = if (Hud.onPaper) Hud.Amber else Hud.TextDim)
                                     Spacer(Modifier.width(5.dp))
                                     Text(s.name, fontSize = 13.sp)
                                 }

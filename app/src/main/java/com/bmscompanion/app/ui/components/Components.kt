@@ -1259,15 +1259,19 @@ fun SquareZoomKey(
     ground: androidx.compose.ui.graphics.Color = Hud.Bg,
     ink: androidx.compose.ui.graphics.Color = Hud.Text,
     line: androidx.compose.ui.graphics.Color = Hud.TextDim,
+    /** lit (the map's locate key while it follows the jet): the glyph in brass and the brass bar under it */
+    on: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val brass = Hud.Amber
     androidx.compose.foundation.layout.Box(
         Modifier.size(size).clip(hudRound(8))
             .background(ground.copy(alpha = 0.88f))
             .border(1.dp, line.copy(alpha = 0.5f), hudRound(8))
+            .drawBehind { if (on) drawRect(brass, Offset(0f, this.size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(this.size.width, 2.dp.toPx())) }
             .then(if (enabled) Modifier.clickable(onClickLabel = description, onClick = onClick) else Modifier),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        androidx.compose.material3.Icon(icon, description, tint = if (enabled) ink else Hud.TextFaint, modifier = Modifier.size(size * 0.5f))
+        androidx.compose.material3.Icon(icon, description, tint = if (!enabled) Hud.TextFaint else if (on) brass else ink, modifier = Modifier.size(size * 0.5f))
     }
 }

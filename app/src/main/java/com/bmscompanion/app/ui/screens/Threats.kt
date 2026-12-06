@@ -277,7 +277,7 @@ fun ThreatDetail(nav: NavHostController, id: String, onBack: (() -> Unit)?) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TagFlow {
                             Tag(th.side, sideColor(th.side), filled = true)
-                            th.type?.let { Tag(it, Hud.Amber) }
+                            th.type?.let { Tag(it, Hud.TextDim) }
                             th.year?.let { Tag("IOC $it", Hud.TextDim) }
                             if (th.impossibleToEvade) Tag("Hard to evade / drag", Hud.Red, filled = true)
                         }
@@ -287,12 +287,13 @@ fun ThreatDetail(nav: NavHostController, id: String, onBack: (() -> Unit)?) {
                     Spacer(Modifier.width(8.dp))
                     th.rwr["alr93"]?.takeIf { it.isNotBlank() }?.let { Column(horizontalAlignment = Alignment.CenterHorizontally) { RwrBadge(it, 56.dp, Hud.Cyan, RwrMarks.forThreat(th, alr93 = true)); Text("ALR-93", fontSize = 9.sp, color = Hud.TextDim) } }
                 }
+                // figures in plain ink: the range chart below carries the colours (the overhaul's palette)
                 SectionCard("Key numbers", accent = Hud.Red) {
                     StatGrid(
                         listOf(
                             Stat("Min range", th.num("minRangeNm")?.let { Fmt.nm(it) }),
-                            Stat("Typical engagement", th.num("typicalRangeNm")?.let { Fmt.nm(it) }, color = Hud.Amber),
-                            Stat("Max range", th.num("maxRangeNm")?.let { Fmt.nm(it) }, color = Hud.Red),
+                            Stat("Typical engagement", th.num("typicalRangeNm")?.let { Fmt.nm(it) }),
+                            Stat("Max range", th.num("maxRangeNm")?.let { Fmt.nm(it) }),
                             Stat("Min altitude", th.num("minAltFt")?.let { Fmt.ft(it) }),
                             Stat("Max altitude", th.num("maxAltFt")?.let { Fmt.ft(it) }),
                             Stat("Radar lock", th.num("radarLockRangeNm")?.let { Fmt.nm(it) }),
@@ -300,7 +301,7 @@ fun ThreatDetail(nav: NavHostController, id: String, onBack: (() -> Unit)?) {
                             Stat("Max speed", th.num("maxSpeedMach")?.let { "M ${Fmt.num(it, 1)}" }),
                             Stat("Max G", th.num("maxG")?.let { Fmt.num(it, 0) + " G" }),
                             Stat("HARM", th.harm),
-                            Stat("ALIC", th.harmAlic, color = Hud.Green),
+                            Stat("ALIC", th.harmAlic),
                         ),
                     )
                     if (th.maxRange() != null && th.num("maxAltFt") != null) {

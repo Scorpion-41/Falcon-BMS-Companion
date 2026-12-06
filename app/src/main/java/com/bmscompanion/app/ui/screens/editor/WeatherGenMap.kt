@@ -361,7 +361,8 @@ internal fun WxGenMap(th: Theater, st: WxGenState, airports: List<Airport>) {
         }
         Legend(Modifier.align(Alignment.TopStart))
         // A touch screen has no Shift key: this is it. On the PC and in a browser Shift- or Ctrl-click does the same.
-        Box(Modifier.align(Alignment.TopEnd).overlay("select").padding(10.dp).wxProbe("select-several")) {
+        // on the map keys' dark ground (SquareZoomKey): a bare frame was pale over the weather's wash
+        Box(Modifier.align(Alignment.TopEnd).overlay("select").padding(10.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Bg.copy(alpha = 0.88f)).wxProbe("select-several")) {
             // short on a phone, where the legend takes most of the top edge; the banner below says what it does
             val roomy = com.bmscompanion.app.ui.components.isMedium()
             EditorChip(

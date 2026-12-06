@@ -431,7 +431,7 @@ private fun FuelSettingsFold(s: FuelPlan.Settings) {
             .clickable { open = !open; Repo.putInt("open_fuel_settings", if (open) 1 else 0) }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text((if (open) "▾ " else "▸ ") + "Settings", color = Hud.Amber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text((if (open) "▾ " else "▸ ") + "Settings", color = if (Hud.onPaper) Hud.Amber else Hud.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (open && s != FuelPlan.Settings(imc = s.imc)) SmallLink("Defaults") { FuelPrefs.set(FuelPlan.Settings(imc = s.imc)) }
     }
     if (!open) return
