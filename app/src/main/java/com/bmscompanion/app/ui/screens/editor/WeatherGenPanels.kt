@@ -543,13 +543,12 @@ private fun OverridesPanel(st: WxGenState) {
 @Composable
 private fun PickBox(checked: Boolean, onToggle: () -> Unit) {
     Box(
-        Modifier.size(22.dp).clip(RoundedCornerShape(4.dp))
-            .background(if (checked) Hud.Amber else Hud.Surface)
-            .border(1.5.dp, if (checked) Hud.Amber else Hud.Outline, RoundedCornerShape(4.dp))
+        Modifier.size(22.dp).clip(RoundedCornerShape(3.dp))
+            .border(1.5.dp, if (checked) Hud.Text else Hud.Outline, RoundedCornerShape(3.dp))
             .clickable(onClick = onToggle),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) Icon(Icons.Default.Check, contentDescription = "Picked", tint = Hud.Bg, modifier = Modifier.size(16.dp))
+        if (checked) Icon(Icons.Default.Check, contentDescription = "Picked", tint = Hud.Text, modifier = Modifier.size(16.dp))
     }
 }
 

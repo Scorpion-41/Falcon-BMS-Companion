@@ -606,14 +606,26 @@ private fun IconBox(icon: ImageVector, desc: String, onClick: (() -> Unit)?, tin
     ) { Icon(icon, desc, tint = if (onClick != null) tint else Hud.TextFaint, modifier = Modifier.size(18.dp)) }
 }
 
-/** Compact segmented control (e.g. S/M/L). */
+/**
+ * Compact segmented control (e.g. S/M/L). On screen a hairline frame of keys, the chosen one lit with a thin brass bar
+ * along its foot (the review, 2.6: selection is never a fill); paper keeps the filled segment.
+ */
 @Composable
 fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.clip(hudRound(8)).border(1.dp, Hud.Outline, hudRound(8))) {
+    val paper = Hud.onPaper
+    val bar = Hud.Amber
+    Row(Modifier.clip(hudRound(8)).border(1.dp, Hud.Outline, hudRound(8)), verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { i, l ->
+            val on = i == selected
             Text(
-                l, Modifier.background(if (i == selected) Hud.Amber else Color.Transparent).clickable { onSelect(i) }.padding(horizontal = 9.dp, vertical = 5.dp),
-                color = if (i == selected) Hud.Bg else Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                l,
+                Modifier
+                    .then(if (paper) Modifier.background(if (on) Hud.Amber else Color.Transparent) else Modifier.drawBehind {
+                        if (on) { val h = 2.dp.toPx(); drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h)) }
+                    })
+                    .clickable { onSelect(i) }.padding(horizontal = 9.dp, vertical = 5.dp),
+                color = if (paper) { if (on) Hud.Bg else Hud.TextDim } else { if (on) Hud.Text else Hud.TextDim },
+                fontSize = 12.sp, fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -621,14 +633,18 @@ fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 fun SmallButton(text: String, icon: ImageVector?, primary: Boolean, onClick: () -> Unit) {
-    // On screen a hairline key (a primary one framed in brass), its legend in the text ink; paper keeps the filled key.
+    // On screen a key as KeyButton/KeyOutlinedButton draw it: no fill, a hairline edge (brass and a brass legend for
+    // the primary one), 48 dp high by finger; paper keeps the filled key.
     val paper = Hud.onPaper
-    val fill = if (paper) { if (primary) Hud.Amber else Hud.Surface2 } else Hud.Surface2
-    val edge = if (paper) { if (primary) Color.Transparent else Hud.Amber.copy(alpha = 0.55f) } else if (primary) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong
-    val ink = if (paper) { if (primary) Hud.Bg else Hud.Amber } else Hud.Text
+    val fill = if (paper) { if (primary) Hud.Amber else Hud.Surface2 } else Color.Transparent
+    val edge = if (paper) { if (primary) Color.Transparent else Hud.Amber.copy(alpha = 0.55f) } else if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong
+    val ink = if (paper) { if (primary) Hud.Bg else Hud.Amber } else if (primary) Hud.Amber else Hud.Text
+    val shape = if (paper) hudRound(10) else RoundedCornerShape(3.dp)
     Row(
-        Modifier.clip(hudRound(10)).background(fill)
-            .border(1.dp, edge, hudRound(10))
+        Modifier
+            .then(if (!paper && com.bmscompanion.app.data.Platform.touchFirst) Modifier.heightIn(min = 48.dp) else Modifier)
+            .clip(shape).background(fill)
+            .border(1.dp, edge, shape)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -870,7 +886,7 @@ private fun BullseyeCard(d: MapData) {
     SectionCard("Bullseye", accent = Hud.Cyan) {
         val bull = d.bull
         val own = d.ownPos
-        if (bull == null) { Text("No bullseye yet (in 3D, or from the AWACS feed).", color = Hud.TextDim, fontSize = 13.sp); return@SectionCard }
+        if (bull == null) { Text("No bullseye yet (in 3D, or from the live traffic).", color = Hud.TextDim, fontSize = 13.sp); return@SectionCard }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BigStat("YOU FROM BULLS", own?.let { bra(bull.first, bull.second, it.first, it.second) } ?: "—", Modifier.weight(1f), Hud.Cyan)
             BigStat("BULLS FROM YOU", own?.let { bra(it.first, it.second, bull.first, bull.second) } ?: "—", Modifier.weight(1f))

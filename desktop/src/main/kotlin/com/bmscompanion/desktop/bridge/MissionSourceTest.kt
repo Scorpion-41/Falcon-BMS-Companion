@@ -238,7 +238,7 @@ internal object MissionSourceTest {
         line("")
         line("== 2. EZBoards mode")
         val i0 = info()
-        ok(i0.mission.mode == MissionMode.EZBOARDS && !i0.ezBoards.suspended && i0.mission.line?.startsWith("From BMS briefing · ") == true,
+        ok(i0.mission.mode == MissionMode.EZBOARDS && !i0.ezBoards.suspended && i0.mission.line?.startsWith("BMS briefing · ") == true,
             "/api/info: EZBoards mode, EZBoards not suspended, line \"${i0.mission.line}\"")
         val m0 = mission()
         ok(m0.mode == MissionMode.EZBOARDS && m0.briefing != null && m0.briefing?.origin == null && m0.plan == null && m0.populated == null,
@@ -283,7 +283,7 @@ internal object MissionSourceTest {
         val t0 = System.nanoTime()
         val sw = source(req("POST", "/api/mission/source", mapOf("mode" to "wdp")))
         val ms = (System.nanoTime() - t0) / 1_000_000
-        ok(sw.ok && sw.value?.mode == MissionMode.WDP && sw.value?.populated == null && sw.value?.line == "From the Planner · not populated yet",
+        ok(sw.ok && sw.value?.mode == MissionMode.WDP && sw.value?.populated == null && sw.value?.line == "Planner · not populated yet",
             "POST /api/mission/source?mode=wdp: WDP mode in $ms ms, \"${sw.value?.line}\"")
         ok(Bridge.settings.value.MissionSource == MissionMode.WDP, "the mode is kept in the PC's settings")
         val i1 = info()

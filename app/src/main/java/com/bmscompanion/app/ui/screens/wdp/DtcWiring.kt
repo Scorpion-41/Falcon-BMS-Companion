@@ -1933,7 +1933,7 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
             fill.isNotEmpty() -> fill.joinToString("\n") { (i, p) -> "STPT ${first + i}  ${p.name}" + if (p.elevFt == null) " (elevation not known: 0 ft)" else "" } +
                 "\n\nEach goes in as a Precision steerpoint, which Falcon BMS takes over its own." +
                 (if (fill.any { it.second.elevFt == null }) " $NO_ELEVATION" else "")
-            hpn -> "The mission reports no hostile ship. While Falcon BMS is flying, the Tacview feed (ACMI recording, F) does."
+            hpn -> "The mission reports no hostile ship. While Falcon BMS is flying, live traffic (ACMI recording, F) does."
             list.isEmpty() -> "The mission names no target for your flight: a save's flight gives each jet's designated target " +
                 "(Open mission…), a printed briefing its target steerpoints."
             else -> "Every target of the mission is in these steerpoints already, or they are full."

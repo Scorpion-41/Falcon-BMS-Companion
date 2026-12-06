@@ -1103,7 +1103,7 @@ class PageKey(
 
 /**
  * A row of page keys, flat on the ground over one hairline (no plate, no pills: the owner wants the panel quiet): the
- * page shown has its legend and icon lit and a thin brass bar along its foot; the others are dim; a locked one is faint
+ * page shown has its legend lit (no icons: the legend is the control) and a thin brass bar along its foot; the others are dim; a locked one is faint
  * with a lock. [equalWidths] shares the width between the keys (a phone); otherwise each key takes its legend's width
  * and the row scrolls sideways when it is too narrow. [trailing] goes after the keys (link keys).
  */
@@ -1162,12 +1162,10 @@ private fun PageKeyCell(k: PageKey, modifier: Modifier, tight: Boolean = false) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
+        // a page key is its legend alone (the review, 2.7): [PageKey.icon] is kept for callers, never drawn
         if (k.locked) {
             Icon(Icons.Default.Lock, null, tint = iconInk, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(5.dp))
-        } else if (k.icon != null) {
-            Icon(k.icon, null, tint = iconInk, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
         }
         Text(
             k.label.uppercase(Locale.US), style = LocalExtra.current.legend, color = ink,
@@ -1201,6 +1199,22 @@ fun Modifier.ruledRow(marked: Boolean = false): Modifier = drawBehind {
     drawLine(Hud.Outline, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
     if (marked) drawRect(Hud.Amber.copy(alpha = 0.85f), topLeft = Offset.Zero, size = size.copy(width = 2.dp.toPx()))
 }
+
+/**
+ * A chosen row or key without a hairline under it (the overhaul, 2.6): a thin brass bar down its left edge, or along
+ * its foot with [foot] (a key in a row of keys) — never a tinted fill. Nothing when not [on]. Reads the skin at draw time.
+ */
+fun Modifier.markBar(on: Boolean, foot: Boolean = false): Modifier = if (!on) this else drawBehind {
+    val t = 2.dp.toPx()
+    if (foot) drawRect(Hud.Amber, topLeft = Offset(0f, size.height - t), size = size.copy(height = t))
+    else drawRect(Hud.Amber.copy(alpha = 0.85f), topLeft = Offset.Zero, size = size.copy(width = t))
+}
+
+/**
+ * A chosen row that is also drawn on a kneeboard: on paper the tint it always had ([paperTint]), on screen [markBar].
+ */
+fun Modifier.markRow(on: Boolean, paperTint: androidx.compose.ui.graphics.Color = Hud.Amber.copy(alpha = 0.12f)): Modifier =
+    if (Hud.onPaper) background(if (on) paperTint else androidx.compose.ui.graphics.Color.Transparent) else markBar(on)
 
 /**
  * A card's accent as the plate's small square shows it: mixed most of the way to the panel's grey, so a page of cards

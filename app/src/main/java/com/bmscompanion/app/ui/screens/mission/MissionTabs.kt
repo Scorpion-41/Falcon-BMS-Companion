@@ -29,6 +29,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SettingsInputAntenna
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.AltRoute
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Dashboard
@@ -100,7 +105,7 @@ enum class MissionTab(val label: String, val icon: ImageVector, val short: Strin
     DASH("Dashboard", Icons.Default.Dashboard),
     MAP("Map", Icons.Default.Map),
     TAXI("Taxi", Icons.Default.AltRoute),
-    AWACS("AWACS", Icons.Default.Radar),
+    AWACS("AWACS", Icons.Default.SettingsInputAntenna),
     BRIEF("Briefing", Icons.Default.Description),
     COMMS("Comms", Icons.Default.Headset),
 
@@ -109,7 +114,7 @@ enum class MissionTab(val label: String, val icon: ImageVector, val short: Strin
      * the PC has that log, or always when the pilot asks ([RadioTabPrefs]): without BMS's debug mode it has nothing to show.
      */
     RADIO("Radio", Icons.Default.Radio),
-    BOARDS("Kneeboards", Icons.Default.Assignment),
+    BOARDS("Kneeboards", Icons.Default.Print),
 
     /**
      * The one page that changes Falcon BMS's own files rather than reading them: the weather it flies.
@@ -137,13 +142,13 @@ enum class MissionTab(val label: String, val icon: ImageVector, val short: Strin
      * The weather generator (Plan, the overhaul): making a mission's weather is planning, so it is a Plan page of its own
      * rather than the second page of Brief → Weather, which only reads the weather the mission flies.
      */
-    WXMAKE("Weather maker", Icons.Default.Cloud, short = "Wx maker"),
+    WXMAKE("Weather maker", Icons.Default.Air, short = "Wx maker"),
 
     /**
      * The cockpit kneeboard pages as BMS will show them (Brief, the overhaul): read at briefing time, so they are a Brief
      * page; Plan → Kneeboards keeps the same view at its top for checking after a print ([KneeboardViewSection]).
      */
-    COCKPIT("Cockpit pages", Icons.Default.Assignment, short = "Cockpit"),
+    COCKPIT("Cockpit pages", Icons.Default.ContentPaste, short = "Cockpit"),
 }
 
 /**
@@ -153,7 +158,7 @@ enum class MissionTab(val label: String, val icon: ImageVector, val short: Strin
  */
 enum class MissionGroup(val label: String, val icon: ImageVector, val all: List<MissionTab>) {
     PLAN("Plan", Icons.Default.EditNote, listOf(MissionTab.PLANNER, MissionTab.BOARDS, MissionTab.WXMAKE)),
-    BRIEF("Brief", Icons.Default.Description, listOf(MissionTab.BRIEF, MissionTab.COMMS, MissionTab.WEATHER, MissionTab.COCKPIT, MissionTab.FILES)),
+    BRIEF("Brief", Icons.Default.Article, listOf(MissionTab.BRIEF, MissionTab.COMMS, MissionTab.WEATHER, MissionTab.COCKPIT, MissionTab.FILES)),
     FLY("Fly", Icons.Default.Flight, listOf(MissionTab.DASH, MissionTab.MAP, MissionTab.TAXI, MissionTab.RADIO, MissionTab.AWACS));
 
     /** The pages shown now (AWACS, Radio and Files follow their prefs). */
@@ -425,15 +430,15 @@ fun AcmiReminder(modifier: Modifier = Modifier) {
     val missing = i.tacview.enabled && live?.flying == true && !streaming
     if (!missing || dismissed.value) return
     Row(
-        modifier.clip(hudRound(10)).background(Hud.Bg.copy(alpha = 0.9f)).border(1.dp, Hud.Amber.copy(alpha = 0.7f), hudRound(10))
+        modifier.clip(RoundedCornerShape(3.dp)).background(Hud.Bg.copy(alpha = 0.92f)).border(1.dp, Hud.Caution.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
             .padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("F", Modifier.border(1.5.dp, Hud.Amber, RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 1.dp), color = Hud.Amber, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("F", Modifier.border(1.dp, Hud.Caution, RoundedCornerShape(3.dp)).padding(horizontal = 7.dp, vertical = 1.dp), color = Hud.Caution, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f, fill = false)) {
-            Text("No AWACS picture yet", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-            Text("Press F in the cockpit to start ACMI recording; BMS streams the air picture only while it records.", color = Hud.TextDim, fontSize = 11.sp)
+            Text("No live traffic yet", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text("Press F in the cockpit: live traffic comes from BMS's ACMI stream, sent only while it records.", color = Hud.TextDim, fontSize = 12.sp)
         }
         Text("✕", Modifier.clickable { dismissed.value = true }.padding(horizontal = 10.dp, vertical = 4.dp), color = Hud.TextDim, fontSize = 13.sp)
     }
@@ -480,7 +485,7 @@ fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = nul
         NoticeLamp(
             "ACMI recording (F)",
             if (reached) "NOT RECORDING · PRESS F" else "UNKNOWN",
-            if (reached) Hud.Amber else Hud.TextFaint,
+            if (reached) Hud.Caution else Hud.TextFaint,
             lit = reached,
         )
         val fix = when {

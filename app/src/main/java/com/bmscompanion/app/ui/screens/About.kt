@@ -130,7 +130,7 @@ private fun UpdateCard(open: ((String) -> Unit)?) {
     SectionCard("Updates", accent = accent) {
         val headline = when {
             state.checking -> "Checking GitHub for a newer version…"
-            state.error != null -> "Could not check for updates: ${state.error}"
+            state.error != null -> "Update check failed: ${state.error}"
             state.available -> "Version ${state.latest?.version} is available."
             state.checkedAt > 0L -> "BMS Companion ${AppVersion.NAME} is the latest version."
             else -> "The releases page lists every version with its notes."

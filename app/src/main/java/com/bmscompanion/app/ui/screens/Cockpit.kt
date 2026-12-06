@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -360,7 +361,7 @@ private fun ChecklistItemView(
             val firstLine = with(LocalDensity.current) { (if (body.lineHeight.isSp) body.lineHeight else body.fontSize * 1.4f).toDp() }
             Row(
                 Modifier.fillMaxWidth().clip(hudRound(10))
-                    .background(if (hl) Hud.Amber.copy(alpha = 0.12f) else if (checked) Hud.Green.copy(alpha = 0.06f) else Color.Transparent)
+                    .markBar(hl)
                     .clickable(onClick = onToggle).padding(horizontal = 6.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.Top,
             ) {
@@ -433,7 +434,7 @@ private fun LightView(it: ChecklistItem, highlight: String, refLabel: (String) -
     val lamp = when (it.panel) { "warning" -> Hud.Red; "caution" -> Hud.Amber; else -> Hud.Green }
     val hl = highlight.isNotBlank() && listOf(it.title, it.text, it.action).any { s -> (s ?: "").contains(highlight, true) }
     val card = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(hudRound(10))
-        .background(if (hl) Hud.Amber.copy(alpha = 0.12f) else Hud.Surface).padding(10.dp)
+        .background(Hud.Surface).markBar(hl).padding(10.dp)
     // the lamp: dark glass with the legend lit in the light's own colour, as on the panel
     val lampView: @Composable (Modifier) -> Unit = { m ->
         Box(

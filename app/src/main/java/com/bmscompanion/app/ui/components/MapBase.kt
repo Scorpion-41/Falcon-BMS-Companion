@@ -986,10 +986,10 @@ fun MapLabelSizeChips(modifier: Modifier = Modifier) {
         MapLook.labelOptions.forEach { p ->
             val on = MapLook.labelPct == p
             Text(
-                "$p%", color = if (on) Hud.Amber else Hud.TextDim, fontSize = 12.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
-                    .background(if (on) Hud.Amber.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
-                    .border(1.dp, if (on) Hud.Amber else Hud.Outline.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                "$p%", color = if (on) Hud.Text else Hud.TextDim, fontSize = 12.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                    .border(1.dp, if (on) Hud.OutlineStrong else Hud.Outline.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                    .markBar(on, foot = true)
                     .clickable { MapLook.chooseLabelPct(p) }.padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -665,13 +666,13 @@ private fun SheetButtons(onOk: () -> Unit, okLabel: String = "OK", cancel: Boole
 
 @Composable
 private fun SheetButton(label: String, primary: Boolean, probe: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(3.dp)
     Box(
-        modifier.height(52.dp).clip(shape).background(if (primary) Hud.Amber else Hud.Surface3)
+        modifier.height(52.dp).clip(shape).border(1.dp, if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, shape)
             .plannerPress { onClick() }.plannerProbe(probe),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (primary) Hud.Bg else Hud.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = if (primary) Hud.Amber else Hud.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -730,7 +731,7 @@ private fun PickSheet(s: WdpSheet.Pick) {
         itemsIndexed(items) { i, item ->
             val on = item == sel
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).background(if (on) Hud.Amber.copy(alpha = 0.14f) else Color.Transparent)
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).markBar(on)
                     .plannerPress { WdpTouch.close(); s.pick(item) }.plannerProbe("Sheet/Item/$i")
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -783,7 +784,7 @@ private fun RowsSheet(s: WdpSheet.Rows) {
         itemsIndexed(rows) { i, cells ->
             val on = i == sel
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).background(if (on) Hud.Amber.copy(alpha = 0.14f) else Color.Transparent),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).markBar(on),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(

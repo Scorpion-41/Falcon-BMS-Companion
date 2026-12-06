@@ -607,7 +607,7 @@ private fun PhoneChartKeys(modifier: Modifier, inks: ChartInks, state: com.bmsco
                 item("Turn 90°") { TaxiPrefs.turn = ((state.turnShown.roundToInt() + 90) % 360 + 360) % 360; state.reset(); more = false }
                 item("Zoom in") { state.zoomBy(com.bmscompanion.app.ui.components.ZoomMath.BUTTON) }
                 item("Zoom out") { state.zoomBy(1f / com.bmscompanion.app.ui.components.ZoomMath.BUTTON) }
-                item("Night chart", TaxiPrefs.darkChart) { TaxiPrefs.darkChart = !TaxiPrefs.darkChart }
+                item("Night", TaxiPrefs.darkChart) { TaxiPrefs.darkChart = !TaxiPrefs.darkChart }
                 item("My jet", TaxiPrefs.showJet) { TaxiPrefs.showJet = !TaxiPrefs.showJet }
             }
         }
@@ -801,13 +801,13 @@ private fun ClearanceCard(
                 liveSpot != null -> "You are on spot ${spotLabel(liveSpot)}."
                 else -> "You are on the field, between spots."
             }
-            Text(where, color = if (live.you == null) Hud.Amber else Hud.Cyan, fontSize = 11.5.sp)
+            Text(where, color = if (live.you == null) Hud.TextDim else Hud.Text, fontSize = 12.sp)
             Spacer(Modifier.height(6.dp))
             if (clearance == null) {
                 Text(
                     when {
-                        chosenRunway == null -> "Pick the runway in use above, and the chart draws the way to it."
-                        spot == null -> "Pick a ramp spot."
+                        chosenRunway == null -> "Select the runway in use."
+                        spot == null -> "Select your ramp spot."
                         else -> "No way to taxi between there and runway ${chosenRunway ?: route?.designator}."
                     },
                     color = Hud.Text, fontSize = 14.sp,
@@ -898,19 +898,19 @@ private fun SpotCard(route: AfRoute?, spot: AfSpot?, liveSpot: Int?, outbound: B
                     // on BMS's own parking charts, so the list reads the way the chart beside it does.
                     val shape = RoundedCornerShape(if (p.small) 50 else 4)
                     val edge = when {
-                        mine -> Hud.Cyan.copy(alpha = 0.8f)
+                        mine -> if (Hud.onPaper) Hud.Cyan.copy(alpha = 0.8f) else Hud.Amber.copy(alpha = 0.9f)
                         p.alert -> alertInk.copy(alpha = 0.85f)
                         else -> Hud.Outline.copy(alpha = 0.5f)
                     }
                     Text(
                         p.label + if (here) "•" else "",
                         Modifier.clip(shape)
-                            .background(if (mine) Hud.Cyan.copy(alpha = 0.22f) else Hud.Surface)
+                            .background(if (mine && Hud.onPaper) Hud.Cyan.copy(alpha = 0.22f) else Hud.Surface)
                             .border(1.dp, edge, shape)
                             .clickable { onPick(p.n) }
                             .padding(horizontal = if (p.small) 8.dp else 7.dp, vertical = 4.dp),
                         color = when {
-                            mine -> Hud.Cyan
+                            mine -> if (Hud.onPaper) Hud.Cyan else Hud.Text
                             p.alert -> alertInk
                             p.covered -> Hud.Text
                             else -> Hud.TextDim

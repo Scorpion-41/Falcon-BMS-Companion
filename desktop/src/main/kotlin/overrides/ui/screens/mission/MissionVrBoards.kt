@@ -258,9 +258,9 @@ private fun BoardRow(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(
-                Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(Hud.Amber.copy(alpha = 0.16f)),
+                Modifier.size(24.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Text("${slot.n}", color = Hud.Amber, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+            ) { Text("${slot.n}", color = Hud.Text, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             Box {
                 Row(
                     Modifier.clip(RoundedCornerShape(7.dp)).background(Hud.Surface3).clickable { open = true }
@@ -558,12 +558,12 @@ private fun Step(n: Int, text: String) {
         // the digit is centred on the circle, not on its line box: a text box is as tall as its line height, so
         // the number sat high in the disc until the line height was brought down to the size of the digit
         Box(
-            Modifier.padding(top = 1.dp).size(20.dp).clip(hudRound(10)).background(Hud.Cyan.copy(alpha = 0.18f)),
+            Modifier.padding(top = 1.dp).size(20.dp).clip(hudRound(10)).border(1.dp, Hud.OutlineStrong, hudRound(10)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 "$n",
-                color = Hud.Cyan,
+                color = Hud.Text,
                 fontSize = 11.sp,
                 lineHeight = 11.sp,
                 fontWeight = FontWeight.Bold,

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -323,7 +324,7 @@ private fun GuideBlockView(b: GuideBlock, go: (GuideGo) -> Unit) {
     when (b) {
         is GuideBlock.Para -> GuideText(b.text)
         is GuideBlock.Sub -> Text(
-            b.text, color = Hud.Cyan, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp),
+            b.text, color = Hud.Text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp),
         )
         is GuideBlock.Steps -> Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
             b.items.forEachIndexed { k, item -> GuideItemRow("${k + 1}.", item) }
@@ -333,8 +334,8 @@ private fun GuideBlockView(b: GuideBlock, go: (GuideGo) -> Unit) {
         }
         is GuideBlock.Why -> WhyText(b.text)
         is GuideBlock.Note -> Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Hud.Amber.copy(alpha = 0.10f))
-                .border(1.dp, Hud.Amber.copy(alpha = 0.45f), RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+            // a note: a brass bar down its left edge, not a tinted box
+            Modifier.fillMaxWidth().markBar(true).padding(horizontal = 12.dp, vertical = 9.dp),
         ) { GuideText(b.text) }
         is GuideBlock.Table -> GuideTable(b, go)
         is GuideBlock.Go -> GoButtons(listOf(b), go)
@@ -346,7 +347,7 @@ private fun GuideBlockView(b: GuideBlock, go: (GuideGo) -> Unit) {
 private fun GuideItemRow(mark: String, item: GuideItem) {
     Row(Modifier.fillMaxWidth()) {
         Text(
-            mark, color = Hud.Cyan, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
+            mark, color = Hud.TextDim, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.width(if (mark.length > 1) 26.dp else 16.dp),
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -366,7 +367,7 @@ private fun GuideItemRow(mark: String, item: GuideItem) {
 @Composable
 private fun WhyText(text: String) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Box(Modifier.width(2.dp).fillMaxHeight().background(Hud.Cyan.copy(alpha = 0.45f)))
+        Box(Modifier.width(2.dp).fillMaxHeight().background(Hud.Outline))
         Spacer(Modifier.width(9.dp))
         GuideText("**Why:** $text", Modifier.weight(1f), color = Hud.TextDim, size = 13.sp)
     }
@@ -416,7 +417,7 @@ private fun TableTerm(r: GuideRow, modifier: Modifier, go: (GuideGo) -> Unit) {
     } else {
         Box(modifier) {
             Text(
-                r.term, color = Hud.Cyan, fontSize = 13.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold,
+                r.term, color = Hud.Text, fontSize = 13.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold,
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clickable { go(GuideGo.Section(link)) }.plannerProbe("Guide/Link/${r.term}"),
             )
@@ -430,13 +431,13 @@ private fun TableTerm(r: GuideRow, modifier: Modifier, go: (GuideGo) -> Unit) {
 private fun GoButtons(run: List<GuideBlock.Go>, go: (GuideGo) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (b in run) {
-            val shape = RoundedCornerShape(6.dp)
+            val shape = RoundedCornerShape(3.dp)
             Box(
-                Modifier.heightIn(min = if (WdpTouch.device) 42.dp else 32.dp).clip(shape).background(Hud.Cyan.copy(alpha = 0.10f))
-                    .border(1.dp, Hud.Cyan.copy(alpha = 0.6f), shape).plannerPress { go(b.to) }
+                Modifier.heightIn(min = if (WdpTouch.device) 42.dp else 32.dp).clip(shape)
+                    .border(1.dp, Hud.OutlineStrong, shape).plannerPress { go(b.to) }
                     .plannerProbe("Guide/Go/${b.to.key}").padding(horizontal = 12.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("${b.label}  ›", color = Hud.Cyan, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text("${b.label}  ›", color = Hud.Amber, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -450,17 +451,16 @@ private fun FootButton(
     maxWidth: androidx.compose.ui.unit.Dp = 200.dp,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(3.dp)
     Box(
         Modifier.widthIn(max = maxWidth).height(if (WdpTouch.device) 42.dp else 32.dp).alpha(if (enabled) 1f else 0.35f).clip(shape)
-            .background(if (primary) Hud.Cyan.copy(alpha = 0.16f) else Hud.Surface3)
-            .then(if (primary) Modifier.border(1.dp, Hud.Cyan.copy(alpha = 0.5f), shape) else Modifier)
+            .border(1.dp, if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, shape)
             .then(if (enabled) Modifier.plannerPress { onClick() } else Modifier)
             .plannerProbe(probe).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label, color = if (primary) Hud.Cyan else Hud.Text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold,
+            label, color = if (primary) Hud.Amber else Hud.Text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }

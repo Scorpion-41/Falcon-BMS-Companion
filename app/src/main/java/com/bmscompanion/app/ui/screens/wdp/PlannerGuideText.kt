@@ -241,7 +241,7 @@ internal object PlannerGuideText {
                             "across the theater.",
                     ),
                     i(
-                        "In **EZBoards mode**, PRINT again after the weather is saved (then **Generate now** if kneeboards are " +
+                        "In **EZBoards mode**, PRINT again after the weather is saved (then **RUN EZBOARDS** if kneeboards are " +
                             "not made at PRINT): the briefing, EZBoards' pages and the Mission section all come from that PRINT.",
                     ),
                 ),
@@ -520,21 +520,21 @@ internal object PlannerGuideText {
                 p("Three things can put pages on your in-cockpit kneeboard, and they write the same page files. You can use them together."),
                 bullets(
                     i(
-                        "**EZBoards** runs when you PRINT in **EZBoards mode** (or press **Generate now** on the " +
+                        "**EZBoards** runs when you PRINT in **EZBoards mode** (or press **RUN EZBOARDS** on the " +
                             "Kneeboards page). **In WDP mode it is paused**, so it cannot overwrite the Planner's pages: " +
-                            "GENERATE NOW is greyed out (with **Open the Planner** beside it) and nothing runs on PRINT, " +
+                            "RUN EZBOARDS is greyed out (with **OPEN THE PLANNER** beside it) and nothing runs on PRINT, " +
                             "so the cockpit's kneeboards are the Planner's **Upd Kneeboard**. Your EZBoards setting is " +
                             "kept for when you switch back.",
                     ),
                     i(
                         "EZBoards reads the briefing and your cartridge as they were when it ran, so in EZBoards mode " +
-                            "**after a new cartridge, generate again**, or its pages show " +
+                            "**after a new cartridge, run EZBoards again**, or its pages show " +
                             "the old cartridge.",
                     ),
-                    i("**Upd Kneeboard** in the Planner puts your DataCard, and any other pages you choose, on the kneeboard, and **Browse picture…** a picture of your own. The same window opens from **Mission → Kneeboards** in either mode; in EZBoards mode once EZBoards has made its pages for your PRINT."),
+                    i("**Upd Kneeboard** in the Planner puts your DataCard, and any other pages you choose, on the kneeboard, and **Browse picture…** a picture of your own. The same window opens from **Mission → Kneeboards → OPEN THE PRINTER** in either mode; in EZBoards mode once EZBoards has made its pages for your PRINT."),
                     i(
                         "The **HTML briefing** (html_brief, Mission → Kneeboards) writes pages 1 to 3 when it exports. " +
-                            "**In WDP mode** its **Run HTML Briefing** button is greyed out too, for the same reason; " +
+                            "**In WDP mode** its **RUN HTML BRIEFING** key is greyed out too, for the same reason; " +
                             "the pages it already exported can still be read.",
                     ),
                 ),
@@ -563,7 +563,7 @@ internal object PlannerGuideText {
                         "and a buddy's), figures such as joker and bingo, and the briefing's comm ladder and steerpoints. " +
                         "Choosing it opens its editor with the page beside it; **Edit notes…** opens it again. The notes " +
                         "are kept on the BMS PC for this flight, so every device and the VR **Notes** board show them, and " +
-                        "**Keep for the next mission** carries them on. **Mission → Kneeboards → Edit notes** opens the " +
+                        "**Keep for the next mission** carries them on. **Mission → Kneeboards → NOTEBOARD** opens the " +
                         "editor without printing anything.",
                 ),
                 p("Make kneeboards **before you press TAKEOFF**: BMS picks them up as you enter the 3D world."),
@@ -1279,7 +1279,7 @@ internal object PlannerGuideText {
                     row(
                         "The EZBoards pages show an old mission",
                         "In WDP mode EZBoards is paused: your cockpit kneeboards are **Upd Kneeboard**'s. In EZBoards " +
-                            "mode they were made before the cartridge last changed: press **Generate now** on the Kneeboards page.",
+                            "mode they were made before the cartridge last changed: press **RUN EZBOARDS** on the Kneeboards page.",
                         "step7",
                     ),
                     row(
@@ -1334,7 +1334,7 @@ internal object PlannerGuideText {
                 ),
                 p("Where the port differs from WDP, it fixes one of WDP's bugs; each fix is numbered and documented with its evidence."),
                 p(
-                    "Not in this Planner: WDP's Threats and Munition pages (the app's Threat Guide and Arsenal do that " +
+                    "Not in this Planner: WDP's Threats and Munition pages (the app's Threats and Arsenal pages do that " +
                         "job), its own map window (the Planner's Map page is BMS Companion's) and paper printing. " +
                         "Upd Kneeboard writes the F-15C's kneeboard pages too (its right-leg pages, 1403-1418.dds): choose F-15C at the top of its window.",
                 ),

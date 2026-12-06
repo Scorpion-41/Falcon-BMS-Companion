@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -293,10 +294,10 @@ private fun ColumnScope.PcFileWindow(s: BrowseSession, wide: Boolean) {
     // ---- the answer
     question?.let { q ->
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Hud.Amber.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Caution.copy(alpha = 0.7f), RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("${q.name} is already there. Replace it?", color = Hud.Amber, fontSize = fingerSp(13f), modifier = Modifier.weight(1f).plannerProbe("Files/Replace?"))
+            Text("${q.name} is already there. Replace it?", color = Hud.Caution, fontSize = fingerSp(13f), modifier = Modifier.weight(1f).plannerProbe("Files/Replace?"))
             PlannerButton("No", probe = "Files/ReplaceNo") { question = null }
             PlannerButton("Replace", probe = "Files/Replace", primary = true) { done(q.path) }
         }
@@ -454,7 +455,7 @@ private fun EntryRow(e: PcFileEntry, selected: Boolean, wide: Boolean, finger: B
     val tint = if (e.dir) Hud.Amber else Hud.TextDim
     Row(
         Modifier.fillMaxWidth().heightIn(min = if (finger) 44.dp else 30.dp)
-            .background(if (selected) Hud.Amber.copy(alpha = 0.14f) else Color.Transparent)
+            .markBar(selected)
             .plannerPress { onClick() }.padding(horizontal = 10.dp, vertical = 4.dp)
             .plannerProbe("Files/Entry/${e.name}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -529,7 +530,7 @@ private fun ListHead(text: String) {
 private fun PlaceRow(p: PcPlace, selected: Boolean, finger: Boolean, compact: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = if (finger) 40.dp else if (compact) 30.dp else 36.dp)
-            .background(if (selected) Hud.Amber.copy(alpha = 0.14f) else Color.Transparent)
+            .markBar(selected)
             .plannerPress { onClick() }.padding(horizontal = 12.dp, vertical = 3.dp)
             .plannerProbe("Files/Place/${p.kind}/${p.name}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),

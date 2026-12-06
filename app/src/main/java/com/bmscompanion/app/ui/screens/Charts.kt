@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.theme.hudRound
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
@@ -249,9 +250,9 @@ private fun PageBar(page: Int, pages: Int, canPrev: Boolean, canNext: Boolean, o
         ) {
             if (pages > 1) for (p in 1..pages) Text(
                 "$p",
-                Modifier.clip(hudRound(9)).background(if (p == page) Hud.Amber else Hud.Surface2).clickable { onPage(p) }
+                Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, if (p == page) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp)).markBar(p == page, foot = true).clickable { onPage(p) }
                     .padding(horizontal = 11.dp, vertical = 9.dp),
-                color = if (p == page) Hud.Bg else Hud.TextDim, fontSize = 13.sp,
+                color = if (p == page) Hud.Text else Hud.TextDim, fontSize = 13.sp,
             )
         }
         if (pages > 1) Text("$page / $pages", fontSize = 12.sp, color = Hud.TextDim)

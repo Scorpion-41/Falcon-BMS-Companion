@@ -39,7 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -439,9 +439,8 @@ private fun TypesBlock(d: WdpMapData, touch: Boolean) {
                 val side = if (own) "friendly" else "hostile"
                 val count = if (!own && t.seen != t.count) "${t.count}/${t.seen}" else "${t.count}"
                 Row(
-                    Modifier.heightIn(min = if (touch) 40.dp else 26.dp).clip(RoundedCornerShape(13.dp))
-                        .background(if (on) Hud.Amber.copy(alpha = 0.16f) else Hud.Surface2)
-                        .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.6f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(13.dp))
+                    Modifier.heightIn(min = if (touch) 40.dp else 26.dp).clip(KEY_SHAPE)
+                        .border(1.dp, if (on) Hud.OutlineStrong else Hud.Outline.copy(alpha = 0.6f), KEY_SHAPE).selectedBar(on)
                         .clickable { WdpMapPrefs.setTypesOff(x.theaterKey, if (on) off + t.system else off - t.system) }
                         .mapControl("Types/${t.system}").padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -450,7 +449,7 @@ private fun TypesBlock(d: WdpMapData, touch: Boolean) {
                     Spacer(Modifier.width(5.dp))
                     Text(shortSystem(t.system), color = if (on) Hud.Text else Hud.TextFaint, fontSize = 12.sp, maxLines = 1)
                     Spacer(Modifier.width(5.dp))
-                    Text(count, color = if (on) Hud.Amber else Hud.TextFaint, fontSize = 11.sp)
+                    Text(count, color = if (on) Hud.TextDim else Hud.TextFaint, fontSize = 11.sp)
                 }
             }
         }
@@ -532,7 +531,7 @@ internal fun OptLabel(text: String) = Text(text, color = Hud.TextDim, fontSize =
 @Composable
 internal fun OptNote(text: String) = Text(text, color = Hud.TextFaint, fontSize = 11.5.sp, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 2.dp))
 
-/** A switch row: a tick box and its caption; [indent] 1 for a sub-option. */
+/** A switch row: a lamp and its caption (the review, 2.6: a toggle is a lamp and a label); [indent] 1 for a sub-option. */
 @Composable
 internal fun OptSwitch(
     name: String, label: String, on: Boolean, height: Dp, indent: Int = 0, enabled: Boolean = true, note: String? = null, set: (Boolean) -> Unit,
@@ -545,31 +544,36 @@ internal fun OptSwitch(
         TickBox(on, enabled)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, color = if (enabled) Hud.Text else Hud.TextFaint, fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(label, color = if (!enabled) Hud.TextFaint else if (on) Hud.Text else Hud.TextDim, fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note != null) Text(note, color = Hud.TextFaint, fontSize = 10.5.sp, lineHeight = 13.sp)
         }
     }
 }
 
+/** The row's lamp: filled in the legend's ink when on, hollow when off (as [com.bmscompanion.app.ui.components.LampToggle]). */
 @Composable
 private fun TickBox(on: Boolean, enabled: Boolean) {
-    val ink = if (!enabled) Hud.TextFaint else Hud.Amber
+    val ink = if (!enabled) Hud.TextFaint else Hud.Text
+    val ring = Hud.TextDim.copy(alpha = if (enabled) 0.8f else 0.4f)
     Canvas(Modifier.size(15.dp)) {
-        val r = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
-        if (on) drawRoundRect(ink, cornerRadius = r)
-        else drawRoundRect(Hud.TextDim.copy(alpha = if (enabled) 0.8f else 0.4f), cornerRadius = r, style = Stroke(1.4.dp.toPx()))
-        if (on) {
-            val w = size.width
-            val tick = Path().apply { moveTo(w * 0.22f, w * 0.52f); lineTo(w * 0.42f, w * 0.72f); lineTo(w * 0.78f, w * 0.3f) }
-            drawPath(tick, Hud.Bg, style = Stroke(2.dp.toPx()))
-        }
+        val r = size.minDimension * 0.34f
+        if (on) drawCircle(ink, r) else drawCircle(ring, r, style = Stroke(1.4.dp.toPx()))
     }
 }
 
-/** A choice of a few: joined boxes, the chosen one filled. */
+/** The keys' corner: square-ish, as the rest of the panel's keys. */
+private val KEY_SHAPE = RoundedCornerShape(3.dp)
+
+/** A chosen key: a thin brass bar along its foot, never a fill (the review, 2.6). */
+private fun Modifier.selectedBar(on: Boolean): Modifier = if (!on) this else drawBehind {
+    val h = 2.dp.toPx()
+    drawRect(Hud.Amber, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
+}
+
+/** A choice of a few: joined keys, the chosen one lit with a brass bar along its foot. */
 @Composable
 internal fun Segmented(name: String, options: List<String>, selected: Int, touch: Boolean, choose: (Int) -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = KEY_SHAPE
     Row(
         Modifier.fillMaxWidth().clip(shape).border(1.dp, Hud.Outline.copy(alpha = 0.8f), shape).mapControl(name),
     ) {
@@ -577,11 +581,11 @@ internal fun Segmented(name: String, options: List<String>, selected: Int, touch
             val on = i == selected
             if (i > 0) Box(Modifier.width(1.dp).heightIn(min = if (touch) 44.dp else 26.dp).background(Hud.Outline.copy(alpha = 0.8f)))
             Box(
-                Modifier.weight(1f).heightIn(min = if (touch) 44.dp else 26.dp).background(if (on) Hud.Amber.copy(alpha = 0.22f) else Color.Transparent)
+                Modifier.weight(1f).heightIn(min = if (touch) 44.dp else 26.dp).selectedBar(on)
                     .clickable { choose(i) }.padding(horizontal = 4.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(o, color = if (on) Hud.Amber else Hud.TextDim, fontSize = if (touch) 13.sp else 11.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(o, color = if (on) Hud.Text else Hud.TextDim, fontSize = if (touch) 13.sp else 11.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -590,12 +594,11 @@ internal fun Segmented(name: String, options: List<String>, selected: Int, touch
 @Composable
 internal fun SmallChip(text: String, on: Boolean, touch: Boolean, name: String, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = if (touch) 40.dp else 24.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (on) Hud.Amber.copy(alpha = 0.18f) else Hud.Surface2)
-            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.6f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+        Modifier.heightIn(min = if (touch) 40.dp else 24.dp).clip(KEY_SHAPE)
+            .border(1.dp, if (on) Hud.OutlineStrong else Hud.Outline.copy(alpha = 0.6f), KEY_SHAPE).selectedBar(on)
             .clickable(onClick = onClick).mapControl(name).padding(horizontal = 10.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (on) Hud.Amber else Hud.TextDim, fontSize = 12.sp, maxLines = 1) }
+    ) { Text(text, color = if (on) Hud.Text else Hud.TextDim, fontSize = 12.sp, maxLines = 1) }
 }
 
 @Composable
@@ -611,7 +614,7 @@ private fun Stepper(name: String, text: String, touch: Boolean, minus: () -> Uni
 @Composable
 internal fun IconKey(name: String?, glyph: String, touch: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(if (touch) 40.dp else 24.dp).clip(RoundedCornerShape(6.dp)).background(Hud.Surface2).clickable(onClick = onClick)
+        Modifier.size(if (touch) 40.dp else 24.dp).clip(KEY_SHAPE).border(1.dp, Hud.OutlineStrong, KEY_SHAPE).clickable(onClick = onClick)
             .then(if (name != null) Modifier.mapControl(name) else Modifier),
         contentAlignment = Alignment.Center,
     ) { Text(glyph, color = Hud.Text, fontSize = if (touch) 17.sp else 14.sp) }
@@ -638,18 +641,19 @@ private fun OptButton(name: String, text: String, touch: Boolean, fill: Boolean,
 
 @Composable
 private fun OptButtonBox(name: String, text: String, touch: Boolean, enabled: Boolean, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val bg = when {
-        !enabled -> Hud.Surface2.copy(alpha = 0.6f)
-        primary -> Hud.Amber
-        else -> Hud.Surface3
+    // a key as KeyButton/KeyOutlinedButton draw it: no fill, a hairline edge; the lit one (Measure on) in brass
+    val edge = when {
+        !enabled -> Hud.Outline
+        primary -> Hud.Amber.copy(alpha = 0.8f)
+        else -> Hud.OutlineStrong
     }
     Box(
-        modifier.heightIn(min = if (touch) 44.dp else 28.dp).clip(RoundedCornerShape(8.dp)).background(bg)
+        modifier.heightIn(min = if (touch) 44.dp else 28.dp).clip(KEY_SHAPE).border(1.dp, edge, KEY_SHAPE)
             .clickable(enabled = enabled, onClick = onClick).mapControl(name).padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, color = if (!enabled) Hud.TextFaint else if (primary) Hud.Bg else Hud.Text,
+            text, color = if (!enabled) Hud.TextFaint else if (primary) Hud.Amber else Hud.Text,
             fontSize = if (touch) 14.sp else 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }

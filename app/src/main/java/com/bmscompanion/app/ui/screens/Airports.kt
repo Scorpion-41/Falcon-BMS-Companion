@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
@@ -566,7 +567,7 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
                 ) {
                     results.forEachIndexed { i, h ->
                         Row(
-                            Modifier.fillMaxWidth().background(if (i == highlighted) Hud.Cyan.copy(alpha = 0.14f) else Color.Transparent)
+                            Modifier.fillMaxWidth().markBar(i == highlighted)
                                 .clickable { pick(h) }.padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

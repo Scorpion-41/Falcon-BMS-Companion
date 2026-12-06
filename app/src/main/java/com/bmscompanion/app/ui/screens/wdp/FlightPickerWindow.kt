@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -487,7 +488,7 @@ private fun FlightLine(f: TreeItem.Flight) {
     val on = FlightPicker.selected == r.id
     Column(
         Modifier.fillMaxWidth().padding(start = 28.dp).fingerHeight(44.dp)
-            .background(if (on) Hud.Amber.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
+            .markBar(on)
             .clickable { FlightPicker.select(r) }
             .padding(horizontal = 6.dp, vertical = 3.dp)
             .alpha(if (r.f16) 1f else 0.55f)

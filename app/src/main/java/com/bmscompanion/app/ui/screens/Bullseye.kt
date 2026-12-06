@@ -411,8 +411,8 @@ private fun ResultBox(r: Result, onNext: () -> Unit) {
         LinearProgressIndicator(progress = { anim }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)), color = color, trackColor = Hud.Surface3)
         Text(r.detail, fontFamily = Mono, fontSize = 13.sp, color = Hud.Text)
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Hud.Amber).clickable(onClick = onNext).padding(14.dp), contentAlignment = Alignment.Center) {
-            Text("NEXT CALL ›", color = Hud.Bg, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(3.dp)).clickable(onClick = onNext).padding(14.dp), contentAlignment = Alignment.Center) {
+            Text("NEXT CALL", color = Hud.Amber, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -615,8 +615,8 @@ private fun GameOver(mode: GameMode, level: Level, results: List<Int>, onRetry: 
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Hud.Amber).clickable(onClick = onRetry).padding(horizontal = 28.dp, vertical = 14.dp)) { Text("FLY AGAIN", color = Hud.Bg, fontWeight = FontWeight.Bold) }
-            Box(Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, Hud.Outline, RoundedCornerShape(12.dp)).clickable(onClick = onExit).padding(horizontal = 28.dp, vertical = 14.dp)) { Text("MENU", color = Hud.Text) }
+            Box(Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(3.dp)).clickable(onClick = onRetry).padding(horizontal = 28.dp, vertical = 14.dp)) { Text("FLY AGAIN", color = Hud.Amber, fontWeight = FontWeight.Bold) }
+            Box(Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)).clickable(onClick = onExit).padding(horizontal = 28.dp, vertical = 14.dp)) { Text("MENU", color = Hud.Text) }
         }
         SectionCard("How to improve", accent = Hud.Cyan) { Paragraph(mode.how) }
     }

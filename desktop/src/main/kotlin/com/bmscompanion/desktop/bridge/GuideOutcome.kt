@@ -138,13 +138,15 @@ object GuideOutcome {
         // Upd Kneeboard's own buttons (1.3.8: Browse picture…, WDP's Browse Picture)
         "Mission set", "Browse picture…", "← Insert left", "Insert right →",
         // 1.4.1: the Noteboard (its editor's Edit notes…, Keep for the next mission; the Kneeboards page's Edit notes)
-        "Edit notes…", "Keep for the next mission", "Edit notes",
+        "Edit notes…", "Keep for the next mission",
+        // the Kneeboards page's keys (the overhaul: OPEN THE PRINTER opens Upd Kneeboard, NOTEBOARD its notes editor)
+        "OPEN THE PRINTER", "NOTEBOARD", "RUN EZBOARDS",
         // WDP's own cartridge buttons on the DataCard (back on the page in 1.3.8, beside the toolbar's Save to DTC)
         "Get DTC File", "Save DTC",
         // the Map page's tools (WDP's MAP tab, 1.3.8)
         "Measure", "Save Map", "Auto PPT", "Clear PPT", "Change Area…", "Clear Lines", "Fit",
         // the Kneeboards page in WDP mode: the greyed EZBoards and html_brief buttons and the way to the Planner (1.3.8)
-        "Open the Planner", "Run HTML Briefing",
+        "OPEN THE PLANNER", "RUN HTML BRIEFING",
         // the attack pages' Coordinates box (1.3.8, D87): the IP picked beside the target
         "IP STPT",
         // 1.3.8 (D94): a steerpoint on the VRP becomes the IP, Pop-up and TOSS in VRP mode, after its one question
@@ -167,6 +169,8 @@ object GuideOutcome {
         "Campaign lamp",
         // retired within 1.3.8: an attack page's Save to DTC fills the DataCard itself (D87)
         "Send to DataCard",
+        // renamed in the overhaul: the Kneeboards page's keys are RUN EZBOARDS, NOTEBOARD and OPEN THE PRINTER
+        "Generate now", "Mission → Kneeboards → Edit notes",
     )
 
     /** Who opens the guide with what, and where it must land. */

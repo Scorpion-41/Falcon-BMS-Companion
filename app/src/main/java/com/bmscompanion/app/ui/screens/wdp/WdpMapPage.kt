@@ -549,7 +549,7 @@ internal const val INTEL_SITES = "the save's intel"
 internal const val BRIEFED_SITES = "the briefing"
 
 /** Where a site the Tacview feed reports comes from ([DtcMissionFacts.gather]'s word for it). */
-private const val LIVE_SITES = "the Tacview feed"
+private const val LIVE_SITES = "live traffic"
 
 /**
  * What the map draws beside the cartridge, from the PC's intel ([WdpMapIntel.Loaded]), the variation and the theater's
@@ -983,7 +983,7 @@ internal class MapActions(
                 st?.let { "On station ${PlannerIntel.hhmm(it.from)} - ${PlannerIntel.hhmm(it.to)}" },
             )
         }
-        is MapPick.LiveShip -> x.liveShips.getOrNull(p.i)?.let { listOf(it.name, "Hostile ship (the Tacview feed)", positionText(coords, it.at)) }.orEmpty()
+        is MapPick.LiveShip -> x.liveShips.getOrNull(p.i)?.let { listOf(it.name, "Hostile ship (live traffic)", positionText(coords, it.at)) }.orEmpty()
         is MapPick.Offset, MapPick.Bullseye, MapPick.Attack, is MapPick.Point -> card(p)?.let { listOf(it.title) + it.lines.take(2) }.orEmpty()
     }
 
@@ -1387,7 +1387,7 @@ internal class MapActions(
         addOpen(s)?.let { acts += it }
         addTarget(s)?.let { acts += it }
         acts += pointHere(s.at)
-        return MapCard(s.name, false, "Hostile ship", listOf("From the Tacview feed: where it is now.") + where(s.at), acts, Hostile)
+        return MapCard(s.name, false, "Hostile ship", listOf("From live traffic: where it is now.") + where(s.at), acts, Hostile)
     }
 
     private fun pointCard(at: Pt): MapCard {
@@ -2485,11 +2485,12 @@ private fun KindTag(text: String, inDtc: Boolean?) {
 @Composable
 private fun ActionButton(a: MapAction, touch: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = if (touch) 44.dp else 30.dp).clip(RoundedCornerShape(8.dp)).background(if (a.primary) Hud.Amber else Hud.Surface3)
+        Modifier.heightIn(min = if (touch) 44.dp else 30.dp).clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (a.primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick).then(if (a.label == OpenBankChooser.LABEL) Modifier.mapControl("OpenBank") else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(a.label, color = if (a.primary) Hud.Bg else Hud.Text, fontSize = if (touch) 14.sp else 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(a.label, color = if (a.primary) Hud.Amber else Hud.Text, fontSize = if (touch) 14.sp else 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 @Composable

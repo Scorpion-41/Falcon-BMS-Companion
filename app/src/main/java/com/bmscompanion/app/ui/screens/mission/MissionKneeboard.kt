@@ -40,6 +40,8 @@ import androidx.navigation.NavHostController
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.data.mission.MissionMode
+import com.bmscompanion.app.ui.components.KeyButton
+import com.bmscompanion.app.ui.components.KeyOutlinedButton
 import com.bmscompanion.app.ui.components.Tag
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.screens.KNEEBOARD_SCHEME
@@ -83,7 +85,7 @@ fun HtmlBriefPages(nav: NavHostController) {
         Text(kb.message ?: "Nothing exported yet.", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
         return
     }
-    if (kb.stale) Box(Modifier.padding(bottom = 8.dp)) { Tag("briefing is newer", Hud.Amber) }
+    if (kb.stale) Box(Modifier.padding(bottom = 8.dp)) { Tag("briefing is newer", Hud.Caution) }
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -103,11 +105,11 @@ fun HtmlBriefPages(nav: NavHostController) {
     }
     Text(
         if (kb.stale) "The briefing has been printed since these were exported" +
-            (if (kb.runSuspended || info.wdpMode) "." else ": export again in HTML Briefing to bring them up to date (Run HTML Briefing, below).")
+            (if (kb.runSuspended || info.wdpMode) "." else ": export again in HTML Briefing to bring them up to date (RUN HTML BRIEFING, below).")
         else "Tap a page to open it. html_brief exported these for this mission: its document pages, which its export " +
             "also puts on the cockpit kneeboard (In the cockpit shows which pages hold them now).",
         style = MaterialTheme.typography.bodySmall,
-        color = if (kb.stale) Hud.Amber else Hud.TextFaint,
+        color = if (kb.stale) Hud.Caution else Hud.TextFaint,
         modifier = Modifier.padding(top = 6.dp),
     )
 }
@@ -150,7 +152,7 @@ fun HtmlBriefRun(onOpenTab: ((MissionTab) -> Unit)? = null) {
             kb.stale -> "The briefing has been printed since its last export" + if (paused) "." else ": export again to bring its pages up to date."
             else -> "Its last export is up to date with the printed briefing; its pages are in the section above."
         } + " html_brief has no headless export: the button puts its window up on the BMS PC for you to export in.",
-        style = MaterialTheme.typography.bodySmall, color = if (kb.stale) Hud.Amber else Hud.TextDim,
+        style = MaterialTheme.typography.bodySmall, color = if (kb.stale) Hud.Caution else Hud.TextDim,
     )
     RunExporter(!kb.available || kb.stale, paused, onOpenTab) { note = it }
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Hud.Green) }
@@ -171,16 +173,17 @@ fun HtmlBriefRun(onOpenTab: ((MissionTab) -> Unit)? = null) {
 private fun RunExporter(urgent: Boolean, paused: Boolean, onOpenTab: ((MissionTab) -> Unit)?, onNote: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
     if (paused) {
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            WdpPausedBox("Run HTML Briefing", MissionMode.HTML_BRIEF_SUSPENDED)
-            if (onOpenTab != null) OpenPlannerButton(onOpenTab)
+        Box(Modifier.padding(top = 8.dp)) {
+            WdpPausedBox("RUN HTML BRIEFING", MissionMode.HTML_BRIEF_SUSPENDED) {
+                if (onOpenTab != null) OpenPlannerButton(onOpenTab)
+            }
         }
         return
     }
     Box(Modifier.padding(top = 8.dp)) {
-        SmallButton("Run HTML Briefing", null, primary = urgent) {
-            scope.launch { onNote(MissionLink.openKneeboardExporter()) }
-        }
+        val run = { scope.launch { onNote(MissionLink.openKneeboardExporter()) }; Unit }
+        if (urgent) KeyButton(onClick = run) { Text("RUN HTML BRIEFING") }
+        else KeyOutlinedButton(onClick = run) { Text("RUN HTML BRIEFING") }
     }
 }
 

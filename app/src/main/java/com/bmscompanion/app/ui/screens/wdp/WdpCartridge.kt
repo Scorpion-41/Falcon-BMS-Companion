@@ -127,14 +127,14 @@ object WdpCartridge {
         WdpDialogs.message(
             title,
             "$text\n\nEZBoards reads the cartridge too: cockpit kneeboards it made before this save (at PRINT, or from " +
-                "GENERATE NOW) show the cartridge as it was then. Generate them again now? (The same as GENERATE NOW " +
+                "RUN EZBOARDS) show the cartridge as it was then. Run EZBoards again now? (The same as RUN EZBOARDS " +
                 "on the Kneeboards page.)",
-            listOf("Generate now", "Not now"),
+            listOf("Run EZBoards", "Not now"),
         ) { answer ->
-            if (answer != "Generate now") return@message
+            if (answer != "Run EZBoards") return@message
             generate()
             WdpDialogs.message(
-                "Generate now",
+                "Run EZBoards",
                 "EZBoards is making the kneeboards on the PC from the briefing and the cartridge as they are now. " +
                     "The Kneeboards page says when they are done.",
             )

@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.heightIn
 import com.bmscompanion.app.ui.components.ruledRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.TrackChanges
+import androidx.compose.material.icons.filled.SettingsInputAntenna
 import androidx.compose.material.icons.filled.AltRoute
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Cloud
@@ -73,15 +77,15 @@ object RailShortcuts {
         Shortcut("comms", "Comms", Icons.Default.Headset, "The Comms page: presets, ladder, TACANs", mission(MissionTab.COMMS)),
         Shortcut("radio", "Radio", Icons.Default.Radio, "The radio calls BMS subtitled", mission(MissionTab.RADIO)),
         Shortcut("wx", "Wx", Icons.Default.Cloud, "The Weather page", mission(MissionTab.WEATHER)),
-        Shortcut("boards", "Boards", Icons.Default.Assignment, "The Kneeboards page", mission(MissionTab.BOARDS)),
+        Shortcut("boards", "Boards", Icons.Default.Print, "The Kneeboards page", mission(MissionTab.BOARDS)),
         Shortcut("wind", "Wind", Icons.Default.Explore, "The wind triangle and the other flight tools", { nav -> nav(Routes.TOOLS) }),
         // the overhaul (pilot review #15): a lookup from Fly in one press
-        Shortcut("pages", "Pages", Icons.Default.Assignment, "The cockpit kneeboard pages as BMS will show them", mission(MissionTab.COCKPIT)),
+        Shortcut("pages", "Pages", Icons.Default.ContentPaste, "The cockpit kneeboard pages as BMS will show them", mission(MissionTab.COCKPIT)),
         Shortcut("checklists", "Checks", Icons.Default.Checklist, "The checklists", { nav -> nav(Routes.CHECKLISTS) }),
-        Shortcut("threats", "Threats", Icons.Default.Warning, "The threat reference", { nav -> nav(Routes.THREATS) }),
+        Shortcut("threats", "Threats", Icons.Default.TrackChanges, "The threat reference", { nav -> nav(Routes.THREATS) }),
         Shortcut("search", "Search", Icons.Default.Search, "Search the reference, the handbook and the airfields", { nav -> nav(Routes.search()) }),
         // offered only while the AWACS page is switched on (Setup → Opt-in features)
-        Shortcut("awacs", "AWACS", Icons.Default.Radar, "The AWACS page", mission(MissionTab.AWACS)),
+        Shortcut("awacs", "AWACS", Icons.Default.SettingsInputAntenna, "The AWACS page", mission(MissionTab.AWACS)),
     )
 
     private const val KEY = "rail_shortcuts"

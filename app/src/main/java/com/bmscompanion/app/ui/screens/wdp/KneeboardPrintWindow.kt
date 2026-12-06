@@ -1184,9 +1184,8 @@ private fun HalfCell(slot: KbSlot, side: Char, modifier: Modifier, browse: (Int,
     val ownerKind = if (side == 'L') slot.leftKind else slot.rightKind
     var open by remember { mutableStateOf(false) }
     Row(
-        modifier.clip(RoundedCornerShape(5.dp))
-            .background(if (selected) Hud.Amber.copy(alpha = 0.10f) else Color.Transparent)
-            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(5.dp))
+        modifier.clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(3.dp))
             .clickable(enabled = !s.busy) { s.selN = slot.n; s.selSide = side }
             .padding(2.dp)
             .plannerProbe("Print/Half/${slot.n}$side"),
@@ -1630,8 +1629,8 @@ private fun planned(n: Int, side: Char): String {
 @Composable
 internal fun Btn(text: String, enabled: Boolean = true, primary: Boolean = false, probe: String, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = toolHeight).clip(RoundedCornerShape(6.dp))
-            .background(if (primary && enabled) Hud.Amber else Hud.Surface3)
+        Modifier.heightIn(min = toolHeight).clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (primary && enabled) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .plannerPress(enabled) { onClick() }
             .padding(horizontal = 11.dp, vertical = 4.dp)
             .alpha(if (enabled) 1f else 0.45f)
@@ -1639,7 +1638,7 @@ internal fun Btn(text: String, enabled: Boolean = true, primary: Boolean = false
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, color = if (primary && enabled) Color(0xFF14171B) else Hud.Text, fontSize = fingerSp(13f),
+            text, color = if (primary && enabled) Hud.Amber else Hud.Text, fontSize = fingerSp(13f),
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
         )
     }

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -506,8 +507,8 @@ internal fun ColumnScope.TargetPicker(p: KneeboardTargets.Picking, modifier: Mod
                             val on = e.id in p.draft
                             val can = on || p.draft.size < max
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = if (WdpTouch.device) 44.dp else 30.dp).clip(RoundedCornerShape(5.dp))
-                                    .background(if (on) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent)
+                                Modifier.fillMaxWidth().heightIn(min = if (WdpTouch.device) 44.dp else 30.dp)
+                                    .markBar(on)
                                     .clickable(enabled = can) { if (on) p.draft.remove(e.id) else p.draft.add(e.id) }
                                     .padding(start = 14.dp, end = 6.dp)
                                     .alpha(if (can) 1f else 0.45f)
@@ -516,12 +517,12 @@ internal fun ColumnScope.TargetPicker(p: KneeboardTargets.Picking, modifier: Mod
                             ) {
                                 // a tick box drawn here (the windows' own furniture), with its place on the page in it
                                 Box(
-                                    Modifier.size(18.dp).clip(RoundedCornerShape(3.dp)).background(if (on) Hud.Amber else Color.Transparent)
-                                        .border(1.4.dp, if (on) Hud.Amber else Hud.TextDim, RoundedCornerShape(3.dp)),
+                                    Modifier.size(18.dp).clip(RoundedCornerShape(3.dp))
+                                        .border(1.4.dp, if (on) Hud.Text else Hud.TextDim, RoundedCornerShape(3.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (on) Text(
-                                        "${p.draft.indexOf(e.id) + 1}", color = Color(0xFF14171B), fontSize = 11.sp, lineHeight = 12.sp,
+                                        "${p.draft.indexOf(e.id) + 1}", color = Hud.Text, fontSize = 11.sp, lineHeight = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
                                 }

@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -147,8 +148,8 @@ fun CockpitPagesPane(env: MissionEnv, onSetup: () -> Unit) {
  * briefing is all a pilot ever does, and the button is for the times that went wrong. So the two steps come first, the
  * state of the kneeboards is stated rather than implied, and the button sits under a rule with its own explanation.
  *
- * **In WDP mode** (1.3.8) EZBoards is suspended on the PC: GENERATE NOW is greyed out with the reason, the switch for
- * PRINT shows the pilot's setting as kept but suspended, and beside the greyed button is **Populate from Planner**
+ * **In WDP mode** (1.3.8) EZBoards is suspended on the PC: RUN EZBOARDS is greyed out with the reason, the switch for
+ * PRINT shows the pilot's setting as kept but suspended, and beside the greyed key is POPULATE (the Planner's Populate)
  * ([onOpenTab] reaches the Planner when the press needs it). The steps are WDP mode's: the Planner, Save to DTC,
  * Populate, Upd Kneeboard.
  */
@@ -166,7 +167,7 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
     val suspended = wdp || ezInfo?.suspended == true
 
     // (no mode tag: the Mission bar's source tag says which mode this is)
-    SectionCard("BMS kneeboards", accent = Hud.Amber) {
+    SectionCard("EZBoards", accent = Hud.Amber) {
         Text(
             if (suspended) "The sheets BMS shows in the cockpit. In WDP mode they come from the Planner's Upd " +
                 "Kneeboard, and EZBoards (by Logic) is paused."
@@ -222,9 +223,9 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
             ) + " Weather of your own is picked and saved in BMS before this: the briefing words the weather loaded when you PRINT.",
         )
         Step(
-            "3", "After the cartridge changes, generate again",
+            "3", "After the cartridge changes, run EZBoards again",
             "EZBoards reads the cartridge as it was when it ran, so kneeboards made before a later SAVE of the DTC do " +
-                "not show it. Press GENERATE NOW below, then TAKEOFF in BMS.",
+                "not show it. Press RUN EZBOARDS below, then TAKEOFF in BMS.",
         )
         }
 
@@ -233,63 +234,37 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
         Spacer(Modifier.height(12.dp))
         val enabled = link is LinkState.Online && ezInfo?.configured == true && !running
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.clip(hudRound(12)).background(if (enabled) Hud.Surface3 else Hud.Surface2)
-                    .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), hudRound(12))
-                    .clickable(enabled = enabled) { MissionLink.generateBoards() }
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            com.bmscompanion.app.ui.components.KeyButton(
+                onClick = { MissionLink.generateBoards() }, enabled = enabled,
+                modifier = Modifier.heightIn(min = 44.dp),
             ) {
                 if (running) {
-                    CircularProgressIndicator(Modifier.size(16.dp), color = Hud.Amber, strokeWidth = 2.dp)
-                    Spacer(Modifier.width(10.dp))
+                    CircularProgressIndicator(Modifier.size(14.dp), color = Hud.TextDim, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
                 }
-                Text(if (running) "GENERATING…" else "GENERATE NOW", color = if (enabled || running) Hud.Amber else Hud.TextFaint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(if (running) "RUNNING…" else "RUN EZBOARDS", maxLines = 1)
             }
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Use it after the DTC was saved again, or if the kneeboards were not produced on their own — the " +
-                        "briefing was printed before BMS Companion was running, or the print went unnoticed.",
-                    color = Hud.TextDim, fontSize = 12.sp,
-                )
-                when {
-                    link !is LinkState.Online -> Text("Not connected to the BMS PC", color = Hud.Red, fontSize = 12.sp)
-                    ezInfo?.configured != true -> Text("EZBoards folder not set on the PC", color = Hud.Amber, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onSetup))
-                    else -> {}
-                }
+            Text(
+                "Run it after saving the DTC again, or if PRINT did not start it.",
+                Modifier.weight(1f), color = Hud.TextDim, fontSize = 12.sp,
+            )
+        }
+        when {
+            link !is LinkState.Online -> Text("Not linked to the BMS PC.", color = Hud.Caution, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            ezInfo?.configured != true -> Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("EZBoards folder not set on the PC.", Modifier.weight(1f, fill = false), color = Hud.Caution, fontSize = 12.sp)
+                Spacer(Modifier.width(10.dp))
+                com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = onSetup, modifier = Modifier.heightIn(min = 40.dp)) { Text("SET THE FOLDER", maxLines = 1) }
             }
+            else -> {}
         }
 
         // The switch that makes step 1 true. It lives on the BMS PC, but this is the page that explains it, and a
         // pilot reading it on a tablet had no way to turn it on from here.
         if (link is LinkState.Online && ezInfo?.configured == true) {
             Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(hudRound(10))
-                    .clickable { MissionLink.setBoardsOnPrint(!auto) }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(width = 38.dp, height = 22.dp).clip(hudRound(11))
-                        .background(if (auto) Hud.Surface3 else Hud.Surface2)
-                        .border(1.dp, if (auto) Hud.Green.copy(alpha = 0.6f) else Hud.Outline, hudRound(11)),
-                    contentAlignment = if (auto) Alignment.CenterEnd else Alignment.CenterStart,
-                ) {
-                    Box(Modifier.padding(horizontal = 3.dp).size(16.dp).clip(hudRound(8))
-                        .background(if (auto) Hud.Green else Hud.TextFaint))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Generate them the moment you press PRINT", color = Hud.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (auto) "On. Printing the briefing in BMS writes the kneeboards by itself."
-                        else "Off. Printing the briefing does nothing here until you turn this on.",
-                        color = if (auto) Hud.TextDim else Hud.Amber, fontSize = 12.sp,
-                    )
-                }
-            }
+            AutoOnPrintRow(auto, enabled = true, note = if (auto) "Printing the briefing in BMS runs EZBoards." else "Printing the briefing runs nothing here.", noteInk = if (auto) Hud.TextDim else Hud.Caution)
         }
 
         last?.let { ResultBanner(it) }
@@ -297,21 +272,19 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
 }
 
 /**
- * WDP mode: GENERATE NOW greyed out with its reason inside it ([WdpPausedBox], [MissionMode.EZ_SUSPENDED]), **Open the
- * Planner** and **Populate from Planner** beside it, and EZBoards' PRINT switch as the pilot left it, marked suspended rather than changed.
+ * WDP mode: RUN EZBOARDS greyed out under its reason ([WdpPausedBox], [MissionMode.EZ_SUSPENDED]), OPEN THE PLANNER
+ * and POPULATE beside it, and EZBoards' PRINT switch as the pilot left it, greyed and marked suspended rather than changed.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun GenerateAndPopulate(onOpenTab: ((MissionTab) -> Unit)?, onSetup: () -> Unit) {
     val info by MissionLink.info.collectAsState()
     val ezInfo = info?.ezBoards
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // greyed out and unpressable, and says why in its own box: the PC refuses it in WDP mode anyway
-        WdpPausedBox("GENERATE NOW", MissionMode.EZ_SUSPENDED)
-        if (onOpenTab != null) OpenPlannerButton(onOpenTab)
+    // greyed out and unpressable, under the reason: the PC refuses it in WDP mode anyway
+    // the reason is said once, by the paused state above it ([MissionMode.EZ_SUSPENDED] stays the PC's answer)
+    WdpPausedBox("RUN EZBOARDS", null) {
+        // with no flight open PopulateButton is itself OPEN THE PLANNER: the key is not shown twice
+        if (onOpenTab != null && com.bmscompanion.app.ui.screens.wdp.PlannerPopulate.target(info?.mission) != null) OpenPlannerButton(onOpenTab)
         PopulateButton(onOpenTab ?: { _ -> onSetup() }, showResult = false)
     }
     PlannerPopulate.current(info?.mission)?.let { r ->
@@ -322,67 +295,69 @@ private fun GenerateAndPopulate(onOpenTab: ((MissionTab) -> Unit)?, onSetup: () 
     if (ezInfo?.configured == true) {
         val auto = ezInfo.autoOnPrint
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(width = 38.dp, height = 22.dp).clip(hudRound(11)).background(Hud.Surface2)
-                    .border(1.dp, Hud.Outline.copy(alpha = 0.5f), hudRound(11)),
-                contentAlignment = if (auto) Alignment.CenterEnd else Alignment.CenterStart,
-            ) {
-                Box(Modifier.padding(horizontal = 3.dp).size(16.dp).clip(hudRound(8)).background(Hud.TextFaint.copy(alpha = 0.6f)))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Generate them the moment you press PRINT", color = Hud.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    (if (auto) "On" else "Off") + " — suspended in WDP mode. Your setting is kept, and applies again in EZBoards mode.",
-                    color = Hud.TextFaint, fontSize = 12.sp,
-                )
-            }
-        }
+        AutoOnPrintRow(auto, enabled = false, note = "Suspended in WDP mode. Your setting is kept, and applies again in EZBoards mode.", noteInk = Hud.TextFaint)
     }
 }
 
 /**
- * A button WDP mode greys out — GENERATE NOW (EZBoards writes cockpit page 1) and Run HTML Briefing (its export writes
- * pages 1-3), either of which would overwrite the pages the Planner's Upd Kneeboard made: [label] faint, nothing to
- * press, and [reason] inside the same box in plain words ([MissionMode.EZ_SUSPENDED], [MissionMode.HTML_BRIEF_SUSPENDED]).
+ * A key WDP mode greys out — RUN EZBOARDS (EZBoards writes cockpit page 1) and RUN HTML BRIEFING (its export writes
+ * pages 1-3), either of which would overwrite the pages the Planner's Upd Kneeboard made. Flat (the overhaul: no box,
+ * no tint): [reason] in one sentence ([MissionMode.EZ_SUSPENDED], [MissionMode.HTML_BRIEF_SUSPENDED]), then a row of
+ * keys — the greyed [label] first, then [keys] (the ways on: OPEN THE PLANNER, POPULATE).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun WdpPausedBox(label: String, reason: String) {
-    Column(
-        Modifier.widthIn(max = 460.dp).heightIn(min = 44.dp).clip(hudRound(12)).background(Hud.Surface2)
-            .border(1.dp, Hud.Outline.copy(alpha = 0.5f), hudRound(12))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Text(label, color = Hud.TextFaint.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text(reason, color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+fun WdpPausedBox(label: String, reason: String?, keys: @Composable () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (reason != null) Text(reason, color = Hud.TextDim, fontSize = 12.sp)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 44.dp)) {
+                Text(label.uppercase(), maxLines = 1)
+            }
+            keys()
+        }
     }
 }
 
-/** **Open the Planner** beside a [WdpPausedBox]: the Planner tab, where Upd Kneeboard makes the cockpit boards. */
+/** **OPEN THE PLANNER** beside a [WdpPausedBox]: the Planner tab, where Upd Kneeboard makes the cockpit boards. */
 @Composable
 fun OpenPlannerButton(onOpenTab: (MissionTab) -> Unit) {
-    Box(
-        Modifier.heightIn(min = 44.dp).clip(hudRound(12)).background(Hud.Surface3)
-            .border(1.dp, modeInk(MissionMode.WDP).copy(alpha = 0.6f), hudRound(12))
-            .clickable { onOpenTab(MissionTab.PLANNER) }.padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(MissionMode.OPEN_PLANNER, color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1) }
+    com.bmscompanion.app.ui.components.KeyOutlinedButton(
+        onClick = { onOpenTab(MissionTab.PLANNER) }, modifier = Modifier.heightIn(min = 44.dp),
+    ) { Text(MissionMode.OPEN_PLANNER.uppercase(), maxLines = 1) }
+}
+
+/**
+ * EZBoards at PRINT, as a switch ([com.bmscompanion.app.ui.components.PanelSwitch]): the setting lives on the BMS PC,
+ * but this is the page that explains it. [enabled] false in WDP mode, where it is suspended and kept as the pilot left it.
+ */
+@Composable
+private fun AutoOnPrintRow(auto: Boolean, enabled: Boolean, note: String, noteInk: Color) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Run EZBoards when you press PRINT", color = if (enabled) Hud.Text else Hud.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(note, color = noteInk, fontSize = 12.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        com.bmscompanion.app.ui.components.PanelSwitch(auto, if (enabled) ({ on -> MissionLink.setBoardsOnPrint(on) }) else null, enabled = enabled)
+    }
 }
 
 /** WDP mode's line in place of [KneeboardState]: EZBoards is paused, and where the cockpit's kneeboards come from. */
 @Composable
 private fun SuspendedState(auto: Boolean) {
-    val col = modeInk(MissionMode.WDP)
+    // a state line, as KneeboardState's (the overhaul): an unlit lamp, the words, a hairline; no tinted box
     Row(
-        Modifier.fillMaxWidth().clip(hudRound(12)).background(col.copy(alpha = 0.08f))
-            .border(1.dp, col.copy(alpha = 0.4f), hudRound(12)).padding(12.dp),
+        Modifier.fillMaxWidth().ruledRow().padding(horizontal = 2.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.PauseCircle, null, tint = col, modifier = Modifier.size(20.dp))
+        com.bmscompanion.app.ui.components.Lamp(Hud.TextFaint, on = false)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text("EZBoards is paused in WDP mode", color = col, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("EZBoards is paused in WDP mode", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(
                 "The cockpit kneeboards come from the Planner's Upd Kneeboard." +
                     if (auto) " Nothing runs when you press PRINT until you switch back to EZBoards mode." else "",
@@ -400,11 +375,11 @@ private fun KneeboardState(last: EzRun?, running: Boolean, printed: Boolean, pri
         running -> Hud.Cyan
         done -> Hud.Green
         last != null -> Hud.Red
-        else -> Hud.Amber
+        else -> Hud.Caution
     }
     val title = when {
-        running -> "Generating…"
-        done -> if (last!!.auto) "Kneeboards generated automatically" else "Kneeboards generated"
+        running -> "Running…"
+        done -> if (last!!.auto) "Kneeboards made at PRINT" else "Kneeboards made"
         last != null -> "The last run did not finish"
         printed -> "Briefing printed, no kneeboards yet"
         else -> "No briefing printed yet"
@@ -413,12 +388,12 @@ private fun KneeboardState(last: EzRun?, running: Boolean, printed: Boolean, pri
         running -> "EZBoards is writing them now."
         done -> listOfNotNull(
             SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(last!!.time)),
-            if (last.auto) "as soon as you printed the briefing" else "from the button on this page",
+            if (last.auto) "when you printed the briefing" else "by RUN EZBOARDS",
         ).joinToString(" · ")
         last != null -> last.message
-        printed -> listOfNotNull(printedAt?.let { "Briefing $it" }, "press PRINT again, or generate them below").joinToString(" · ")
-        auto -> "They are generated the moment you press PRINT on the BMS briefing screen."
-        else -> "Print the briefing in BMS, then generate them below."
+        printed -> listOfNotNull(printedAt?.let { "Briefing $it" }, "press PRINT again, or RUN EZBOARDS below").joinToString(" · ")
+        auto -> "EZBoards runs when you press PRINT on the BMS briefing screen."
+        else -> "Print the briefing in BMS, then RUN EZBOARDS below."
     }
     Row(
         // a state line (the overhaul): its lamp, the words in the panel's ink, a hairline under it; no tinted box
@@ -476,12 +451,13 @@ private fun ResultBanner(r: EzRun) {
     var open by remember(r.time) { mutableStateOf(!r.ok) }
     val col = if (r.ok) Hud.Green else Hud.Red
     Spacer(Modifier.height(12.dp))
-    Column(Modifier.fillMaxWidth().clip(hudRound(12)).background(col.copy(alpha = 0.10f)).border(1.dp, col.copy(alpha = 0.45f), hudRound(12)).clickable { open = !open }.padding(12.dp)) {
+    // the last run as a state line (the overhaul): its lamp, the words in the panel's ink, a hairline; no tinted box
+    Column(Modifier.fillMaxWidth().ruledRow().clip(RoundedCornerShape(3.dp)).clickable { open = !open }.padding(horizontal = 2.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (r.ok) Icons.Default.CheckCircle else Icons.Default.ErrorOutline, null, tint = col, modifier = Modifier.size(22.dp))
+            com.bmscompanion.app.ui.components.Lamp(col)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(r.message, color = col, fontWeight = FontWeight.SemiBold)
+                Text(r.message, color = if (r.ok) Hud.Text else Hud.Red, fontWeight = FontWeight.SemiBold)
                 Text(
                     listOfNotNull(
                         SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(r.time)),
@@ -494,7 +470,7 @@ private fun ResultBanner(r: EzRun) {
             }
         }
         AnimatedVisibility(open && r.log.isNotEmpty()) {
-            Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(hudRound(8)).background(Color(0xFF05090C)).padding(8.dp).horizontalScroll(rememberScrollState())) {
+            Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(Hud.Bg).border(1.dp, Hud.Outline, RoundedCornerShape(3.dp)).padding(8.dp).horizontalScroll(rememberScrollState())) {
                 r.log.forEach { Text(it, style = LocalExtra.current.monoSmall.copy(fontSize = 11.sp), color = Hud.TextDim, maxLines = 1, softWrap = false) }
             }
         }
@@ -520,13 +496,21 @@ internal fun BoardTableCard(t: BoardTable) {
     SectionCard(t.title.ifBlank { "Board" }, accent = accent) {
         Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             Column {
-                if (t.header.isNotEmpty()) Row(Modifier.padding(bottom = 4.dp)) {
+                if (t.header.isNotEmpty()) Row(Modifier.padding(start = 6.dp, bottom = 4.dp)) {
                     t.header.forEachIndexed { i, h -> Text(h, Modifier.width(widths[i]), fontSize = 10.sp, color = Hud.TextFaint, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 }
                 t.rows.forEach { r ->
                     val own = r.kind?.startsWith("own") == true
+                    val bar = Hud.Amber
                     Row(
-                        Modifier.clip(RoundedCornerShape(4.dp)).background(if (own) Hud.Amber.copy(alpha = 0.10f) else Color.Transparent).padding(vertical = 3.dp),
+                        // your own flight: the thin brass bar at the row's left (paper keeps its tint)
+                        Modifier.clip(RoundedCornerShape(4.dp))
+                            .then(
+                                if (!own) Modifier
+                                else if (Hud.onPaper) Modifier.background(Hud.Amber.copy(alpha = 0.10f))
+                                else Modifier.drawBehind { drawRect(bar, size = size.copy(width = 2.dp.toPx())) },
+                            )
+                            .padding(start = 6.dp, top = 3.dp, bottom = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         r.cells.forEachIndexed { i, cell ->
@@ -588,8 +572,8 @@ private fun WhichKneeboard(wdp: Boolean) {
                     "changed after that? Save it in BMS, Open mission… the same flight again, then Upd Kneeboard and " +
                     "Populate from Planner."
                 else "In EZBoards mode: plan and SAVE the DTC in BMS, press PRINT (EZBoards runs if it is set to), " +
-                    "press GENERATE NOW if the DTC was saved again after it, export in HTML Briefing if you use it, " +
-                    "then TAKEOFF. Weather changed after PRINT? Save it in BMS and PRINT again (and GENERATE NOW if kneeboards are not made at PRINT).") +
+                    "press RUN EZBOARDS if the DTC was saved again after it, export in HTML Briefing if you use it, " +
+                    "then TAKEOFF. Weather changed after PRINT? Save it in BMS and PRINT again (and RUN EZBOARDS if kneeboards are not made at PRINT).") +
                 " BMS reads the pages as you enter the cockpit: anything printed while you are in the cockpit shows the next time you enter.",
             color = Hud.TextDim, fontSize = 12.sp,
         )

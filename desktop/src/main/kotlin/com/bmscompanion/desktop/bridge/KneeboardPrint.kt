@@ -271,7 +271,7 @@ object KneeboardPrint {
         val t = if (theaterName.isNullOrBlank()) set.all.firstOrNull() else set.byName(theaterName)
         if (t == null) {
             val why = if (theaterName.isNullOrBlank()) (set.error ?: "Falcon BMS's theater list could not be read.")
-            else "Falcon BMS is set to the theater \"${theaterName.trim()}\", which is not in this install's theater list."
+            else "Theater \"${theaterName.trim()}\" is not in this install's theater list."
             return Place(root, null, null, null, null, why, ac)
         }
         val dir = set.kneeboardDir(t)

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1027,8 +1028,9 @@ internal const val MFD_COST =
 @Composable
 private fun LiveChip(on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) Hud.Green.copy(alpha = 0.18f) else Hud.Surface2)
-            .border(1.dp, if (on) Hud.Green.copy(alpha = 0.6f) else Hud.Outline, RoundedCornerShape(12.dp))
+        // a lamp and its word in a hairline key (no tinted fill)
+        Modifier.clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (on) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp))
             .clickable { onChange(!on) }.padding(horizontal = 10.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1042,8 +1044,8 @@ private fun LiveChip(on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun FullExit(onExit: (() -> Unit)?) {
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Amber.copy(alpha = 0.12f))
-            .border(1.dp, Hud.Amber.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+        Modifier.clip(RoundedCornerShape(3.dp))
+            .border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
             .clickable { onExit?.invoke() ?: run { MfdFull.on = false } }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1078,9 +1080,9 @@ private fun RateRow() {
         for (r in MfdPrefs.rates) {
             val on = MfdPrefs.fps == r
             Text(
-                "$r", Modifier.clip(RoundedCornerShape(6.dp)).background(if (on) Hud.Green.copy(alpha = 0.2f) else Hud.Surface2)
+                "$r", Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, if (on) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp)).markBar(on, foot = true)
                     .clickable { MfdPrefs.fps = r }.padding(horizontal = 8.dp, vertical = 2.dp),
-                fontSize = 11.sp, color = if (on) Hud.Green else Hud.TextDim, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                fontSize = 11.sp, color = if (on) Hud.Text else Hud.TextDim, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
             )
         }
     }
