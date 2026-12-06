@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -513,15 +514,40 @@ fun TabsCard() {
 
 @Composable
 fun PaneEmpty(title: String, text: String, action: String? = null, onAction: (() -> Unit)? = null) {
+    if (Hud.onPaper) {
+        // a kneeboard keeps the page as it was drawn up to 1.4.5
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Hud.Text)
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                if (action != null && onAction != null) {
+                    Text(
+                        action, Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Amber).clickable(onClick = onAction).padding(horizontal = 16.dp, vertical = 9.dp),
+                        color = Hud.Bg, fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+        return
+    }
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = Hud.Text)
+        // the Panel's empty state: a centred plate, an unlit lamp and the legend, one sentence, at most one key
+        Column(
+            Modifier.widthIn(max = 440.dp)
+                .background(Hud.Surface, RoundedCornerShape(4.dp))
+                .border(1.dp, Hud.Outline, RoundedCornerShape(4.dp))
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            com.bmscompanion.app.ui.components.Lamp(Hud.TextFaint, on = false)
+            Text(
+                title.uppercase(java.util.Locale.US), style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend, color = Hud.Text,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (action != null && onAction != null) {
-                Text(
-                    action, Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Amber).clickable(onClick = onAction).padding(horizontal = 16.dp, vertical = 9.dp),
-                    color = Hud.Bg, fontWeight = FontWeight.Bold,
-                )
+                com.bmscompanion.app.ui.components.KeyButton(onClick = onAction) { Text(action) }
             }
         }
     }

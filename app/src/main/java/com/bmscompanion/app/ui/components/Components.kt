@@ -40,6 +40,19 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonElevation
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -133,6 +146,31 @@ fun BmsTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    if (!Hud.onPaper) {
+        // the Panel's top bar: a 52 dp row on the ground, the title engraved in capitals, a hairline under it
+        Column(Modifier.fillMaxWidth().background(Hud.Bg)) {
+            Row(
+                Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Hud.TextDim) }
+                else Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title.uppercase(Locale.US), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleLarge, color = Hud.Text,
+                    )
+                    if (subtitle != null) Text(
+                        subtitle, style = MaterialTheme.typography.labelMedium, color = Hud.TextDim,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                actions()
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
+        }
+        return
+    }
     TopAppBar(
         title = {
             Column {
@@ -199,6 +237,43 @@ private fun SearchInput(
     // A tap always takes the field, whatever state the window's focus was left in by the page before. Coming back
     // from a screen that held the pointer used to leave this dead until the window was minimised and reopened.
     val requester = remember { FocusRequester() }
+    if (!Hud.onPaper) {
+        // the Panel's field: an inset plate with a key's edge, lit amber while it has the keyboard
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier.fillMaxWidth()
+                .focusRequester(requester)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                                runCatching { requester.requestFocus() }
+                            }
+                        }
+                    }
+                }
+                .onFocusChanged { if (it.isFocused) onFocused() },
+            singleLine = true,
+            placeholder = { Text(placeholder, color = Hud.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Hud.TextDim) },
+            trailingIcon = {
+                if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }) { Icon(Icons.Default.Clear, "Clear", tint = Hud.TextDim) }
+            },
+            shape = RoundedCornerShape(3.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Hud.Surface2,
+                unfocusedContainerColor = Hud.Surface2,
+                focusedBorderColor = Hud.Amber,
+                unfocusedBorderColor = Hud.OutlineStrong,
+                cursorColor = Hud.Cyan,
+            ),
+        )
+        return
+    }
     TextField(
         value = value,
         onValueChange = onValueChange,
@@ -270,21 +345,24 @@ fun SectionCard(
         }
         return
     }
+    // the Panel's plate: flat, square-cornered, a hairline edge; the accent only lights the small square beside the
+    // engraved title, so a page of plates is not a rainbow
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = Hud.Surface,
-        shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Hud.Outline.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(4.dp),
+        border = BorderStroke(1.dp, Hud.Outline),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(14.dp)) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(width = 3.dp, height = 14.dp).background(accent, RoundedCornerShape(2.dp)))
+                    Box(Modifier.size(8.dp).background(accent, RoundedCornerShape(2.dp)))
                     Spacer(Modifier.width(8.dp))
-                    Text(title.uppercase(Locale.US), style = LocalExtra.current.overline, color = accent, modifier = Modifier.weight(1f))
+                    Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.Text, modifier = Modifier.weight(1f))
                     trailing?.invoke()
                 }
-                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(Hud.Outline))
+                Spacer(Modifier.height(10.dp))
             }
             content()
         }
@@ -319,30 +397,39 @@ fun CollapsibleCard(
         com.bmscompanion.app.data.mission.PrefWatch.on(k, r)
         onDispose { com.bmscompanion.app.data.mission.PrefWatch.off(k, r) }
     }
+    // a kneeboard keeps the fold as it was drawn up to 1.4.5; the screen draws the Panel's plate
+    val paper = Hud.onPaper
     Surface(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
         color = Hud.Surface,
-        shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Hud.Outline.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(if (paper) 16.dp else 4.dp),
+        border = BorderStroke(1.dp, if (paper) Hud.Outline.copy(alpha = 0.6f) else Hud.Outline),
     ) {
         Column {
             Row(
-                Modifier.fillMaxWidth().clickable(onClick = toggle).padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().clickable(onClick = toggle)
+                    .padding(horizontal = if (paper) 16.dp else 14.dp, vertical = if (paper) 14.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(width = 3.dp, height = 14.dp).background(accent, RoundedCornerShape(2.dp)))
+                if (paper) Box(Modifier.size(width = 3.dp, height = 14.dp).background(accent, RoundedCornerShape(2.dp)))
+                else Box(Modifier.size(8.dp).background(accent, RoundedCornerShape(2.dp)))
                 Spacer(Modifier.width(8.dp))
-                Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(title, style = MaterialTheme.typography.titleSmall, color = if (paper) Color.Unspecified else Hud.Text, modifier = Modifier.weight(1f))
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Hud.TextDim)
             }
             if (!open && !preview.isNullOrBlank()) {
                 Text(
                     preview, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = toggle).padding(start = 27.dp, end = 16.dp, bottom = 14.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = toggle)
+                        .padding(start = if (paper) 27.dp else 30.dp, end = if (paper) 16.dp else 14.dp, bottom = if (paper) 14.dp else 12.dp),
                 )
             }
             AnimatedVisibility(open, enter = fadeIn()) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
+                if (paper) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
+                else Column {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(Hud.Outline))
+                    Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 14.dp)) { content() }
+                }
             }
         }
     }
@@ -557,20 +644,23 @@ fun <T> ChipRow(
 
 @Composable
 fun HudChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val paper = Hud.onPaper
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(text, maxLines = 1) },
+        // the Panel's chip is a key: square, an edge and no fill until it is lit amber
+        shape = if (paper) FilterChipDefaults.shape else RoundedCornerShape(3.dp),
         colors = FilterChipDefaults.filterChipColors(
             // printed, a dim grey on a cream chip on a cream page is three shades of nothing: ink and a tinted chip
-            containerColor = if (Hud.onPaper) Hud.Surface3 else Hud.Surface2,
-            labelColor = if (Hud.onPaper) Hud.Text else Hud.TextDim,
-            selectedContainerColor = Hud.Amber.copy(alpha = if (Hud.onPaper) 0.22f else 0.18f),
+            containerColor = if (paper) Hud.Surface3 else Color.Transparent,
+            labelColor = if (paper) Hud.Text else Hud.TextDim,
+            selectedContainerColor = Hud.Amber.copy(alpha = if (paper) 0.22f else 0.14f),
             selectedLabelColor = Hud.Amber,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true, selected = selected,
-            borderColor = Hud.Outline, selectedBorderColor = Hud.Amber.copy(alpha = 0.6f),
+            borderColor = if (paper) Hud.Outline else Hud.OutlineStrong, selectedBorderColor = Hud.Amber.copy(alpha = if (paper) 0.6f else 0.7f),
         ),
     )
 }
@@ -593,8 +683,25 @@ fun LoadingBox(modifier: Modifier = Modifier.fillMaxSize()) {
 
 @Composable
 fun EmptyState(text: String, modifier: Modifier = Modifier.fillMaxSize()) {
-    Box(modifier.padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = Hud.TextFaint, style = MaterialTheme.typography.bodyLarge)
+    if (Hud.onPaper) {
+        Box(modifier.padding(32.dp), contentAlignment = Alignment.Center) {
+            Text(text, color = Hud.TextFaint, style = MaterialTheme.typography.bodyLarge)
+        }
+        return
+    }
+    // the Panel's empty state: a centred plate with an unlit lamp over the sentence
+    Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 440.dp)
+                .background(Hud.Surface, RoundedCornerShape(4.dp))
+                .border(1.dp, Hud.Outline, RoundedCornerShape(4.dp))
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Lamp(Hud.TextFaint, on = false)
+            Text(text, color = Hud.TextDim, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -616,17 +723,26 @@ fun ListRow(
     trailing: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val paper = Hud.onPaper
+    val bar = Hud.Amber
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) Hud.Amber.copy(alpha = 0.10f) else Color.Transparent)
+            .then(
+                when {
+                    !selected -> Modifier
+                    paper -> Modifier.background(Hud.Amber.copy(alpha = 0.10f))
+                    // the Panel: a selected row is an inset plate with an amber bar at its left
+                    else -> Modifier.background(Hud.Surface2).drawBehind { drawRect(bar, size = size.copy(width = 3.dp.toPx())) }
+                },
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) { leading(); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (selected) Hud.Amber else Hud.Text)
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (selected && paper) Hud.Amber else Hud.Text)
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
@@ -635,18 +751,23 @@ fun ListRow(
 
 @Composable
 fun GroupHeader(text: String, count: Int? = null) {
-    Row(
-        Modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text.uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.Green, modifier = Modifier.weight(1f))
-        if (count != null) Text("$count", style = LocalExtra.current.monoSmall, color = Hud.TextFaint)
+    val paper = Hud.onPaper
+    Column(Modifier.fillMaxWidth().background(Hud.Bg)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text.uppercase(Locale.US), style = LocalExtra.current.overline, color = if (paper) Hud.Green else Hud.TextDim, modifier = Modifier.weight(1f))
+            if (count != null) Text("$count", style = LocalExtra.current.monoSmall, color = if (paper) Hud.TextFaint else Hud.TextDim)
+        }
+        // the Panel: an engraved legend over a hairline
+        if (!paper) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Hud.Outline))
     }
 }
 
 @Composable
 fun Thumb(pic: String?, modifier: Modifier = Modifier.size(width = 64.dp, height = 36.dp)) {
-    Box(modifier.clip(RoundedCornerShape(6.dp)).background(Hud.Surface2)) {
+    Box(modifier.clip(RoundedCornerShape(if (Hud.onPaper) 6.dp else 2.dp)).background(Hud.Surface2)) {
         AssetImage(Repo.tacrefImagePath(pic), Modifier.fillMaxSize(), ContentScale.Crop, sample = 2)
     }
 }
@@ -664,6 +785,157 @@ fun Paragraph(text: String?, color: Color = Hud.Text) {
 fun ContentColumn(modifier: Modifier = Modifier, maxWidth: Dp = 980.dp, content: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = maxWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+    }
+}
+
+// ---------------- Panel keys and lamps ----------------
+
+/**
+ * A lamp: an 8 dp square in [color], ringed by the same colour at 25 % while [on]; unlit it is a grey square with no
+ * ring. A lamp is never the only signal: put a word beside it.
+ */
+@Composable
+fun Lamp(color: Color, on: Boolean = true, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(12.dp)
+            .then(if (on) Modifier.border(2.dp, color.copy(alpha = 0.25f), RoundedCornerShape(4.dp)) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(8.dp).background(if (on) color else Hud.TextFaint, RoundedCornerShape(2.dp)))
+    }
+}
+
+/**
+ * The primary key: amber, legend in [Hud.OnAccent], 3 dp corners. Material 3's [androidx.compose.material3.Button]
+ * with its parameters in the same names and order, so a call site switches by a rename. One per screen.
+ */
+@Composable
+fun KeyButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(3.dp),
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
+    border: BorderStroke? = null,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    androidx.compose.material3.Button(
+        onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors,
+        elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = interactionSource,
+    ) { ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() } }
+}
+
+/**
+ * Every other key: transparent, a 1 dp [Hud.OutlineStrong] edge, legend in [Hud.Text], [Hud.Surface3] under the
+ * mouse. Material 3's [androidx.compose.material3.OutlinedButton] with its parameters in the same names and order.
+ */
+@Composable
+fun KeyOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(3.dp),
+    colors: ButtonColors = ButtonDefaults.outlinedButtonColors(contentColor = Hud.Text),
+    elevation: ButtonElevation? = null,
+    border: BorderStroke? = BorderStroke(1.dp, if (enabled) Hud.OutlineStrong else Hud.Outline),
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        modifier = if (hovered && enabled) modifier.clip(shape).background(Hud.Surface3) else modifier,
+        enabled = enabled, shape = shape, colors = colors,
+        elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source,
+    ) { ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() } }
+}
+
+/** One key of [PageKeys]: its legend (set in capitals), an icon or none, and whether it is the page shown or locked. */
+class PageKey(
+    val label: String,
+    val icon: ImageVector?,
+    val selected: Boolean,
+    val locked: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+/**
+ * A row of page keys on one plate, divided by hairlines like a row of OSBs: the page shown has its legend lit, its
+ * icon amber, an amber bar along its foot and an inset fill; the others are dim; a locked one is faint with a lock.
+ * [equalWidths] shares the width between the keys (a phone); otherwise each key takes its legend's width and the
+ * plate scrolls sideways when the row is too narrow. [trailing] goes after the plate (link keys).
+ */
+@Composable
+fun PageKeys(
+    items: List<PageKey>,
+    modifier: Modifier = Modifier,
+    equalWidths: Boolean = false,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    val keyHeight = if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 40.dp
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .then(if (equalWidths) Modifier.weight(1f) else Modifier.weight(1f, fill = false))
+                .height(keyHeight)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Hud.Surface)
+                .border(1.dp, Hud.Outline, RoundedCornerShape(4.dp))
+                .then(if (equalWidths) Modifier else Modifier.horizontalScroll(rememberScrollState())),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEachIndexed { i, k ->
+                if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.Outline))
+                PageKeyCell(k, if (equalWidths) Modifier.weight(1f) else Modifier)
+            }
+        }
+        trailing()
+    }
+}
+
+@Composable
+private fun PageKeyCell(k: PageKey, modifier: Modifier) {
+    val ink = when {
+        k.locked -> Hud.TextFaint
+        k.selected -> Hud.Text
+        else -> Hud.TextDim
+    }
+    val iconInk = when {
+        k.locked -> Hud.TextFaint
+        k.selected -> Hud.Amber
+        else -> Hud.TextDim
+    }
+    val bar = Hud.Amber
+    Row(
+        modifier
+            .fillMaxHeight()
+            .then(
+                if (k.selected) Modifier.background(Hud.Surface2).drawBehind {
+                    val h = 2.dp.toPx()
+                    drawRect(bar, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
+                } else Modifier,
+            )
+            .clickable(onClick = k.onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (k.locked) {
+            Icon(Icons.Default.Lock, null, tint = iconInk, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(5.dp))
+        } else if (k.icon != null) {
+            Icon(k.icon, null, tint = iconInk, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(7.dp))
+        }
+        Text(
+            k.label.uppercase(Locale.US), style = LocalExtra.current.legend, color = ink,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

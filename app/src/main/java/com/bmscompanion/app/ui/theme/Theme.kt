@@ -266,7 +266,7 @@ private fun screenTypography(text: FontFamily?, title: FontFamily?, legend: Font
         titleLarge = base.titleLarge.copy(fontFamily = h, fontWeight = semi, fontSize = 20.sp, lineHeight = 24.sp),
         titleMedium = base.titleMedium.copy(fontFamily = h, fontWeight = semi, fontSize = 17.sp, lineHeight = 22.sp),
         titleSmall = base.titleSmall.copy(fontFamily = h, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp),
-        bodyLarge = base.bodyLarge.copy(fontFamily = t),
+        bodyLarge = base.bodyLarge.copy(fontFamily = t, letterSpacing = 0.3.sp),
         bodyMedium = base.bodyMedium.copy(fontFamily = t, fontSize = 14.5.sp, lineHeight = 20.sp),
         bodySmall = base.bodySmall.copy(fontFamily = t, fontSize = 12.5.sp, lineHeight = 16.sp),
         labelLarge = base.labelLarge.copy(fontFamily = l, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.6.sp),
