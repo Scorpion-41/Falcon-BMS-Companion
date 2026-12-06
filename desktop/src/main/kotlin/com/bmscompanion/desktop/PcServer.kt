@@ -191,7 +191,8 @@ object PcServer {
         }
     }
 
-    private val assetRoots = setOf("data", "img", "maps", "charts")
+    // fonts: the screen's faces (Barlow), fetched by the browser version before it shows the app
+    private val assetRoots = setOf("data", "img", "maps", "charts", "fonts")
 
 
     private fun contentType(path: String) = when (path.substringAfterLast('.').lowercase()) {

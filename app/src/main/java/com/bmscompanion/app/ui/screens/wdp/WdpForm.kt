@@ -947,6 +947,8 @@ private fun ControlBody(
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(
                     lineHeight = TextUnit.Unspecified, letterSpacing = TextUnit.Unspecified,
+                    // WDP's face, never the screen's (HudFonts): the forms keep Arial
+                    fontFamily = WdpType.face ?: androidx.compose.ui.text.font.FontFamily.Default,
                 ),
             ) { draw() }
         }
@@ -2459,8 +2461,8 @@ private fun style(c: WdpControl, scale: Float, inh: Inherited): TextStyle {
 /** The theme's text style in the Planner's face and rasterisation ([WdpType]): what a form's Material text merges its own over. */
 @Composable
 private fun wdpTextStyle(): TextStyle = androidx.compose.material3.LocalTextStyle.current.let { s ->
-    if (WdpType.platform == null && WdpType.face == null) s
-    else s.copy(fontFamily = WdpType.face ?: s.fontFamily, platformStyle = WdpType.platform ?: s.platformStyle)
+    // WDP's face, never the screen's (HudFonts): the forms keep Arial, or the platform's default face
+    s.copy(fontFamily = WdpType.face ?: androidx.compose.ui.text.font.FontFamily.Default, platformStyle = WdpType.platform ?: s.platformStyle)
 }
 
 /**

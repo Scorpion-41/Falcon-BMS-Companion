@@ -133,6 +133,8 @@ fun main() {
         var ready by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             withTimeoutOrNull(4_000) { loadFallbackFont(fonts) }
+            // the screen's faces (Barlow): a family that does not arrive in time stays the default face
+            withTimeoutOrNull(6_000) { loadHudFonts(fonts) }
             ready = true
             hideSplash()
         }
@@ -256,6 +258,27 @@ private external fun wheelMode(): Int
 }""",
 )
 private external fun fixTouchLists()
+
+/**
+ * The screen's faces (Barlow, SIL Open Font Licence), served by the PC from the app's assets (`/assets/fonts/`) and
+ * set into `HudFonts` before the app is shown. A family whose files do not all arrive is left null (the default face).
+ */
+private suspend fun loadHudFonts(fonts: FontFamily.Resolver) {
+    suspend fun family(vararg faces: Pair<String, androidx.compose.ui.text.font.FontWeight>): FontFamily? {
+        val list = faces.map { (file, w) ->
+            val bytes = runCatching { httpBytes("/assets/fonts/$file.ttf") }.getOrNull()
+            if (bytes == null || bytes.size < 1024) return null
+            Font("Hud-$file", bytes, w)
+        }
+        val f = FontFamily(list)
+        return runCatching { fonts.preload(f); f }.getOrNull()
+    }
+    val w = androidx.compose.ui.text.font.FontWeight
+    val theme = com.bmscompanion.app.ui.theme.HudFonts
+    theme.text = family("Barlow-Regular" to w.Normal, "Barlow-Medium" to w.Medium, "Barlow-SemiBold" to w.SemiBold)
+    theme.title = family("BarlowSemiCondensed-SemiBold" to w.SemiBold)
+    theme.legend = family("BarlowCondensed-Medium" to w.Medium, "BarlowCondensed-SemiBold" to w.SemiBold)
+}
 
 private suspend fun loadFallbackFont(fonts: FontFamily.Resolver) {
     val bytes = runCatching { httpBytes("/fonts/SymbolsFallback.ttf") }.getOrNull() ?: return

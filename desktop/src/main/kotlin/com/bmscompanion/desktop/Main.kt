@@ -103,6 +103,8 @@ fun main(args: Array<String>) {
     // the Planner's type in Arial hinted onto whole pixels, as GDI sets WDP's (WdpType); the headless checks draw it so too
     com.bmscompanion.app.ui.screens.wdp.WdpType.face = com.bmscompanion.desktop.bridge.wdpFace()
     com.bmscompanion.app.ui.screens.wdp.WdpType.platform = com.bmscompanion.desktop.bridge.crispType()
+    // the screen's faces (Barlow, from the app's assets on the classpath); before the checks, so the renders show them
+    loadHudFonts()
     PcLog.install() // there is no console here: a failure that reaches nobody goes to the log in the settings folder
     if (SelfTest.run(args)) exitProcess(0)
     val startRoute = args.indexOf("--route").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } ?: System.getenv("BMSC_ROUTE")
@@ -448,4 +450,21 @@ val AppIcon: ImageVector by lazy {
             fill = SolidColor(Color(0xFFFFB547)),
         )
         .build()
+}
+
+/**
+ * The screen's faces (Barlow, SIL Open Font Licence) from `fonts/` in the app's assets, which are on the classpath.
+ * A face that cannot be read stays the platform's; nothing throws.
+ */
+private fun loadHudFonts() {
+    fun family(vararg faces: Pair<String, androidx.compose.ui.text.font.FontWeight>) = runCatching {
+        androidx.compose.ui.text.font.FontFamily(faces.map { (file, w) ->
+            val bytes = PcLog::class.java.getResourceAsStream("/fonts/$file.ttf")!!.use { it.readBytes() }
+            androidx.compose.ui.text.platform.Font("Hud-$file", bytes, w)
+        })
+    }.getOrNull()
+    val w = androidx.compose.ui.text.font.FontWeight
+    com.bmscompanion.app.ui.theme.HudFonts.text = family("Barlow-Regular" to w.Normal, "Barlow-Medium" to w.Medium, "Barlow-SemiBold" to w.SemiBold)
+    com.bmscompanion.app.ui.theme.HudFonts.title = family("BarlowSemiCondensed-SemiBold" to w.SemiBold)
+    com.bmscompanion.app.ui.theme.HudFonts.legend = family("BarlowCondensed-Medium" to w.Medium, "BarlowCondensed-SemiBold" to w.SemiBold)
 }

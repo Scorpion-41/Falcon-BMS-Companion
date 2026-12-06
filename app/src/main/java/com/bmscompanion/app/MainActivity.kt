@@ -126,7 +126,19 @@ class MainActivity : ComponentActivity() {
         }
         goFullscreen()
         val start = if (BuildConfig.DEBUG) intent?.getStringExtra("route") else null
+        loadHudFonts()
         setContent { BmsTheme { AppRoot(start) } }
+    }
+
+    /** The screen's faces from the app's assets (`fonts/`, Barlow, SIL Open Font Licence); a face that fails stays the platform's. */
+    private fun loadHudFonts() {
+        fun family(vararg faces: Pair<String, androidx.compose.ui.text.font.FontWeight>) = runCatching {
+            androidx.compose.ui.text.font.FontFamily(faces.map { (file, w) -> androidx.compose.ui.text.font.Font("fonts/$file.ttf", assets, w) })
+        }.getOrNull()
+        val w = androidx.compose.ui.text.font.FontWeight
+        com.bmscompanion.app.ui.theme.HudFonts.text = family("Barlow-Regular" to w.Normal, "Barlow-Medium" to w.Medium, "Barlow-SemiBold" to w.SemiBold)
+        com.bmscompanion.app.ui.theme.HudFonts.title = family("BarlowSemiCondensed-SemiBold" to w.SemiBold)
+        com.bmscompanion.app.ui.theme.HudFonts.legend = family("BarlowCondensed-Medium" to w.Medium, "BarlowCondensed-SemiBold" to w.SemiBold)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

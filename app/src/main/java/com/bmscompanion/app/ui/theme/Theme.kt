@@ -1,6 +1,8 @@
 package com.bmscompanion.app.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -16,6 +18,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
@@ -43,15 +46,38 @@ data class Skin(
     val textDim: Color,
     val textFaint: Color,
     val light: Boolean,
+    /** Edges of keys, fields and switches: about 3:1 on [surface], where [outline] is a decorative hairline. */
+    val outlineStrong: Color,
+    /** A legend on a filled [amber] key. */
+    val onAccent: Color,
 )
 
-private val HudDark = Skin(
+/**
+ * The maps' inks on a dark ground: the screen palette as it was up to 1.4.5, kept for every map drawing pass
+ * ([HudSkin.mapPass]) so that no symbol, label or ring on a map changes colour with the app's look.
+ */
+private val MapDark = Skin(
     bg = Color(0xFF0A0F14), surface = Color(0xFF111820), surface2 = Color(0xFF16202A), surface3 = Color(0xFF1D2935),
     outline = Color(0xFF2A3947),
     green = Color(0xFF5BE38A), amber = Color(0xFFFFB547), cyan = Color(0xFF56C8F5),
     red = Color(0xFFFF5A5F), blue = Color(0xFF4F8DFF), magenta = Color(0xFFE07BFF),
     text = Color(0xFFE6EDF3), textDim = Color(0xFF93A4B4), textFaint = Color(0xFF5E7082),
     light = false,
+    outlineStrong = Color(0xFF3E5163), onAccent = Color(0xFF231500),
+)
+
+/**
+ * The screen ("Panel"): a night-lit instrument panel. Olive-black ground, flat plates on three surface steps, and the
+ * cockpit's colour code for state — green go, amber caution or selected, red warning, cyan advisory.
+ */
+private val PanelDark = Skin(
+    bg = Color(0xFF0B0E0C), surface = Color(0xFF131815), surface2 = Color(0xFF1B221D), surface3 = Color(0xFF252E28),
+    outline = Color(0xFF38463D),
+    green = Color(0xFF5FE38C), amber = Color(0xFFFFB21A), cyan = Color(0xFF5CCFE6),
+    red = Color(0xFFFF645C), blue = Color(0xFF74A2FF), magenta = Color(0xFFDB8FF2),
+    text = Color(0xFFECEEE6), textDim = Color(0xFFA7B2A9), textFaint = Color(0xFF78867D),
+    light = false,
+    outlineStrong = Color(0xFF5E6E63), onAccent = Color(0xFF1A1200),
 )
 
 /**
@@ -69,6 +95,7 @@ private val Paper = Skin(
     red = Color(0xFF8A3A2E), blue = Color(0xFF3B5470), magenta = Color(0xFF6A4A62),
     text = Color(0xFF2A2318), textDim = Color(0xFF5E5442), textFaint = Color(0xFF8C8168),
     light = true,
+    outlineStrong = Color(0xFF8C8168), onAccent = Color(0xFFFFFFFF),
 )
 
 /** Night: the same sheet under a dimmed floodlight. Nothing bright enough to leave an after-image. */
@@ -79,6 +106,7 @@ private val PaperNight = Skin(
     red = Color(0xFFA96A5F), blue = Color(0xFF7286A3), magenta = Color(0xFF98849C),
     text = Color(0xFFD3CBB6), textDim = Color(0xFF948B79), textFaint = Color(0xFF6A6252),
     light = false,
+    outlineStrong = Color(0xFF6A6252), onAccent = Color(0xFF15120B),
 )
 
 /**
@@ -93,6 +121,7 @@ private val HudOnLight = Skin(
     red = Color(0xFFBE1B1B), blue = Color(0xFF123FA8), magenta = Color(0xFF7D25A8),
     text = Color(0xFF12151A), textDim = Color(0xFF3E444E), textFaint = Color(0xFF69707A),
     light = true,
+    outlineStrong = Color(0xFF69707A), onAccent = Color(0xFFFFFFFF),
 )
 
 /** Which skin is in use. Only kneeboard mode changes it; the app and the website are always the HUD. */
@@ -109,8 +138,8 @@ object HudSkin {
     var mapLight = false
 
     val current: Skin get() = when {
-        mapPass -> if (mapLight) HudOnLight else HudDark
-        !board -> HudDark
+        mapPass -> if (mapLight) HudOnLight else MapDark
+        !board -> PanelDark
         night -> PaperNight
         else -> Paper
     }
@@ -156,6 +185,8 @@ object Hud {
     val Text: Color get() = HudSkin.current.text
     val TextDim: Color get() = HudSkin.current.textDim
     val TextFaint: Color get() = HudSkin.current.textFaint
+    val OutlineStrong: Color get() = HudSkin.current.outlineStrong
+    val OnAccent: Color get() = HudSkin.current.onAccent
 
     /** True while the app is drawing on paper rather than on a screen. */
     val onPaper: Boolean get() = HudSkin.board
@@ -184,7 +215,7 @@ private fun schemeFor(s: Skin) = if (s.light) {
     )
 } else {
     darkColorScheme(
-        primary = s.amber, onPrimary = Color(0xFF231500), primaryContainer = s.surface3, onPrimaryContainer = s.text,
+        primary = s.amber, onPrimary = s.onAccent, primaryContainer = s.surface3, onPrimaryContainer = s.text,
         secondary = s.green, onSecondary = Color(0xFF00210C), secondaryContainer = s.surface3, onSecondaryContainer = s.text,
         tertiary = s.cyan, onTertiary = Color(0xFF002233), tertiaryContainer = s.surface3, onTertiaryContainer = s.text,
         error = s.red,
@@ -193,34 +224,78 @@ private fun schemeFor(s: Skin) = if (s.light) {
         surfaceVariant = s.surface2, onSurfaceVariant = s.textDim,
         surfaceContainerLowest = s.bg, surfaceContainerLow = s.surface, surfaceContainer = s.surface2,
         surfaceContainerHigh = s.surface3, surfaceContainerHighest = s.surface3,
-        outline = s.outline, outlineVariant = s.outline,
+        outline = s.outlineStrong, outlineVariant = s.outline,
         inverseSurface = s.text, inverseOnSurface = s.bg,
         scrim = Color(0xCC000000),
     )
 }
 
-val Mono = FontFamily.Monospace
+/**
+ * The screen's faces, set by each platform's entry point before the first composition; null = the platform's default
+ * face. Barlow for text, Barlow Semi Condensed for titles, Barlow Condensed for legends (SIL Open Font Licence,
+ * `fonts/` in the app's assets). Paper (a kneeboard) keeps its serif, and the Planner's forms WDP's Arial (`WdpType`).
+ */
+object HudFonts {
+    var text: FontFamily? by mutableStateOf(null)
+    var title: FontFamily? by mutableStateOf(null)
+    var legend: FontFamily? by mutableStateOf(null)
+    var mono: FontFamily? by mutableStateOf(null)
+}
+
+/** Figures: frequencies, times, coordinates, the DED. */
+val Mono: FontFamily get() = HudFonts.mono ?: FontFamily.Monospace
 
 private val base = Typography()
-private val typography = Typography(
-    displaySmall = base.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold),
-    headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-    titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    labelSmall = base.labelSmall.copy(letterSpacing = 0.8.sp),
-)
 
+/**
+ * The screen's type scale ("Panel"). Every style names its family, or a `Text` without a style would fall back on the
+ * platform's face. The families have no 700: a bold request is set in 600, which is intended.
+ */
+private fun screenTypography(text: FontFamily?, title: FontFamily?, legend: FontFamily?): Typography {
+    val t = text ?: FontFamily.Default
+    val h = title ?: t
+    val l = legend ?: t
+    val semi = FontWeight.SemiBold
+    return Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = h, fontWeight = semi),
+        displayMedium = base.displayMedium.copy(fontFamily = h, fontWeight = semi),
+        displaySmall = base.displaySmall.copy(fontFamily = l, fontWeight = semi, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = 0.5.sp),
+        headlineLarge = base.headlineLarge.copy(fontFamily = h, fontWeight = semi),
+        headlineMedium = base.headlineMedium.copy(fontFamily = h, fontWeight = semi, fontSize = 26.sp, lineHeight = 30.sp),
+        headlineSmall = base.headlineSmall.copy(fontFamily = h, fontWeight = semi, fontSize = 22.sp, lineHeight = 26.sp),
+        titleLarge = base.titleLarge.copy(fontFamily = h, fontWeight = semi, fontSize = 20.sp, lineHeight = 24.sp),
+        titleMedium = base.titleMedium.copy(fontFamily = h, fontWeight = semi, fontSize = 17.sp, lineHeight = 22.sp),
+        titleSmall = base.titleSmall.copy(fontFamily = h, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp),
+        bodyLarge = base.bodyLarge.copy(fontFamily = t),
+        bodyMedium = base.bodyMedium.copy(fontFamily = t, fontSize = 14.5.sp, lineHeight = 20.sp),
+        bodySmall = base.bodySmall.copy(fontFamily = t, fontSize = 12.5.sp, lineHeight = 16.sp),
+        labelLarge = base.labelLarge.copy(fontFamily = l, fontWeight = semi, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.6.sp),
+        labelMedium = base.labelMedium.copy(fontFamily = t, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = 16.sp),
+        labelSmall = base.labelSmall.copy(fontFamily = l, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.8.sp),
+    )
+}
+
+/**
+ * [overline]: a small engraved legend over a block; [legend]: a plate's title, a page key, a rail label — Barlow
+ * Condensed capitals with tracking. Callers set the capitals (`uppercase(Locale.US)`).
+ */
 @Immutable
-data class ExtraStyles(val mono: TextStyle, val monoSmall: TextStyle, val overline: TextStyle)
+data class ExtraStyles(val mono: TextStyle, val monoSmall: TextStyle, val overline: TextStyle, val legend: TextStyle)
 
-private val defaultExtra = ExtraStyles(
-    mono = TextStyle(fontFamily = Mono, fontSize = 15.sp, fontWeight = FontWeight.Medium),
-    monoSmall = TextStyle(fontFamily = Mono, fontSize = 12.sp),
-    overline = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp),
+private fun screenExtra(legend: FontFamily?, mono: FontFamily): ExtraStyles = ExtraStyles(
+    mono = TextStyle(fontFamily = mono, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+    monoSmall = TextStyle(fontFamily = mono, fontSize = 12.sp),
+    overline = TextStyle(fontFamily = legend ?: FontFamily.Default, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.3.sp),
+    legend = TextStyle(fontFamily = legend ?: FontFamily.Default, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.9.sp),
 )
 
-val LocalExtra = staticCompositionLocalOf { defaultExtra }
+val LocalExtra = staticCompositionLocalOf { screenExtra(null, FontFamily.Monospace) }
+
+/** Plates 4 dp, keys 3 dp, tags 2 dp: menus, dialogs, chips and text fields squared off. */
+private val panelShapes = Shapes(
+    extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(3.dp), medium = RoundedCornerShape(4.dp),
+    large = RoundedCornerShape(4.dp), extraLarge = RoundedCornerShape(6.dp),
+)
 
 /** The board's own typography: a serif face, the way a printed chart is set. Everywhere else keeps the HUD's sans. */
 private val paperTypography = Typography(
@@ -239,18 +314,30 @@ private val paperTypography = Typography(
 )
 
 /** The headings on the board are set in the same serif; the figures stay monospaced, which is what they are for. */
+private val paperOverline = TextStyle(fontFamily = FontFamily.Serif, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
 private val paperExtra = ExtraStyles(
-    mono = TextStyle(fontFamily = Mono, fontSize = 15.sp, fontWeight = FontWeight.Medium),
-    monoSmall = TextStyle(fontFamily = Mono, fontSize = 12.sp),
-    overline = TextStyle(fontFamily = FontFamily.Serif, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp),
+    mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+    monoSmall = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp),
+    overline = paperOverline,
+    legend = paperOverline,
 )
+
+private val defaultShapes = Shapes()
 
 @Composable
 fun BmsTheme(content: @Composable () -> Unit) {
     val skin = HudSkin.current
     val scheme = remember(skin) { schemeFor(skin) }
     val board = HudSkin.board
-    CompositionLocalProvider(LocalExtra provides if (board) paperExtra else defaultExtra) {
-        MaterialTheme(colorScheme = scheme, typography = if (board) paperTypography else typography, content = content)
+    val text = HudFonts.text
+    val title = HudFonts.title
+    val legend = HudFonts.legend
+    val mono = Mono
+    val typo = remember(board, text, title, legend) { if (board) paperTypography else screenTypography(text, title, legend) }
+    val extra = remember(board, legend, mono) { if (board) paperExtra else screenExtra(legend, mono) }
+    CompositionLocalProvider(LocalExtra provides extra) {
+        MaterialTheme(
+            colorScheme = scheme, typography = typo, shapes = if (board) defaultShapes else panelShapes, content = content,
+        )
     }
 }

@@ -337,6 +337,12 @@ private fun CreditsCard(open: ((String) -> Unit)?) {
             "https://github.com/lipis/flag-icons", open,
         )
         Credit(
+            "Barlow — Jeremy Tribby",
+            "The typeface the app is set in: Barlow, Barlow Semi Condensed and Barlow Condensed. " +
+                "SIL Open Font License 1.1, Copyright 2017 The Barlow Project Authors.",
+            "https://github.com/jpt/barlow", open,
+        )
+        Credit(
             "Natural Earth",
             "The borders, provinces and country names on the maps, including those of a theater imported on the PC. " +
                 "Public domain.",
