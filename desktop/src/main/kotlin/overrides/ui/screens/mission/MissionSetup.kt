@@ -50,6 +50,7 @@ import com.bmscompanion.app.data.mission.FoundBridge
 import com.bmscompanion.app.data.mission.LinkState
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.ui.components.Masonry
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.screens.SetupPage
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.theme.Hud
@@ -76,29 +77,32 @@ fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNEC
     val status = rememberPcStatus()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Masonry(minColumn = 440.dp, maxColumns = 2) {
-            // Setup's four pages (the overhaul): each card as it was, on the page it answers
+            // Setup's pages (the overhaul): each card on the page it answers, its heading saying whether its settings
+            // are this device's or kept on the PC for every device (the review, #27)
             when (page) {
                 SetupPage.CONNECTION -> {
-                    DataSourceCard(onSwitchToServer = actions.switchToServer)
+                    Scoped(SettingScope.THIS_DEVICE) { DataSourceCard(onSwitchToServer = actions.switchToServer) }
                     PcStatusCard(status)
-                    if (!PcConfig.bmsOnThisPc) RemoteConnectionCard(onConnected)
-                    ConnectDevicesCard(status)
+                    if (!PcConfig.bmsOnThisPc) Scoped(SettingScope.THIS_DEVICE) { RemoteConnectionCard(onConnected) }
+                    Scoped(SettingScope.EVERY_DEVICE) { ConnectDevicesCard(status) }
                 }
                 SetupPage.BMS -> {
                     lead()
-                    BmsInstallsCard()
+                    Scoped(SettingScope.EVERY_DEVICE) { BmsInstallsCard() }
                     if (PcConfig.bmsOnThisPc) SetupChecklistCard(status)
-                    if (PcConfig.bmsOnThisPc) BmsSettingsCard()
-                    TheaterImportCard()
-                    MfdSetupCard()
-                    RadioLogCard()
+                    else LiveTrafficCard()
+                    if (PcConfig.bmsOnThisPc) Scoped(SettingScope.EVERY_DEVICE) { BmsSettingsCard() }
+                    Scoped(SettingScope.EVERY_DEVICE) { TheaterImportCard() }
+                    Scoped(SettingScope.THIS_DEVICE) { MfdSetupCard() }
+                    Scoped(SettingScope.EVERY_DEVICE) { RadioLogCard() }
                 }
+                SetupPage.VR -> {} // SetupScreen draws the PC's VR boards pane itself
                 SetupPage.PREFS -> {
-                    MissionSourceCard()
-                    TabsCard()
+                    Scoped(SettingScope.EVERY_DEVICE) { MissionSourceCard() }
+                    Scoped(SettingScope.THIS_DEVICE) { TabsCard() }
                     OptInCard()
-                    GraphicsCard()
-                    StartupCard()
+                    Scoped(SettingScope.THIS_DEVICE) { GraphicsCard() }
+                    Scoped(SettingScope.THIS_DEVICE) { StartupCard() }
                 }
                 SetupPage.HELP -> {
                     lead()
@@ -147,7 +151,7 @@ private fun Guides() {
                 Para("Nothing to configure. BMS always publishes shared memory, and position, fuel, RWR, DED, bullseye and steerpoints stream as soon as you are in the 3D world.")
                 Para("Tips: **F11** or the full-screen button gives a borderless full-screen window; the **pin** keeps it on top; **Ctrl +/−** changes the UI size.")
             }
-            GuideStep(8, "AWACS picture (other aircraft)", Hud.Cyan) {
+            GuideStep(8, "Live traffic (other aircraft)", Hud.Cyan) {
                 Para("Other aircraft come from BMS's built-in **Tacview real-time telemetry** (the Tacview program is not needed). Add to **User\\Config\\Falcon BMS User.cfg** (the checklist has an edit button):")
                 Code("set g_bTacviewRealTime 1\nset g_bTacviewAcmi 1")
                 Para("The stream only runs while **ACMI recording** is on: start it in the cockpit (default key **F**) or enable recording in the Launcher.")
@@ -155,19 +159,19 @@ private fun Guides() {
             }
             GuideStep(9, "EZBoards kneeboards", Hud.Magenta) {
                 Para("EZBoards is a separate tool by Logic, available from the Falcon BMS forum, and needs the **.NET 8 runtime**. BMS Companion finds it in **Tools\\EZBoards**; otherwise pick the folder in the settings.")
-                Para("After PRINT, click **Generate kneeboards** on the Boards tab (or a Dashboard card). Tick **Generate kneeboards automatically** to run it on every PRINT.")
+                Para("After PRINT, click **Generate kneeboards** on Plan › Kneeboards (or a Dashboard card). Tick **Generate kneeboards automatically** to run it on every PRINT.")
                 Para("To see the kneeboards in the cockpit, enable the 3D pilot model (Setup → Graphics → Pilot Model).")
             }
             GuideStep(10, "VR: the app on your knee", Hud.Cyan) {
                 Para("BMS Companion does not draw inside the headset itself — that needs a native OpenXR layer. Use **OpenKneeboard** (openkneeboard.com), which already places the board on your knee, drags, resizes and rotates it, toggles it with your own key and lets the mouse move in and out of it.")
                 Bullet("1. Turn **Browser access** on (server page → Connect your devices).")
                 Bullet("2. In OpenKneeboard: **Settings → Tabs → Add a tab → Web Dashboard**.")
-                Bullet("3. Address: the one the **VR boards** tab gives you for that board — **http://localhost:47474/kneeboard/1**, **/kneeboard/2** and so on, a board to a tab. It is **localhost** because OpenKneeboard runs on this PC: a new network address (DHCP) never breaks the tabs.")
+                Bullet("3. Address: the one **Setup → VR boards** gives you for that board — **http://localhost:47474/kneeboard/1**, **/kneeboard/2** and so on, a board to a tab. It is **localhost** because OpenKneeboard runs on this PC: a new network address (DHCP) never breaks the tabs.")
                 Bullet("4. Size and place the board in OpenKneeboard; its own binding shows and hides it in the headset.")
                 Para("**In the headset you flip the board, you do not press it.** OpenKneeboard supports graphics tablets and nothing else — its own FAQ says \"Mice are not supported in-game\" — so bind a button (HOTAS, keyboard, StreamDeck) to OpenKneeboard's **next page** and **previous page** and it walks through BMS Companion's sections: Mission, Arsenal, Threats, Airfields, Cockpit. Nothing to aim at. A graphics tablet, if you have one, points at the board as well.")
                 Para("**Print too small?** The board is drawn at a headset-friendly resolution, and **☰ → Print size** decides how large that resolution is used — Normal, Large or Very large. It is remembered per board.")
                 Para("OpenKneeboard gives a web tab a landscape page and will not let you reproportion it — the page has to ask. This one asks for an upright board, and **☰ → Board shape** on the board itself offers the others (5:8 like a real kneeboard, 3:4, square, landscape). The board remembers which one it is.")
-                Para("**/kneeboard** is what makes the board layout. It lays the page out for a board: the content gets all of it, a small **☰** in the corner opens the sections and the Mission tabs, each page’s own options sit behind **⋯** beside it, and both fade away when the mouse stops. The map fills the board. Left out are the things you would not use in the cockpit: the AWACS/GCI page, the Boards tab (the briefing has the same tables), the setup guides, Home and Media.")
+                Para("**/kneeboard** is what makes the board layout. It lays the page out for a board: the content gets all of it, a small **☰** in the corner opens the sections and the Mission tabs, each page’s own options sit behind **⋯** beside it, and both fade away when the mouse stops. The map fills the board. Left out are the things you would not use in the cockpit: the AWACS/GCI page, the Kneeboards page (the briefing has the same tables), the setup guides, Home and Media.")
                 Para("The board layout is the browser version only: this window and the Android app keep their normal one.")
                 Para("Try it without a headset: open **http://localhost:47474/kneeboard** in a browser on this PC and make the window small (about 800 x 800). The buttons fade a couple of seconds after the mouse stops — move it to bring them back.")
             }
@@ -175,8 +179,8 @@ private fun Guides() {
                 Bullet("**Phones, browsers or client PCs can't connect**: same network (guest Wi-Fi isolates devices), and **Allow through Windows Firewall** on the BMS PC.")
                 Bullet("**Port in use**: another program (or an old BMS Companion Bridge) uses 47474. Close it, or change the port in the settings.")
                 Bullet("**Briefing empty**: PRINT not pressed, HTML briefings still on, or g_sBriefingsDirectory points somewhere else (it is followed while BMS runs).")
-                Bullet("**No AWACS feed**: check g_bTacviewRealTime and that ACMI recording is running in 3D.")
-                Bullet("**EZBoards fails**: open the log on the Boards tab. Common causes are a missing .NET 8 runtime or no briefing printed.")
+                Bullet("**No live traffic**: check g_bTacviewRealTime and that ACMI recording is running in 3D.")
+                Bullet("**EZBoards fails**: open the log on Plan › Kneeboards. Common causes are a missing .NET 8 runtime or no briefing printed.")
                 Bullet("**Map shows the wrong theater**: the app follows the theater BMS reports; add-on theaters use their base map.")
                 Para("**Reporting a bug?** Anything that goes wrong is written to a log next to the settings: **%APPDATA%\\BMS Companion\\error.log** — paste that path into Explorer, or press **Open the error log** at the bottom of the server page's **Falcon BMS settings** card. Sending the last entry with your report saves a lot of guessing.")
             }
@@ -215,10 +219,10 @@ private fun RemoteConnectionCard(onConnected: () -> Unit) {
             is LinkState.Online -> Hud.Green to "Connected to ${s.host}:${MissionLink.port}"
             is LinkState.Offline -> Hud.Red to "Can't reach ${s.host}: ${s.reason}"
             LinkState.Connecting -> Hud.Amber to "Connecting…"
-            LinkState.Idle -> Hud.TextFaint to (MissionLink.host?.let { "Saved: $it:${MissionLink.port}" } ?: "Not connected yet")
+            LinkState.Idle -> Hud.TextFaint to (MissionLink.host?.let { "Saved: $it:${MissionLink.port}" } ?: "Not linked")
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+            com.bmscompanion.app.ui.components.Lamp(dot)
             Spacer(Modifier.width(8.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.Text, maxLines = 2)
         }
@@ -240,14 +244,14 @@ private fun RemoteConnectionCard(onConnected: () -> Unit) {
             if (list.isEmpty()) Text("No BMS PC answered. Enter its address below.", color = Hud.Amber, fontSize = 13.sp)
             list.forEach { f ->
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(hudRound(10)).background(Hud.Surface2).clickable { host = f.host; port = f.port.toString(); connect(f.host, f.port) }.padding(10.dp),
+                    Modifier.fillMaxWidth().ruledRow().clickable { host = f.host; port = f.port.toString(); connect(f.host, f.port) }.padding(horizontal = 4.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(f.name, fontWeight = FontWeight.SemiBold)
                         Text("${f.host}:${f.port} · BMS Companion ${f.version}", style = LocalExtra.current.monoSmall, color = Hud.TextDim)
                     }
-                    Text("Connect ›", color = Hud.Amber, fontWeight = FontWeight.SemiBold)
+                    Text("CONNECT ›", style = LocalExtra.current.legend.copy(fontSize = 13.sp), color = Hud.Amber)
                 }
             }
         }
@@ -267,15 +271,9 @@ private fun RemoteConnectionCard(onConnected: () -> Unit) {
 
 @Composable
 private fun ActionButton(text: String, primary: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Text(
-        text,
-        Modifier.clip(hudRound(10))
-            .background(if (primary && enabled) Hud.Amber else if (primary) Hud.Surface3 else Color.Transparent)
-            .border(1.dp, if (primary) Color.Transparent else Hud.Amber.copy(alpha = if (enabled) 0.7f else 0.25f), hudRound(10))
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        color = if (primary) (if (enabled) Hud.Bg else Hud.TextFaint) else if (enabled) Hud.Amber else Hud.TextFaint,
-        fontWeight = FontWeight.Bold,
-    )
+    // the Panel's keys (the overhaul): the brass-edged primary key, or a plain key
+    if (primary) com.bmscompanion.app.ui.components.KeyButton(onClick = onClick, enabled = enabled) { Text(text.uppercase()) }
+    else com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = onClick, enabled = enabled) { Text(text.uppercase()) }
 }
 
 @Composable

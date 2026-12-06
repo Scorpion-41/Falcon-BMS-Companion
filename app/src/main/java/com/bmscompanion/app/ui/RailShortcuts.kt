@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import com.bmscompanion.app.ui.components.ruledRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AltRoute
@@ -126,16 +128,27 @@ fun RailShortcutsChooser() {
         Text("Shortcuts on the rail", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         Text(
             "Small buttons under the sections on the left rail (a tablet held sideways, a PC, a browser), each one press to a " +
-                "page you use in flight. This device only.",
+                "page you use in flight.",
             color = Hud.TextDim, fontSize = 12.sp,
         )
+        Spacer(Modifier.height(6.dp))
+        // flat ruled rows (the overhaul): a lamp square lit while chosen, the rail's icon, the name, what it opens
         RailShortcuts.offered.forEach { s ->
             val on = s.id in RailShortcuts.chosen
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { RailShortcuts.toggle(s.id) }, verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(on, { RailShortcuts.toggle(s.id) }, colors = CheckboxDefaults.colors(checkedColor = Hud.Amber))
-                Icon(s.icon, null, tint = if (on) Hud.Cyan else Hud.TextFaint, modifier = Modifier.size(18.dp))
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 36.dp)
+                    .ruledRow()
+                    .clickable(role = androidx.compose.ui.semantics.Role.Checkbox) { RailShortcuts.toggle(s.id) }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val ink = if (on) Hud.Text else Hud.TextFaint
+                Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (on) ink else androidx.compose.ui.graphics.Color.Transparent).border(1.dp, ink, RoundedCornerShape(2.dp)))
+                Spacer(Modifier.width(10.dp))
+                Icon(s.icon, null, tint = if (on) Hud.Text else Hud.TextFaint, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(s.label, color = Hud.Text, fontSize = 13.sp, modifier = Modifier.width(56.dp))
+                Text(s.label, color = if (on) Hud.Text else Hud.TextDim, fontSize = 13.sp, modifier = Modifier.width(56.dp), maxLines = 1)
                 Text(s.about, color = Hud.TextDim, fontSize = 12.sp)
             }
         }

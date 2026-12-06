@@ -971,7 +971,11 @@ fun MapLookMenuItems() {
             }
         }
     }
-    MenuHeader("LABEL SIZE")
+    // each device its own (the review, #27)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        MenuHeader("LABEL SIZE")
+        com.bmscompanion.app.ui.screens.mission.ScopeTag(com.bmscompanion.app.ui.screens.mission.SettingScope.THIS_DEVICE, Modifier.padding(start = 8.dp, top = 6.dp))
+    }
     MapLabelSizeChips(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
 }
 

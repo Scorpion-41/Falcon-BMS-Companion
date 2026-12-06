@@ -290,11 +290,15 @@ fun MissionDashboardPane(env: MissionEnv, mapState: MapState, mapSel: MapSel?, o
                     }
                 }
                 if (editing) {
-                    Text(
-                        "Page ${page + 1} · add, move, resize or remove cards",
-                        style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
+                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Page ${page + 1} · add, move, resize or remove cards",
+                            style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        // the layouts are each device's own (MissionPrefs: dash_*; the review, #27)
+                        ScopeTag(SettingScope.THIS_DEVICE, Modifier.padding(start = 8.dp))
+                    }
                     FlyTextSizeRow(Modifier.padding(top = 6.dp))
                 } else if (!flying && items.any { it.card in LIVE_CARDS }) {
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import androidx.compose.foundation.layout.width
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,10 +103,10 @@ fun TheaterImportCard() {
         Spacer(Modifier.height(6.dp))
         val s = state
         when {
-            !linked -> Text("Connect to BMS Companion on the PC to import theaters: it builds them from its Falcon BMS.", color = Hud.Amber, fontSize = 12.sp, lineHeight = 16.sp)
+            !linked -> Text("Link this device to BMS Companion on the PC to import theaters: it builds them from its Falcon BMS.", color = Hud.TextDim, fontSize = 12.sp, lineHeight = 16.sp)
             s == null -> Text(error ?: "Reading…", color = if (error != null) Hud.Red else Hud.TextDim, fontSize = 12.sp)
             else -> {
-                s.note?.let { Text(it, color = Hud.Amber, fontSize = 12.sp, lineHeight = 16.sp) }
+                s.note?.let { Text(it, color = Hud.Caution, fontSize = 12.sp, lineHeight = 16.sp) }
                 s.job?.let { j -> JobBox(j) { act { MissionLink.cancelImport().error } } }
                 val running = s.job?.running == true
                 val own = s.theaters.filter { it.status != ImportCandidate.BUILT_IN }
@@ -136,8 +138,8 @@ fun TheaterImportCard() {
             onDismissRequest = { removing = null },
             title = { Text("Remove ${c.name}?") },
             text = { Text("The data the import made is deleted from the PC (and from the devices at their next link). Falcon BMS is not touched; the theater can be imported again.", fontSize = 13.sp) },
-            confirmButton = { TextButton({ removing = null; act { MissionLink.removeImport(c.id).error } }) { Text("Remove", color = Hud.Red, fontWeight = FontWeight.Bold) } },
-            dismissButton = { TextButton({ removing = null }) { Text("Cancel", color = Hud.TextDim) } },
+            confirmButton = { com.bmscompanion.app.ui.components.KeyButton({ removing = null; act { MissionLink.removeImport(c.id).error } }) { Text("REMOVE") } },
+            dismissButton = { com.bmscompanion.app.ui.components.KeyOutlinedButton({ removing = null }) { Text("CANCEL") } },
             containerColor = Hud.Surface,
         )
     }
@@ -147,18 +149,17 @@ private fun clock(s: Int): String = if (s < 60) "${s} s" else "${s / 60} min ${(
 
 @Composable
 private fun JobBox(j: ImportProgress, onCancel: () -> Unit) {
-    val shape = hudRound(10)
-    val color = when (j.ok) { null -> Hud.Amber; true -> Hud.Green; false -> Hud.Red }
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(color.copy(alpha = 0.08f)).border(1.dp, color.copy(alpha = 0.55f), shape)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        Row {
+    // flat (the overhaul): a lamp and the state, a hairline under; the bar with its %, time so far and time left kept
+    val color = when (j.ok) { null -> Hud.Text; true -> Hud.Green; false -> Hud.Red }
+    Column(Modifier.fillMaxWidth().ruledRow().padding(horizontal = 4.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.bmscompanion.app.ui.components.Lamp(color)
+            Spacer(Modifier.width(8.dp))
             Text(
                 when (j.ok) { null -> "Importing ${j.theater}"; true -> "${j.theater} imported"; false -> "${j.theater}: import stopped" },
-                color = color, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f),
+                color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.weight(1f),
             )
-            if (j.running) Text("Cancel", color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onCancel).padding(horizontal = 6.dp))
+            if (j.running) SetupKey("Cancel", onClick = onCancel)
         }
         if (j.running) {
             Text(
@@ -170,10 +171,10 @@ private fun JobBox(j: ImportProgress, onCancel: () -> Unit) {
                 else if (j.steps > 0) (j.step + (if (j.total > 0) j.done.toFloat() / j.total else 0f)) / j.steps else 0f
             val shown by androidx.compose.animation.core.animateFloatAsState(share.coerceIn(0f, 1f), label = "import")
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Hud.Surface2)) {
-                    Box(Modifier.fillMaxWidth(shown).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Hud.Amber))
+                Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(1.dp)).background(Hud.Surface3).border(1.dp, Hud.Outline, RoundedCornerShape(1.dp))) {
+                    Box(Modifier.fillMaxWidth(shown).height(6.dp).background(Hud.Amber))
                 }
-                Text("${(share * 100).toInt()} %", color = Hud.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                Text("${(share * 100).toInt()} %", color = Hud.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = com.bmscompanion.app.ui.theme.Mono, modifier = Modifier.padding(start = 10.dp))
             }
             if (j.percent >= 0) Text(
                 "${clock(j.elapsedS)} so far" + (if (j.leftS >= 0) " · about ${clock(j.leftS)} left" else ""),
@@ -191,24 +192,21 @@ private fun JobBox(j: ImportProgress, onCancel: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CandidateRow(c: ImportCandidate, enabled: Boolean, hasLog: Boolean, onImport: () -> Unit, onRemove: () -> Unit, onSaveLog: () -> Unit) {
-    val shape = hudRound(10)
     val imported = c.status == ImportCandidate.IMPORTED || c.status == ImportCandidate.CHANGED
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(Hud.Surface2).border(1.dp, Hud.Outline.copy(alpha = 0.5f), shape)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
+    // a flat ruled row (the overhaul), the theater BMS is on marked by the brass bar
+    Column(Modifier.fillMaxWidth().ruledRow(marked = c.current).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Row {
             Text(c.name, color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (imported) com.bmscompanion.app.ui.screens.ImportedMark(Modifier.padding(start = 6.dp).align(Alignment.CenterVertically))
             Spacer(Modifier.size(8.dp))
             val (tag, col) = when (c.status) {
                 ImportCandidate.IMPORTED -> "IMPORTED" to Hud.Green
-                ImportCandidate.CHANGED -> "CHANGED SINCE" to Hud.Amber
+                ImportCandidate.CHANGED -> "CHANGED SINCE" to Hud.Caution
                 ImportCandidate.UNAVAILABLE -> "NOT INSTALLED" to Hud.TextFaint
                 else -> "NOT IN THE APP" to Hud.TextDim
             }
             Text(tag, color = col, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            if (c.current) { Spacer(Modifier.size(8.dp)); Text("BMS IS ON IT", color = Hud.Amber, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            if (c.current) { Spacer(Modifier.size(8.dp)); Text("BMS IS ON IT", color = Hud.Text, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
         }
         val facts = listOfNotNull(
             c.sharesTerrainWith?.let { "flies $it's terrain" },
@@ -217,13 +215,13 @@ private fun CandidateRow(c: ImportCandidate, enabled: Boolean, hasLog: Boolean, 
             when (c.georef) { "unverified" -> "borders left out"; else -> null },
         ).joinToString(" · ")
         if (facts.isNotEmpty()) Text(facts, color = Hud.TextFaint, fontSize = 11.sp, lineHeight = 15.sp)
-        c.why?.let { Text(it, color = if (c.status == ImportCandidate.UNAVAILABLE) Hud.TextFaint else Hud.Amber, fontSize = 11.sp, lineHeight = 15.sp) }
+        c.why?.let { Text(it, color = if (c.status == ImportCandidate.UNAVAILABLE) Hud.TextFaint else Hud.Caution, fontSize = 11.sp, lineHeight = 15.sp) }
         val partial = c.stages.filterValues { !it.startsWith("ok") && it != "shared" && !it.startsWith("shared") }
         if (partial.isNotEmpty()) Text(partial.entries.joinToString("; ") { "${it.key}: ${it.value}" }, color = Hud.TextDim, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (c.status != ImportCandidate.UNAVAILABLE) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-            if (enabled) SmallButton(if (imported) "Import again" else "Import", if (imported) Icons.Default.Refresh else Icons.Default.Download, primary = !imported || c.status == ImportCandidate.CHANGED, onClick = onImport)
-            if (imported && enabled) SmallButton("Remove", Icons.Default.Delete, primary = false, onClick = onRemove)
-            if (imported || hasLog) SmallButton("Save log…", Icons.Default.Save, primary = false, onClick = onSaveLog)
+            if (enabled) SetupKey(if (imported) "Import again" else "Import", if (imported) Icons.Default.Refresh else Icons.Default.Download, primary = !imported || c.status == ImportCandidate.CHANGED, onClick = onImport)
+            if (imported && enabled) SetupKey("Remove", Icons.Default.Delete, onClick = onRemove)
+            if (imported || hasLog) SetupKey("Save log…", Icons.Default.Save, onClick = onSaveLog)
             if (!enabled) CircularProgressIndicator(Modifier.size(14.dp), color = Hud.Amber, strokeWidth = 2.dp)
         }
     }

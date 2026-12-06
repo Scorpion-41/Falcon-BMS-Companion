@@ -393,16 +393,20 @@ fun SectionCard(
     // edge — an engraved legend in the panel's grey, a hairline rule under it, and the content on the panel's own
     // ground; the gap between sections does the separating. No coloured tick and no hue ([accent] is paper's alone):
     // a thin brass bar is what selection looks like on the rail and in lists, so a heading must not wear one.
+    // a Setup section says where its settings are kept (review #27): the scope Setup placed it under, on this heading only
+    val scope = com.bmscompanion.app.ui.screens.mission.LocalSettingScope.current
     Column(modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 10.dp)) {
         if (title != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim, modifier = Modifier.weight(1f))
                 trailing?.invoke()
+                if (scope != null) com.bmscompanion.app.ui.screens.mission.ScopeTag(scope, Modifier.padding(start = 10.dp))
             }
             Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(Hud.Outline))
             Spacer(Modifier.height(10.dp))
         }
-        content()
+        if (scope != null) androidx.compose.runtime.CompositionLocalProvider(com.bmscompanion.app.ui.screens.mission.LocalSettingScope provides null) { content() }
+        else content()
     }
 }
 

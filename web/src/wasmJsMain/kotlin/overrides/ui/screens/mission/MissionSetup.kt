@@ -50,18 +50,22 @@ fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNEC
     val info by MissionLink.info.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Masonry(minColumn = 440.dp, maxColumns = 2) {
-            // Setup's four pages (the overhaul): each card as it was, on the page it answers
+            // Setup's pages (the overhaul): each card on the page it answers, its heading saying whether its settings
+            // are this browser's or kept on the PC for every device (the review, #27)
             when (page) {
                 SetupPage.CONNECTION -> BrowserCard(state, info)
                 SetupPage.BMS -> {
                     lead()
-                    BmsInstallsCard()
-                    TheaterImportCard()
-                    MfdSetupCard()
-                    RadioLogCard()
+                    Scoped(SettingScope.EVERY_DEVICE) { BmsInstallsCard() }
+                    LiveTrafficCard()
+                    Scoped(SettingScope.EVERY_DEVICE) { TheaterImportCard() }
+                    Scoped(SettingScope.THIS_DEVICE) { MfdSetupCard() }
+                    Scoped(SettingScope.EVERY_DEVICE) { RadioLogCard() }
                 }
+                SetupPage.VR -> {} // the PC's only
                 SetupPage.PREFS -> {
-                    MissionSourceCard()
+                    Scoped(SettingScope.EVERY_DEVICE) { MissionSourceCard() }
+                    Scoped(SettingScope.THIS_DEVICE) { TabsCard() }
                     OptInCard()
                 }
                 SetupPage.HELP -> {
@@ -91,11 +95,11 @@ private fun BrowserCard(state: LinkState, info: com.bmscompanion.app.data.missio
                     StatusRow("Theater", i.bms.theater ?: "—", i.bms.theater != null)
                     StatusRow("Briefing", if (i.briefing.available) "printed ${i.briefing.generated ?: ""}" else "not printed yet", i.briefing.available)
                     StatusRow("DTC", if (i.briefing.dtcModified > 0) "saved" else "not saved yet", i.briefing.dtcModified > 0)
-                    StatusRow("AWACS feed", if (i.tacview.connected) "connected · ${i.tacview.objects} objects" else i.tacview.state, i.tacview.connected)
+                    StatusRow("Live traffic", if (i.tacview.connected && i.tacview.objects > 0) "on · ${i.tacview.objects} objects" else if (i.tacview.enabled) "standby" else "off", i.tacview.connected && i.tacview.objects > 0)
                     StatusRow("EZBoards", if (i.ezBoards.configured) "ready" else "folder not set", i.ezBoards.configured)
                 }
                 Spacer(Modifier.padding(4.dp))
-                Para("The whole app runs in this browser; BMS Companion on the PC provides the data. Settings (BMS folders, AWACS feed, EZBoards) are changed on the PC.")
+                Para("The whole app runs in this browser; BMS Companion on the PC provides the data. Settings (BMS folders, live traffic, EZBoards) are changed on the PC.")
             }
 }
 
@@ -112,14 +116,14 @@ private fun Guides() {
                 Para("Plan the mission, open the **Briefing** tab and press **PRINT**. Save the DTC for steerpoints, targets and presets before 3D.")
                 Code("set g_nPrintToFile 1\nset g_bBriefHTML 0")
             }
-            GuideStep(3, "AWACS picture (other aircraft)", Hud.Cyan) {
+            GuideStep(3, "Live traffic (other aircraft)", Hud.Cyan) {
                 Para("Add to **User\\Config\\Falcon BMS User.cfg** on the BMS PC, then turn on ACMI recording in 3D (default key **F**):")
                 Code("set g_bTacviewRealTime 1\nset g_bTacviewAcmi 1")
             }
             GuideStep(4, "VR: this page as a kneeboard", Hud.Cyan) {
                 Para("In VR, let **OpenKneeboard** (openkneeboard.com) show this page: it places the board on your knee, drags, resizes and rotates it, toggles it with your own key and passes the mouse through.")
                 Bullet("In OpenKneeboard: **Settings → Tabs → Add a tab → Web Dashboard**.")
-                Bullet("Addresses: **BMS Companion on the PC → Mission → VR boards** lists one address per board, with a copy button. Add one OpenKneeboard tab per board.")
+                Bullet("Addresses: **BMS Companion on the PC → Setup → VR boards** lists one address per board, with a copy button. Add one OpenKneeboard tab per board.")
                 Para("You can try the layout without a headset: open that address in any browser and make the window small (about 800 x 800). The buttons fade a couple of seconds after the mouse stops — move it to bring them back.")
                 Para("**In the headset you flip the board, you do not press it.** OpenKneeboard supports graphics tablets and nothing else — its own FAQ says \"Mice are not supported in-game\" — so bind a button (HOTAS, keyboard, StreamDeck) to OpenKneeboard's **next page** and **previous page** and it walks through BMS Companion's sections: Mission, Arsenal, Threats, Airfields, Cockpit. Nothing to aim at. A graphics tablet, if you have one, points at the board as well.")
                 Para("**Print too small?** The board is drawn at a headset-friendly resolution, and **☰ → Print size** decides how large that resolution is used — Normal, Large or Very large. It is remembered per board.")
@@ -136,7 +140,8 @@ private fun Guides() {
 @Composable
 private fun StatusRow(label: String, value: String, ok: Boolean) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ok) Hud.Green else Hud.Amber))
+        // green when it is so, grey otherwise: nothing here is a fault of its own (the review, 2.3)
+        com.bmscompanion.app.ui.components.Lamp(if (ok) Hud.Green else Hud.TextFaint, on = ok)
         Spacer(Modifier.width(8.dp))
         Text(label, Modifier.width(96.dp), fontSize = 13.sp, color = Hud.TextDim)
         Text(value, fontSize = 13.sp, color = Hud.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
