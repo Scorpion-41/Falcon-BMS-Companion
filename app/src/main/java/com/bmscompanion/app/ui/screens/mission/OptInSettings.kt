@@ -134,7 +134,7 @@ private fun OptInRow(title: String, scope: String, line: String, on: Boolean, en
             Text(line, color = Hud.TextDim, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = on, enabled = enabled, onCheckedChange = set)
+        com.bmscompanion.app.ui.components.PanelSwitch(checked = on, onCheckedChange = set, enabled = enabled)
     }
 }
 

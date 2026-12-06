@@ -246,7 +246,7 @@ fun RadioLogCard() {
                 Text("Always show the Radio page", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Text("Otherwise it shows by itself while BMS writes a debug log.", color = Hud.TextDim, fontSize = 12.sp)
             }
-            Switch(checked = RadioTabPrefs.showAlways, onCheckedChange = { RadioTabPrefs.showAlways = it })
+            com.bmscompanion.app.ui.components.PanelSwitch(checked = RadioTabPrefs.showAlways, onCheckedChange = { RadioTabPrefs.showAlways = it })
         }
         Spacer(Modifier.height(6.dp))
         RadioStripChooser()
@@ -261,7 +261,7 @@ fun RadioLogCard() {
                     color = Hud.TextDim, fontSize = 12.sp,
                 )
             }
-            Switch(checked = c.on, onCheckedChange = { on ->
+            com.bmscompanion.app.ui.components.PanelSwitch(checked = c.on, onCheckedChange = { on ->
                 scope.launch { said = MissionLink.radioCleanup("?on=" + (if (on) "1" else "0")).error }
             })
         }

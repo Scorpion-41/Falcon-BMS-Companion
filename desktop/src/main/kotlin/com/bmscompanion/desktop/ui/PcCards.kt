@@ -153,7 +153,7 @@ fun Toggle(label: String, sub: String?, on: Boolean, enabled: Boolean = true, on
             Text(label, fontSize = 14.sp, color = if (enabled) Hud.Text else Hud.TextFaint)
             if (sub != null) Text(sub, fontSize = 12.sp, color = Hud.TextDim)
         }
-        Switch(on, onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Hud.Amber, checkedThumbColor = Hud.Bg))
+        com.bmscompanion.app.ui.components.PanelSwitch(on, onChange, enabled = enabled)
     }
 }
 
