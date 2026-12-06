@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import androidx.compose.ui.draw.drawWithContent
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
@@ -88,7 +89,6 @@ import com.bmscompanion.app.ui.components.StatGrid
 import com.bmscompanion.app.ui.components.Tag
 import com.bmscompanion.app.ui.components.TagFlow
 import com.bmscompanion.app.ui.components.TwoPosition
-import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.components.Thumb
 import com.bmscompanion.app.ui.components.isWide
 import com.bmscompanion.app.ui.go
@@ -467,12 +467,17 @@ private fun StationStrip(stations: List<Pair<Int, String>>, current: Int, onPick
     FlowRow(Modifier.fillMaxWidth().arsenalProbe("stations"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         stations.forEach { (n, label) ->
             val sel = n == current
+            val barInk = Hud.Amber
             // a key (sign-off M4): a hairline frame and no fill; the station shown has the brass bar along its foot
             Column(
                 Modifier.heightIn(min = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 40.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    .border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
-                    .markBar(sel, foot = true)
+                    // the brass foot bar over the frame's bottom edge: drawn after the border, or the border hides it
+                    .drawWithContent {
+                        drawContent()
+                        if (sel) drawRect(barInk, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), size = size.copy(height = 2.dp.toPx()))
+                    }
+                    .border(1.dp, if (sel) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp))
                     .clickable { onPick(n) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

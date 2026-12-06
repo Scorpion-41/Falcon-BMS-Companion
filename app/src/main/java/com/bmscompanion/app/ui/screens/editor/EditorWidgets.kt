@@ -2,6 +2,7 @@ package com.bmscompanion.app.ui.screens.editor
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -143,13 +144,15 @@ fun EditorChip(
     val shape = RoundedCornerShape(3.dp)
     Row(
         Modifier.clip(shape)
-            .border(1.dp, if (selected) Hud.OutlineStrong else Hud.Outline, shape)
-            .drawBehind {
+            // the brass foot bar over the frame's bottom edge (drawn after the border, or the border hides it)
+            .drawWithContent {
+                drawContent()
                 if (selected || mixed) {
                     val h = 2.dp.toPx()
                     drawRect(if (selected) bar else bar.copy(alpha = 0.4f), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
                 }
             }
+            .border(1.dp, if (selected) Hud.OutlineStrong else Hud.Outline, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
