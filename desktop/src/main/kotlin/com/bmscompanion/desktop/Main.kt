@@ -249,7 +249,7 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
             onCloseRequest = onClose,
             state = state,
             visible = visibleNow,
-            title = "BMS Companion ${com.bmscompanion.app.AppVersion.NAME}",
+            title = "BMS Companion ${com.bmscompanion.app.AppVersion.NAME} — new design preview",
             icon = rememberVectorPainter(AppIcon),
             undecorated = fullscreen,
             resizable = !fullscreen,

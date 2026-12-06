@@ -16,7 +16,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.bmscompanion.app"
+        applicationId = "com.bmscompanion.app.overhaul" // the overhaul build installs beside the release one
         minSdk = 26
         targetSdk = 35
         versionCode = 19
