@@ -89,6 +89,39 @@ object ModeSwitching {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /**
+     * The mode a first press on the SOURCE switch armed, for [ARM_MS] (pilot review #21: a switch clears the Planner's
+     * leftovers, so it takes two presses; the second within four seconds switches, else it lapses).
+     */
+    var armed: String? by mutableStateOf(null)
+        private set
+    private var armJob: kotlinx.coroutines.Job? = null
+    const val ARM_MS = 4000L
+
+    /** A press on the SOURCE switch's other position: the first arms it, the second (within [ARM_MS]) switches. */
+    fun press(mode: String) {
+        if (toward != null) return
+        if (armed == mode) {
+            armJob?.cancel()
+            armed = null
+            to(mode)
+            return
+        }
+        armed = mode
+        error = null
+        armJob?.cancel()
+        armJob = scope.launch {
+            kotlinx.coroutines.delay(ARM_MS)
+            armed = null
+        }
+    }
+
+    /** What the armed press would do, in one line, while it waits for the second press. */
+    fun armedLine(): String? = armed?.let { m ->
+        (if (m == MissionMode.WDP) "Source: the Planner (WDP mode)" else "Source: BMS's printed briefing (EZBoards mode)") +
+            ". Clears the Planner's leftovers from the cartridge. Press again to switch."
+    }
+
+    /**
      * Switches every device to [mode]. Instant and asks nothing; the PC clears every leftover of the Planner's still in
      * the cartridge (and the other mode's cockpit pages, and a snapshot of another flight) **silently**: no device shows
      * a notice of it (the pilot asked for none; the PC's summary, `MissionSourceInfo.reset`, is not drawn). Into
@@ -119,48 +152,61 @@ object ModeSwitching {
 
 }
 
+/** The SOURCE switch's words for each mode (pilot review 2.5): what fills the Mission section, not the tool's name. */
+fun sourceWord(mode: String): String = if (mode == MissionMode.WDP) "PLANNER" else "BMS BRIEFING"
+
 /**
- * The switch: **EZBoards | WDP**, the mode on show filled in its ink. A press on the other half switches every device
- * at once. [large]: Setup's, a finger's height.
+ * The SOURCE switch (the overhaul, pilot review #21): two labelled positions in one 1 dp frame, the active one in
+ * [Hud.Text] over a 2 dp brass bar, the other dim; no thumb. A press on the other position arms it ("PRESS AGAIN") and a
+ * second press within [ModeSwitching.ARM_MS] switches every device ([ModeSwitching.press]). [large]: Setup's.
  */
 @Composable
-fun ModeSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifier = Modifier, large: Boolean = false) {
+fun SourceSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifier = Modifier, large: Boolean = false, label: Boolean = true) {
     val mode = source?.mode ?: MissionMode.EZBOARDS
     val toward = ModeSwitching.toward
+    val armed = ModeSwitching.armed
     val shape = RoundedCornerShape(3.dp)
-    val rule = Hud.Outline
-    Row(
-        modifier.height(if (large) 44.dp else 34.dp).clip(shape).drawBehind {
-            val h = 1.dp.toPx()
-            drawRect(rule, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
-        },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf(MissionMode.EZBOARDS to MissionMode.EZBOARDS_LABEL, MissionMode.WDP to MissionMode.WDP_LABEL).forEachIndexed { i, (m, label) ->
-            val on = m == mode
-            val ink = modeInk(m)
-            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 8.dp).background(Hud.Outline))
-            Row(
-                Modifier.fillMaxHeight()
-                    .then(if (on) Modifier.drawBehind {
-                        val h = 2.dp.toPx()
-                        drawRect(ink, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
-                    } else Modifier)
-                    .clickable(enabled = enabled && !on && toward == null) { ModeSwitching.to(m) }
-                    .padding(horizontal = if (large) 20.dp else 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (toward == m) {
-                    CircularProgressIndicator(Modifier.size(12.dp), color = ink, strokeWidth = 1.5.dp)
-                    Spacer(Modifier.width(6.dp))
-                } else if (on) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(ink))
-                    Spacer(Modifier.width(6.dp))
+    val legend = com.bmscompanion.app.ui.theme.LocalExtra.current.legend
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (label) {
+            Text("SOURCE", style = legend.copy(fontSize = if (large) 13.sp else 12.sp), color = Hud.TextFaint, maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(8.dp))
+        }
+        Row(
+            Modifier.height(if (large) 40.dp else if (com.bmscompanion.app.data.Platform.touchFirst) 36.dp else 28.dp)
+                .clip(shape).border(1.dp, Hud.OutlineStrong, shape),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(MissionMode.EZBOARDS, MissionMode.WDP).forEachIndexed { i, m ->
+                val on = m == mode
+                val bar = Hud.Amber
+                if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.OutlineStrong))
+                Row(
+                    Modifier.fillMaxHeight()
+                        .then(if (on) Modifier.drawBehind {
+                            val h = 2.dp.toPx()
+                            drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
+                        } else Modifier)
+                        .clickable(enabled = enabled && !on && toward == null) { ModeSwitching.press(m) }
+                        .padding(horizontal = if (large) 16.dp else 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (toward == m) {
+                        CircularProgressIndicator(Modifier.size(11.dp), color = Hud.TextDim, strokeWidth = 1.5.dp)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        if (armed == m && toward == null) "PRESS AGAIN" else sourceWord(m),
+                        style = legend.copy(fontSize = if (large) 14.sp else 12.5.sp),
+                        color = when {
+                            armed == m -> Hud.Amber
+                            on -> Hud.Text
+                            enabled -> Hud.TextDim
+                            else -> Hud.TextFaint
+                        },
+                        maxLines = 1, softWrap = false,
+                    )
                 }
-                Text(
-                    label, color = if (on) Hud.Text else if (enabled) Hud.TextDim else Hud.TextFaint,
-                    fontSize = if (large) 15.sp else 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1,
-                )
             }
         }
     }
@@ -172,67 +218,6 @@ fun sourceLine(info: BridgeInfo?): String {
     src.line?.takeIf { it.isNotBlank() }?.let { return it }
     return if (src.wdp) "From the Planner · " + if (src.populated == null) "not populated yet" else "populated"
     else "From BMS briefing · " + if (info?.briefing?.available == true) "printed" + (info.briefing.generated?.let { " $it" } ?: "") else "not printed yet"
-}
-
-/**
- * The top of the Mission section: the switch, and under it (beside it where there is room) where everything below
- * comes from — "From BMS briefing · printed 22:40", "From the Planner · populated 22:51 · Auto Save.cam · Cyborg6".
- * What changed on disk after the last Populate is not shown (the pilot asked not to be told; `Populated.changed` is
- * still served); nothing is ever taken again by itself. Hidden while this device is not linked: the mode lives on the PC.
- */
-@Composable
-fun MissionSourceBar(onOpenTab: (MissionTab) -> Unit, modifier: Modifier = Modifier) {
-    val info by MissionLink.info.collectAsState()
-    val link by MissionLink.state.collectAsState()
-    val i = info ?: return
-    if (link !is LinkState.Online) return
-    val src = i.mission
-    val error = ModeSwitching.error
-    // this device's own refusal, while nothing has been populated since (by it or by another device)
-    val failed = PlannerPopulate.current(src)?.takeIf { !it.ok && src.wdp }
-    if (MissionNav.group != MissionGroup.PLAN) {
-        // Brief and Fly: the mode as a tag and the source line, one slim row; the switch itself is Plan's (a switch
-        // clears the Planner's leftovers, which has no business being one stray tap away in flight). A press opens Plan.
-        Column(
-            modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
-                .clickable { MissionNav.openGroup(MissionGroup.PLAN, src.wdp) }
-                .padding(start = 12.dp, end = 10.dp, top = 1.dp, bottom = 2.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // flat: a lamp in the mode's ink and the mode's name as a quiet legend (no filled tag)
-                com.bmscompanion.app.ui.components.Lamp(modeInk(src.mode))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (src.wdp) "WDP MODE" else "EZBOARDS MODE", style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend,
-                    color = Hud.TextDim, fontSize = 12.5.sp, maxLines = 1, softWrap = false,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    sourceLine(i) + installSuffix(i), Modifier.weight(1f, fill = false),
-                    color = if (src.wdp && src.populated == null) Hud.Amber else Hud.TextDim,
-                    fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            (error ?: failed?.let { PlannerPopulate.resultLine(it) })?.let {
-                Text(it, Modifier.padding(top = 2.dp), color = Hud.Red, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        return
-    }
-    Column(modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 2.dp, bottom = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ModeSwitch(src, enabled = true)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                sourceLine(i) + installSuffix(i), Modifier.weight(1f, fill = false), color = if (src.wdp && src.populated == null) Hud.Amber else Hud.TextDim,
-                fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        (error ?: failed?.let { PlannerPopulate.resultLine(it) })?.let {
-            Text(it, Modifier.padding(top = 3.dp), color = Hud.Red, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        // what a switch or a new mission cleared is never shown: it happens silently (the pilot asked for no notice)
-    }
 }
 
 /**
@@ -403,7 +388,8 @@ fun MissionSourceCard() {
             color = Hud.TextDim, fontSize = 12.sp,
         )
         Spacer(Modifier.height(10.dp))
-        ModeSwitch(src, enabled = linked, large = true)
+        SourceSwitch(src, enabled = linked, large = true)
+        ModeSwitching.armedLine()?.let { Text(it, color = Hud.Amber, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         Spacer(Modifier.height(10.dp))
         val mode = src?.mode ?: MissionMode.EZBOARDS
         ModeMeaning(MissionMode.EZBOARDS, MissionMode.EZBOARDS_NAME, MissionMode.EZBOARDS_SAYS, mode == MissionMode.EZBOARDS)
@@ -421,7 +407,7 @@ fun MissionSourceCard() {
         ModeSwitching.error?.let { Text(it, color = Hud.Red, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Switching is instant and asks nothing. It clears every leftover of the Planner's — the lines, PPTs, " +
+            "Switching takes two presses and asks nothing more. It clears every leftover of the Planner's — the lines, PPTs, " +
                 "steerpoints and nav offsets it saved that your cartridge still holds — the other mode's cockpit " +
                 "kneeboard pages from an earlier flight (BMS's own put back) and a Populate of another flight. What BMS " +
                 "or you changed since the Planner saved it is never touched. In WDP mode EZBoards' own kneeboards are " +

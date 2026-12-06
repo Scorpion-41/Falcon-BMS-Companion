@@ -38,7 +38,6 @@ fun MissionScreen(nav: NavHostController) {
     }
     val state by MissionLink.state.collectAsState()
     val info by MissionLink.info.collectAsState()
-    val live by MissionLink.live.collectAsState()
 
     var tab by rememberMissionTab()
     val env = rememberMissionEnv(nav)
@@ -60,17 +59,12 @@ fun MissionScreen(nav: NavHostController) {
     val focused = ((DashFocus.on || MfdFull.on) && tab == MissionTab.DASH) ||
         (com.bmscompanion.app.ui.screens.wdp.WdpFocus.on && tab == MissionTab.PLANNER && info.wdpMode)
     Column(Modifier.fillMaxSize().background(Hud.Bg)) {
-        if (!focused) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            MissionStatus(
-                state, info, live,
-                badge = null,
-                idleText = "Connecting to BMS Companion on the PC…",
-                onSetup = { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) },
-            )
-        }
-        // where everything below comes from, on every tab: the EZBoards | WDP switch and its line (MissionSource.kt)
-        if (!focused) MissionSourceBar(onTab)
-        if (!focused) MissionTabStrip(tab, onTab)
+        // one bar above every page (MissionBar.kt): group, pages, lamps, source, clock, search
+        if (!focused) MissionBar(
+            tab, onTab, badge = null,
+            idleText = "Connecting to BMS Companion on the PC…",
+            onSetup = { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) },
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) { MissionTabContent(tab, env, onTab) }
     }
 }

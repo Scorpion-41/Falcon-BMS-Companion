@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.SettingsInputComponent
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -311,33 +312,75 @@ fun SearchScreen(nav: NavHostController, initial: String) {
         hits = withContext(Dispatchers.Default) { searchAll(q.trim()) }
     }
     Column(Modifier.fillMaxSize()) {
-        BmsTopBar("Search", "Everything in the app", onBack = { nav.popBackStack() })
+        BmsTopBar("Search", "Reference, handbook and airfields", onBack = { nav.popBackStack() })
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             SearchField(q, { q = it }, "Try: SA-10, RKSO, 75X, JDAM, BANDIT, TMS…", Modifier.focusRequester(focus))
         }
         val h = hits
         when {
             h == null -> LoadingBox()
-            q.trim().length < 2 -> SearchHints { q = it }
+            q.trim().length < 2 -> SearchHints(nav) { q = it }
             h.isEmpty() -> EmptyState("No results for “$q”")
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                 h.groupBy { it.group }.forEach { (g, list) ->
                     item(key = "g$g") { GroupHeader(g, list.size) }
-                    items(list.take(40)) { hit -> ListRow(hit.title, hit.subtitle, onClick = { hit.route?.let { nav.go(it) } }) }
+                    items(list.take(40)) { hit -> ListRow(hit.title, hit.subtitle, onClick = { SearchRecent.add(q); hit.route?.let { nav.go(it) } }) }
                 }
             }
         }
     }
 }
 
+/** The handbook a pilot reaches for in flight (the overhaul, pilot review #15): the empty search page's six tiles. */
+private val handbookTiles = listOf(
+    HubTile("Checklists", "Normal & emergency", Icons.Default.Checklist, Hud.Cyan, Routes.CHECKLISTS),
+    HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Warning, Hud.Green, Routes.HARM),
+    HubTile("Comms & Brevity", "9-line · ATC · tanker", Icons.Default.RecordVoiceOver, Hud.Magenta, Routes.COMMS),
+    HubTile("Tools", "Calculators & converters", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
+    HubTile("Airfields", "Charts · frequencies · runways", Icons.Default.FlightLand, Hud.Cyan, Routes.REFERENCE, ReferenceTab.AIRFIELDS),
+    HubTile("Threats", "SAMs · AAA · ships · RWR", Icons.Default.Radar, Hud.Red, Routes.REFERENCE, ReferenceTab.THREATS),
+)
+
+/** This device's last searches that led somewhere (MissionPrefs: `search_recent`, each device its own). */
+private object SearchRecent {
+    private const val KEY = "search_recent"
+    private const val MAX = 8
+    fun all(): List<String> = Repo.getString(KEY)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    fun add(q: String) {
+        val t = q.trim()
+        if (t.length < 2) return
+        Repo.putString(KEY, (listOf(t) + all().filterNot { it.equals(t, ignoreCase = true) }).take(MAX).joinToString("\n"))
+    }
+}
+
+/** Nothing typed yet: the six handbook tiles, then this device's recent searches and the quick ones, as option keys. */
 @Composable
-private fun SearchHints(onPick: (String) -> Unit) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun SearchHints(nav: NavHostController, onPick: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TileGrid(handbookTiles, nav)
+        val recent = remember { SearchRecent.all() }
+        if (recent.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text("RECENT", style = LocalExtra.current.overline, color = Hud.TextDim)
+            OptionKeys(recent, onPick)
+        }
+        Spacer(Modifier.height(4.dp))
         Text("QUICK SEARCHES", style = LocalExtra.current.overline, color = Hud.TextDim)
-        TagFlow {
-            listOf("F-16CM-50", "SA-6", "SA-10", "MiG-29", "AIM-120", "GBU-12", "Osan", "RKTN", "75X", "BANDIT", "TMS", "DMS", "JFS", "Tanker").forEach {
-                Box(Modifier.clickable { onPick(it) }) { Tag(it, Hud.Cyan) }
-            }
+        OptionKeys(listOf("F-16CM-50", "SA-6", "SA-10", "MiG-29", "AIM-120", "GBU-12", "Osan", "RKTN", "75X", "BANDIT", "TMS", "DMS", "JFS", "Tanker"), onPick)
+    }
+}
+
+/** Words to pick, as option keys: the legend alone, a finger's height by finger. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun OptionKeys(words: List<String>, onPick: (String) -> Unit) {
+    val h = if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 36.dp
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        words.forEach { w ->
+            Box(
+                Modifier.height(h).clip(RoundedCornerShape(3.dp)).clickable { onPick(w) }.padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(w, style = LocalExtra.current.legend.copy(fontSize = 13.sp), color = Hud.TextDim, maxLines = 1, softWrap = false) }
         }
     }
 }

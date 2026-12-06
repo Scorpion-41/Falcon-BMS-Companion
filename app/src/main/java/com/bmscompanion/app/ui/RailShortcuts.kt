@@ -26,6 +26,10 @@ import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -69,6 +73,13 @@ object RailShortcuts {
         Shortcut("wx", "Wx", Icons.Default.Cloud, "The Weather page", mission(MissionTab.WEATHER)),
         Shortcut("boards", "Boards", Icons.Default.Assignment, "The Kneeboards page", mission(MissionTab.BOARDS)),
         Shortcut("wind", "Wind", Icons.Default.Explore, "The wind triangle and the other flight tools", { nav -> nav(Routes.TOOLS) }),
+        // the overhaul (pilot review #15): a lookup from Fly in one press
+        Shortcut("pages", "Pages", Icons.Default.Assignment, "The cockpit kneeboard pages as BMS will show them", mission(MissionTab.COCKPIT)),
+        Shortcut("checklists", "Checks", Icons.Default.Checklist, "The checklists", { nav -> nav(Routes.CHECKLISTS) }),
+        Shortcut("threats", "Threats", Icons.Default.Warning, "The threat reference", { nav -> nav(Routes.THREATS) }),
+        Shortcut("search", "Search", Icons.Default.Search, "Search the reference, the handbook and the airfields", { nav -> nav(Routes.search()) }),
+        // offered only while the AWACS page is switched on (Setup → Opt-in features)
+        Shortcut("awacs", "AWACS", Icons.Default.Radar, "The AWACS page", mission(MissionTab.AWACS)),
     )
 
     private const val KEY = "rail_shortcuts"
@@ -83,7 +94,10 @@ object RailShortcuts {
         Repo.putString(KEY, chosen.joinToString(","))
     }
 
-    val shown: List<Shortcut> get() = chosen.mapNotNull { id -> ALL.firstOrNull { it.id == id } }
+    /** The shortcuts this device can have now: AWACS only while its page is on. */
+    val offered: List<Shortcut> get() = ALL.filter { it.id != "awacs" || com.bmscompanion.app.ui.screens.mission.MissionTabPrefs.showAwacs }
+
+    val shown: List<Shortcut> get() = chosen.mapNotNull { id -> offered.firstOrNull { it.id == id } }
 }
 
 /** The chosen shortcuts, small, under the rail's sections. */
@@ -115,7 +129,7 @@ fun RailShortcutsChooser() {
                 "page you use in flight. This device only.",
             color = Hud.TextDim, fontSize = 12.sp,
         )
-        RailShortcuts.ALL.forEach { s ->
+        RailShortcuts.offered.forEach { s ->
             val on = s.id in RailShortcuts.chosen
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { RailShortcuts.toggle(s.id) }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(on, { RailShortcuts.toggle(s.id) }, colors = CheckboxDefaults.colors(checkedColor = Hud.Amber))
