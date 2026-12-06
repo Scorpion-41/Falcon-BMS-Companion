@@ -1,0 +1,23 @@
+mission: printed briefing, 0 route points
+     picture home.png (pc)
+     picture mission-dash-preflight.png (pc)
+     picture mission-briefing.png (pc)
+     loadout Cyborg1 Cyborg11 (F-16CM-40): drag index 211, load 8561 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-9X Sidewinder, 2x GBU-10C/B /HE, 2x Tank 370gal, 1x AN/ALQ-184, 1x AN/AAQ-13 NAVPOD, 1x AN/AAQ-33 SNIPER
+     loadout Cyborg1 Cyborg12 (F-16CM-40): drag index 211, load 8561 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-9X Sidewinder, 2x GBU-10C/B /HE, 2x Tank 370gal, 1x AN/ALQ-184, 1x AN/AAQ-13 NAVPOD, 1x AN/AAQ-33 SNIPER
+     loadout Cyborg1 Cyborg13 (F-16CM-40): drag index 211, load 8561 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-9X Sidewinder, 2x GBU-10C/B /HE, 2x Tank 370gal, 1x AN/ALQ-184, 1x AN/AAQ-13 NAVPOD, 1x AN/AAQ-33 SNIPER
+     loadout Cyborg1 Cyborg14 (F-16CM-40): drag index 211, load 8561 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-9X Sidewinder, 2x GBU-10C/B /HE, 2x Tank 370gal, 1x AN/ALQ-184, 1x AN/AAQ-13 NAVPOD, 1x AN/AAQ-33 SNIPER
+     loadout Mako4 Mako41 (F-16C-52 ROKAF): drag index 183, load 8228 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 2x GBU-31(v)1/B /HE, 2x Tank 370gal, 1x AN/AAQ-13 NAVPOD, 1x AN/AAQ-14 LANTIRN
+     loadout Mako4 Mako42 (F-16C-52 ROKAF): drag index 183, load 8228 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 2x GBU-31(v)1/B /HE, 2x Tank 370gal, 1x AN/AAQ-13 NAVPOD, 1x AN/AAQ-14 LANTIRN
+     loadout Panther5 Panther51 (F-16C-52 ROKAF): drag index 91, load 2492 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 0x AGM-88 HARM, 2x Tank 370gal
+     loadout Panther5 Panther52 (F-16C-52 ROKAF): drag index 91, load 2492 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 0x AGM-88 HARM, 2x Tank 370gal
+     loadout Panther5 Panther53 (F-16C-52 ROKAF): drag index 91, load 2492 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 0x AGM-88 HARM, 2x Tank 370gal
+     loadout Panther5 Panther54 (F-16C-52 ROKAF): drag index 91, load 2492 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 0x AGM-88 HARM, 2x Tank 370gal
+     loadout Jaguar2 Jaguar21 (F-16CM-40): drag index 134, load 3789 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 2x AIM-9X Sidewinder, 2x Tank 370gal, 1x AN/ALQ-184
+     loadout Jaguar2 Jaguar22 (F-16CM-40): drag index 134, load 3789 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 2x AIM-9X Sidewinder, 2x Tank 370gal, 1x AN/ALQ-184
+     loadout Jaguar2 Jaguar23 (F-16CM-40): drag index 134, load 3789 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 2x AIM-9X Sidewinder, 2x Tank 370gal, 1x AN/ALQ-184
+     loadout Jaguar2 Jaguar24 (F-16CM-40): drag index 134, load 3789 lb — 510x 20mm M61, 2x AIM-120B AMRAAM, 2x AIM-120C AMRAAM, 2x AIM-9X Sidewinder, 2x Tank 370gal, 1x AN/ALQ-184
+     picture reference-airfields.png (pc)
+     picture setup.png (pc)
+     picture phone-briefing.png (phone)
+     picture planner-datacard.png (pc)
+done
