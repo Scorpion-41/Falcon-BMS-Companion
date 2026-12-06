@@ -742,15 +742,8 @@ private fun GroundChartCard(nav: NavHostController, theaterId: String, a: Airpor
     val open = { nav.go(Routes.groundChart(theaterId, a.id)) }
     SectionCard(
         "Ground chart", Modifier.airfieldProbe("chart"), accent = Hud.Green,
-        trailing = {
-            Text(
-                "Open",
-                Modifier.quietKey()
-                    .clickable(onClick = open)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                color = Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-            )
-        },
+        // the standard outlined key: condensed capitals, hairline edge
+        trailing = { com.bmscompanion.app.ui.screens.mission.SmallButton("Open", null, primary = false, onClick = open) },
     ) {
         Box(
             Modifier.fillMaxWidth().height(if (isMedium()) 320.dp else 240.dp)

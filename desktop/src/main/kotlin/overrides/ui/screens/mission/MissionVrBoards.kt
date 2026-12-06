@@ -259,6 +259,9 @@ private fun BoardRow(
     Column(Modifier.fillMaxWidth().ruledRow().padding(horizontal = 2.dp, vertical = 8.dp)) {
         // everything about a board on one line: which board, what it shows, and the three things you do with it.
         // It wraps rather than clipping, so a narrow window loses no buttons.
+        // the kind picker gives up width first, so a board with Configure keeps its keys on one line at a tablet's width
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val pickerMax = if (maxWidth < 760.dp) 168.dp else 220.dp
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -273,7 +276,7 @@ private fun BoardRow(
                 Row(
                     Modifier.height(if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 34.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
                         .clickable { open = true }
-                        .padding(horizontal = 10.dp).widthIn(min = 150.dp, max = 220.dp),
+                        .padding(horizontal = 10.dp).widthIn(min = 140.dp, max = pickerMax),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(kind.label, Modifier.weight(1f), color = Hud.Text, fontSize = 13.sp, maxLines = 1)
@@ -296,6 +299,7 @@ private fun BoardRow(
             PcButton("Preview", Icons.Default.OpenInBrowser) { previewBoard(slot.n) }
             if (kind.configurable) PcButton(if (tuning) "Done" else "Configure", Icons.Default.Tune) { tuning = !tuning }
             PcButton("Remove", Icons.Default.Delete) { onRemove() }
+        }
         }
         Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(url ?: "/kneeboard/${slot.n}", style = LocalExtra.current.monoSmall, color = Hud.Cyan)

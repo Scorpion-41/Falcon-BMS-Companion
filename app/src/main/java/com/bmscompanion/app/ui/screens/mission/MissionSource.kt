@@ -314,13 +314,14 @@ fun NotPopulatedPane(onOpenTab: (MissionTab) -> Unit) {
                 }
                 // the way back to BMS's printed briefing: the SOURCE switch on the Plan bar (two presses there), not a
                 // one-press switch from here
+                // the app's link ink (as TextLink: dim, "›"), not brass; a Text of its own so it wraps on a phone
                 Text(
                     "To follow BMS's printed briefing instead, change the source in Plan ›",
                     Modifier.clip(RoundedCornerShape(3.dp))
                         .clickable { MissionNav.openGroup(MissionGroup.PLAN, wdp = true) }
                         .heightIn(min = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 32.dp)
                         .wrapContentHeight(Alignment.CenterVertically),
-                    color = Hud.Amber, fontSize = 13.sp,
+                    color = Hud.TextDim, fontSize = 13.sp,
                 )
             } else {
                 // a VR board has no pointer: it says where to press, on the PC or a tablet

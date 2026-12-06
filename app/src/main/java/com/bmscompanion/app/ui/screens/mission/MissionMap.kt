@@ -741,15 +741,16 @@ fun LiveMap(
         // pill with, so the warning sits in the middle of the map on every copy of it and leaves when data arrives.
         AcmiCenterNotice(Modifier.align(Alignment.Center), onSetup = if (bare) null else ({ env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS, com.bmscompanion.app.ui.screens.SetupAnchor.LIVE_TRAFFIC) }))
         // recenter
-        if (!bare) Box(
-            Modifier.align(Alignment.BottomEnd).padding(12.dp).size(46.dp).clip(RoundedCornerShape(23.dp)).background(Hud.Surface.copy(alpha = 0.95f))
-                .border(1.dp, Hud.Outline, RoundedCornerShape(23.dp)).clickable {
-                    val t = d.ownPos ?: (d.route.firstOrNull { it.onRoute } ?: d.route.firstOrNull())?.let { it.x!! to it.y!! }
-                    if (t != null) state.flyTo(t.first, t.second, maxOf(state.scale, 4f))
-                    if (d.own != null) { MapLayers.follow = true; MapLayers.save() }
-                },
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Default.MyLocation, "Center", tint = if (MapLayers.follow) Hud.Amber else Hud.TextDim) }
+        // the map's square key, as + and − above it: the glyph in plain ink, lit (brass glyph and bar) while following
+        // set as the third key of the zoom column (TheaterMap puts + and − at end 17, bottom 70; keys 36 dp, 6 apart,
+        // or 48 dp, 10 apart, by finger)
+        if (!bare) Box(Modifier.align(Alignment.BottomEnd).padding(end = 17.dp, bottom = if (com.bmscompanion.app.data.Platform.touchFirst) 12.dp else 28.dp)) {
+            com.bmscompanion.app.ui.components.SquareZoomKey(Icons.Default.MyLocation, "Center", on = MapLayers.follow) {
+                val t = d.ownPos ?: (d.route.firstOrNull { it.onRoute } ?: d.route.firstOrNull())?.let { it.x!! to it.y!! }
+                if (t != null) state.flyTo(t.first, t.second, maxOf(state.scale, 4f))
+                if (d.own != null) { MapLayers.follow = true; MapLayers.save() }
+            }
+        }
     }
 }
 
@@ -765,7 +766,8 @@ private val MAP_BAR_W = 196.dp
 @Composable
 private fun MapSideBar(open: Boolean, modifier: Modifier, onToggle: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     // on paper the page behind is cream too, so the bar needs an edge of its own to be a bar at all
-    val bg = if (Hud.onPaper) Hud.Surface else Hud.Bg.copy(alpha = 0.92f)
+    // opaque: through a see-through bar the map's labels ghosted behind the switches
+    val bg = if (Hud.onPaper) Hud.Surface else Hud.Bg
     val edge = Hud.Outline.copy(alpha = if (Hud.onPaper) 1f else 0.7f)
     if (!open) {
         // the handle: a slim tab on the edge

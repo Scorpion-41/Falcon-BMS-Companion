@@ -695,7 +695,7 @@ private fun DashCardContent(item: DashItem, env: MissionEnv, d: MapData, mapStat
     val brief = merged.briefing
     val l = d.live
     when (item.card) {
-        DashCard.MAP -> SectionCard("Live map", accent = Hud.Cyan, trailing = { SmallLink("Full map ›") { onOpenTab(MissionTab.MAP) } }) {
+        DashCard.MAP -> SectionCard("Live map", accent = Hud.Cyan, trailing = { com.bmscompanion.app.ui.components.TextLink("Full map") { onOpenTab(MissionTab.MAP) } }) {
             val h = when (item.height) { 0 -> 300.dp; 2 -> 640.dp; else -> 440.dp }
             if (env.theater == null) Text("Connect to the BMS PC to load the theater.", color = Hud.TextDim, fontSize = 13.sp)
             else Box(Modifier.fillMaxWidth().height(h).clip(hudRound(10))) {
@@ -809,7 +809,8 @@ private fun NotFlying() = NotIn3DText()
 
 @Composable
 fun SmallLink(text: String, onClick: () -> Unit) {
-    Text(text, color = Hud.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 2.dp))
+    // brass only on paper: on screen brass is selection and the one primary key (the overhaul's palette)
+    Text(text, color = if (Hud.onPaper) Hud.Amber else Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 2.dp))
 }
 
 /** Big value with a small label, for glanceable cards. */

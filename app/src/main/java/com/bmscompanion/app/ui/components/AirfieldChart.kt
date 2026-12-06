@@ -287,6 +287,62 @@ private fun fitTo(pts: DoubleArray, rot: Double): Fit {
 }
 
 /**
+ * The scale and middle that fit the field **and its runway plates** inside [fw] x [fh] pixels.
+ *
+ * [fit] holds the ground (feet, padded); [anchors] are the runway designators' anchors, four numbers each (east,
+ * north, and the outward direction along the strip), and every one of them reaches [along] pixels beyond it along
+ * the strip (the plate, then the true heading) and [side] pixels to each side. Those reaches are pixels whatever the
+ * zoom, so the scale is found by halving: the largest at which the ground and every plate still fit, never less than
+ * 0.6 of the ground's own fit. Answers the scale and the middle in field feet.
+ */
+private fun fitLabels(
+    pts: DoubleArray, anchors: DoubleArray, fit: Fit, rot: Double, fw: Float, fh: Float, along: Float, side: Float,
+): Triple<Float, Double, Double> {
+    val k0 = min(fw / fit.spanX.toFloat(), fh / fit.spanY.toFloat())
+    if (anchors.isEmpty() || fw <= 0f || fh <= 0f || pts.size < 2) return Triple(k0, fit.midE, fit.midN)
+    val c = cos(rot)
+    val s = sin(rot)
+    // the ground's turned extent with its pad, the same box fitTo measured
+    var gx0 = Double.MAX_VALUE; var gx1 = -Double.MAX_VALUE
+    var gy0 = Double.MAX_VALUE; var gy1 = -Double.MAX_VALUE
+    var i = 0
+    while (i + 1 < pts.size) {
+        val x = pts[i] * c - pts[i + 1] * s
+        val y = pts[i] * s + pts[i + 1] * c
+        gx0 = min(gx0, x); gx1 = max(gx1, x); gy0 = min(gy0, y); gy1 = max(gy1, y)
+        i += 2
+    }
+    val pad = (fit.spanX - (gx1 - gx0)) / 2
+    gx0 -= pad; gx1 += pad; gy0 -= pad; gy1 += pad
+    // the box everything takes at scale k, in pixels (screen y runs down, the turned frame's north up)
+    fun box(k: Float): FloatArray {
+        var x0 = (gx0 * k).toFloat(); var x1 = (gx1 * k).toFloat()
+        var y0 = (-gy1 * k).toFloat(); var y1 = (-gy0 * k).toFloat()
+        var j = 0
+        while (j + 3 < anchors.size) {
+            val e = anchors[j]; val n = anchors[j + 1]; val oe = anchors[j + 2]; val on = anchors[j + 3]
+            val px = ((e * c - n * s) * k).toFloat()
+            val py = (-(e * s + n * c) * k).toFloat()
+            val ux = (oe * c - on * s).toFloat()
+            val uy = (-(oe * s + on * c)).toFloat()
+            x0 = min(x0, px - side - max(0f, -ux) * along); x1 = max(x1, px + side + max(0f, ux) * along)
+            y0 = min(y0, py - side - max(0f, -uy) * along); y1 = max(y1, py + side + max(0f, uy) * along)
+            j += 4
+        }
+        return floatArrayOf(x0, x1, y0, y1)
+    }
+    fun fits(k: Float): Boolean { val b = box(k); return b[1] - b[0] <= fw && b[3] - b[2] <= fh }
+    var lo = k0 * 0.6f
+    var hi = k0
+    if (fits(hi)) lo = hi else repeat(18) { val m = (lo + hi) / 2; if (fits(m)) lo = m else hi = m }
+    val b = box(lo)
+    // the middle of that box, back in the turned frame and then in field feet
+    val cxT = ((b[0] + b[1]) / 2 / lo).toDouble()
+    val cyT = (-(b[2] + b[3]) / 2 / lo).toDouble()
+    return Triple(lo, cxT * c + cyT * s, -cxT * s + cyT * c)
+}
+
+/**
  * The heading to put up the page so the field fills a box of the given width-to-height ratio.
  *
  * Tried every two degrees over half a turn — a field turned 180 degrees fits exactly as well — and the angle that
@@ -427,9 +483,30 @@ fun AirfieldChart(
         val shownRot = shownTurn * kotlin.math.PI / 180.0
 
         val fit = remember(pts, w, h, rot) { fitTo(pts, rot) }
-        val fitK = remember(fit, fw, fh) {
-            if (w <= 0f || h <= 0f) 1f else min(fw / fit.spanX.toFloat(), fh / fit.spanY.toFloat())
+        // the runway plates' anchors (700 ft past each end, as runwayLabels sets them) and the way out along the strip
+        val anchors = remember(field.id) {
+            val out = ArrayList<Double>()
+            if (field.ship == null) for (rwy in chartRunways(field)) {
+                val a = rwy.ends.getOrNull(0) ?: continue
+                val b = rwy.ends.getOrNull(1) ?: continue
+                for (end in rwy.ends) {
+                    val other = if (end === a) b else a
+                    val rd = bearingOf(end.at.e, end.at.n, other.at.e, other.at.n) * kotlin.math.PI / 180.0
+                    out.add(end.at.e - sin(rd) * 700); out.add(end.at.n - cos(rd) * 700)
+                    out.add(-sin(rd)); out.add(-cos(rd))
+                }
+            }
+            out.toDoubleArray()
         }
+        // how far a plate and its heading reach from the anchor: the plate's half, then "066°T" beyond it
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val reachAlong = with(density) { (46f * labelScale).sp.toPx() }
+        val reachSide = with(density) { (12f * labelScale).sp.toPx() }
+        val fitted = remember(fit, fw, fh, anchors, reachAlong, reachSide) {
+            if (w <= 0f || h <= 0f) Triple(1f, fit.midE, fit.midN)
+            else fitLabels(pts, anchors, fit, rot, fw, fh, reachAlong, reachSide)
+        }
+        val fitK = fitted.first
 
         fun view(): ChartView = when {
             follow != null -> ChartView(
@@ -439,7 +516,7 @@ fun AirfieldChart(
             )
             else -> ChartView(
                 cx = fcx + state.panX, cy = fcy + state.panY,
-                midE = fit.midE, midN = fit.midN,
+                midE = fitted.second, midN = fitted.third,
                 k = fitK * state.scale, rot = shownRot, deck = field.ship != null,
             )
         }
