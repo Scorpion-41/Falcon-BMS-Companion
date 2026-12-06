@@ -10,7 +10,7 @@ package com.bmscompanion.app.ui.screens.wdp
  * ones on screen: **Open mission…**, **Save to DTC** (its menu: *Re-read DTC from BMS*, *Save to DTC and populate*),
  * **Populate from Planner**, **Upd Kneeboard**, **Steps**, **Guide**, **Full window**, **Back to BMS briefing**, the
  * **ATO Targets** tab; and the
- * Mission section's switch, **EZBoards | WDP** (the Planner works in WDP mode only).
+ * Mission section's switch, **SOURCE**: **BMS BRIEFING | PLANNER** (the Planner works in WDP mode only).
  * Change them here when they change there — `--planneroutcome guide` fails on the old names.
  *
  * Markup inside a text: `**bold**` for what is on screen or what matters, and backquotes for a file or a path.
@@ -178,7 +178,7 @@ internal object PlannerGuideText {
                         "**BMS must print the briefing as a text file.** Setup, step 2, checks this for you. The app's " +
                             "Briefing pages and EZBoards both read that file.",
                     ),
-                    i("**Switch the Mission section to WDP mode** (the switch at its top, or in Setup): the Planner works only there."),
+                    i("**Switch the Mission section to WDP mode**: **SOURCE** › **PLANNER** on Plan's bar (press it twice), or in Setup. The Planner works only there."),
                     i("**If you use EZBoards,** set its folder in Setup and leave “kneeboards on PRINT” on. It runs in EZBoards mode; WDP mode pauses it."),
                     i(
                         "**To see a kneeboard in the cockpit, the 3D pilot model must be on.** It is on by default; in the " +
@@ -1284,7 +1284,7 @@ internal object PlannerGuideText {
                     ),
                     row(
                         "The Planner is greyed out",
-                        "The Mission section is in EZBoards mode. Switch to **WDP** at the top of the Mission section, or in Setup.",
+                        "The Mission section is in EZBoards mode. Press **SOURCE** › **PLANNER** twice on Plan's bar, or switch in Setup.",
                         "start",
                     ),
                     row(

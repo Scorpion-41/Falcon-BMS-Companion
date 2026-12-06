@@ -414,7 +414,7 @@ private fun WideRow(a: SupportAsset) {
                 a.tieOn?.let { Text("set $it", fontSize = 10.sp, color = Hud.TextDim) }
             }
             Column(Modifier.width(96.dp)) {
-                Text(a.uhf ?: "—", style = LocalExtra.current.mono, color = if (a.uhf != null) Hud.Amber else Hud.TextFaint)
+                Text(a.uhf ?: "—", style = LocalExtra.current.mono, color = if (a.uhf != null) Hud.Text else Hud.TextFaint)
                 listOfNotNull(a.uhfCh?.let { "ch $it" } ?: if (a.uhfChFromPlan) "no preset" else null, a.vhf?.let { "V $it" }).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
                     Text(it, fontSize = 10.sp, color = if (a.uhfChFromPlan) PlanInk else Hud.TextDim, maxLines = 1)
                 }
@@ -462,7 +462,7 @@ private fun RadiosLine(a: SupportAsset, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(10.dp))
             Text(r.label, Modifier.alignByBaseline(), fontSize = 11.sp, color = Hud.TextDim)
             Spacer(Modifier.width(4.dp))
-            Text(r.uhf ?: r.vhf ?: "—", Modifier.alignByBaseline(), style = LocalExtra.current.mono.copy(fontSize = 12.sp), color = Hud.Amber)
+            Text(r.uhf ?: r.vhf ?: "—", Modifier.alignByBaseline(), style = LocalExtra.current.mono.copy(fontSize = 12.sp), color = Hud.Text)
             r.ch?.let { Text(" · ch $it", Modifier.alignByBaseline(), fontSize = 11.sp, color = Hud.Text, fontWeight = FontWeight.SemiBold) }
             if (r.uhf != null && r.vhf != null) Text(" · V ${r.vhf}", Modifier.alignByBaseline(), fontSize = 11.sp, color = Hud.TextDim)
         }
@@ -485,7 +485,7 @@ private fun CompactRow(a: SupportAsset) {
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Stat("TACAN", (a.tacan ?: "—") + if (a.tacanDefault) "*" else "", a.tieOn?.let { "set $it" }, Hud.Text)
-            Stat("UHF", a.uhf ?: "—", a.uhfCh?.let { "ch $it" }, Hud.Amber)
+            Stat("UHF", a.uhf ?: "—", a.uhfCh?.let { "ch $it" }, Hud.Text)
             Stat("LOC", a.loc ?: a.stationLoc ?: "—", a.live?.let { flightLevel(it.altFt) } ?: a.stationLoc?.let { "station" }, Hud.Cyan)
         }
         RadiosLine(a, Modifier.padding(top = 4.dp))

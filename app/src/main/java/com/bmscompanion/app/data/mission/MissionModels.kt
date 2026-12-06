@@ -269,6 +269,11 @@ data class TacviewStatus(
     val objects: Int = 0,
     /** whether `/api/contacts` carries hostile contacts (`BridgeSettings.ShowHostiles`, off by default; [HostileContacts]) */
     val hostiles: Boolean = false,
+    /**
+     * BMS's real-time telemetry in its cfg (`set g_bTacviewRealTime 1`, User.cfg over Falcon BMS.cfg), for the map's
+     * no-live-traffic notice; null when the PC cannot tell (no BMS folder, or a PC before the overhaul). Additive.
+     */
+    val realTime: Boolean? = null,
 )
 
 @Serializable

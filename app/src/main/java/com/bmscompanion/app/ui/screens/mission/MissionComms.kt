@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -119,14 +120,15 @@ fun LadderCard(comms: List<CommEntry>, tunedUhf: Int, presets: List<MergedPreset
             lastGroup = c.group
             val isTuned = tuned != null && c.uhf == tuned
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (isTuned) Hud.Green.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent).padding(vertical = 4.dp, horizontal = 2.dp),
+                // the tuned agency: a thin brass bar down its edge and its UHF in brass (the overhaul: never a filled row)
+                Modifier.fillMaxWidth().then(if (isTuned) Modifier.tunedMark() else Modifier).padding(vertical = 4.dp, horizontal = 2.dp).padding(start = if (isTuned) 6.dp else 0.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(c.agency, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Hud.Text, maxLines = 1)
                         Text(listOfNotNull(c.callsign, c.notes).joinToString(" · "), fontSize = 11.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Freq(c.uhf, c.uhfCh, Modifier.width(104.dp))
+                    Freq(c.uhf, c.uhfCh, Modifier.width(104.dp), tuned = isTuned)
                     Freq(c.vhf, c.vhfCh, Modifier.width(96.dp))
                 }
                 // the briefing still says the old channel: say where it went, in the plan's ink
@@ -141,11 +143,12 @@ fun LadderCard(comms: List<CommEntry>, tunedUhf: Int, presets: List<MergedPreset
 }
 
 @Composable
-private fun Freq(f: String?, ch: Int?, modifier: Modifier) {
+private fun Freq(f: String?, ch: Int?, modifier: Modifier, tuned: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(f ?: "—", style = LocalExtra.current.monoSmall.copy(fontSize = 13.sp), color = if (f != null) Hud.Amber else Hud.TextFaint)
+        // figures in the text ink; brass only for the one tuned (the overhaul, pilot review #25)
+        Text(f ?: "—", style = LocalExtra.current.monoSmall.copy(fontSize = 13.sp), color = if (f == null) Hud.TextFaint else if (tuned) Hud.Amber else Hud.Text)
         // in brackets, as the Planner's radio page writes it: "254.725 15" read as one number
-        if (ch != null) Text(" [$ch]", style = LocalExtra.current.monoSmall, color = Hud.Cyan)
+        if (ch != null) Text(" [$ch]", style = LocalExtra.current.monoSmall, color = Hud.TextDim)
     }
 }
 
@@ -198,16 +201,16 @@ fun PresetCard(merged: MergedMission, activePreset: Int) {
 @Composable
 private fun PresetColumn(label: String, ink: androidx.compose.ui.graphics.Color, rows: List<MergedPreset>, active: Int, atLoad: Int?) {
     if (rows.isEmpty()) return
-    Text(label, style = LocalExtra.current.overline, color = ink)
+    Text(label, style = LocalExtra.current.overline, color = Hud.TextDim)
     rows.forEach { PresetRow(it, it.ch == active && active > 0, it.ch == atLoad) }
 }
 
 @Composable
 private fun PresetRow(p: MergedPreset, active: Boolean, atLoad: Boolean) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(if (active) Hud.Green.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent).padding(vertical = 2.dp)) {
+    Column(Modifier.fillMaxWidth().then(if (active) Modifier.tunedMark() else Modifier).padding(vertical = 2.dp).padding(start = if (active) 6.dp else 0.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("%2d".format(p.ch), Modifier.width(24.dp), style = LocalExtra.current.monoSmall, color = Hud.TextFaint)
-            Text(p.freq, Modifier.width(66.dp), style = LocalExtra.current.monoSmall, color = if (p.changed) PlanInk else Hud.Text)
+            Text(p.freq, Modifier.width(66.dp), style = LocalExtra.current.monoSmall, color = if (p.changed) PlanInk else if (active) Hud.Amber else Hud.Text)
             Text(p.comment ?: "", Modifier.weight(1f), fontSize = 11.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (atLoad) Text("LOAD", fontSize = 9.sp, color = Hud.Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
         }
@@ -279,4 +282,9 @@ fun RawCard(title: String, s: RawSection, initiallyOpen: Boolean = false) {
             }
         }
     }
+}
+
+/** The tuned preset or agency: a thin brass bar down the left edge (selection, never a fill). */
+private fun Modifier.tunedMark(): Modifier = this.drawBehind {
+    drawRect(Hud.Amber, size = size.copy(width = 2.dp.toPx()))
 }

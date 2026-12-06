@@ -72,26 +72,12 @@ fun MissionScreen(nav: NavHostController) {
     // Back leaves the MFDs' full page before it leaves the section (this file is Android's alone)
     androidx.activity.compose.BackHandler(enabled = MfdFull.on) { MfdFull.on = false }
     Column(Modifier.fillMaxSize().background(Hud.Bg)) {
-        if (!focused) MissionHeader(state, info, onSetup = { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) })
-        // where everything below comes from, on every tab: the EZBoards | WDP switch and its line (MissionSource.kt)
-        if (!focused) MissionSourceBar(onTab)
-        if (!focused) MissionTabStrip(tab, onTab)
+        // one bar above every page (MissionBar.kt): group, pages, lamps, source, clock, search
+        if (!focused) MissionBar(
+            tab, onTab, badge = null,
+            idleText = "Connect to BMS Companion on the PC to see live mission data",
+            onSetup = { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) },
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) { MissionTabContent(tab, env, onTab) }
-    }
-}
-
-@Composable
-private fun MissionHeader(
-    state: LinkState,
-    info: com.bmscompanion.app.data.mission.BridgeInfo?,
-    onSetup: () -> Unit,
-) {
-    val live by MissionLink.live.collectAsState()
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MissionStatus(state, info, live, badge = null, idleText = "Connect to BMS Companion on the PC to see live mission data", onSetup = onSetup)
-        Spacer(Modifier.weight(1f))
     }
 }

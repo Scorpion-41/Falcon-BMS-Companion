@@ -123,20 +123,24 @@ import kotlin.math.roundToInt
  * only: nothing here writes anything.
  */
 
-/** Which page of the Weather tab is on show: the mission's weather (the first) or the generator, kept on the device. */
+/**
+ * Which weather page was on show before the overhaul split them (Brief → Weather reads, Plan → Weather maker makes):
+ * `weather_tab_page` is read once by [com.bmscompanion.app.ui.screens.mission.MissionNav] to open the right page, and
+ * [show] now opens the page asked for.
+ */
 object WeatherTabPage {
     private const val KEY = "weather_tab_page"
     // another device's page is taken when this one becomes active (MissionPrefs.NAV_KEYS)
     var mission by com.bmscompanion.app.data.mission.prefState(KEY) { Repo.getInt(KEY, 0) == 0 }
         private set
 
-    fun show(mission: Boolean) { this.mission = mission; Repo.putInt(KEY, if (mission) 0 else 1) }
-
-    /** The Briefing's and the Dashboard's weather "Map" button: the Weather tab, on the mission's weather. */
-    fun openMission() {
-        show(true)
-        MissionTabRequest.open(MissionTab.WEATHER)
+    fun show(mission: Boolean) {
+        if (!this.mission) { this.mission = true; Repo.putInt(KEY, 0) }
+        MissionTabRequest.open(if (mission) MissionTab.WEATHER else MissionTab.WXMAKE)
     }
+
+    /** The Briefing's and the Dashboard's weather "Map" button: Brief → Weather, the mission's weather. */
+    fun openMission() = show(true)
 }
 
 /** The Weather card's button to the Mission weather page (Briefing, Dashboard); nothing on paper or a VR board. */

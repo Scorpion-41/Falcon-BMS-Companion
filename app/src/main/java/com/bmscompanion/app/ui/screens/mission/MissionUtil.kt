@@ -130,7 +130,8 @@ data class Airbases(
 
 /** The bare words a carrier's ladder rows are called by, and the notes BMS puts beside them (Comms.b). */
 private val LADDER_WORDS = Regex("\\b(ATIS|Tower|Ground|Approach|Departure|Paddles)\\b", RegexOption.IGNORE_CASE)
-private val LADDER_NOTES = Regex("^(Departure|Recovery|Alternate)\\s+(Airbase|Carrier)|^Landing Signal Officer", RegexOption.IGNORE_CASE)
+private val SPACES = Regex("\\s+")
+private val LADDER_NOTES =Regex("^(Departure|Recovery|Alternate)\\s+(Airbase|Carrier)|^Landing Signal Officer", RegexOption.IGNORE_CASE)
 
 /**
  * The flight's departure, recovery and alternate bases, by name, with what else the mission says about each.
@@ -143,7 +144,8 @@ fun airbases(live: Live?, b: Briefing?, contacts: List<Contact>? = null): Airbas
     // ship's name goes in the notes of the Ground row (Approach for recovery and alternate): Comms.b, #IF_DEP_CARRIER.
     fun ladder(prefix: String): String? {
         val rows = rows(prefix)
-        return rows.firstOrNull { it.callsign != null }?.callsign?.takeIf { LADDER_WORDS.replace(it, "").isNotBlank() }
+        // the field's own name: "Osan ATIS" is the field Osan, never shown as a base name with the agency word on it
+        return rows.firstOrNull { it.callsign != null }?.callsign?.let { LADDER_WORDS.replace(it, "").replace(SPACES, " ").trim() }?.takeIf { it.isNotEmpty() }
             ?: rows.firstNotNullOfOrNull { r -> r.notes?.trim()?.takeIf { it.isNotEmpty() && !LADDER_NOTES.containsMatchIn(it) } }
     }
     // a briefing printed for another flight says nothing about this one's bases

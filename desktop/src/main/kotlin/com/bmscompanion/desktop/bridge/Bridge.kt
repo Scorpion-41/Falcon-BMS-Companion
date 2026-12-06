@@ -472,9 +472,27 @@ object Bridge {
     val dtcModified: Long get() = dtcMtime
 
     /** Reads a file BMS may still be writing. */
+    private var realTimeKey = Long.MIN_VALUE
+    private var realTimeVal: Boolean? = null
+
+    /**
+     * `set g_bTacviewRealTime` as BMS reads it (User.cfg over Falcon BMS.cfg, the last line winning), for the map's
+     * no-live-traffic notice: true for 1, false for any other value or none; null without a BMS folder. Read again only
+     * when either file changes.
+     */
+    private fun tacviewRealTime(): Boolean? {
+        val dir = install.configDir ?: return null
+        val key = File(dir, "Falcon BMS User.cfg").lastModified() * 31 + File(dir, "Falcon BMS.cfg").lastModified() + dir.hashCode()
+        if (key != realTimeKey) {
+            realTimeKey = key
+            realTimeVal = runCatching { install.cfgValue("g_bTacviewRealTime")?.trim() == "1" }.getOrNull()
+        }
+        return realTimeVal
+    }
+
     private fun readShared(f: File): String {
-        repeat(5) { runCatching { return f.readBytes().toString(Charsets.UTF_8).removePrefix("﻿") }; Thread.sleep(150) }
-        return f.readBytes().toString(Charsets.UTF_8).removePrefix("﻿")
+        repeat(5) { runCatching { return BriefingParser.decode(f.readBytes()) }; Thread.sleep(150) }
+        return BriefingParser.decode(f.readBytes())
     }
 
     private fun boardNow(): Board? {
@@ -528,6 +546,7 @@ object Bridge {
                 state = tacview.state,
                 objects = tacview.objectCount,
                 hostiles = s.ShowHostiles,
+                realTime = tacviewRealTime(),
             ),
             // planModified moves with what /api/mission carries as `plan` — since 1.3.8 WDP mode's snapshot, and a
             // switch of mode — which is what makes every client, an older one too, fetch the mission again
