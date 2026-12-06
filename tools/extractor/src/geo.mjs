@@ -162,35 +162,64 @@ function labelPoint(rings, size, n = 256) {
   return { x: Math.round(size - (minR + r + 0.5) * cell), y: Math.round((minC + c + 0.5) * cell), r: Math.round(Math.sqrt(count) * cell / NM) };
 }
 
+/** LonLatBox.around in the importer (ExGeoPack.kt): every point the near test can take lies well inside it. */
+function lonLatBoxAround(lat, lon, sizeKm) {
+  const dLat = sizeKm / 111 + 3;
+  const minLat = Math.max(-90, lat - dLat), maxLat = Math.min(90, lat + dLat);
+  const worst = Math.min(85, Math.max(Math.abs(minLat), Math.abs(maxLat)));
+  const dLon = dLat / Math.cos(worst * Math.PI / 180);
+  return dLon >= 180 ? { minLon: -180, minLat, maxLon: 180, maxLat } : { minLon: lon - dLon, minLat, maxLon: lon + dLon, maxLat };
+}
+function geometryBox(g) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const walk = (a) => { if (typeof a[0] === 'number') { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); } else a.forEach(walk); };
+  walk(g.coordinates);
+  return { x0, y0, x1, y1 };
+}
+/** LonLatBox.intersects: the box may cross the antimeridian, so it is tried shifted a turn either way. */
+function boxMeets(b, f) {
+  if (f.y1 < b.minLat || f.y0 > b.maxLat) return false;
+  if (b.maxLon - b.minLon >= 360) return true;
+  return [0, -360, 360].some((s) => !(f.x1 < b.minLon + s || f.x0 > b.maxLon + s));
+}
+
 function build(src) {
   const t = readTheaterTxt(path.join(BMS, src.dir));
   const size = t.sizeKm * 1000 * 3.27998;
   // a terrain laid on another georeference than its string (Mideast: tools/curated/georef.json)
   const proj = georefProjector(src.id) ?? makeProjector(t);
-  const near = (coords) => coords.some(([lon, lat]) => { const p = proj(lat, lon); return p.x > -size * 0.2 && p.x < size * 1.2 && p.y > -size * 0.2 && p.y < size * 1.2; });
+  // A feature is read only when its own lon/lat box meets a generous box round the theater (the importer's
+  // LonLatBox.around): far from its meridian a transverse Mercator folds back, and Colombia's Vichada and Guaviare
+  // once projected into the Balkans square and were labelled on Italy.
+  const box = lonLatBoxAround(t.centerLat, t.centerLon, t.sizeKm);
+  const inBox = (geometry) => geometry != null && boxMeets(box, geometryBox(geometry));
+  const nearPts = (coords) => coords.some(([lon, lat]) => { const p = proj(lat, lon); return p.x > -size * 0.2 && p.x < size * 1.2 && p.y > -size * 0.2 && p.y < size * 1.2; });
   const scale = size / 3358700; // Falklands is twice the size: coarser simplification
 
   const borders = [];
   for (const f of loadGeoJson('ne_10m_admin_0_boundary_lines_land').features) {
+    if (!inBox(f.geometry)) continue;
     const disputed = /disputed|indefinite|line of control|claim/i.test(f.properties.FEATURECLA || '');
     for (const line of geometryLines(f.geometry)) {
-      if (!near(line)) continue;
+      if (!nearPts(line)) continue;
       for (const part of clipLine(line, proj, size)) borders.push({ d: disputed ? 1 : 0, lo: simplify(part, 2400 * scale), hi: simplify(part, 250 * scale) });
     }
   }
   const land = landMask(path.join(BMS, src.dir));
   const provinces = [];
   for (const f of loadGeoJson('ne_10m_admin_1_states_provinces_lines').features) {
+    if (!inBox(f.geometry)) continue;
     for (const line of geometryLines(f.geometry)) {
-      if (!near(line)) continue;
+      if (!nearPts(line)) continue;
       for (const part of clipLine(line, proj, size).flatMap((p) => landParts(p, land, size))) provinces.push({ lo: simplify(part, 3000 * scale), hi: simplify(part, 350 * scale) });
     }
   }
   const polyLabels = (file, nameOf, minNm, grid) => {
     const out = [];
     for (const f of loadGeoJson(file).features) {
+      if (!inBox(f.geometry)) continue;
       const lines = geometryLines(f.geometry);
-      if (!lines.some(near)) continue;
+      if (!lines.some(nearPts)) continue;
       const rings = lines.map((ring) => ring.map(([lon, lat]) => proj(lat, lon)));
       const lp = labelPoint(rings, size, grid);
       const name = nameOf(f.properties);
