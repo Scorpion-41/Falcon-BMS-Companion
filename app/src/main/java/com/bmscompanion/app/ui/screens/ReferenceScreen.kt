@@ -89,6 +89,13 @@ fun ReferenceScreen(nav: NavHostController, initial: ReferenceTab = ReferenceTab
     var tab by rememberSaveable { mutableStateOf(initial.id) }
     ReferenceEntry.pending?.let { tab = it; ReferenceEntry.pending = null }
     val current = ReferenceTab.entries.firstOrNull { it.id == tab } ?: ReferenceTab.AIRFIELDS
+    // following Falcon BMS's theater (review #13) needs the PC's word on it while the section shows
+    if (Repo.followBms.value) {
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            com.bmscompanion.app.data.mission.MissionLink.acquire()
+            onDispose { com.bmscompanion.app.data.mission.MissionLink.release() }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         ReferenceBar(
@@ -143,10 +150,16 @@ private fun ReferenceBar(
     }
 }
 
-/** Search everything (aircraft, SAMs, ICAO, TACAN, brevity…), as Home's search does. */
+/** Search everything (aircraft, SAMs, ICAO, TACAN, brevity…), as Home's search does: a framed key, the picker's height. */
 @Composable
 private fun SearchKey(onSearch: () -> Unit) {
-    androidx.compose.material3.IconButton(onClick = onSearch) {
-        Icon(Icons.Default.Search, "Search everything", tint = Hud.TextDim)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(3.dp)
+    Box(
+        Modifier.padding(start = 6.dp).size(if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 40.dp).clip(shape)
+            .border(1.dp, Hud.OutlineStrong, shape)
+            .clickable(onClickLabel = "Search everything") { onSearch() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Default.Search, "Search everything", tint = Hud.TextDim, modifier = Modifier.size(20.dp))
     }
 }

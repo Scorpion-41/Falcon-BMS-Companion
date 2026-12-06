@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.CircularProgressIndicator
@@ -220,9 +223,49 @@ fun SearchField(
  * top however far the list is scrolled (the Reference section's lists). Filters and counts may scroll with the list.
  */
 @Composable
-fun PinnedSearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
-        SearchField(value, onValueChange, placeholder)
+fun PinnedSearchField(
+    value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
+    /** what sits beside the search (the Threats page's text links, review #30); under it where the list is narrow */
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+    if (trailing == null) {
+        Box(modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+            SearchField(value, onValueChange, placeholder)
+        }
+        return
+    }
+    BoxWithConstraints(modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+        if (maxWidth >= 560.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SearchField(value, onValueChange, placeholder) }
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
+        } else {
+            Column {
+                SearchField(value, onValueChange, placeholder)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { trailing() }
+            }
+        }
+    }
+}
+
+/**
+ * A text link (review #30): a brass legend with no frame, for a way to another page beside a search. [on] lights it
+ * with the option key's brass bar (a view switched on). 36 dp tall by mouse, 48 by finger.
+ */
+@Composable
+fun TextLink(label: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) {
+    val brass = Hud.Amber
+    Box(
+        modifier.defaultMinSize(minHeight = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 36.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .drawBehind { if (on) drawRect(brass, Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) }
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label.uppercase(), color = if (on) Hud.Text else brass, style = LocalExtra.current.legend.copy(fontSize = 13.sp), maxLines = 1, softWrap = false)
     }
 }
 
@@ -347,13 +390,12 @@ fun SectionCard(
         return
     }
     // a section, not a card (the owner, 12-06: as professional as possible, cards not prominent): no box, no fill, no
-    // edge — an engraved legend in the panel's grey with a short brass tick, a hairline rule under it, and the content
-    // on the panel's own ground; the gap between sections does the separating
+    // edge — an engraved legend in the panel's grey, a hairline rule under it, and the content on the panel's own
+    // ground; the gap between sections does the separating. No coloured tick and no hue ([accent] is paper's alone):
+    // a thin brass bar is what selection looks like on the rail and in lists, so a heading must not wear one.
     Column(modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 10.dp)) {
         if (title != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(width = 2.dp, height = 11.dp).background(quietAccent(accent)))
-                Spacer(Modifier.width(7.dp))
                 Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim, modifier = Modifier.weight(1f))
                 trailing?.invoke()
             }
@@ -407,9 +449,11 @@ fun CollapsibleCard(
                     .padding(horizontal = if (paper) 16.dp else 2.dp, vertical = if (paper) 14.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (paper) Box(Modifier.size(width = 3.dp, height = 14.dp).background(accent, RoundedCornerShape(2.dp)))
-                else Box(Modifier.size(width = 2.dp, height = 11.dp).background(quietAccent(accent)))
-                Spacer(Modifier.width(if (paper) 8.dp else 7.dp))
+                // (on screen no tick: a heading is a legend over a rule, never selection's brass bar)
+                if (paper) {
+                    Box(Modifier.size(width = 3.dp, height = 14.dp).background(accent, RoundedCornerShape(2.dp)))
+                    Spacer(Modifier.width(8.dp))
+                }
                 if (paper) Text(title, style = MaterialTheme.typography.titleSmall, color = Color.Unspecified, modifier = Modifier.weight(1f))
                 else Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim, modifier = Modifier.weight(1f))
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Hud.TextDim)
@@ -418,7 +462,7 @@ fun CollapsibleCard(
                 Text(
                     preview, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
                     modifier = Modifier.fillMaxWidth().clickable(onClick = toggle)
-                        .padding(start = if (paper) 27.dp else 11.dp, end = if (paper) 16.dp else 2.dp, bottom = if (paper) 14.dp else 8.dp),
+                        .padding(start = if (paper) 27.dp else 2.dp, end = if (paper) 16.dp else 2.dp, bottom = if (paper) 14.dp else 8.dp),
                 )
             }
             AnimatedVisibility(open, enter = fadeIn()) {
@@ -629,22 +673,53 @@ fun <T> ChipRow(
     onSelect: (T?) -> Unit,
     allLabel: String? = "All",
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+    modifier: Modifier = Modifier,
 ) {
     // A kneeboard shows one list and the means to find something in it. Narrowing by category is planning-room work
     // you did before you strapped in, and every row of chips is a row of the board not showing the list.
     if (Hud.onPaper) return
+    val scroll = rememberScrollState()
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // a row longer than its room scrolls under a 24 dp fade at its end (the review, #30), never cut mid-word
+        modifier.fillMaxWidth()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (scroll.value < scroll.maxValue) {
+                    val w = 24.dp.toPx().coerceAtMost(size.width)
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width,
+                        ),
+                        topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f),
+                        size = androidx.compose.ui.geometry.Size(w, size.height),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                }
+            }
+            .horizontalScroll(scroll).padding(contentPadding),
+        // (an option key carries 6 dp of air each side: 12 dp between two legends)
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (allLabel != null) HudChip(allLabel, selected == null) { onSelect(null) }
         options.forEach { o -> HudChip(label(o), selected == o) { onSelect(if (selected == o && allLabel != null) null else o) } }
     }
 }
 
+/**
+ * The option key (the review, 2.6): one of several, drawn as the page key is — a legend in condensed capitals at 13 sp
+ * with no box and no fill; the one chosen has its legend lit and a 2 dp brass bar beneath it, the others are dim (lit
+ * under the mouse). 36 dp high by mouse, 44 by finger. Every chip row of the app is this one control. A kneeboard keeps
+ * the chip it always had.
+ */
 @Composable
 fun HudChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val paper = Hud.onPaper
+    if (!Hud.onPaper) {
+        OptionKey(text, selected, onClick = onClick)
+        return
+    }
+    val paper = true
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -664,6 +739,72 @@ fun HudChip(text: String, selected: Boolean, onClick: () -> Unit) {
             borderColor = if (paper) Hud.Outline else Hud.OutlineStrong, selectedBorderColor = Hud.Amber.copy(alpha = if (paper) 0.6f else 0.7f),
         ),
     )
+}
+
+/**
+ * A toggle (the review, 2.6): a lamp and a label, no frame. On: a filled lamp in the legend's ink and the label lit;
+ * off: a hollow lamp and a dim label. 36 dp high by mouse, 44 by finger (Night and My jet on the Taxi page).
+ */
+@Composable
+fun LampToggle(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val lamp = if (on) Hud.Text else Hud.TextFaint
+    Row(
+        modifier
+            .height(if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 36.dp)
+            .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, role = androidx.compose.ui.semantics.Role.Switch, onClick = onClick)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (on) lamp else Color.Transparent).border(1.dp, lamp, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            label.uppercase(Locale.US), style = LocalExtra.current.legend.copy(fontSize = 13.sp),
+            color = if (on || hovered) Hud.Text else Hud.TextDim, maxLines = 1, softWrap = false,
+        )
+    }
+}
+
+/**
+ * The option key itself ([HudChip] on a screen). [enabled] false draws it faint and takes no press. [modifier] goes on
+ * the key's cell, so a row may weigh it.
+ */
+@Composable
+fun OptionKey(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val ink = when {
+        !enabled -> Hud.TextFaint
+        selected || hovered -> Hud.Text
+        else -> Hud.TextDim
+    }
+    val bar = Hud.Amber
+    val height = if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 36.dp
+    Box(
+        modifier
+            .height(height)
+            .drawBehind {
+                if (selected) {
+                    val h = 2.dp.toPx()
+                    drawRect(bar, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
+                }
+            }
+            .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, enabled = enabled, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text.uppercase(Locale.US), style = LocalExtra.current.legend.copy(fontSize = 13.sp), color = ink,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -733,8 +874,8 @@ fun ListRow(
                 when {
                     !selected -> Modifier
                     paper -> Modifier.background(Hud.Amber.copy(alpha = 0.10f))
-                    // the Panel: a selected row is an inset plate with an amber bar at its left
-                    else -> Modifier.background(Hud.Surface2).drawBehind { drawRect(bar, size = size.copy(width = 3.dp.toPx())) }
+                    // the Panel: selection is the thin brass bar at the row's left and nothing else (no plate, no fill)
+                    else -> Modifier.drawBehind { drawRect(bar, size = size.copy(width = 2.dp.toPx())) }
                 },
             )
             .clickable(onClick = onClick)
@@ -806,10 +947,15 @@ fun Lamp(color: Color, on: Boolean = true, modifier: Modifier = Modifier) {
     }
 }
 
+/** The widest a key is drawn (the review, 2.6): a key that filled a desktop's width read as a banner, not a key. */
+val KEY_MAX_WIDTH: Dp = 320.dp
+
 /**
- * The primary key: quiet, never a solid fill (the owner, 12-06: professional and military) — the raised plate's grey
- * with a brass edge and an off-white legend, 3 dp corners. Material 3's [androidx.compose.material3.Button] with its
- * parameters in the same names and order, so a call site switches by a rename. One per screen.
+ * The primary key: quiet, never a solid fill (the owner, 12-06: professional and military) — a brass edge and a brass
+ * legend on the panel's own ground, the plate's grey under the mouse, 3 dp corners (the review, 2.6). Material 3's
+ * [androidx.compose.material3.Button] with its parameters in the same names and order, so a call site switches by a
+ * rename. One per screen. At most [KEY_MAX_WIDTH] wide, even asked to fill; the legend's capitals sit on the key's
+ * middle (labelLarge is set caps-centred, Theme.kt).
  */
 @Composable
 fun KeyButton(
@@ -818,18 +964,23 @@ fun KeyButton(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(3.dp),
     colors: ButtonColors = ButtonDefaults.buttonColors(
-        containerColor = Hud.Surface2, contentColor = Hud.Text,
+        containerColor = Color.Transparent, contentColor = Hud.Amber,
         disabledContainerColor = Color.Transparent, disabledContentColor = Hud.TextFaint,
     ),
     elevation: ButtonElevation? = null,
-    border: BorderStroke? = BorderStroke(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.75f) else Hud.Outline),
+    border: BorderStroke? = BorderStroke(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.8f) else Hud.Outline),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val capped = Modifier.widthIn(max = KEY_MAX_WIDTH).then(modifier)
     androidx.compose.material3.Button(
-        onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors,
-        elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = interactionSource,
+        onClick = onClick,
+        modifier = if (hovered && enabled) capped.clip(shape).background(Hud.Surface3) else capped,
+        enabled = enabled, shape = shape, colors = colors,
+        elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source,
     ) { ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() } }
 }
 
@@ -852,12 +1003,89 @@ fun KeyOutlinedButton(
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
+    val capped = Modifier.widthIn(max = KEY_MAX_WIDTH).then(modifier)
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
-        modifier = if (hovered && enabled) modifier.clip(shape).background(Hud.Surface3) else modifier,
+        modifier = if (hovered && enabled) capped.clip(shape).background(Hud.Surface3) else capped,
         enabled = enabled, shape = shape, colors = colors,
         elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = source,
     ) { ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() } }
+}
+
+/**
+ * A setting with a consequence, as a two-position switch (the review, 2.6): two labelled positions in one 1 dp
+ * [Hud.OutlineStrong] frame, 28 dp high (a 48 dp cell by finger); the position in force has its legend lit and a 2 dp
+ * brass bar along its foot, the other is dim. No sliding thumb: Material's pill was the brightest thing on a settings
+ * page. A press on a position sets it. Material's [androidx.compose.material3.Switch] on paper. Replaces `Switch` on
+ * screen skins: `PanelSwitch(checked, onCheckedChange, enabled = …)`.
+ */
+@Composable
+fun PanelSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    off: String = "Off",
+    on: String = "On",
+) {
+    if (Hud.onPaper) {
+        androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
+        return
+    }
+    TwoPosition(off, on, second = checked, modifier = modifier, enabled = enabled && onCheckedChange != null) { onCheckedChange?.invoke(it) }
+}
+
+/**
+ * Two labelled positions in one frame ([PanelSwitch], and any two-way choice such as MAG / TRUE): [second] says which
+ * is in force; [onPick] is told the position pressed (false = the first). Legends in condensed capitals, caps-centred.
+ */
+@Composable
+fun TwoPosition(
+    first: String,
+    secondLabel: String,
+    second: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onPick: (Boolean) -> Unit,
+) {
+    val cell = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 28.dp
+    val frame = Hud.OutlineStrong
+    val faint = Hud.Outline
+    Box(modifier.height(cell), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.height(28.dp).clip(RoundedCornerShape(3.dp))
+                .border(1.dp, if (enabled) frame else faint, RoundedCornerShape(3.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SwitchPosition(first, !second, enabled) { if (second) onPick(false) }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(if (enabled) frame else faint))
+            SwitchPosition(secondLabel, second, enabled) { if (!second) onPick(true) }
+        }
+    }
+}
+
+@Composable
+private fun SwitchPosition(label: String, active: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val bar = Hud.Amber
+    val ink = when {
+        !enabled -> Hud.TextFaint
+        active -> Hud.Text
+        else -> Hud.TextDim
+    }
+    Box(
+        Modifier.fillMaxHeight().widthIn(min = 40.dp)
+            .drawBehind {
+                if (active && enabled) {
+                    val h = 2.dp.toPx()
+                    drawRect(bar, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
+                }
+            }
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label.uppercase(Locale.US), style = LocalExtra.current.legend.copy(fontSize = 12.sp), color = ink, maxLines = 1, softWrap = false)
+    }
 }
 
 /** One key of [PageKeys]: its legend (set in capitals), an icon or none, and whether it is the page shown or locked. */

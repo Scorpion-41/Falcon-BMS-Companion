@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -1244,11 +1245,19 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
                         // the pages, the three attack pages one Attack tab (ShellTab; its three are a rail beside the page, AttackRail)
                         for (t in ShellTab.ALL) {
                             val on = current in t.pages
+                            val bar = Hud.Amber
                             Text(
                                 // a mouse's as the room allows; by finger the short names, so every tab shows beside the actions
                                 if (fit != null) t.named(fit.tabs) else if (touchBar == ShellLayout.FULL) t.label else t.short,
-                                Modifier.clip(RoundedCornerShape(if (touch) 8.dp else 6.dp))
-                                    .background(if (on) Hud.Amber.copy(alpha = 0.16f) else Hud.Surface)
+                                // a tab is a legend, not a pill (the review, 2.6): the page shown has its legend lit and a
+                                // 2 dp brass bar along its foot, the others are dim; same measures, so shellFit's sums hold
+                                Modifier.clip(RoundedCornerShape(3.dp))
+                                    .drawBehind {
+                                        if (on) {
+                                            val h = 2.dp.toPx()
+                                            drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
+                                        }
+                                    }
                                     // a faint light under the mouse, as every button of the Planner's own has
                                     .plannerPress { if (!on) page = t.target().name; menu = null }
                                     // the height of the buttons beside them, the words on its middle (shellType)
@@ -1257,7 +1266,7 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
                                     .wrapContentHeight(Alignment.CenterVertically)
                                     .capsCentred(if (touch) 13.sp else 12.sp)
                                     .plannerProbe("Shell/Tab/${t.key}"),
-                                color = if (on) Hud.Amber else Hud.TextDim,
+                                color = if (on) Hud.Text else Hud.TextDim,
                                 style = shellType(if (touch) 13.sp else 12.sp),
                                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
@@ -1662,11 +1671,12 @@ private fun AttackRailView(current: WdpPage, finger: Boolean, modifier: Modifier
         }
         for (p in AttackTabs.PAGES) {
             val on = p == current
-            val ink = if (on) Hud.Amber else Hud.TextDim
+            val ink = if (on) Hud.Text else Hud.TextDim
+            val bar = Hud.Amber
             Box(
-                Modifier.fillMaxWidth().height(AttackRail.item(finger)).clip(RoundedCornerShape(6.dp))
-                    .background(if (on) Hud.Amber.copy(alpha = 0.18f) else Color.Transparent)
-                    .then(if (on) Modifier.border(1.dp, Hud.Amber.copy(alpha = 0.7f), RoundedCornerShape(6.dp)) else Modifier)
+                // the page shown: its drawing and name lit and the brass bar down its left edge, as on the app's rail
+                Modifier.fillMaxWidth().height(AttackRail.item(finger)).clip(RoundedCornerShape(3.dp))
+                    .then(if (on) Modifier.drawBehind { drawRect(bar, size = size.copy(width = 2.dp.toPx())) } else Modifier)
                     .plannerPress { if (!on) onPick(p) }
                     .plannerProbe("Shell/Attack/${p.name}"),
                 contentAlignment = Alignment.Center,

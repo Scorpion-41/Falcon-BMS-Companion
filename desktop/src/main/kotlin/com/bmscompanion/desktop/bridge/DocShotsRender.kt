@@ -290,6 +290,11 @@ internal object DocShotsRender {
         if (want("phone-map")) shot(out, "phone-map", PHONE, "mission", MissionTab.MAP, live, then = { MissionTabRequest.open(MissionTab.MAP) })
         // the Taxi page with the airfield's Info box among its cards (the departure field, no jet)
         if (want("taxi")) for (s in listOf(PC, TABLET, PHONE)) shot(out, "mission-taxi-${s.name}", s, "mission", MissionTab.TAXI)
+        // the Taxi page on a phone by finger: the choices in one row, four chart keys and the rest behind ⋯
+        if (want("taxi-phone")) {
+            Platform.touchFirst = true
+            try { shot(out, "mission-taxi-phone-finger", PHONE, "mission", MissionTab.TAXI) } finally { Platform.touchFirst = false }
+        }
         if (want("phone-dash")) { DashLayouts.choose(2); shot(out, "phone-dash-flying", PHONE, "mission", MissionTab.DASH, live, then = { MissionTabRequest.open(MissionTab.DASH) }) }
         // the overhaul: Brief → Cockpit pages, Plan → Weather maker, the Dashboard not in 3D, Fly's text size at 125 %
         if (want("brief-cockpit")) for (s in listOf(PC, PHONE)) shot(out, "brief-cockpit-${s.name}", s, "mission", MissionTab.COCKPIT, then = { MissionTabRequest.open(MissionTab.COCKPIT) })

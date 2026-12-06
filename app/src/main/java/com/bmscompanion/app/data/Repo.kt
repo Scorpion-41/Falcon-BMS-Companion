@@ -35,12 +35,13 @@ object Repo {
         prefs = app.getSharedPreferences("bmscompanion", Context.MODE_PRIVATE)
         _favorites.value = prefs.getStringSet("favorites", emptySet())!!.toSet()
         selectedTheater.value = prefs.getString("theater", "korea-kto") ?: "korea-kto"
+        followBms.value = getInt("theater_follow", 1) != 0
         // warm up the most used datasets in background
         scope.async {
             // Airfield/map pickers only offer main theaters; migrate an old add-on selection to its main theater.
             val idx = index()
             val cur = idx.theaters.firstOrNull { it.id == selectedTheater.value }
-            if (cur != null && !cur.primary) cur.mainTheater?.let { m -> kotlinx.coroutines.withContext(Dispatchers.Main) { setTheater(m) } }
+            if (cur != null && !cur.primary) cur.mainTheater?.let { m -> kotlinx.coroutines.withContext(Dispatchers.Main) { migratePin(m) } }
             aircraft(); weapons()
         }
     }
@@ -223,9 +224,37 @@ object Repo {
         prefs.edit().putStringSet("favorites", s).apply()
     }
 
+    /** The pilot's choice in a theater picker: pins that theater, and so stops following Falcon BMS's (review #13). */
     fun setTheater(id: String) {
         selectedTheater.value = id
         prefs.edit().putString("theater", id).apply()
+        if (followBms.value) setFollowBms(false)
+    }
+
+    /**
+     * Reference follows the theater Falcon BMS is set to while this device is linked (review #13): `theater_follow`, this
+     * device's own (in `MissionPrefs`' exclusions), on unless the pilot pins one. While following, [selectedTheater] is
+     * BMS's (`TheaterFollow`) and the pref `theater` keeps the pinned one, shown again when the link is gone.
+     */
+    val followBms = mutableStateOf(true)
+
+    /** The bundled theater id Falcon BMS is set to while followed and linked, else null (`TheaterFollow` keeps it). */
+    val bmsTheater = mutableStateOf<String?>(null)
+
+    /** The theater the pilot pinned (the pref), whatever is shown while following. */
+    val pinnedTheater: String get() = getString("theater") ?: "korea-kto"
+
+    fun setFollowBms(on: Boolean) {
+        followBms.value = on
+        putInt("theater_follow", if (on) 1 else 0)
+        if (!on) bmsTheater.value = null
+        selectedTheater.value = bmsTheater.value ?: pinnedTheater
+    }
+
+    /** An add-on pinned by an older version becomes its main theater, without unpinning or overriding a followed one. */
+    private fun migratePin(id: String) {
+        prefs.edit().putString("theater", id).apply()
+        if (bmsTheater.value == null) selectedTheater.value = id
     }
 
     // a value another device sent (MissionSync) may have come as another type than this device kept it: read tolerantly

@@ -772,7 +772,7 @@ private fun MapSideBar(open: Boolean, modifier: Modifier, onToggle: () -> Unit, 
             modifier.padding(start = 6.dp, top = 8.dp).background(bg, BAR_SHAPE).barButton(false) { onToggle() }.padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(Icons.Default.Layers, "Map layers", tint = Hud.Amber, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Layers, "Map layers", tint = Hud.TextDim, modifier = Modifier.size(18.dp))
             Icon(Icons.Default.ChevronRight, "Show the map's layers", tint = Hud.Text, modifier = Modifier.size(18.dp))
         }
         return
@@ -782,8 +782,11 @@ private fun MapSideBar(open: Boolean, modifier: Modifier, onToggle: () -> Unit, 
             .drawBehind { drawLine(edge, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), 1f) },
     ) {
         Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Layers, null, tint = Hud.Amber, modifier = Modifier.size(16.dp))
-            Text("Map layers", color = Hud.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp).weight(1f))
+            Icon(Icons.Default.Layers, null, tint = Hud.TextDim, modifier = Modifier.size(16.dp))
+            Text(
+                "MAP LAYERS", color = Hud.Text, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend.copy(fontSize = 13.sp),
+                modifier = Modifier.padding(start = 8.dp).weight(1f),
+            )
             Box(Modifier.padding(end = 6.dp).size(if (com.bmscompanion.app.data.Platform.touchFirst) 34.dp else 26.dp).barButton(false) { onToggle() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.ChevronLeft, "Hide the map's layers", tint = Hud.Text, modifier = Modifier.size(18.dp))
             }
@@ -797,52 +800,57 @@ private fun MapSideBar(open: Boolean, modifier: Modifier, onToggle: () -> Unit, 
 @Composable
 private fun BarSection(title: String) {
     Text(
-        title.uppercase(), color = Hud.TextFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
-        modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 3.dp),
+        title.uppercase(), color = Hud.TextFaint, style = com.bmscompanion.app.ui.theme.LocalExtra.current.overline.copy(fontSize = 12.sp),
+        modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 2.dp),
     )
 }
 
-/** The height of a button: a finger's on a touch screen, a mouse's otherwise. */
-private val barRow: androidx.compose.ui.unit.Dp get() = if (com.bmscompanion.app.data.Platform.touchFirst) 38.dp else 28.dp
+/** The height of a row: a finger's on a touch screen (48 dp), a mouse's otherwise. */
+private val barRow: androidx.compose.ui.unit.Dp get() = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 28.dp
 
-/** The bar's buttons' corner. */
-private val BAR_SHAPE = RoundedCornerShape(6.dp)
+/** The bar's keys' corner. */
+private val BAR_SHAPE = RoundedCornerShape(3.dp)
 
 /**
- * The bar's button look: a framed, slightly raised face, lit amber while [on], a shade lighter under the mouse, the
- * whole face pressed. Every control in the bar is one of these, so a pilot sees at once what can be pressed.
+ * A key of the bar that opens something (Style, Jet look, the fold): a quiet 1 dp frame on the bar's own ground, a
+ * shade lighter under the mouse. [on] is not drawn: no key in the bar is ever tinted (the review, 2.6).
  */
 @Composable
-private fun Modifier.barButton(on: Boolean, onClick: () -> Unit): Modifier {
+private fun Modifier.barButton(@Suppress("UNUSED_PARAMETER") on: Boolean, onClick: () -> Unit): Modifier {
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val hover by source.collectIsHoveredAsState()
-    val face = when {
-        on -> Hud.Amber.copy(alpha = if (hover) 0.24f else 0.15f)
-        hover -> Hud.Surface3
-        else -> Hud.Surface2
-    }
-    return this.clip(BAR_SHAPE).background(face)
-        .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.75f) else Hud.Outline, BAR_SHAPE)
+    return this.clip(BAR_SHAPE).background(if (hover) Hud.Surface3 else Color.Transparent)
+        .border(1.dp, Hud.OutlineStrong, BAR_SHAPE)
         .hoverable(source)
         .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), onClick = onClick)
 }
 
-/** One layer as a toggle button: a lamp and its name, lit while the layer is on. */
+/**
+ * One layer as a toggle (the review, 2.6): a lamp and a label, no frame and no tint. On: a filled lamp in the legend's
+ * ink and the label lit; off: a hollow lamp and a dim label. The whole row takes the press, a shade lighter under the
+ * mouse, so the map beside it stays the brightest thing.
+ */
 @Composable
 private fun BarToggle(label: String, on: Boolean, onClick: () -> Unit) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hover by source.collectIsHoveredAsState()
+    val lamp = if (on) Hud.Text else Hud.TextFaint
     Row(
-        Modifier.padding(horizontal = 8.dp, vertical = 2.dp).fillMaxWidth().height(barRow).barButton(on, onClick).padding(horizontal = 10.dp),
+        Modifier.padding(horizontal = 6.dp).fillMaxWidth().height(barRow).clip(BAR_SHAPE)
+            .background(if (hover) Hud.Surface2 else Color.Transparent)
+            .hoverable(source)
+            .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(), role = androidx.compose.ui.semantics.Role.Switch, onClick = onClick)
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(if (on) Hud.Amber else Color.Transparent)
-                .border(1.dp, if (on) Hud.Amber else Hud.TextFaint, androidx.compose.foundation.shape.CircleShape),
+            Modifier.size(9.dp).clip(RoundedCornerShape(2.dp))
+                .background(if (on) lamp else Color.Transparent)
+                .border(1.dp, lamp, RoundedCornerShape(2.dp)),
         )
         Text(
-            label, color = if (on) Hud.Text else Hud.TextDim, fontSize = 12.5.sp, maxLines = 1,
-            fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp),
+            label, color = if (on || hover) Hud.Text else Hud.TextDim, fontSize = 13.sp, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp),
         )
     }
 }
@@ -851,7 +859,7 @@ private fun BarToggle(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun BarValue(label: String, value: String, onClick: () -> Unit) {
     Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp).fillMaxWidth()) {
-        Text(label, color = Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
+        Text(label, color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
         Row(
             Modifier.fillMaxWidth().height(barRow).barButton(false, onClick).padding(start = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -887,19 +895,12 @@ private fun JetLookRow() {
     }
 }
 
-/** Bearings, magnetic (as the F-16 shows them) or true ([BearingPrefs]): two buttons side by side, the one in use lit. */
+/** Bearings, magnetic (as the F-16 shows them) or true ([BearingPrefs]): a two-position switch, MAG | TRUE. */
 @Composable
 private fun BearingRow() {
-    Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp).fillMaxWidth()) {
-        Text("Bearings", color = Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
-        Row(Modifier.fillMaxWidth().height(barRow), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("MAG" to true, "TRUE" to false).forEach { (label, mag) ->
-                val on = BearingPrefs.magnetic == mag
-                Box(Modifier.weight(1f).fillMaxHeight().barButton(on) { BearingPrefs.set(mag) }, contentAlignment = Alignment.Center) {
-                    Text(label, color = if (on) Hud.Amber else Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
-                }
-            }
-        }
+    Column(Modifier.padding(horizontal = 8.dp).padding(top = 6.dp, bottom = 2.dp).fillMaxWidth()) {
+        Text("Bearings", color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
+        com.bmscompanion.app.ui.components.TwoPosition("Mag", "True", second = !BearingPrefs.magnetic) { trueBearing -> BearingPrefs.set(!trueBearing) }
     }
 }
 

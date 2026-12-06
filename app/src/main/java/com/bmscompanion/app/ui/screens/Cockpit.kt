@@ -113,13 +113,68 @@ fun ChecklistsScreen(nav: NavHostController) {
                 SectionCard(c.title, accent = Hud.Green) {
                     Text(c.document, style = LocalExtra.current.monoSmall, color = Hud.TextDim)
                     Spacer(Modifier.height(8.dp))
-                    groups.forEach { (g, s) ->
-                        ListRow(g.ifBlank { "Procedures" }, "${s.size} sections · ${s.sumOf { it.items.size }} items", onClick = { nav.go(Routes.checklist(c.id + "|" + g)) })
+                    // review #16: "Emergency Procedures - Engine Malfunctions (PW 220)" and its three siblings read the
+                    // same cut off; the part before " - " is a heading over its groups, each row named by the part after
+                    // it, and a name several groups share is numbered "(1 of 4)"
+                    val shown = remember(c) { checklistRows(groups.keys.toList()) }
+                    shown.forEach { row ->
+                        if (row.heading != null) {
+                            Text(
+                                row.heading.uppercase(), color = Hud.TextDim, style = LocalExtra.current.legend,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                            )
+                        } else {
+                            val s = groups[row.group].orEmpty()
+                            val n = s.size
+                            ListRow(
+                                row.name, "$n ${if (n == 1) "section" else "sections"} · ${s.sumOf { it.items.size }.let { k -> "$k ${if (k == 1) "item" else "items"}" }}",
+                                onClick = { nav.go(Routes.checklist(c.id + "|" + row.group)) },
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** A line of the checklists' list: a heading (the part of a group's name before " - ") or a group's row. */
+private class ChecklistRow(val group: String, val name: String, val heading: String? = null)
+
+/**
+ * The groups in the document's order, those sharing a prefix ("Emergency Procedures - …") gathered under it as a
+ * heading where the first of them stands, each named by the part after " - ", and a name used more than once numbered.
+ */
+private fun checklistRows(groups: List<String>): List<ChecklistRow> {
+    val heads = groups.map { it.substringBefore(" - ", "").trim() }.filter { it.isNotEmpty() }.toSet()
+    // a group named as a heading itself (the F-15C's plain "Emergency Procedures") goes under it as "General"
+    fun prefix(g: String) = if (g.trim() in heads) g.trim() else g.substringBefore(" - ", "").trim()
+    fun rest(g: String) = when {
+        g.trim() in heads -> "General"
+        prefix(g).isEmpty() -> g.trim().ifBlank { "Procedures" }
+        else -> g.substringAfter(" - ").trim().ifBlank { "Procedures" }
+    }
+    val counts = groups.groupingBy { prefix(it) to rest(it) }.eachCount()
+    val seen = HashMap<Pair<String, String>, Int>()
+    val out = ArrayList<ChecklistRow>()
+    val done = HashSet<String>()
+    for (g in groups) {
+        val p = prefix(g)
+        if (p.isEmpty()) { out += named(g, "", counts, seen, ::rest); continue }
+        if (!done.add(p)) continue
+        out += ChecklistRow("", p, heading = p)
+        for (h in groups.filter { prefix(it) == p }) out += named(h, p, counts, seen, ::rest)
+    }
+    return out
+}
+
+private fun named(g: String, p: String, counts: Map<Pair<String, String>, Int>, seen: HashMap<Pair<String, String>, Int>, rest: (String) -> String): ChecklistRow {
+    val key = p to rest(g)
+    val n = counts[key] ?: 1
+    if (n < 2) return ChecklistRow(g, key.second)
+    val i = (seen[key] ?: 0) + 1
+    seen[key] = i
+    return ChecklistRow(g, "${key.second} ($i of $n)")
 }
 
 @Composable

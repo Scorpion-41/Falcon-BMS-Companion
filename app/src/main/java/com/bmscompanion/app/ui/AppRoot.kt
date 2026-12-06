@@ -224,6 +224,8 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     com.bmscompanion.app.ui.screens.wdp.PlannerSharedWatcher()
     // the theaters imported on the BMS PC: this device's data follows them (after 1.4.4)
     com.bmscompanion.app.ui.screens.mission.ImportedTheatersWatcher()
+    // Reference shows the theater Falcon BMS is set to while linked, unless the pilot pinned one (review #13)
+    com.bmscompanion.app.ui.screens.TheaterFollow()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: Routes.HOME
     val head = route.substringBefore('/').substringBefore('?')
@@ -364,13 +366,12 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                     top()
                     Spacer(Modifier.height(18.dp))
                 }
-                // Centred, not stacked from the top. Top-aligned, the first section sits in the very corner of the
-                // screen — the hardest place on a display to hit with a mouse and the easiest to miss with a thumb —
-                // and the rail is mostly empty below it. Centring puts every section within reach of the middle.
-                // It scrolls rather than squashes on a short window, where the sections need more height than there is.
+                // By finger the sections are centred in the height, where a thumb reaches them on a tablet; with a
+                // mouse they stack from the top under the window keys (the review, 2.10: centred, a tall PC window left
+                // 160 px of nothing between Full screen and Home). It scrolls rather than squashes on a short window.
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = if (com.bmscompanion.app.data.Platform.touchFirst) Arrangement.Center else Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // Plan, Brief and Fly sit in one bracket labelled MISSION: three parts of one section
@@ -385,7 +386,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                             Box(Modifier.width(56.dp).height(1.dp).background(Hud.Outline))
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "MISSION", color = Hud.TextFaint, fontSize = 10.5.sp, letterSpacing = 1.2.sp,
+                                "MISSION", color = Hud.TextFaint, fontSize = 12.sp, letterSpacing = 1.2.sp,
                                 fontFamily = com.bmscompanion.app.ui.theme.HudFonts.legend, fontWeight = FontWeight.SemiBold, maxLines = 1,
                             )
                             run.forEach { m -> RailItem(m, currentKey == m.key) { onTab(m) } }
@@ -571,12 +572,23 @@ private fun RailItem(t: Tab, selected: Boolean, onClick: () -> Unit) {
     ) {
         Icon(t.icon, t.label, tint = iconInk, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(3.dp))
+        // seven sections across a phone leave ~56 dp each: a legend wider than its item steps down half a point at a
+        // time (to 10.5 sp) rather than running into the next one ("COMMAND REFERENCE")
+        val sp = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(12f) }
         Text(
-            t.label, color = ink, fontSize = 11.5.sp, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            t.label.uppercase(), color = ink, style = railLegend().copy(fontSize = sp.floatValue.sp, letterSpacing = 0.4.sp), maxLines = 1, softWrap = false,
+            onTextLayout = { if (it.hasVisualOverflow && sp.floatValue > 10.5f) sp.floatValue -= 0.5f },
         )
     }
 }
+
+/**
+ * The rail's and the phone bar's legends: Barlow Condensed 600 capitals at 12 sp, tracked 0.8 (the review, 2.8) — engraved
+ * like the page keys, and narrow enough that seven fit a phone's bar without two touching ("COMMAND" beside "REFERENCE").
+ */
+@Composable
+fun railLegend(): androidx.compose.ui.text.TextStyle =
+    com.bmscompanion.app.ui.theme.LocalExtra.current.legend.copy(fontSize = 12.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold)
 
 /** One place on the phone's bar: icon over legend; lit = a thin brass bar on the top edge and a brighter legend. */
 @Composable
@@ -597,9 +609,12 @@ private fun BarItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -
     ) {
         Icon(t.icon, t.label, tint = iconInk, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(3.dp))
+        // seven sections across a phone leave ~56 dp each: a legend wider than its item steps down half a point at a
+        // time (to 10.5 sp) rather than running into the next one ("COMMAND REFERENCE")
+        val sp = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(12f) }
         Text(
-            t.label, color = ink, fontSize = 11.sp, letterSpacing = 0.sp, maxLines = 1, softWrap = false,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            t.label.uppercase(), color = ink, style = railLegend().copy(fontSize = sp.floatValue.sp, letterSpacing = 0.4.sp), maxLines = 1, softWrap = false,
+            onTextLayout = { if (it.hasVisualOverflow && sp.floatValue > 10.5f) sp.floatValue -= 0.5f },
         )
     }
 }
