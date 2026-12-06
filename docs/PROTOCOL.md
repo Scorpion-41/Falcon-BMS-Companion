@@ -97,7 +97,7 @@ When the PC is a **client** of another BMS PC, `/api/...` calls it receives are 
   "app": "BMS Companion", "version": "1.3.8", "api": 1, "host": "PC-NAME",
   "bms": { "installed": true, "baseDir": "D:\\Falcon BMS 4.38", "registryVersion": "Falcon BMS 4.38", "version": "4.38.1 (…)",
            "running": true, "flying": true, "theater": "Korea KTO", "callsign": "Viper", "aircraft": "F-16CM-52" },
-  "tacview": { "enabled": true, "connected": true, "state": "connected", "objects": 214, "hostiles": false },
+  "tacview": { "enabled": true, "connected": true, "state": "connected", "objects": 214, "hostiles": false, "realTime": true },
   "briefing": { "available": true, "modified": 1789382313458, "generated": "9/13/2026 22:42:04", "dtcModified": 1789382000000,
                 "planModified": 1789382400000, "routeModified": 1789382318000 },
   "ezBoards": { "configured": true, "path": "…\\Tools\\EZBoards", "autoOnPrint": false, "running": false, "lastRun": { … },
@@ -113,6 +113,8 @@ When the PC is a **client** of another BMS PC, `/api/...` calls it receives are 
                "line": "From the Planner · populated 22:51 · Auto Save.cam · Cyborg6" }
 }
 ```
+`tacview.realTime` (the overhaul, additive): whether BMS's cfg sets `g_bTacviewRealTime 1` (User.cfg over Falcon BMS.cfg,
+the last line winning), for the map's no-live-traffic notice; absent when the PC cannot tell.
 `media` summarises the screenshot folder (`User\Pictures`, `g_sPicturesDirectory`, the folder BMS reports in shared memory, or the `PicturesDirOverride` setting).
 `bms.install` and `bms.installs` (1.4.1, additive): the active Falcon BMS install's name and how many installs the PC
 lists (*Falcon BMS installs*, below); the Mission section's source line and the server page name the install only when

@@ -37,6 +37,22 @@ object BriefingParser {
         "Comm Ladder", "Iff", "Link 16", "Ordnance", "Weather", "Support", "Rules of Engagement", "Emergency Procedures",
     )
 
+    /**
+     * The text of `briefing.txt` as BMS wrote it: BMS writes the Windows code page (its `Strings.txt` names carry
+     * cp1252 bytes such as 0x91 in "T‘osan-up"), so the bytes are taken as UTF-8 only when they are valid UTF-8
+     * (a file a tool rewrote), else as windows-1252. A byte-order mark is dropped.
+     */
+    fun decode(bytes: ByteArray): String {
+        val utf8 = runCatching {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        }.getOrNull()
+        val text = utf8 ?: String(bytes, java.nio.charset.Charset.forName("windows-1252"))
+        return text.removePrefix("﻿")
+    }
+
     fun parse(fullText: String): Briefing {
         // With "Append new briefings" the file holds several records: use the last one.
         val recIdx = fullText.lastIndexOf("BRIEFING RECORD")
