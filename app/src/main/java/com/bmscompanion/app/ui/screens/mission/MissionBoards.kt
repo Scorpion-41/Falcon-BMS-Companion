@@ -37,6 +37,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -106,9 +108,12 @@ fun MissionBoardsPane(env: MissionEnv, onSetup: () -> Unit, onOpenTab: ((Mission
             preview = "UOAF's HTML Briefing tool: start its export from here. Nothing here needs you if you do not use it.",
         ) { HtmlBriefRun(onOpenTab) }
 
-        // The VR board addresses: a page of its own until now, and only ever on the PC that runs the headset.
-        vrBoardsPane?.let { pane ->
-            CollapsibleCard("VR boards for OpenKneeboard", initiallyOpen = true, accent = Hud.Cyan, rememberKey = "kb_vr") { pane() }
+        // The VR board addresses are set up once, so they live on Setup › VR boards (the review, #17; PC only): one line here
+        if (vrBoardsPane != null) {
+            val boards by produceState<Int?>(null) { value = MissionLink.boards()?.slots?.size }
+            com.bmscompanion.app.ui.components.TextLink(
+                "VR boards: " + (boards?.let { if (it == 0) "none set up" else "$it set up" } ?: "for OpenKneeboard") + " · Setup › VR boards",
+            ) { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.VR) }
         }
 
         // read once: at the foot, folded
