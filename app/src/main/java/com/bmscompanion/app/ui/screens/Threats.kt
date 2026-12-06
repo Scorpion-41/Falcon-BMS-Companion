@@ -137,7 +137,8 @@ internal fun ThreatsPage(nav: NavHostController) {
                 com.bmscompanion.app.ui.components.PinnedSearchField(q, { q = it }, "Name, NATO name, RWR symbol, ALIC…") {
                     com.bmscompanion.app.ui.components.TextLink("HARM & RWR") { nav.go(Routes.HARM) }
                     com.bmscompanion.app.ui.components.TextLink("Encyclopedia") { nav.go(Routes.ENCY) }
-                    com.bmscompanion.app.ui.components.TextLink("Range chart", on = chart) { chart = !chart }
+                    // a view of this page, not a way to another: a toggle (sign-off S1)
+                    com.bmscompanion.app.ui.components.LampToggle("Range chart", chart) { chart = !chart }
                 }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                     item {
@@ -155,7 +156,7 @@ internal fun ThreatsPage(nav: NavHostController) {
                                 ListRow(
                                     title = t.name,
                                     subtitle = listOfNotNull(
-                                        // the side in a word as well as the bar's colour (review #30)
+                                        // the side in a word (review #30)
                                         sideWord(t.side).takeIf { t.side.isNotBlank() },
                                         t.type,
                                         t.maxRange()?.let { "max ${Fmt.nm(it)}" },
@@ -163,8 +164,7 @@ internal fun ThreatsPage(nav: NavHostController) {
                                     ).joinToString(" · "),
                                     selected = selected == t.id,
                                     leading = {
-                                        Box(Modifier.size(width = 4.dp, height = 40.dp).background(sideColor(t.side), RoundedCornerShape(2.dp)))
-                                        Spacer(Modifier.width(10.dp))
+                                        // no side bar: the side is in words in the subtitle, and the only bar on a row is the brass selection (S9)
                                         // both RWRs, as the threat page shows them: the ALR-56M in green, the ALR-93 in cyan
                                         RwrPair(t, 34.dp)
                                     },

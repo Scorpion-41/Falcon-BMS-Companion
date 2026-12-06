@@ -95,7 +95,7 @@ fun MissionBoardsPane(env: MissionEnv, onSetup: () -> Unit, onOpenTab: ((Mission
         }
 
         // then making them
-        Text("MAKING THE KNEEBOARDS", style = LocalExtra.current.overline, color = Hud.TextFaint, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        Text("MAKING THE KNEEBOARDS", style = LocalExtra.current.overline, color = Hud.TextFaint, modifier = Modifier.padding(start = 2.dp, top = 6.dp))
         EzGenerateCard(onSetup, onOpenTab)
         UpdKneeboardCard()
 
@@ -113,7 +113,7 @@ fun MissionBoardsPane(env: MissionEnv, onSetup: () -> Unit, onOpenTab: ((Mission
         if (vrBoardsPane != null) {
             val boards by produceState<Int?>(null) { value = MissionLink.boards()?.slots?.size }
             com.bmscompanion.app.ui.components.TextLink(
-                "VR boards: " + (boards?.let { if (it == 0) "none set up" else "$it set up" } ?: "for OpenKneeboard") + " · Setup › VR boards",
+                "VR boards: " + (boards?.let { if (it == 0) "none set up" else "$it set up" } ?: "for OpenKneeboard") + " · open in Setup",
             ) { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.VR) }
         }
 

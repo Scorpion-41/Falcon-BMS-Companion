@@ -40,10 +40,6 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -496,10 +492,7 @@ fun CommsScreen(nav: NavHostController) {
     var q by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         BmsTopBar("Comms & Brevity", "Radio procedures reference", onBack = { nav.popBackStack() })
-        ScrollableTabRow(
-            selectedTabIndex = tab, containerColor = Hud.Bg, contentColor = Hud.Amber, edgePadding = 12.dp,
-            indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Hud.Amber) },
-        ) { tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim) } }
+        com.bmscompanion.app.ui.components.SubTabs(tabs, tab) { tab = it }
         val c = comms ?: run { LoadingBox(); return@Column }
         when (tab) {
             0 -> SearchableList(q, { q = it }, "Search brevity (BANDIT, SPIKED…)", c.brevity.map { Triple(it.word, it.meaning, it.bmsUsage) })
@@ -627,10 +620,7 @@ fun HarmRwrScreen(nav: NavHostController, startTab: Int = 0) {
     val tabs = listOf("ALIC codes", "HARM modes", "RWR emitters", "RWR symbols", "RWR controls")
     Column(Modifier.fillMaxSize()) {
         BmsTopBar("HARM & RWR", "AGM-88 ALIC tables · threat warning", onBack = { nav.popBackStack() })
-        ScrollableTabRow(
-            selectedTabIndex = tab, containerColor = Hud.Bg, contentColor = Hud.Amber, edgePadding = 12.dp,
-            indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Hud.Amber) },
-        ) { tabs.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim) } }
+        com.bmscompanion.app.ui.components.SubTabs(tabs, tab) { tab = it }
         val h = harm; val r = rwr
         if (h == null || r == null) { LoadingBox(); return@Column }
         when (tab) {

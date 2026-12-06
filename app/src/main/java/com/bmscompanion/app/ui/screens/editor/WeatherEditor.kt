@@ -369,21 +369,21 @@ private fun TheaterPicker(s: WeatherState, chosen: String, onPick: (String) -> U
     val here = s.theaters.firstOrNull { it.id == chosen }
     Box {
         Row(
-            Modifier.wxProbe("theater").clip(RoundedCornerShape(4.dp))
-                .background(Hud.Surface)
-                .border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
+            // the outlined picker (sign-off S6): a hairline edge, no fill, the name in the panel's ink
+            Modifier.wxProbe("theater").clip(RoundedCornerShape(3.dp))
+                .border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
                 .clickable { open = true }
                 .padding(horizontal = 13.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(here?.name ?: "Choose", color = Hud.Amber, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(here?.name ?: "Choose", color = Hud.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             if (here != null && here.id == s.current) {
                 Spacer(Modifier.width(8.dp))
-                Text("running", color = Hud.Cyan, fontSize = 10.5.sp, maxLines = 1)
+                Text("running", color = Hud.TextDim, fontSize = 10.5.sp, maxLines = 1)
             }
             Spacer(Modifier.width(6.dp))
             // an icon, not "▾": the browser version's font has no such glyph and drew an empty box
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Hud.Amber, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Hud.TextDim, modifier = Modifier.size(18.dp))
         }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             for (t in s.theaters) {
@@ -394,7 +394,7 @@ private fun TheaterPicker(s: WeatherState, chosen: String, onPick: (String) -> U
                                 Text(
                                     t.name,
                                     color = when {
-                                        t.id == chosen -> Hud.Amber
+                                        t.id == chosen -> Hud.Text
                                         t.blocked != null -> Hud.TextFaint
                                         else -> Hud.Text
                                     },

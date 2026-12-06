@@ -227,7 +227,7 @@ internal fun MapOptions(d: WdpMapData, actions: MapActions, tools: MapTools, tou
     // ---------------------------------------------------------------- 1. MAP
     OptSection("map", "Map", defaultOpen = true) {
         OptLabel("Style")
-        Segmented("Style", MapLook.styles.map { it.second }, MapLook.styles.indexOfFirst { it.first == p.style }.coerceAtLeast(0), touch) {
+        Segmented("Style", MapLook.styles.map { if (it.second == "Topographic") "Topo" else it.second }, MapLook.styles.indexOfFirst { it.first == p.style }.coerceAtLeast(0), touch) {
             p.chooseStyle(MapLook.styles[it].first)
         }
         // Off: the mission as the Mission map and the VR map board draw it; on: as WDP draws it
@@ -555,9 +555,13 @@ internal fun OptSwitch(
 private fun TickBox(on: Boolean, enabled: Boolean) {
     val ink = if (!enabled) Hud.TextFaint else Hud.Text
     val ring = Hud.TextDim.copy(alpha = if (enabled) 0.8f else 0.4f)
+    // the app's square lamp (sign-off S4), as LampToggle and the Fly map's bar draw it: no round radio dots
     Canvas(Modifier.size(15.dp)) {
-        val r = size.minDimension * 0.34f
-        if (on) drawCircle(ink, r) else drawCircle(ring, r, style = Stroke(1.4.dp.toPx()))
+        val side = 9.dp.toPx()
+        val tl = androidx.compose.ui.geometry.Offset((size.width - side) / 2f, (size.height - side) / 2f)
+        val sz = androidx.compose.ui.geometry.Size(side, side)
+        val cr = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
+        if (on) drawRoundRect(ink, tl, sz, cr) else drawRoundRect(ring, tl, sz, cr, style = Stroke(1.dp.toPx()))
     }
 }
 
@@ -622,7 +626,8 @@ internal fun IconKey(name: String?, glyph: String, touch: Boolean, onClick: () -
 
 @Composable
 private fun Lamp(ink: Color) {
-    Box(Modifier.size(12.dp).clip(CircleShape).background(ink).border(1.dp, Hud.Bg.copy(alpha = 0.6f), CircleShape))
+    // the one lamp of the app (sign-off S4): square; an unlit (faint) state is the grey square without its ring
+    com.bmscompanion.app.ui.components.Lamp(ink, on = ink != Hud.TextFaint)
 }
 
 @Composable

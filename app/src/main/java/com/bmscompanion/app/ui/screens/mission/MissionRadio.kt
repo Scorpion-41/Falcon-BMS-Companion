@@ -113,11 +113,11 @@ fun MissionRadioPane(env: MissionEnv) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StateDot(status.state)
+            StateDot(status)
             Spacer(Modifier.width(8.dp))
             Text(
                 listOfNotNull(
-                    when (status.state) { RadioLogStatus.LIVE -> "LIVE"; RadioLogStatus.WAITING -> "WAITING"; else -> "OFF" },
+                    stateWord(status),
                     log.own?.let { "you: $it" },
                     status.file,
                     "${all.size} calls",
@@ -165,9 +165,23 @@ private fun Modifier.horizontalScrollCompat(): Modifier =
     this.then(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()))
 
 @Composable
-private fun StateDot(state: String) {
-    val c = when (state) { RadioLogStatus.LIVE -> Hud.Green; RadioLogStatus.WAITING -> Hud.Amber; else -> Hud.TextFaint }
-    Box(Modifier.size(9.dp).clip(CircleShape).background(c))
+private fun StateDot(status: RadioLogStatus) {
+    // the app's square lamp (sign-off S4): green live; caution only while BMS runs and has written no log; otherwise a
+    // grey lamp — BMS not running is standby, not a fault
+    when {
+        status.state == RadioLogStatus.LIVE -> com.bmscompanion.app.ui.components.Lamp(Hud.Green)
+        !status.bmsRunning -> com.bmscompanion.app.ui.components.Lamp(Hud.TextFaint, on = false)
+        status.state == RadioLogStatus.OFF -> com.bmscompanion.app.ui.components.Lamp(Hud.Caution)
+        else -> com.bmscompanion.app.ui.components.Lamp(Hud.TextDim)
+    }
+}
+
+/** The lamp's word: LIVE, STANDBY while BMS is not running, NO LOG while it runs without one, else WAITING. */
+private fun stateWord(status: RadioLogStatus): String = when {
+    status.state == RadioLogStatus.LIVE -> "LIVE"
+    !status.bmsRunning -> "STANDBY"
+    status.state == RadioLogStatus.OFF -> "NO LOG"
+    else -> "WAITING"
 }
 
 @Composable
@@ -218,13 +232,14 @@ fun RadioLogCard() {
         )
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            StateDot(st.state)
+            StateDot(st)
             Spacer(Modifier.width(8.dp))
             Text(
-                when (st.state) {
-                    RadioLogStatus.LIVE -> "Live — ${st.lines} radio lines from ${st.file}"
-                    RadioLogStatus.WAITING -> "Waiting — ${st.file ?: "debug log found"}"
-                    else -> "Off — no debug log"
+                when {
+                    st.state == RadioLogStatus.LIVE -> "Live — ${st.lines} radio lines from ${st.file}"
+                    !st.bmsRunning -> "Standby — Falcon BMS is not running" + (st.file?.let { " (last log: $it)" } ?: "")
+                    st.state == RadioLogStatus.WAITING -> "Waiting — ${st.file ?: "debug log found"}"
+                    else -> "No debug log — switch on BMS's debug mode"
                 },
                 color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
             )

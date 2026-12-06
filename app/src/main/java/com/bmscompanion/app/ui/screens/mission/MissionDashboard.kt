@@ -642,14 +642,16 @@ fun SmallButton(text: String, icon: ImageVector?, primary: Boolean, onClick: () 
     val shape = if (paper) hudRound(10) else RoundedCornerShape(3.dp)
     Row(
         Modifier
-            .then(if (!paper && com.bmscompanion.app.data.Platform.touchFirst) Modifier.heightIn(min = 48.dp) else Modifier)
+            .then(if (paper) Modifier else Modifier.heightIn(min = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 32.dp))
             .clip(shape).background(fill)
             .border(1.dp, edge, shape)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+            .clickable(onClick = onClick).padding(horizontal = if (paper) 12.dp else 11.dp, vertical = if (paper) 7.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, tint = if (paper) ink else Hud.TextDim, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        // on screen the panel's legend (sign-off M7): condensed capitals, caps-centred, as every other key of the app
+        if (paper) Text(text, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        else Text(text.uppercase(Locale.US), color = ink, style = LocalExtra.current.legend.copy(fontSize = 13.sp), maxLines = 1, softWrap = false)
     }
 }
 

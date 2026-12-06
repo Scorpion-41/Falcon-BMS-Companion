@@ -64,6 +64,8 @@ import com.bmscompanion.app.data.update.Progress
 import com.bmscompanion.app.data.update.formatBytes
 import com.bmscompanion.app.data.update.Updates
 import com.bmscompanion.app.ui.components.SectionCard
+import com.bmscompanion.app.ui.components.ruledRow
+import androidx.compose.foundation.layout.heightIn
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.LocalExtra
 import com.bmscompanion.desktop.AutoStart
@@ -332,7 +334,7 @@ fun KeepLinkPolling() {
 @Composable
 fun DataSourceCard(onSwitchToServer: () -> Unit) {
     SectionCard("Where does Falcon BMS run?", accent = Hud.Amber) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column {
             SourceChoice(Icons.Default.Computer, "On this PC", "BMS Companion reads Falcon BMS here and also serves your phones, tablets, browsers and client PCs.", PcConfig.bmsOnThisPc) { PcConfig.useBmsOnThisPc(true) }
             SourceChoice(Icons.Default.Language, "On another PC (this PC is a client)", "For a laptop or second PC: the full app with the mission from BMS Companion on the BMS PC.", !PcConfig.bmsOnThisPc) { PcConfig.useBmsOnThisPc(false) }
         }
@@ -345,19 +347,19 @@ fun DataSourceCard(onSwitchToServer: () -> Unit) {
 
 @Composable
 private fun SourceChoice(icon: ImageVector, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
+    // the overhaul (sign-off M5): a ruled row, not a plate — the one chosen has the thin brass bar down its left edge
+    // and its words lit, the other is dim; no frame, no fill (selection looks the same everywhere in the app)
     Row(
-        Modifier.fillMaxWidth().clip(hudRound(12))
-            // the overhaul: the one chosen on the raised grey with a brass edge, the other a hairline; no tint
-            .background(if (selected) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(12))
-            .clickable(onClick = onClick).padding(12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).ruledRow(marked = selected)
+            .clickable(role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (selected) Hud.Text else Hud.TextDim, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.width(12.dp))
+        Icon(icon, null, tint = if (selected) Hud.Text else Hud.TextDim, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = if (selected) Hud.Text else Hud.TextDim)
-            Text(sub, fontSize = 12.sp, color = Hud.TextDim, lineHeight = 16.sp)
+            Text(sub, fontSize = 12.sp, color = if (selected) Hud.TextDim else Hud.TextFaint, lineHeight = 16.sp)
         }
     }
 }
@@ -374,7 +376,9 @@ fun ConnectDevicesCard(status: PcStatus) {
     val url = ips.firstOrNull()?.let { "http://$it:$port" }
     SectionCard("Connect your devices", accent = Hud.Cyan) {
         if (error != null) Text(error!!, color = Hud.Red, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
-        if (!running && error == null) Text("Starting…", color = Hud.TextDim, fontSize = 13.sp)
+        // only while the server is being started (sign-off M5): with no start asked for (a check's render) it says nothing
+        val starting by PcServer.starting.collectAsState()
+        if (starting && !running && error == null) Text("Starting…", color = Hud.TextDim, fontSize = 13.sp)
 
         DeviceBlock(Icons.Default.Language, "iPhone, iPad and any browser", Hud.Cyan) {
             if (!PcConfig.webEnabled) {
@@ -400,7 +404,7 @@ fun ConnectDevicesCard(status: PcStatus) {
         DeviceBlock(Icons.Default.ViewInAr, "VR kneeboard (OpenKneeboard)", Hud.Amber) {
             Text(
                 "Each board is one OpenKneeboard tab with one thing on it — the map, the briefing, your charts. " +
-                    "Set them up in the app: Mission → Kneeboards, which hands you an address per board.",
+                    "Set them up in Setup › VR boards, which hands you an address per board.",
                 fontSize = 13.sp, color = Hud.TextDim,
             )
             // OpenKneeboard runs on this PC beside Falcon BMS: localhost, which a new LAN address (DHCP) never breaks
@@ -423,7 +427,8 @@ fun ConnectDevicesCard(status: PcStatus) {
 @Composable
 private fun DeviceBlock(icon: ImageVector, title: String, accent: Color, content: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Icon(icon, null, tint = accent, modifier = Modifier.size(22.dp).padding(top = 2.dp))
+        // one ink for every device (sign-off M5): the four hues said nothing the titles do not
+        Icon(icon, null, tint = Hud.TextDim, modifier = Modifier.size(22.dp).padding(top = 2.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Hud.Text)
@@ -509,7 +514,7 @@ fun SetupChecklistCard(status: PcStatus) {
         add(
             when {
                 kb == null || !kb.configured -> Step("HTML Briefing kneeboard", Check.TODO,
-                    "UOAF's HTML Briefing tool (a separate download; BMS Companion looks for it in Tools\\html_brief_win) turns a briefing into kneeboard pages. Choose its folder and its pages show in Briefing, on your devices and as a VR board.", listOf(kbPick))
+                    "UOAF's HTML Briefing tool (a separate download; BMS Companion looks for it in Tools\\html_brief_win) turns a briefing into kneeboard pages. Choose its folder and its pages show in Brief › Cockpit pages, on your devices and as a VR board.", listOf(kbPick))
                 !kb.available -> Step("HTML Briefing kneeboard", Check.TODO,
                     "Folder found: ${kb.path}. Nothing exported yet — export in the HTML Briefing window after printing the briefing.", listOf(kbPick))
                 kb.stale -> Step("HTML Briefing kneeboard", Check.INFO,
@@ -671,7 +676,7 @@ fun BmsSettingsCard() {
         Overline("HTML BRIEFING TOOL (UOAF HTML_BRIEF)")
         Text(
             "Where the tool itself lives. You run it and export as you always have; BMS Companion only reads the " +
-                "pages it last wrote. Run it from Mission → Kneeboards → HTML Briefing kneeboard.",
+                "pages it last wrote. Run it from Plan › Kneeboards › HTML Briefing.",
             color = Hud.TextDim, fontSize = 12.sp,
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -691,10 +696,10 @@ fun BmsSettingsCard() {
         if (exporter.isBlank()) kb?.path?.let { Text("Found in your BMS install: $it", color = Hud.TextFaint, fontSize = 12.sp) }
         Text(
             when {
-                kb == null || !kb.configured -> "Not set. UOAF's HTML Briefing tool is a separate download; BMS Companion looks for it in Tools\\html_brief_win — choose its folder and its exported pages show in Briefing, on your devices and as a VR board."
+                kb == null || !kb.configured -> "Not set. UOAF's HTML Briefing tool is a separate download; BMS Companion looks for it in Tools\\html_brief_win — choose its folder and its exported pages show in Brief › Cockpit pages, on your devices and as a VR board."
                 !kb.available -> "Folder found: ${kb.path}. Nothing exported yet — print the briefing in BMS, then export in the HTML Briefing window."
                 kb.stale -> "${kb.pages} pages exported, but the briefing has been printed since. Export again to bring them up to date."
-                else -> "${kb.pages} pages, ready under Mission → Kneeboards → HTML Briefing kneeboard, and as a board of its own."
+                else -> "${kb.pages} pages, ready under Brief › Cockpit pages › HTML Briefing, and as a board of its own."
             },
             color = if (kb?.stale == true) Hud.Amber else Hud.TextDim, fontSize = 12.sp,
         )
