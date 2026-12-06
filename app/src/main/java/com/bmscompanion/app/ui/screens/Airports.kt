@@ -132,27 +132,28 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
     val index by produceState<DataIndex?>(null, com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) { value = Repo.index() }
     var open by remember { mutableStateOf(false) }
     val t = index?.theaters?.firstOrNull { it.id == current }
+    // the theater shown is Falcon BMS's own while followed (review #13): said beside its name
+    val bms = Repo.bmsTheater.value
+    val followed = Repo.followBms.value && bms != null && bms == current
     Box(modifier) {
         if (prominent) {
-            // the Panel's field: flat, a square edge, no tint (the owner wants the panel quiet)
+            // the Panel's field: flat, a square edge, no tint (the owner wants the panel quiet), one line 40 dp tall
             val shape = RoundedCornerShape(3.dp)
             Row(
-                Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier).heightIn(min = 42.dp).clip(shape)
+                Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier).height(if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 40.dp).clip(shape)
                     .border(1.dp, Hud.OutlineStrong, shape)
-                    .clickable { open = true }.padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                    .clickable { open = true }.padding(start = 10.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Public, null, tint = Hud.TextDim, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Public, null, tint = Hud.TextDim, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 // stretched across the line, the name takes the room and the count and the arrow sit at the far end
-                Column(Modifier.weight(1f, fill = fill)) {
-                    Text("THEATER", color = Hud.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (t?.imported == true) ImportedMark(Modifier.padding(start = 6.dp))
-                    }
+                Row(Modifier.weight(1f, fill = fill), verticalAlignment = Alignment.CenterVertically) {
+                    Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (followed) Text(" · BMS", color = Hud.TextDim, fontSize = 13.sp, maxLines = 1, softWrap = false)
+                    if (t?.imported == true) ImportedMark(Modifier.padding(start = 6.dp))
                 }
-                t?.airportCount?.let { Text("$it airfields", color = Hud.TextDim, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp)) }
+                t?.airportCount?.let { Text("$it airfields", color = Hud.TextDim, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp)) }
                 Icon(Icons.Default.ArrowDropDown, "Change theater", tint = Hud.TextDim)
             }
         } else {
@@ -164,11 +165,39 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
                 Icon(Icons.Default.Public, null, tint = Hud.TextDim, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                if (followed) Text(" · BMS", color = Hud.TextDim, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 if (t?.imported == true) ImportedMark(Modifier.padding(start = 4.dp))
                 Icon(Icons.Default.ArrowDropDown, null, tint = Hud.TextDim)
             }
         }
         DropdownMenu(open, { open = false }) {
+            // following Falcon BMS's theater, or a theater pinned (review #13); a pick below pins it
+            val bmsName = bms?.let { id -> index?.theaters?.firstOrNull { it.id == id }?.name }
+            if (followed) {
+                Text(
+                    "Following Falcon BMS: ${com.bmscompanion.app.data.TheaterLabels.of(bmsName ?: current)}",
+                    color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+                Text(
+                    "PIN ANOTHER THEATER", color = Hud.TextDim, style = com.bmscompanion.app.ui.theme.LocalExtra.current.overline,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
+                )
+            } else if (!Repo.followBms.value) {
+                DropdownMenuItem(
+                    text = {
+                        Column(Modifier.widthIn(max = 320.dp)) {
+                            Text("Follow Falcon BMS")
+                            Text(
+                                bmsName?.let { "Show ${com.bmscompanion.app.data.TheaterLabels.of(it)}, the theater BMS is set to" }
+                                    ?: "Show the theater BMS is set to while linked to the PC",
+                                fontSize = 11.sp, color = Hud.TextDim,
+                            )
+                        }
+                    },
+                    onClick = { Repo.setFollowBms(true); open = false },
+                )
+                androidx.compose.material3.HorizontalDivider(color = Hud.Outline)
+            }
             index?.theaters?.filter { it.primary }?.forEach { th ->
                 DropdownMenuItem(
                     text = {
@@ -318,7 +347,8 @@ private fun AirportList(list: List<Airport>, selected: Int?, onOpen: (Int) -> Un
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), state = rows, contentPadding = PaddingValues(bottom = 24.dp, end = 20.dp)) {
         item {
-            com.bmscompanion.app.ui.components.ChipRow(types, type, { it }, { type = it })
+            // ends where the A-Z scrubber begins (26 dp from the edge; the list keeps 20)
+            com.bmscompanion.app.ui.components.ChipRow(types, type, { it }, { type = it }, modifier = Modifier.padding(end = 6.dp))
             Text("${filtered.size} airfields", style = LocalExtra.current.monoSmall, color = Hud.TextFaint, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
         items(filtered, key = { it.id }) { a ->

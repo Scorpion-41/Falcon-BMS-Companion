@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.CircularProgressIndicator
@@ -220,9 +223,49 @@ fun SearchField(
  * top however far the list is scrolled (the Reference section's lists). Filters and counts may scroll with the list.
  */
 @Composable
-fun PinnedSearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
-        SearchField(value, onValueChange, placeholder)
+fun PinnedSearchField(
+    value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
+    /** what sits beside the search (the Threats page's text links, review #30); under it where the list is narrow */
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+    if (trailing == null) {
+        Box(modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+            SearchField(value, onValueChange, placeholder)
+        }
+        return
+    }
+    BoxWithConstraints(modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+        if (maxWidth >= 560.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SearchField(value, onValueChange, placeholder) }
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
+        } else {
+            Column {
+                SearchField(value, onValueChange, placeholder)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { trailing() }
+            }
+        }
+    }
+}
+
+/**
+ * A text link (review #30): a brass legend with no frame, for a way to another page beside a search. [on] lights it
+ * with the option key's brass bar (a view switched on). 36 dp tall by mouse, 48 by finger.
+ */
+@Composable
+fun TextLink(label: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) {
+    val brass = Hud.Amber
+    Box(
+        modifier.defaultMinSize(minHeight = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 36.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .drawBehind { if (on) drawRect(brass, Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) }
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label.uppercase(), color = if (on) Hud.Text else brass, style = LocalExtra.current.legend.copy(fontSize = 13.sp), maxLines = 1, softWrap = false)
     }
 }
 
@@ -630,12 +673,31 @@ fun <T> ChipRow(
     onSelect: (T?) -> Unit,
     allLabel: String? = "All",
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+    modifier: Modifier = Modifier,
 ) {
     // A kneeboard shows one list and the means to find something in it. Narrowing by category is planning-room work
     // you did before you strapped in, and every row of chips is a row of the board not showing the list.
     if (Hud.onPaper) return
+    val scroll = rememberScrollState()
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(contentPadding),
+        // a row longer than its room scrolls under a 24 dp fade at its end (the review, #30), never cut mid-word
+        modifier.fillMaxWidth()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (scroll.value < scroll.maxValue) {
+                    val w = 24.dp.toPx().coerceAtMost(size.width)
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width,
+                        ),
+                        topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f),
+                        size = androidx.compose.ui.geometry.Size(w, size.height),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                }
+            }
+            .horizontalScroll(scroll).padding(contentPadding),
         // (an option key carries 6 dp of air each side: 12 dp between two legends)
         horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,

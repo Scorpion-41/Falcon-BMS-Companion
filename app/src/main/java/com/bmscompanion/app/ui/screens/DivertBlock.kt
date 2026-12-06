@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -186,23 +187,20 @@ private fun CompactBox(title: String, accent: Color, modifier: Modifier, content
         SectionCard(title, modifier, accent = accent) { Column { content() } }
         return
     }
-    Surface(
-        modifier, color = Hud.Surface, shape = hudRound(12),
-        border = BorderStroke(1.dp, Hud.Outline.copy(alpha = 0.6f)),
-    ) {
-        Column(Modifier.padding(horizontal = PAD_H, vertical = 9.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(width = 3.dp, height = 11.dp).background(accent, RoundedCornerShape(2.dp)))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    title.uppercase(), style = LocalExtra.current.overline.copy(fontSize = 10.sp, letterSpacing = 1.2.sp),
-                    color = accent, modifier = Modifier.weight(1f), maxLines = 1,
-                )
-                Text("tap to copy", fontSize = 10.sp, color = Hud.TextFaint, maxLines = 1)
-            }
-            Spacer(Modifier.height(5.dp))
-            content()
+    // flat, as every section heading on screen (the review, #5 and #30): the legend in the dim ink over a hairline,
+    // no panel, no tick, no hue; the rows under it ruled
+    Column(modifier.padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title.uppercase(), style = LocalExtra.current.legend,
+                color = Hud.TextDim, modifier = Modifier.weight(1f), maxLines = 1,
+            )
+            Text("tap to copy", fontSize = 10.sp, color = Hud.TextFaint, maxLines = 1)
         }
+        Spacer(Modifier.height(3.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
+        Spacer(Modifier.height(3.dp))
+        content()
     }
 }
 
@@ -320,7 +318,7 @@ private fun FieldTable(cells: List<InfoCell>, cols: Int, copied: String?, copy: 
     val rows = (cells.size + cols - 1) / cols
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RADIO_GAP)) {
         for (ci in 0 until cols) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f)) {
                 cells.drop(ci * rows).take(rows).forEach { cell -> InfoRow(cell, copied == cell.key, labelWidth) { v -> copy(cell.key, v) } }
             }
         }
@@ -329,13 +327,15 @@ private fun FieldTable(cells: List<InfoCell>, cols: Int, copied: String?, copy: 
 
 @Composable
 private fun InfoRow(c: InfoCell, copied: Boolean, labelWidth: Dp, onCopy: (String) -> Unit) {
-    val shape = RoundedCornerShape(5.dp)
     val value = c.value?.takeIf { it.isNotBlank() }
     val copyText = c.copyText ?: value
+    // a ruled line (review #30): a hairline under each figure, no tinted strip; on paper the same rule in its ink
+    val rule = Hud.Outline.copy(alpha = 0.7f)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.color.copy(alpha = 0.07f))
+        Modifier.fillMaxWidth()
+            .drawBehind { drawRect(rule, androidx.compose.ui.geometry.Offset(0f, size.height - 1f), androidx.compose.ui.geometry.Size(size.width, 1f)) }
             .then(if (copyText != null) Modifier.clickable { onCopy(copyText) } else Modifier)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = 2.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

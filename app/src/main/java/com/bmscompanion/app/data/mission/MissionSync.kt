@@ -298,7 +298,7 @@ object MissionPrefs {
         "kb_print_plan", "planner_steps_state",
         "wdp_popup_ini", "wdp_hadb_ini", "wdp_toss_ini", "wdp_performance_ini", "planner_attack_focus",
         // not the Mission section
-        "theater", "favorites", "map_field_labels", "map_tacan_labels", "map_nav_labels",
+        "theater", "theater_follow", "favorites", "map_field_labels", "map_tacan_labels", "map_nav_labels",
         "open_threat_pictures", "mission_tab_config",
         // the overhaul: the Setup page on show, each device its own (with mission_last_<group> below)
         "setup_page",

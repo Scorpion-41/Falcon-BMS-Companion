@@ -224,6 +224,8 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     com.bmscompanion.app.ui.screens.wdp.PlannerSharedWatcher()
     // the theaters imported on the BMS PC: this device's data follows them (after 1.4.4)
     com.bmscompanion.app.ui.screens.mission.ImportedTheatersWatcher()
+    // Reference shows the theater Falcon BMS is set to while linked, unless the pilot pinned one (review #13)
+    com.bmscompanion.app.ui.screens.TheaterFollow()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: Routes.HOME
     val head = route.substringBefore('/').substringBefore('?')

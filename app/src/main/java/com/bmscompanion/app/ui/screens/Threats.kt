@@ -98,6 +98,9 @@ fun Threat.maxRange(): Double? = num("maxRangeNm") ?: num("typicalRangeNm")
 fun Threat.rwrSymbol(): String? = rwr["alr56m"]?.takeIf { it.isNotBlank() } ?: rwr["alr93"]?.takeIf { it.isNotBlank() }
 fun sideColor(side: String) = if (side.equals("BLUEFOR", true)) Hud.Blue else Hud.Red
 
+/** The side as a pilot says it: OPFOR or BLUFOR (the data spells it BLUEFOR). */
+fun sideWord(side: String) = if (side.equals("BLUEFOR", true) || side.equals("BLUFOR", true)) "BLUFOR" else side.uppercase()
+
 /** The `threats` route: the Reference section, open on Threats. */
 @Composable
 fun ThreatsScreen(nav: NavHostController) = ReferenceScreen(nav, ReferenceTab.THREATS)
@@ -119,15 +122,6 @@ internal fun ThreatsPage(nav: NavHostController) {
         listWidth = 420.dp,
         list = {
             Column(Modifier.fillMaxSize()) {
-                // the section's own bar names the page; what the title bar's icons did is spelled out here instead
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ThreatTool("HARM & RWR", Icons.Default.Warning, Hud.Green) { nav.go(Routes.HARM) }
-                    ThreatTool("Encyclopedia", Icons.Default.MenuBook, Hud.Cyan) { nav.go(Routes.ENCY) }
-                    ThreatTool(if (chart) "List" else "Range chart", if (chart) Icons.Default.ViewList else Icons.Default.BarChart, Hud.Amber, on = chart) { chart = !chart }
-                }
                 val all = threats ?: run { LoadingBox(); return@Column }
                 val cats = remember(all) { Labels.threatCategory.keys.filter { k -> all.any { it.category == k } } }
                 val filtered = remember(all, q, cat, side) {
@@ -139,12 +133,17 @@ internal fun ThreatsPage(nav: NavHostController) {
                     }
                 }
                 // the search stays at the top however far the list is scrolled; the filters scroll with it
-                com.bmscompanion.app.ui.components.PinnedSearchField(q, { q = it }, "Name, NATO name, RWR symbol, ALIC…")
+                // the three ways on (review #30): text links beside the search, under it where the list is narrow
+                com.bmscompanion.app.ui.components.PinnedSearchField(q, { q = it }, "Name, NATO name, RWR symbol, ALIC…") {
+                    com.bmscompanion.app.ui.components.TextLink("HARM & RWR") { nav.go(Routes.HARM) }
+                    com.bmscompanion.app.ui.components.TextLink("Encyclopedia") { nav.go(Routes.ENCY) }
+                    com.bmscompanion.app.ui.components.TextLink("Range chart", on = chart) { chart = !chart }
+                }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                     item {
                         ChipRow(cats, cat, { Labels.threatCategory[it] ?: it }, { cat = it })
                         Spacer(Modifier.height(6.dp))
-                        ChipRow(listOf("OPFOR", "BLUEFOR"), side, { it }, { side = it }, allLabel = "Both sides")
+                        ChipRow(listOf("OPFOR", "BLUEFOR"), side, { sideWord(it) }, { side = it }, allLabel = "Both sides")
                     }
                     if (chart) {
                         item { RangeChart(filtered) { id -> if (wide) selected = id else nav.go(Routes.threat(id)) } }
@@ -156,6 +155,8 @@ internal fun ThreatsPage(nav: NavHostController) {
                                 ListRow(
                                     title = t.name,
                                     subtitle = listOfNotNull(
+                                        // the side in a word as well as the bar's colour (review #30)
+                                        sideWord(t.side).takeIf { t.side.isNotBlank() },
                                         t.type,
                                         t.maxRange()?.let { "max ${Fmt.nm(it)}" },
                                         t.num("maxAltFt")?.let { "${Fmt.num(it / 1000.0, 0)}k ft" },
@@ -191,22 +192,6 @@ internal fun RwrPair(t: Threat, size: androidx.compose.ui.unit.Dp) {
         val b = t.rwr["alr93"]?.takeIf { it.isNotBlank() }
         RwrBadge(a ?: "–", size, if (a == null) Hud.TextFaint else Hud.Green, if (a == null) RwrMark.NONE else RwrMarks.forThreat(t, alr93 = false))
         RwrBadge(b ?: "–", size, if (b == null) Hud.TextFaint else Hud.Cyan, if (b == null) RwrMark.NONE else RwrMarks.forThreat(t, alr93 = true))
-    }
-}
-
-/** One of the Threats page's three tools: a small outlined button with its name on it. */
-@Composable
-private fun ThreatTool(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, on: Boolean = false, onClick: () -> Unit) {
-    val shape = hudRound(10)
-    Row(
-        Modifier.clip(shape).background(if (on) tint.copy(alpha = 0.16f) else Hud.Surface2)
-            .border(1.dp, if (on) tint.copy(alpha = 0.8f) else Hud.Outline, shape)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) tint else Hud.Text, maxLines = 1)
     }
 }
 
