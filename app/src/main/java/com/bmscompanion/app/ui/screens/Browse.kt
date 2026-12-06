@@ -106,24 +106,32 @@ private data class HubTile(
     val at: ReferenceTab? = null,
 )
 
+/**
+ * Places to go, as flat rows in columns (the overhaul: no tiles, no tints): a quiet icon at the left, the title and one
+ * line under it, a hairline under each row. Two columns on a phone, three on a tablet, up to six wide.
+ */
 @Composable
-private fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: androidx.compose.ui.unit.Dp = 160.dp) {
+private fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: androidx.compose.ui.unit.Dp = 220.dp) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cols = (maxWidth / minTile).toInt().coerceIn(2, 6)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column {
             tiles.chunked(cols).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     row.forEach { t ->
-                        Column(
-                            Modifier.weight(1f).height(118.dp).clip(RoundedCornerShape(16.dp))
-                                .background(Brush.linearGradient(listOf(t.color.copy(alpha = 0.16f), Hud.Surface)))
-                                .border(1.dp, t.color.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                                .clickable { t.at?.let { a -> openAt(a) }; nav.go(t.route) }.padding(14.dp),
-                        ) {
-                            Icon(t.icon, null, tint = t.color, modifier = Modifier.size(28.dp))
-                            Spacer(Modifier.weight(1f))
-                            Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(t.subtitle, fontSize = 11.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f)) {
+                            Row(
+                                Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(3.dp))
+                                    .clickable { t.at?.let { a -> openAt(a) }; nav.go(t.route) }.padding(horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(t.icon, null, tint = Hud.TextDim, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(t.title, style = MaterialTheme.typography.titleSmall, color = Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(t.subtitle, fontSize = 12.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
                         }
                     }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -229,18 +237,32 @@ private fun cockpitTiles(best: Int) = listOf(
     HubTile("Tools", "Calculators & converters", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
 )
 
+/**
+ * The Cockpit handbook: Reference's fifth page (the overhaul; a rail section of its own before). Every place it leads to
+ * keeps its own route and its back arrow.
+ */
+@Composable
+fun CockpitPage(nav: NavHostController) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        ContentColumn(maxWidth = 1100.dp) {
+            TileGrid(cockpitTiles(Repo.getInt("bullseye_best", 0)) + listOf(
+                HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Warning, Hud.Green, Routes.HARM),
+                HubTile("Encyclopedia", "TacRef database", Icons.Default.MenuBook, Hud.Blue, Routes.ENCY),
+                HubTile("Favorites", "Your bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
+            ), nav)
+        }
+    }
+}
+
+/** The `cockpit` route (old links, a VR board's Cockpit section): the same page under a top bar of its own. */
 @Composable
 fun CockpitHubScreen(nav: NavHostController) {
     Column(Modifier.fillMaxSize()) {
-        BmsTopBar("Cockpit", "HOTAS · checklists · comms · training")
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-            ContentColumn(maxWidth = 1100.dp) {
-                TileGrid(cockpitTiles(Repo.getInt("bullseye_best", 0)) + listOf(
-                    HubTile("HARM & RWR", "ALIC · symbols", Icons.Default.Warning, Hud.Green, Routes.HARM),
-                    HubTile("Favorites", "Bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
-                ), nav)
-            }
-        }
+        BmsTopBar(
+            "Cockpit", "HOTAS · checklists · comms · training",
+            onBack = if (com.bmscompanion.app.ui.Kneeboard.on) null else ({ nav.popBackStack() }),
+        )
+        CockpitPage(nav)
     }
 }
 

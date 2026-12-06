@@ -131,25 +131,26 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
     val t = index?.theaters?.firstOrNull { it.id == current }
     Box(modifier) {
         if (prominent) {
-            val shape = RoundedCornerShape(12.dp)
+            // the Panel's field: flat, a square edge, no tint (the owner wants the panel quiet)
+            val shape = RoundedCornerShape(3.dp)
             Row(
-                Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier).heightIn(min = 46.dp).clip(shape)
-                    .background(Hud.Cyan.copy(alpha = 0.10f)).border(1.dp, Hud.Cyan.copy(alpha = 0.6f), shape)
-                    .clickable { open = true }.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                Modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier).heightIn(min = 42.dp).clip(shape)
+                    .border(1.dp, Hud.OutlineStrong, shape)
+                    .clickable { open = true }.padding(start = 10.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Public, null, tint = Hud.Cyan, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.Public, null, tint = Hud.TextDim, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 // stretched across the line, the name takes the room and the count and the arrow sit at the far end
                 Column(Modifier.weight(1f, fill = fill)) {
                     Text("THEATER", color = Hud.TextDim, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Cyan, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(com.bmscompanion.app.data.TheaterLabels.of(t?.name ?: current), color = Hud.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (t?.imported == true) ImportedMark(Modifier.padding(start = 6.dp))
                     }
                 }
                 t?.airportCount?.let { Text("$it airfields", color = Hud.TextDim, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp)) }
-                Icon(Icons.Default.ArrowDropDown, "Change theater", tint = Hud.Cyan)
+                Icon(Icons.Default.ArrowDropDown, "Change theater", tint = Hud.TextDim)
             }
         } else {
             Row(

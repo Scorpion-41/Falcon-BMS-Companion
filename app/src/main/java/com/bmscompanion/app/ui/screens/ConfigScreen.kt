@@ -227,6 +227,8 @@ fun ConfigScreen(nav: NavHostController) {
         BmsTopBar(
             "Config",
             state?.configDir ?: "Falcon BMS settings on the PC",
+            // (opened from Setup since the overhaul, no longer a rail section)
+            onBack = { nav.popBackStack() },
             actions = {
                 IconButton({ refresh++ }) {
                     if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Hud.Amber, strokeWidth = 2.dp)

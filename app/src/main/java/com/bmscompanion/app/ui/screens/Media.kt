@@ -164,7 +164,8 @@ fun MediaScreen(nav: NavHostController) {
         BmsTopBar(
             if (selecting) "${selected.size} selected" else "Screenshots",
             if (selecting) "Tap pictures to select" else list?.let { l -> "${l.shots.size} pictures · ${sizeText(l.shots.sumOf { it.size })}" } ?: "Taken in Falcon BMS",
-            onBack = if (selecting) ({ selecting = false; selected = emptySet() }) else null,
+            // (no longer a rail section: Brief's Screenshots key opens it, and the arrow goes back there)
+            onBack = if (selecting) ({ selecting = false; selected = emptySet() }) else ({ nav.popBackStack() }),
             actions = {
                 if (selecting) {
                     TextButton({ selected = if (selected.size == shots.size) emptySet() else shots.map { it.name }.toSet() }) {

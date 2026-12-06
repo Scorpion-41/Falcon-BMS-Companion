@@ -32,7 +32,18 @@ fun SetupScreen(nav: NavHostController) {
     val info by com.bmscompanion.app.data.mission.MissionLink.info.collectAsState()
     val pc = info?.version?.takeIf { it.isNotBlank() && it != "dev" && it != AppVersion.NAME }
     Column(Modifier.fillMaxSize().background(Hud.Bg)) {
-        BmsTopBar("Setup", "BMS Companion ${AppVersion.NAME}" + (pc?.let { " · the PC runs $it" } ?: " · this device and the PC that reads Falcon BMS"))
+        BmsTopBar(
+            "Setup", "BMS Companion ${AppVersion.NAME}" + (pc?.let { " · the PC runs $it" } ?: " · this device and the PC that reads Falcon BMS"),
+            actions = {
+                // BMS config left the rail (the overhaul): opened from here while it is switched on (Setup's opt-ins).
+                // Phase 6 moves this into Setup › Falcon BMS as its own entry.
+                if (com.bmscompanion.app.ui.screens.mission.MissionTabPrefs.showConfig) {
+                    androidx.compose.material3.TextButton(onClick = { nav.go(Routes.CONFIG) }) {
+                        androidx.compose.material3.Text("BMS CONFIG ›", color = Hud.TextDim, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend)
+                    }
+                }
+            },
+        )
         // Connecting is the thing this page exists for, so when it succeeds the pilot goes where the data is.
         MissionSetupPane(onConnected = { nav.go(Routes.MISSION) })
     }

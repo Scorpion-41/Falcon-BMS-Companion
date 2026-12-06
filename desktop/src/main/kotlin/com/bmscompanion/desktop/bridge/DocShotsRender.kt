@@ -267,7 +267,14 @@ internal object DocShotsRender {
             shot(out, "group-brief-${s.name}", s, "mission", MissionTab.BRIEF)
             shot(out, "group-fly-${s.name}", s, "mission", MissionTab.DASH)
         }
-        if (want("phone-briefing"))shot(out, "phone-briefing", PHONE, "mission", MissionTab.BRIEF)
+        // Reference's bar at the three shapes, on Airfields and on the Cockpit page (Reference's fifth since the overhaul)
+        if (want("refpages")) for (s in listOf(PC, TABLET, PHONE)) {
+            com.bmscompanion.app.ui.screens.openAt(com.bmscompanion.app.ui.screens.ReferenceTab.COCKPIT)
+            shot(out, "ref-cockpit-${s.name}", s, "reference")
+            com.bmscompanion.app.ui.screens.openAt(com.bmscompanion.app.ui.screens.ReferenceTab.AIRFIELDS)
+            shot(out, "ref-airfields-${s.name}", s, "reference")
+        }
+        if (want("phone-briefing")) shot(out, "phone-briefing", PHONE, "mission", MissionTab.BRIEF)
         if (want("phone-map")) shot(out, "phone-map", PHONE, "mission", MissionTab.MAP, live)
         // the Taxi page with the airfield's Info box among its cards (the departure field, no jet)
         if (want("taxi")) for (s in listOf(PC, TABLET, PHONE)) shot(out, "mission-taxi-${s.name}", s, "mission", MissionTab.TAXI)

@@ -22,6 +22,11 @@ import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Speed
+import com.bmscompanion.app.ui.components.PageKey
+import com.bmscompanion.app.ui.components.PageKeys
+import com.bmscompanion.app.ui.go
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +70,10 @@ enum class ReferenceTab(val id: String, val label: String, val icon: ImageVector
     MAP("map", "Map", Icons.Default.Map),
     THREATS("threats", "Threats", Icons.Default.Radar),
     ARSENAL("arsenal", "Arsenal", Icons.Default.RocketLaunch),
+
+    /** The Cockpit handbook (HOTAS, checklists, comms and brevity, HARM & RWR, Encyclopedia, tools, the trainer,
+     *  favorites): a rail section of its own until the overhaul, Reference's fifth page since. */
+    COCKPIT("cockpit", "Cockpit", Icons.Default.Speed),
 }
 
 /** Which page the section opens on next time it is entered, so a deep link lands where it meant to. */
@@ -82,87 +91,62 @@ fun ReferenceScreen(nav: NavHostController, initial: ReferenceTab = ReferenceTab
     val current = ReferenceTab.entries.firstOrNull { it.id == tab } ?: ReferenceTab.AIRFIELDS
 
     Column(Modifier.fillMaxSize()) {
-        ReferenceBar(current, Repo.selectedTheater.value, onTab = { tab = it.id }, onTheater = { Repo.setTheater(it) })
+        ReferenceBar(
+            current, Repo.selectedTheater.value, onTab = { tab = it.id }, onTheater = { Repo.setTheater(it) },
+            onSearch = { nav.go(com.bmscompanion.app.ui.Routes.search()) },
+        )
         Box(Modifier.weight(1f)) {
             when (current) {
                 ReferenceTab.AIRFIELDS -> AirfieldsPage(nav)
                 ReferenceTab.MAP -> AirfieldsMapPage(nav)
                 ReferenceTab.THREATS -> ThreatsPage(nav)
                 ReferenceTab.ARSENAL -> ArsenalPage(nav)
+                ReferenceTab.COCKPIT -> CockpitPage(nav)
             }
         }
     }
 }
 
 /**
- * The four pages and the theater, together at the top of the section.
+ * The five pages, the theater and search, together at the top of the section, flat over one hairline (the page keys).
  *
- * Wide enough (a tablet, the PC window): one row, the four as large buttons and the theater picker straight after
- * them. Narrower: the four share the width evenly (icon over label on a phone) and the theater picker takes the
- * line under them, so nothing is ever scrolled out of sight.
+ * Wide enough (a tablet sideways, the PC window): one row, the five keys, the theater picker and the search key.
+ * Narrower: the five share the width (legends only under 760 dp) and the theater picker takes the line under them
+ * with the search key beside it, so nothing is ever scrolled out of sight.
  */
 @Composable
-private fun ReferenceBar(current: ReferenceTab, theaterId: String, onTab: (ReferenceTab) -> Unit, onTheater: (String) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().background(Hud.Surface)) {
-        val oneRow = maxWidth >= 720.dp
-        val stacked = maxWidth < 440.dp
+private fun ReferenceBar(
+    current: ReferenceTab, theaterId: String, onTab: (ReferenceTab) -> Unit, onTheater: (String) -> Unit, onSearch: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(Hud.Bg)) {
+        val oneRow = maxWidth >= 900.dp
+        val stacked = maxWidth < 760.dp
+        val keys = ReferenceTab.entries.map { t -> PageKey(t.label, if (stacked) null else t.icon, t == current) { onTab(t) } }
         Column(Modifier.fillMaxWidth()) {
             if (oneRow) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ReferenceTab.entries.forEach { t -> ReferenceTabButton(t, t == current, stacked = false, Modifier) { onTab(t) } }
-                    Spacer(Modifier.width(6.dp))
-                    Box(Modifier.width(1.dp).height(34.dp).background(Hud.Outline))
-                    Spacer(Modifier.width(6.dp))
+                PageKeys(keys, Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp)) {
+                    Spacer(Modifier.width(12.dp))
                     TheaterPicker(theaterId, prominent = true, onPick = onTheater)
+                    SearchKey(onSearch)
                 }
             } else {
+                PageKeys(keys, Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp), equalWidths = true)
                 Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(if (stacked) 6.dp else 8.dp),
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ReferenceTab.entries.forEach { t -> ReferenceTabButton(t, t == current, stacked, Modifier.weight(1f)) { onTab(t) } }
-                }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    TheaterPicker(theaterId, Modifier.fillMaxWidth(), prominent = true, fill = true, onPick = onTheater)
+                    TheaterPicker(theaterId, Modifier.weight(1f), prominent = true, fill = true, onPick = onTheater)
+                    SearchKey(onSearch)
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.7f)))
         }
     }
 }
 
-/** One of the four: a button that looks like one, filled and outlined in amber while it is the page on show. */
+/** Search everything (aircraft, SAMs, ICAO, TACAN, brevity…), as Home's search does. */
 @Composable
-private fun ReferenceTabButton(t: ReferenceTab, on: Boolean, stacked: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    val ink = if (on) Hud.Amber else Hud.Text
-    val iconInk = if (on) Hud.Amber else Hud.TextDim
-    val weight = if (on) FontWeight.Bold else FontWeight.SemiBold
-    val base = modifier
-        .clip(shape)
-        .background(if (on) Hud.Amber.copy(alpha = 0.18f) else Hud.Surface2)
-        .border(if (on) 1.5.dp else 1.dp, if (on) Hud.Amber.copy(alpha = 0.9f) else Hud.Outline, shape)
-        .semantics { selected = on }
-        .clickable(role = Role.Tab, onClick = onClick)
-    if (stacked) {
-        Column(base.padding(vertical = 8.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(t.icon, null, tint = iconInk, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.height(3.dp))
-            Text(t.label, color = ink, fontSize = 13.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    } else {
-        Row(
-            base.heightIn(min = 46.dp).padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(t.icon, null, tint = iconInk, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(t.label, color = ink, fontSize = 15.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+private fun SearchKey(onSearch: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onSearch) {
+        Icon(Icons.Default.Search, "Search everything", tint = Hud.TextDim)
     }
 }
