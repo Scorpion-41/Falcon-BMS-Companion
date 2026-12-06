@@ -1277,7 +1277,7 @@ fun PictureCard(ctcs: List<Contact>, own: Pair<Double, Double>?, ownHdg: Double,
         }
     }) {
         if (ctcs.isEmpty()) {
-            Text("No live traffic. It comes from BMS's ACMI stream (Setup → Falcon BMS has the steps).", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
+            Text("No live traffic. It comes from BMS's ACMI stream (Setup › Falcon BMS has the steps).", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
             return@SectionCard
         }
         if (!MapLayers.hostiles) { Text("Hostiles hidden. Tap HOSTILES to show them.", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim); return@SectionCard }
@@ -1319,7 +1319,7 @@ fun SteerpointList(stpts: List<Stpt>, own: Pair<Double, Double>?, bull: Pair<Dou
                     .clickable(enabled = s.hasPos) { onPick(s) }.padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("%2d".format(s.n), style = LocalExtra.current.mono, color = if (s.isTarget) Hostile else Hud.Amber, modifier = Modifier.width(30.dp))
+                Text("%2d".format(s.n), style = LocalExtra.current.mono, color = if (s.isTarget) Hostile else if (selected == s.n) Hud.Amber else Hud.TextDim, modifier = Modifier.width(30.dp))
                 Column(Modifier.weight(1f)) {
                     Text(s.title, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (s.isTarget) Hostile else Hud.Text)
                     Row(verticalAlignment = Alignment.CenterVertically) {

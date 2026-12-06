@@ -141,6 +141,8 @@ object GuideOutcome {
         "Edit notes…", "Keep for the next mission",
         // the Kneeboards page's keys (the overhaul: OPEN THE PRINTER opens Upd Kneeboard, NOTEBOARD its notes editor)
         "OPEN THE PRINTER", "NOTEBOARD", "RUN EZBOARDS",
+        // the overhaul's places: the Planner's neighbours on the Plan bar, the source switch's second home
+        "Plan › Kneeboards", "Plan › Weather maker", "Setup › Preferences",
         // WDP's own cartridge buttons on the DataCard (back on the page in 1.3.8, beside the toolbar's Save to DTC)
         "Get DTC File", "Save DTC",
         // the Map page's tools (WDP's MAP tab, 1.3.8)
@@ -171,6 +173,8 @@ object GuideOutcome {
         "Send to DataCard",
         // renamed in the overhaul: the Kneeboards page's keys are RUN EZBOARDS, NOTEBOARD and OPEN THE PRINTER
         "Generate now", "Mission → Kneeboards → Edit notes",
+        // moved in the overhaul: Kneeboards and the Weather maker are Plan's pages, the source switch is on Plan's bar
+        "Mission → Kneeboards", "Mission → Weather", "top of the Mission section",
     )
 
     /** Who opens the guide with what, and where it must land. */

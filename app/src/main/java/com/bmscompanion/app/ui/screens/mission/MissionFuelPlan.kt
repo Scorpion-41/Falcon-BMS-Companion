@@ -367,7 +367,8 @@ private fun FuelTable(plan: FuelPlan.Result, compact: Boolean, next: Int? = null
     val head = TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Hud.TextFaint, letterSpacing = 0.4.sp)
     val cols = listOf(0.45f, 1.7f, 0.8f, 0.95f, 0.95f, 1.0f)
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        // every row starts 8 dp in, so the Bingo row's brass bar has a gutter of its own and never touches its number
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp).padding(vertical = 3.dp)) {
             listOf("#", "WHAT", "TO GO nm", "MIN lb", "EXP lb", "MARGIN").forEachIndexed { i, t ->
                 Text(t, Modifier.weight(cols[i]).padding(horizontal = 2.dp), style = head, maxLines = 1, textAlign = if (i >= 2) TextAlign.End else TextAlign.Start)
             }
@@ -398,18 +399,19 @@ private fun FuelTable(plan: FuelPlan.Result, compact: Boolean, next: Int? = null
                         val s = FuelPrefs.settings
                         FuelPrefs.set(s.copy(bingoStpt = if (s.bingoStpt == r.n) 0 else r.n))
                     } else Modifier)
-                    .padding(vertical = 3.dp),
+                    .padding(start = 8.dp).padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // in 3D the steerpoint the jet is flying to is marked
                 Text(
                     (if (r.n == next) "▸" else "") + r.n.toString(), Modifier.weight(cols[0]).padding(horizontal = 2.dp), style = mono,
-                    color = if (r.n == next) Hud.Cyan else if (bingo) Hud.Amber else Hud.Text, maxLines = 1,
+                    // brass only for the steerpoint the jet flies to; the Bingo row is marked by its bar and its BINGO tag
+                    color = if (r.n == next) Hud.Amber else Hud.Text, maxLines = 1,
                 )
                 Text(
                     r.label + if (tags.isNotEmpty()) " · " + tags.joinToString(" · ") else "",
                     Modifier.weight(cols[1]).padding(horizontal = 2.dp), fontSize = if (compact) 11.sp else 12.sp,
-                    color = if (bingo) Hud.Amber else Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = Hud.Text, fontWeight = if (bingo) FontWeight.SemiBold else null, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(if (r.legKnown || k == 0) r.toGoNm.roundToInt().toString() else "?", Modifier.weight(cols[2]).padding(horizontal = 2.dp), style = mono, color = Hud.TextDim, textAlign = TextAlign.End, maxLines = 1)
                 Text(lb(r.minLb), Modifier.weight(cols[3]).padding(horizontal = 2.dp), style = mono, textAlign = TextAlign.End, maxLines = 1)

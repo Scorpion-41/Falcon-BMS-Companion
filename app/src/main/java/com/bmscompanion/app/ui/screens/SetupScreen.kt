@@ -79,6 +79,8 @@ fun SetupScreen(nav: NavHostController) {
     val vr = vrBoardsPane
     // a page this platform does not have (VR boards away from the PC) falls back on Connection
     val page = SetupNav.page.let { if (it == SetupPage.VR && vr == null) SetupPage.CONNECTION else it }
+    // Android's Back: a Setup page other than the first goes to the first, and from there leaves Setup (no-op elsewhere)
+    androidx.activity.compose.BackHandler(enabled = page != SetupPage.CONNECTION) { SetupNav.select(SetupPage.CONNECTION) }
     Column(Modifier.fillMaxSize().background(Hud.Bg)) {
         // no subtitle (the review, 2.5): the version is About's; only a PC of another version is worth a line
         BmsTopBar("Setup", pc?.let { "The PC runs BMS Companion $it" })

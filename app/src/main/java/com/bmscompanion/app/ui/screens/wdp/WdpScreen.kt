@@ -902,6 +902,13 @@ internal fun identitySegments(mission: WdpMission, missionData: MissionData?, th
 }
 
 /**
+ * True where the Planner sits under the Mission section's Plan bar while it is online, which already says what the
+ * Mission section shows (`sourceLine`): row B then leaves its own "Mission: …" out (the review, S13). The headless
+ * checks draw the Planner alone and keep it.
+ */
+val LocalSourceShownAbove = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
  * What the Mission section shows now, for row B: "Mission: populated 22:51" or "Mission: not populated yet". What
  * changed on disk since a Populate is not shown (the pilot asked not to be told; `Populated.changed` is still served).
  * A press populates. [short] leaves "Mission: " off.
@@ -1368,7 +1375,7 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
                     val source = info?.mission
                     // (an upright tablet's page band holds these two when it has room: SplitFooter, under the page)
                     if (!footer) {
-                        Box(
+                        if (!LocalSourceShownAbove.current) Box(
                             Modifier.fillMaxHeight().padding(horizontal = 2.dp).plannerProbe("Shell/MissionShows"),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1413,7 +1420,7 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
                     current == WdpPage.ATO -> AtoTargetsPage(Modifier.fillMaxSize())
                     f == null -> Text("Loading ${current.label}…", color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                     else -> WdpFormView(
-                        f, values, Modifier.fillMaxSize().padding(start = rail?.reserve ?: 0.dp), zoom = zoom, onScale = { pageScale = it },
+                        f, values, Modifier.fillMaxSize().padding(start = rail?.reserve ?: 0.dp), zoom = zoom, footMargin = true, onScale = { pageScale = it },
                         onValue = onValue, onClick = onClick,
                         content = (wiring as? WdpControlContent)?.controlContent() ?: emptyMap(),
                     )

@@ -63,7 +63,7 @@ import kotlinx.serialization.Serializable
  */
 object KneeboardMorePages {
     val kinds: List<KbPageKind> = listOf(
-        KbPageKind(KbKind.RADIO, "Radio presets (as Mission → Comms shows them)", "Radio presets") { RadioPresetsPage(it) },
+        KbPageKind(KbKind.RADIO, "Radio presets (as Brief › Comms shows them)", "Radio presets") { RadioPresetsPage(it) },
         KbPageKind(KbKind.CHART, "Chart page (Add to kneeboard on a chart)", "Chart") { ChartPage(it) },
     )
 

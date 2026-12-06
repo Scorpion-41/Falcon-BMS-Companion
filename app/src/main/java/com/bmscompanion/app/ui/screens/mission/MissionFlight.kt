@@ -74,6 +74,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 @Composable
 fun FlightTiles(live: Live?, bull: Pair<Double, Double>?, compact: Boolean) {
     val l = live?.takeIf { it.flying }
+    // out of 3D a quiet heading row, not a heading over a dash (LiveCardIdle); paper keeps its words
+    if (l == null && !Hud.onPaper) { LiveCardIdle("Ownship"); return }
     SectionCard("Ownship", accent = Hud.Amber, trailing = { l?.aircraft?.let { Text(it, fontSize = 11.sp, color = Hud.TextDim) } }) {
         if (l == null) {
             NotIn3DText()

@@ -294,7 +294,7 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
     val pages = key(cfg?.rev ?: 0) {
       when {
         cfg == null -> listOf(BoardPage("") { BoardNotice("Looking for the PC…", "This board reads what to show from BMS Companion on the BMS PC.") })
-        board == null -> listOf(BoardPage("") { BoardNotice("Board $slot is not set up", "Open Mission -> Kneeboards on the PC and give board $slot something to show.") })
+        board == null -> listOf(BoardPage("") { BoardNotice("Board $slot is not set up", "Open Setup › VR boards on the PC and give board $slot something to show.") })
         waiting -> listOf(BoardPage(kind?.label.orEmpty()) {
             BoardNotice("Not populated yet", "WDP mode: open your flight in the Planner and press Populate from Planner, and this board fills itself in.")
         })
@@ -1927,7 +1927,7 @@ private fun cockpitPages(): List<BoardPage> {
         BoardNotice(
             "No kneeboard pages of this mission yet",
             c.error ?: if (!c.loaded) "Reading the page files on the PC…"
-            else "Every page file is BMS's own. Print pages with Upd Kneeboard (the Planner, or Mission → Kneeboards), or let EZBoards make them at PRINT.",
+            else "Every page file is BMS's own. Print pages with Upd Kneeboard (the Planner, or Plan › Kneeboards), or let EZBoards make them at PRINT.",
         )
     })
     return halves.map { (n, side) ->

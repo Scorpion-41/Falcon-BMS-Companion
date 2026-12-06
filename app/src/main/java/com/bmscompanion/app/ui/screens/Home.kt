@@ -128,7 +128,8 @@ fun HomeScreen(nav: NavHostController) {
             if (firstStart) GetStarted(link, i, go)
             // the rail carries Plan, Brief and Fly from 840 dp; below it one row of page keys
             if (!wide) GoToRow(i.wdpMode, go)
-            FlightStrip(mission, go)
+            // the flight is shown once the link is up (a strip of last night's flight over grey lamps read as live)
+            if (linked) FlightStrip(mission, go)
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                     Column(Modifier.weight(0.6f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -186,7 +187,7 @@ private fun SearchKey(go: HomeGo) {
     ) {
         Icon(Icons.Default.Search, null, tint = Hud.TextDim)
         Spacer(Modifier.width(12.dp))
-        Text("Search everything: aircraft, SAMs, ICAO, TACAN, brevity…", color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Search aircraft, SAMs, ICAO, TACAN…", color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -228,8 +229,8 @@ private fun FlightStrip(mission: MissionData?, go: HomeGo) {
     val type = own?.aircraft?.takeIf { it.isNotBlank() }
     val aircraft = if (type != null && count != null && count > 0) "$count × $type" else type
     val home = airbases(null, b).departure
+    val task = (own?.task ?: ov.mission)?.takeIf { it.isNotBlank() }
     val facts = listOf(
-        "TASK" to (own?.task ?: ov.mission),
         "AIRCRAFT" to aircraft,
         "T/O" to own?.takeoff,
         "PUSH" to own?.push,
@@ -243,15 +244,19 @@ private fun FlightStrip(mission: MissionData?, go: HomeGo) {
     ) {
         StripFact("FLIGHT", callsign, strong = true)
         facts.forEach { (k, v) -> StripFact(k, v.orEmpty()) }
+        // TASK last, taking what its line has left and wrapping to a second line (the review: it was cut at 260 dp
+        // with room to spare); on a phone it starts a line of its own
+        task?.let { StripFact("TASK", it, lines = 2, modifier = Modifier.weight(1f).widthIn(min = 200.dp)) }
     }
 }
 
 @Composable
-private fun StripFact(label: String, value: String, strong: Boolean = false) {
-    Column {
+private fun StripFact(label: String, value: String, strong: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier) {
+    Column(modifier) {
         Text(label, style = LocalExtra.current.overline, color = Hud.TextFaint, maxLines = 1)
         Text(
-            value, color = Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp),
+            value, color = Hud.Text, maxLines = lines, overflow = TextOverflow.Ellipsis,
+            modifier = if (lines == 1) Modifier.widthIn(max = 260.dp) else Modifier,
             style = if (strong) LocalExtra.current.legend.copy(fontSize = 16.sp) else MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono),
         )
     }
@@ -691,15 +696,15 @@ private fun LookUp(go: HomeGo) {
                 HubTile("Arsenal", "Aircraft, stores & loadouts", Icons.Default.Inventory2, Hud.Amber, Routes.REFERENCE, ReferenceTab.ARSENAL),
                 HubTile("Checklists", "Normal & emergency", Icons.Default.Checklist, Hud.Cyan, Routes.CHECKLISTS),
                 HubTile("F-16 HOTAS", "Real stick & throttle", Icons.Default.ControlCamera, Hud.Green, Routes.hotas("f16")),
-                HubTile("Tools", "Calculators & converters", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
-                HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
+                HubTile("Tools", "Calculators", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
+                HubTile("HARM & RWR", "ALIC · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
                 HubTile("Encyclopedia", "TacRef database", Icons.Default.MenuBook, Hud.Blue, Routes.ENCY),
                 HubTile("Favorites", "Your bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
             ),
             go.nav, minTile = 200.dp,
         )
         Text(
-            "The whole Cockpit handbook (both HOTAS, comms & brevity, bullseye trainer) is on Reference › Cockpit.",
+            "The whole Cockpit handbook (both HOTAS, comms & brevity, bullseye trainer) is on Reference › Handbook.",
             style = MaterialTheme.typography.bodySmall, color = Hud.TextDim, modifier = Modifier.padding(top = 8.dp),
         )
     }

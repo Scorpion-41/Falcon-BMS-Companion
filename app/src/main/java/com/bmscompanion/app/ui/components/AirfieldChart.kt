@@ -353,6 +353,14 @@ fun AirfieldChart(
      */
     fieldOnly: Boolean = false,
     state: ChartState = rememberChartState(),
+    /**
+     * Room at the box's right and foot that keys drawn over the chart take (the Taxi page's key column on a phone): the
+     * field is fitted and centred in what is left, so no runway end or its heading sits under a key (the sign-off,
+     * M10). Panning and zooming still use the whole box.
+     */
+    fitInsetEnd: androidx.compose.ui.unit.Dp = 0.dp,
+    fitInsetBottom: androidx.compose.ui.unit.Dp = 0.dp,
+    fitInsetTop: androidx.compose.ui.unit.Dp = 0.dp,
     onTapSpot: ((AfSpot) -> Unit)? = null,
 ) {
     // A chart holds the pointer for panning, zooming and tapping spots. Leaving it without handing focus back
@@ -371,6 +379,13 @@ fun AirfieldChart(
     BoxWithConstraints(modifier.clipToBounds()) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
+        // the part of the box the field is fitted into (fitInsetEnd/fitInsetBottom), never less than half of it
+        val fw = with(androidx.compose.ui.platform.LocalDensity.current) { (w - fitInsetEnd.toPx()).coerceAtLeast(w / 2) }
+        val fTop = with(androidx.compose.ui.platform.LocalDensity.current) { fitInsetTop.toPx() }
+        val fh = with(androidx.compose.ui.platform.LocalDensity.current) { (h - fTop - fitInsetBottom.toPx()).coerceAtLeast(h / 2) }
+        // the middle of that part, which the field's middle and the pan are measured from
+        val fcx = fw / 2
+        val fcy = fTop + fh / 2
 
         // the whole field, whichever runway is in use, so switching runway never makes half the airbase vanish
         val pts = remember(field.id) {
@@ -396,14 +411,14 @@ fun AirfieldChart(
         // What the page is turned by, and what it then fits at. The two go together: the extent that has to fit is
         // the extent *after* turning, so a chart drawn at an angle used to be fitted to its unturned box and came
         // out too small — or, following the jet, cropped.
-        val turn = remember(pts, w, h, upHeading, fitRotation, follow != null) {
+        val turn = remember(pts, fw, fh, upHeading, fitRotation, follow != null) {
             when {
                 follow != null || !fitRotation -> (upHeading ?: 0.0)
                 w <= 0f || h <= 0f -> (upHeading ?: 0.0)
                 // a deck is fitted bow up or bow across, never at a slant: its angled landing area fits a hair
                 // better diagonally, and a carrier drawn askew reads as wrong
-                field.ship != null -> bestFitHeading(pts, w / h, step = 90)
-                else -> bestFitHeading(pts, w / h)
+                field.ship != null -> bestFitHeading(pts, fw / fh, step = 90)
+                else -> bestFitHeading(pts, fw / fh)
             }
         }
         val rot = turn * kotlin.math.PI / 180.0
@@ -412,8 +427,8 @@ fun AirfieldChart(
         val shownRot = shownTurn * kotlin.math.PI / 180.0
 
         val fit = remember(pts, w, h, rot) { fitTo(pts, rot) }
-        val fitK = remember(fit, w, h) {
-            if (w <= 0f || h <= 0f) 1f else min(w / fit.spanX.toFloat(), h / fit.spanY.toFloat())
+        val fitK = remember(fit, fw, fh) {
+            if (w <= 0f || h <= 0f) 1f else min(fw / fit.spanX.toFloat(), fh / fit.spanY.toFloat())
         }
 
         fun view(): ChartView = when {
@@ -423,7 +438,7 @@ fun AirfieldChart(
                 k = (min(w, h) / followSpanFt).toFloat(), rot = rot, deck = field.ship != null,
             )
             else -> ChartView(
-                cx = w / 2 + state.panX, cy = h / 2 + state.panY,
+                cx = fcx + state.panX, cy = fcy + state.panY,
                 midE = fit.midE, midN = fit.midN,
                 k = fitK * state.scale, rot = shownRot, deck = field.ship != null,
             )
@@ -434,7 +449,7 @@ fun AirfieldChart(
             val old = state.scale
             val capped = next.coerceIn(1f, 40f)
             val f = capped / old
-            val np = ZoomMath.keep(Offset(at.x - w / 2, at.y - h / 2), Offset(state.panX, state.panY) + by, f)
+            val np = ZoomMath.keep(Offset(at.x - fcx, at.y - fcy), Offset(state.panX, state.panY) + by, f)
             state.panX = np.x
             state.panY = np.y
             state.scale = capped
@@ -447,13 +462,13 @@ fun AirfieldChart(
             state.turnShown = shownTurn
             state.zoomHook = if (follow != null) null else { factor ->
                 val v = view()
-                val anchor = zoomAnchor?.let { v.at(it.x.toDouble(), it.y.toDouble()) } ?: Offset(w / 2, h / 2)
+                val anchor = zoomAnchor?.let { v.at(it.x.toDouble(), it.y.toDouble()) } ?: Offset(fcx, fcy)
                 glide.by(factor, anchor)
             }
         }
 
         val gestures = if (!interactive || follow != null) Modifier else Modifier
-            .pointerInput(field.id, w, h) {
+            .pointerInput(field.id, w, h, fw, fh, fTop) {
                 // two fingers also turn the chart about the point between them; panZoomLock keeps a pinch or a drag
                 // from turning it unless the turn came first (a mouse has one pointer and never turns it)
                 detectTransformGestures(panZoomLock = true) { centroid, pan, zoom, rotation ->
@@ -462,11 +477,11 @@ fun AirfieldChart(
                     if (rotation != 0f) {
                         // the picture turns clockwise with the fingers (y down), so the heading up the page goes down
                         val a = rotation * (kotlin.math.PI / 180.0)
-                        val ox = w / 2 + state.panX - centroid.x
-                        val oy = h / 2 + state.panY - centroid.y
+                        val ox = fcx + state.panX - centroid.x
+                        val oy = fcy + state.panY - centroid.y
                         val c = kotlin.math.cos(a).toFloat(); val s = kotlin.math.sin(a).toFloat()
-                        state.panX = centroid.x + ox * c - oy * s - w / 2
-                        state.panY = centroid.y + ox * s + oy * c - h / 2
+                        state.panX = centroid.x + ox * c - oy * s - fcx
+                        state.panY = centroid.y + ox * s + oy * c - fcy
                         state.twist = ((state.twist - rotation) % 360f + 360f) % 360f
                     }
                 }

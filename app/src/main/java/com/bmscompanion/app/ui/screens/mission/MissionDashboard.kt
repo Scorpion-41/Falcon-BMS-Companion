@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -268,15 +270,23 @@ fun MissionDashboardPane(env: MissionEnv, mapState: MapState, mapSel: MapSel?, o
             // page while BMS is not in 3D instead of "Not in 3D" on every live card.
             val flying = d.live?.flying == true
             if (!Kneeboard.on) Column(Modifier.onSizeChanged { headPx = it.height }.fillMaxWidth().padding(bottom = 8.dp)) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // The two keys at the right keep their size whatever the row (a phone at Fly's 125 % or 150 % text has
+                // about 300 dp of it): under 360 dp EDIT keeps its pencil and drops its word, and the page numbers take
+                // what is left, never less than 30 dp a cell (the sign-off, M9).
+                val slim = maxWidth < 360.dp
+                val keysW = (if (slim) 40.dp else 92.dp) + 6.dp + 40.dp
+                val gap = if (cols == 1) 2.dp else 6.dp
+                val cell = ((maxWidth - keysW - 8.dp - gap * (DashLayouts.PAGES - 1)) / DashLayouts.PAGES).coerceIn(30.dp, if (cols == 1) 36.dp else 40.dp)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // switching pages is what a pilot does in flight, so the numbers stay in full screen too
-                    PageButtons(key, page, narrow = cols == 1)
+                    PageButtons(key, page, narrow = cols == 1, cell = cell)
                     Spacer(Modifier.weight(1f))
-                    DashEditKey(editing) { editing = !editing }
+                    DashEditKey(editing, iconOnly = slim) { editing = !editing }
                     // full screen for the page, not the window: the bar steps aside and the cards take the lot
                     Spacer(Modifier.width(6.dp))
                     Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(3.dp))
+                        Modifier.requiredSize(40.dp).clip(RoundedCornerShape(3.dp))
                             .border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
                             .clickable { DashFocus.on = !DashFocus.on },
                         contentAlignment = Alignment.Center,
@@ -288,6 +298,7 @@ fun MissionDashboardPane(env: MissionEnv, mapState: MapState, mapSel: MapSel?, o
                             modifier = Modifier.size(22.dp),
                         )
                     }
+                }
                 }
                 if (editing) {
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -380,19 +391,39 @@ val LocalNotIn3DSaid = androidx.compose.runtime.staticCompositionLocalOf { false
 fun NotIn3DText(fontSize: androidx.compose.ui.unit.TextUnit = 12.sp) =
     Text(if (LocalNotIn3DSaid.current) "—" else "Not in 3D", color = Hud.TextDim, fontSize = fontSize)
 
+/**
+ * A live card out of 3D (the sign-off, S11): its heading row and rule only, in the faint ink, so three idle cards are
+ * three quiet lines rather than three headings over a lone dash. Where the page has not said "NOT IN 3D" (the Map
+ * page's side column) the heading says it at its right. On paper (a VR board) the card keeps its words instead.
+ */
+@Composable
+fun LiveCardIdle(title: String) {
+    val said = LocalNotIn3DSaid.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.TextFaint, modifier = Modifier.weight(1f), maxLines = 1)
+            if (!said) Text("NOT IN 3D", style = LocalExtra.current.legend.copy(fontSize = 11.sp), color = Hud.TextFaint, maxLines = 1)
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(Hud.Outline.copy(alpha = 0.6f)))
+    }
+}
+
 /** EDIT / DONE: the pencil and the word; "Edit this page" under the mouse. */
 @Composable
-private fun DashEditKey(editing: Boolean, onClick: () -> Unit) {
+private fun DashEditKey(editing: Boolean, iconOnly: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.height(40.dp).clip(RoundedCornerShape(3.dp))
+        Modifier.height(40.dp).then(if (iconOnly) Modifier.requiredWidth(40.dp) else Modifier).clip(RoundedCornerShape(3.dp))
             .border(1.dp, if (editing) Hud.Amber.copy(alpha = 0.75f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = if (iconOnly) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(if (editing) Icons.Default.Check else Icons.Default.Edit, if (editing) "Done" else "Edit this page", tint = Hud.TextDim, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(7.dp))
-        Text(if (editing) "DONE" else "EDIT", color = Hud.Text, style = LocalExtra.current.legend, maxLines = 1, softWrap = false)
+        Icon(if (editing) Icons.Default.Check else Icons.Default.Edit, if (editing) "Done" else "Edit this page", tint = if (iconOnly) Hud.Text else Hud.TextDim, modifier = Modifier.size(if (iconOnly) 20.dp else 17.dp))
+        if (!iconOnly) {
+            Spacer(Modifier.width(7.dp))
+            Text(if (editing) "DONE" else "EDIT", color = Hud.Text, style = LocalExtra.current.legend, maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -439,7 +470,7 @@ private fun FlyTextSizeRow(modifier: Modifier = Modifier) {
  * pages, so cards can be set out page after page in one go.
  */
 @Composable
-private fun PageButtons(key: String, page: Int, modifier: Modifier = Modifier, narrow: Boolean = false) {
+private fun PageButtons(key: String, page: Int, modifier: Modifier = Modifier, narrow: Boolean = false, cell: androidx.compose.ui.unit.Dp = if (narrow) 36.dp else 40.dp) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (narrow) 2.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
         for (p in 0 until DashLayouts.PAGES) {
             val on = p == page
@@ -447,7 +478,7 @@ private fun PageButtons(key: String, page: Int, modifier: Modifier = Modifier, n
             // flat keys (the overhaul): the page shown has a brighter legend and a thin brass bar under it
             val bar = Hud.Amber
             Box(
-                Modifier.size(if (narrow) 36.dp else 40.dp).clip(RoundedCornerShape(3.dp))
+                Modifier.size(cell).clip(RoundedCornerShape(3.dp))
                     .clickable { DashLayouts.choose(p) }
                     .drawBehind {
                         if (on) {
@@ -673,13 +704,13 @@ private fun DashCardContent(item: DashItem, env: MissionEnv, d: MapData, mapStat
             }
         }
         DashCard.OWNSHIP -> FlightTiles(l, d.bull, compact = item.width == DashWidth.S)
-        DashCard.RWR -> SectionCard("RWR", accent = Hud.Green, trailing = { l?.let { Text("${it.rwr.size} emitters", fontSize = 11.sp, color = Hud.TextDim) } }) {
+        DashCard.RWR -> if ((l == null || !l.flying) && !Hud.onPaper) LiveCardIdle("RWR") else SectionCard("RWR", accent = Hud.Green, trailing = { l?.let { Text("${it.rwr.size} emitters", fontSize = 11.sp, color = Hud.TextDim) } }) {
             if (l == null || !l.flying) { NotFlying(); return@SectionCard }
             val max = when (item.height) { 0 -> 220.dp; 2 -> 520.dp; else -> 340.dp }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { RwrScope(l, Modifier.widthIn(max = max).fillMaxWidth().aspectRatio(1f)) }
             if (item.height > 0) RwrList(l)
         }
-        DashCard.DED -> SectionCard("DED", accent = Hud.Green) { if (l == null || !l.flying) NotFlying() else DedPanel(l) }
+        DashCard.DED -> if ((l == null || !l.flying) && !Hud.onPaper) LiveCardIdle("DED") else SectionCard("DED", accent = Hud.Green) { if (l == null || !l.flying) NotFlying() else DedPanel(l) }
         DashCard.MFDS -> MfdCard(
             l, item.width, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) },
             // a VR board has nothing to press it with, and is the whole board already
@@ -802,9 +833,11 @@ private fun FuelCard(l: Live?, env: MissionEnv, d: MapData, merged: com.bmscompa
     // the bingo the cartridge will set: the plan's when the Planner sent one, else the cartridge's (a WDP key)
     val planned = merged.settings.firstOrNull { it.key == "bingo" }
     val plannedLb = merged.plan?.dtc?.bingoLbs?.takeIf { it > 0 }
+    if ((l == null || !l.flying) && planned == null && !Hud.onPaper) { LiveCardIdle("Fuel"); return }
     SectionCard("Fuel", accent = Hud.Amber, trailing = { if (planned?.source == com.bmscompanion.app.data.mission.PlanItemSource.PLAN) PlanTags(true, planned.notInJet, compact = true) }) {
         if (l == null || !l.flying) {
-            NotFlying()
+            // (a page that said NOT IN 3D needs no dash above the one figure the card has)
+            if (!LocalNotIn3DSaid.current) NotFlying()
             // before 3D the plan's bingo is the one figure this card can give
             if (planned != null) KV("Bingo", planned.value + if (planned.source == com.bmscompanion.app.data.mission.PlanItemSource.PLAN) " (plan)" else " (DTC)", mono = true, labelWidth = 60.dp,
                 color = if (planned.source == com.bmscompanion.app.data.mission.PlanItemSource.PLAN) PlanInk else Hud.Text)
@@ -860,7 +893,8 @@ private fun TimeCard(l: Live?, b: com.bmscompanion.app.data.mission.Briefing?) {
     fun rowTime(vararg words: String) = b?.steerpoints?.firstOrNull { s -> words.any { w -> s.action?.contains(w, true) == true || s.desc?.contains(w, true) == true } }?.time
     SectionCard("Time & TOT", accent = Hud.Cyan) {
         val now = l?.timeSec?.takeIf { it > 0 }
-        BigStat("ZULU", now?.let { zulu(it) } ?: "—", Modifier.fillMaxWidth(), Hud.Text)
+        // the jet's clock only once there is one: out of 3D the page has said so, and a lone dash says nothing (S11)
+        if (now != null || !LocalNotIn3DSaid.current) BigStat("ZULU", now?.let { zulu(it) } ?: "—", Modifier.fillMaxWidth(), Hud.Text)
         val events = listOfNotNull(
             (mine?.takeoff ?: rowTime("Takeoff", "Take off"))?.let { "T/O" to it },
             mine?.push?.let { "PUSH" to it },

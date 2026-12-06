@@ -151,7 +151,7 @@ private fun cockpitTiles(best: Int) = listOf(
     HubTile("Checklists", "Normal & emergency", Icons.Default.Checklist, Hud.Cyan, Routes.CHECKLISTS),
     HubTile("Comms & Brevity", "9-line · ATC · tanker", Icons.Default.RecordVoiceOver, Hud.Magenta, Routes.COMMS),
     HubTile("Bullseye Trainer", if (best > 0) "Best score $best" else "SA & orientation game", Icons.Default.GpsFixed, Hud.Amber, Routes.BULLSEYE),
-    HubTile("Tools", "Calculators & converters", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
+    HubTile("Tools", "Calculators", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
 )
 
 /**
@@ -163,7 +163,7 @@ fun CockpitPage(nav: NavHostController) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
         ContentColumn(maxWidth = 1100.dp) {
             TileGrid(cockpitTiles(Repo.getInt("bullseye_best", 0)) + listOf(
-                HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
+                HubTile("HARM & RWR", "ALIC · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
                 HubTile("Encyclopedia", "TacRef database", Icons.Default.ImportContacts, Hud.Blue, Routes.ENCY),
                 HubTile("Favorites", "Your bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
             ), nav)
@@ -337,9 +337,9 @@ fun SearchScreen(nav: NavHostController, initial: String) {
 /** The handbook a pilot reaches for in flight (the overhaul, pilot review #15): the empty search page's six tiles. */
 private val handbookTiles = listOf(
     HubTile("Checklists", "Normal & emergency", Icons.Default.Checklist, Hud.Cyan, Routes.CHECKLISTS),
-    HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
+    HubTile("HARM & RWR", "ALIC · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
     HubTile("Comms & Brevity", "9-line · ATC · tanker", Icons.Default.RecordVoiceOver, Hud.Magenta, Routes.COMMS),
-    HubTile("Tools", "Calculators & converters", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
+    HubTile("Tools", "Calculators", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
     HubTile("Airfields", "Charts · frequencies · runways", Icons.Default.FlightLand, Hud.Cyan, Routes.REFERENCE, ReferenceTab.AIRFIELDS),
     HubTile("Threats", "SAMs · AAA · ships · RWR", Icons.Default.TrackChanges, Hud.Red, Routes.REFERENCE, ReferenceTab.THREATS),
 )

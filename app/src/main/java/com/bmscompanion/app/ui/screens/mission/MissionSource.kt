@@ -324,7 +324,7 @@ fun NotPopulatedPane(onOpenTab: (MissionTab) -> Unit) {
                 )
             } else {
                 // a VR board has no pointer: it says where to press, on the PC or a tablet
-                Text("Press Populate from Planner in BMS Companion (the Planner or Mission → Kneeboards) and this page fills itself in.", color = Hud.Text, fontSize = 13.sp)
+                Text("Press Populate from Planner in BMS Companion (Plan › Planner) and this page fills itself in.", color = Hud.Text, fontSize = 13.sp)
             }
         }
     }

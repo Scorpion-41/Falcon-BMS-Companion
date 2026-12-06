@@ -227,7 +227,7 @@ internal fun MapOptions(d: WdpMapData, actions: MapActions, tools: MapTools, tou
     // ---------------------------------------------------------------- 1. MAP
     OptSection("map", "Map", defaultOpen = true) {
         OptLabel("Style")
-        Segmented("Style", MapLook.styles.map { if (it.second == "Topographic") "Topo" else it.second }, MapLook.styles.indexOfFirst { it.first == p.style }.coerceAtLeast(0), touch) {
+        Segmented("Style", MapLook.styles.map { if (it.first == "topo") "Topo" else it.second }, MapLook.styles.indexOfFirst { it.first == p.style }.coerceAtLeast(0), touch) {
             p.chooseStyle(MapLook.styles[it].first)
         }
         // Off: the mission as the Mission map and the VR map board draw it; on: as WDP draws it

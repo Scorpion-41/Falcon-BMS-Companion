@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.ui.draw.drawBehind
@@ -102,6 +104,8 @@ fun main(args: Array<String>) {
     com.bmscompanion.app.ui.screens.mission.vrBoardsPane = { com.bmscompanion.app.ui.screens.mission.MissionVrBoardsPane() }
     com.bmscompanion.app.ui.railTop = railFullScreen
     com.bmscompanion.app.ui.railBottom = railServerPage
+    // a window narrowed under 600 dp has no rail: the same three keys behind a ⋮ at the end of the bottom bar
+    com.bmscompanion.app.ui.barWindowKeys = barWindowKeys
     // the campaign editor: a section of the PC's own window only (it works on this PC's files in-process)
     com.bmscompanion.app.ui.commandSection = { nav -> com.bmscompanion.desktop.ui.command.CommandSection(nav) }
     // the Planner's type in Arial hinted onto whole pixels, as GDI sets WDP's (WdpType); the headless checks draw it so too
@@ -398,6 +402,43 @@ private val railServerPage: @Composable () -> Unit = {
     val actions = LocalPcActions.current
     com.bmscompanion.desktop.ui.command.Tip("Server page: the light page that keeps serving your devices") {
         RailButton(Icons.Default.Dns, "Server page", actions.switchToServer)
+    }
+}
+
+/**
+ * The rail's window keys where the window is too narrow for a rail (under 600 dp, the window's least is 560): one ⋮ key
+ * of a finger's size at the end of the bottom bar, opening full screen, keep on top and the server page as a menu.
+ */
+private val barWindowKeys: @Composable () -> Unit = {
+    val actions = LocalPcActions.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        com.bmscompanion.desktop.ui.command.Tip("Window: full screen, keep on top, server page") {
+            Box(
+                // slim: the PC is worked with a mouse, and the seven section keys beside it need their legends
+                Modifier.width(30.dp).height(48.dp).clip(RoundedCornerShape(3.dp)).clickable { open = !open },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Default.MoreVert, "Window", tint = if (open) Hud.Text else Hud.TextDim, modifier = Modifier.size(22.dp)) }
+        }
+        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface)) {
+            val full = actions.isFullscreen()
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(if (full) "Leave full screen (F11)" else "Full screen (F11)") },
+                leadingIcon = { Icon(if (full) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, null, tint = Hud.TextDim) },
+                onClick = { open = false; actions.toggleFullscreen() },
+            )
+            val onTop = WindowControls.alwaysOnTop
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(if (onTop) "Release keep on top" else "Keep on top of other windows") },
+                leadingIcon = { Icon(if (onTop) Icons.Filled.PushPin else Icons.Outlined.PushPin, null, tint = if (onTop) Hud.Text else Hud.TextDim) },
+                onClick = { open = false; WindowControls.toggleOnTop() },
+            )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Server page") },
+                leadingIcon = { Icon(Icons.Default.Dns, null, tint = Hud.TextDim) },
+                onClick = { open = false; actions.switchToServer() },
+            )
+        }
     }
 }
 

@@ -342,7 +342,7 @@ fun RadioStrip(onOpen: () -> Unit) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
         Spacer(Modifier.height(3.dp))
         if (last.isEmpty()) Text(
-            if (status.state == RadioLogStatus.OFF) "Radio: no BMS debug log on the PC (Setup → Radio log)" else "Radio: no calls yet",
+            if (status.state == RadioLogStatus.OFF) "Radio: no BMS debug log on the PC (Setup › Falcon BMS › Radio log)" else "Radio: no calls yet",
             color = Hud.TextFaint, fontSize = 11.5.sp, maxLines = 1,
         )
         last.forEach { m ->
