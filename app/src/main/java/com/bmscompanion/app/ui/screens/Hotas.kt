@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.animation.animateContentSize
@@ -203,8 +204,8 @@ private fun ButtonCard(number: Int, b: HotasButton, mode: String?, expanded: Boo
             .clickable { open = !open }.animateContentSize().padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(28.dp).clip(CircleShape).background(if (expanded) Hud.Amber else Hud.Surface3), contentAlignment = Alignment.Center) {
-                Text("$number", color = if (expanded) Hud.Bg else Hud.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Box(Modifier.size(28.dp).clip(CircleShape).border(1.dp, if (expanded) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, CircleShape), contentAlignment = Alignment.Center) {
+                Text("$number", color = if (expanded) Hud.Amber else Hud.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -237,8 +238,8 @@ private fun ButtonCard(number: Int, b: HotasButton, mode: String?, expanded: Boo
                     if (a.general.isNotBlank()) Text(a.general, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
                     a.byMode.forEach { m ->
                         val hl = mode != null && m.mode.trim() == mode
-                        Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (hl) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent).padding(4.dp)) {
-                            Text(m.mode, Modifier.width(110.dp), fontSize = 12.sp, color = if (hl) Hud.Amber else Hud.Cyan, fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp).markBar(hl).padding(4.dp)) {
+                            Text(m.mode, Modifier.width(110.dp), fontSize = 12.sp, color = if (hl) Hud.Text else Hud.TextDim, fontWeight = FontWeight.SemiBold)
                             Text(m.effect, style = MaterialTheme.typography.bodySmall, color = Hud.Text)
                         }
                     }

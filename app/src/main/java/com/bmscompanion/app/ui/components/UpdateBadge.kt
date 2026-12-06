@@ -36,9 +36,8 @@ fun UpdateBadge(onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boo
     val version = state.latest?.version ?: return
     Row(
         modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Hud.Amber.copy(alpha = 0.16f))
-            .border(1.dp, Hud.Amber.copy(alpha = 0.65f), RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(3.dp))
+            .border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -214,13 +214,13 @@ private fun BarRow(s: WdpSheet, narrow: Boolean, onNext: () -> Unit, onDone: () 
 
 @Composable
 private fun BarButton(label: String, probe: String, wide: Boolean, primary: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(3.dp)
     Box(
-        Modifier.height(44.dp).widthIn(min = if (wide) 72.dp else 48.dp).clip(shape).background(if (primary) Hud.Amber else Hud.Surface3)
+        Modifier.height(44.dp).widthIn(min = if (wide) 72.dp else 48.dp).clip(shape).border(1.dp, if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, shape)
             .plannerPress { onClick() }.plannerProbe(probe).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (primary) Hud.Bg else Hud.Text, fontSize = if (wide) 15.sp else 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = if (primary) Hud.Amber else Hud.Text, fontSize = if (wide) 15.sp else 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

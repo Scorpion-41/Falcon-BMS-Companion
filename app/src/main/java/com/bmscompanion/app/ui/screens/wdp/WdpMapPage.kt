@@ -2485,11 +2485,12 @@ private fun KindTag(text: String, inDtc: Boolean?) {
 @Composable
 private fun ActionButton(a: MapAction, touch: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = if (touch) 44.dp else 30.dp).clip(RoundedCornerShape(8.dp)).background(if (a.primary) Hud.Amber else Hud.Surface3)
+        Modifier.heightIn(min = if (touch) 44.dp else 30.dp).clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (a.primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick).then(if (a.label == OpenBankChooser.LABEL) Modifier.mapControl("OpenBank") else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(a.label, color = if (a.primary) Hud.Bg else Hud.Text, fontSize = if (touch) 14.sp else 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(a.label, color = if (a.primary) Hud.Amber else Hud.Text, fontSize = if (touch) 14.sp else 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 @Composable

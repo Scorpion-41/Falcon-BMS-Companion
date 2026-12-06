@@ -170,8 +170,8 @@ fun MediaScreen(nav: NavHostController) {
             onBack = if (selecting) ({ selecting = false; selected = emptySet() }) else ({ nav.popBackStack() }),
             actions = {
                 if (selecting) {
-                    TextButton({ selected = if (selected.size == shots.size) emptySet() else shots.map { it.name }.toSet() }) {
-                        Text(if (selected.size == shots.size) "None" else "All", color = Hud.Amber)
+                    com.bmscompanion.app.ui.components.KeyOutlinedButton({ selected = if (selected.size == shots.size) emptySet() else shots.map { it.name }.toSet() }) {
+                        Text(if (selected.size == shots.size) "NONE" else "ALL")
                     }
                     if (download != null) IconButton({
                         if (downloading || selected.isEmpty()) return@IconButton
@@ -185,12 +185,12 @@ fun MediaScreen(nav: NavHostController) {
                             selecting = false; selected = emptySet()
                         }
                     }, enabled = selected.isNotEmpty() && !downloading) {
-                        if (downloading) CircularProgressIndicator(Modifier.size(20.dp), color = Hud.Cyan, strokeWidth = 2.dp)
-                        else Icon(Icons.Default.Download, download.label, tint = if (selected.isNotEmpty()) Hud.Cyan else Hud.TextFaint)
+                        if (downloading) CircularProgressIndicator(Modifier.size(20.dp), color = Hud.Amber, strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Download, download.label, tint = if (selected.isNotEmpty()) Hud.Text else Hud.TextFaint)
                     }
                     IconButton({ if (selected.isNotEmpty()) confirmDelete = true }, enabled = selected.isNotEmpty()) { Icon(Icons.Default.Delete, "Delete", tint = if (selected.isNotEmpty()) Hud.Red else Hud.TextFaint) }
                 } else {
-                    if (shots.isNotEmpty()) TextButton({ selecting = true }) { Text("Select", color = Hud.Amber) }
+                    if (shots.isNotEmpty()) com.bmscompanion.app.ui.components.KeyOutlinedButton({ selecting = true }) { Text("SELECT") }
                     IconButton({ refresh++ }) {
                         if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Hud.Amber, strokeWidth = 2.dp)
                         else Icon(Icons.Default.Refresh, "Refresh", tint = Hud.TextDim)
@@ -354,11 +354,11 @@ fun MediaViewerScreen(nav: NavHostController, startName: String) {
                         message = a.run(current) { MissionLink.fetchBytes(MissionLink.mediaPath("file", current), timeoutMs = 60_000) }
                         busy = false
                     }
-                }) { Icon(actionIcon(a.icon), a.label, tint = Hud.Cyan) }
+                }) { Icon(actionIcon(a.icon), a.label, tint = Hud.Text) }
             }
             IconButton({ confirmDelete = true }) { Icon(Icons.Default.Delete, "Delete", tint = Hud.Red) }
         }
-        if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp), color = Hud.Cyan, strokeWidth = 3.dp)
+        if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center).size(36.dp), color = Hud.Amber, strokeWidth = 3.dp)
         message?.let { m -> Toast(m, Modifier.align(Alignment.BottomCenter)) { message = null } }
     }
 

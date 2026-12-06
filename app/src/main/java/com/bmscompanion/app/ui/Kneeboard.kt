@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui
 
+import com.bmscompanion.app.ui.components.markRow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -503,7 +504,7 @@ private fun BoxScope.KneeboardSheet(sections: List<KneeboardSection>, current: S
 fun KneeboardMenuRow(label: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
-            .background(if (selected) Hud.Amber.copy(alpha = 0.16f) else Hud.Surface)
+            .background(Hud.Surface).markRow(selected, Hud.Amber.copy(alpha = 0.16f))
             .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

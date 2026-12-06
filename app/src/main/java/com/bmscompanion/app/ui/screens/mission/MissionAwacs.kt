@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.markRow
 import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.foundation.background
@@ -451,7 +452,7 @@ private fun PicturePanel(aw: AwacsState, all: List<Contact>, groups: List<AwGrou
         if (friends.isEmpty()) Text("No friendly aircraft in the live traffic.", color = Hud.TextDim, fontSize = 13.sp)
         friends.forEach { f ->
             Row(
-                Modifier.fillMaxWidth().clip(hudRound(8)).background(if (f.id == aw.reference) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent)
+                Modifier.fillMaxWidth().markRow(f.id == aw.reference)
                     .clickable { aw.reference = f.id; focus(f); aw.panel = AwPanel.CONTROL }.padding(vertical = 5.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

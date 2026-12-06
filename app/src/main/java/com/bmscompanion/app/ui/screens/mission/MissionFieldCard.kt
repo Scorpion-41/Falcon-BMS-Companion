@@ -135,7 +135,7 @@ fun MissionFieldCard(
                                 Text(
                                     listOfNotNull("${s.n}", s.title.uppercase(), s.time).joinToString(" "),
                                     style = LocalExtra.current.mono.copy(fontSize = 12.sp), fontWeight = FontWeight.Bold, color = Hud.Amber, maxLines = 1,
-                                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Hud.Amber.copy(alpha = 0.1f))
+                                    modifier = Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Outline, RoundedCornerShape(3.dp))
                                         .then(if (onPick != null) Modifier.clickable { onPick(MapSel.Stp(s.n)) } else Modifier)
                                         .padding(horizontal = 5.dp, vertical = 1.dp),
                                 )

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -391,7 +392,8 @@ private fun FuelTable(plan: FuelPlan.Result, compact: Boolean, next: Int? = null
             // a tap puts Bingo at that steerpoint (the landing excepted); the chosen one tapped again goes back to the farthest
             val canBingo = !Hud.onPaper && k < plan.rows.size - 1
             Row(
-                Modifier.fillMaxWidth().background(if (bingo) Hud.Amber.copy(alpha = 0.10f) else if (k % 2 == 1) Hud.Text.copy(alpha = 0.035f) else Color.Transparent)
+                Modifier.fillMaxWidth().background(if (bingo && Hud.onPaper) Hud.Amber.copy(alpha = 0.10f) else if (k % 2 == 1) Hud.Text.copy(alpha = 0.035f) else Color.Transparent)
+                    .markBar(bingo && !Hud.onPaper)
                     .then(if (canBingo) Modifier.clickable {
                         val s = FuelPrefs.settings
                         FuelPrefs.set(s.copy(bingoStpt = if (s.bingoStpt == r.n) 0 else r.n))
@@ -467,10 +469,9 @@ private fun FuelSettingsFold(s: FuelPlan.Settings) {
                     // a drawn box, not a glyph: the browser's fonts have no ballot boxes
                     androidx.compose.foundation.layout.Box(
                         Modifier.width(16.dp).height(16.dp).clip(RoundedCornerShape(3.dp))
-                            .background(if (s.holdsBurn) Hud.Amber else Color.Transparent)
-                            .border(1.5.dp, if (s.holdsBurn) Hud.Amber else Hud.TextDim, RoundedCornerShape(3.dp)),
+                            .border(1.5.dp, if (s.holdsBurn) Hud.Text else Hud.TextDim, RoundedCornerShape(3.dp)),
                         contentAlignment = Alignment.Center,
-                    ) { if (s.holdsBurn) androidx.compose.foundation.layout.Box(Modifier.width(6.dp).height(6.dp).clip(RoundedCornerShape(1.dp)).background(Hud.Bg)) }
+                    ) { if (s.holdsBurn) androidx.compose.foundation.layout.Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(1.dp)).background(Hud.Text)) }
                     Spacer(Modifier.width(8.dp))
                     Text("Planned holds burn the cruise rate", fontSize = 12.5.sp, color = Hud.TextDim)
                 }

@@ -1197,6 +1197,22 @@ fun Modifier.ruledRow(marked: Boolean = false): Modifier = drawBehind {
 }
 
 /**
+ * A chosen row or key without a hairline under it (the overhaul, 2.6): a thin brass bar down its left edge, or along
+ * its foot with [foot] (a key in a row of keys) — never a tinted fill. Nothing when not [on]. Reads the skin at draw time.
+ */
+fun Modifier.markBar(on: Boolean, foot: Boolean = false): Modifier = if (!on) this else drawBehind {
+    val t = 2.dp.toPx()
+    if (foot) drawRect(Hud.Amber, topLeft = Offset(0f, size.height - t), size = size.copy(height = t))
+    else drawRect(Hud.Amber.copy(alpha = 0.85f), topLeft = Offset.Zero, size = size.copy(width = t))
+}
+
+/**
+ * A chosen row that is also drawn on a kneeboard: on paper the tint it always had ([paperTint]), on screen [markBar].
+ */
+fun Modifier.markRow(on: Boolean, paperTint: androidx.compose.ui.graphics.Color = Hud.Amber.copy(alpha = 0.12f)): Modifier =
+    if (Hud.onPaper) background(if (on) paperTint else androidx.compose.ui.graphics.Color.Transparent) else markBar(on)
+
+/**
  * A card's accent as the plate's small square shows it: mixed most of the way to the panel's grey, so a page of cards
  * reads as one quiet panel rather than a row of colours (the owner, 12-06: professional and military, never colourful).
  */

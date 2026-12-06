@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -359,7 +360,7 @@ private fun StepLine(s: PlannerSteps.Step, f: PlannerSteps.Facts, current: Boole
     val shape = RoundedCornerShape(6.dp)
     Row(
         Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(shape)
-            .background(if (current) Hud.Amber.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
+            .markBar(current)
             .then(if (press != null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { press() } else Modifier)
             .heightIn(min = if (finger) 40.dp else 0.dp)
             .padding(horizontal = 6.dp, vertical = if (finger) 5.dp else 3.dp)

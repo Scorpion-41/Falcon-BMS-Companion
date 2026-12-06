@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -344,17 +345,17 @@ internal fun PlannerIconButton(icon: androidx.compose.ui.graphics.vector.ImageVe
  */
 @Composable
 internal fun PlannerSegments(labels: List<String>, probes: List<String>, selected: Int, onPick: (Int) -> Unit) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(3.dp)
     Row(Modifier.height(toolHeight).clip(shape).border(1.dp, Hud.Outline, shape), verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { i, l ->
             if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.Outline))
             val on = i == selected
             Box(
-                Modifier.fillMaxHeight().background(if (on) Hud.Amber.copy(alpha = 0.18f) else Hud.Surface)
+                Modifier.fillMaxHeight().markBar(on, foot = true)
                     .plannerPress { onPick(i) }.padding(horizontal = if (WdpTouch.device) 11.dp else 9.dp).plannerProbe(probes[i]),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(l, color = if (on) Hud.Amber else Hud.TextDim, fontSize = fingerSp(12f), fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                Text(l, color = if (on) Hud.Text else Hud.TextDim, fontSize = fingerSp(12f), fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
     }

@@ -242,12 +242,12 @@ private fun Label(text: String) = Text(text, color = Hud.TextFaint, fontSize = f
 @Composable
 private fun Toggle(on: Boolean) {
     Box(
-        Modifier.size(width = 34.dp, height = 20.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (on) Hud.Green.copy(alpha = 0.35f) else Hud.Surface2)
-            .border(1.dp, if (on) Hud.Green else Hud.Outline, RoundedCornerShape(10.dp)),
+        // a panel switch: a hairline slot, the lever brass when on (no filled track)
+        Modifier.size(width = 34.dp, height = 20.dp).clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp)),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Box(Modifier.padding(horizontal = 3.dp).size(14.dp).clip(RoundedCornerShape(7.dp)).background(if (on) Hud.Green else Hud.TextFaint))
+        Box(Modifier.padding(horizontal = 3.dp).size(14.dp).clip(RoundedCornerShape(2.dp)).background(if (on) Hud.Amber else Hud.TextFaint))
     }
 }
 

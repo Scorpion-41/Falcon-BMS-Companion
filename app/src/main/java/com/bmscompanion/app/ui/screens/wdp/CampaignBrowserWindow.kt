@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -524,8 +525,9 @@ internal fun PlannerButton(
 ) {
     Box(
         Modifier.then(if (slim) Modifier else if (small) Modifier.heightIn(min = toolHeight) else Modifier.fingerHeight())
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (primary && enabled) Hud.Amber else Hud.Surface3)
+            .clip(RoundedCornerShape(3.dp))
+            // a key (the overhaul, 2.6): no fill, a hairline edge, brass for the primary one
+            .border(1.dp, if (primary && enabled) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .plannerPress(enabled) { onClick() }
             .padding(horizontal = if (small) 10.dp else 12.dp, vertical = if (small || slim) 4.dp else 7.dp)
             .alpha(if (enabled) 1f else 0.45f)
@@ -533,7 +535,7 @@ internal fun PlannerButton(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, color = if (primary && enabled) Color(0xFF14171B) else Hud.Text, fontSize = fingerSp(if (small) 12f else 13f),
+            text, color = if (primary && enabled) Hud.Amber else Hud.Text, fontSize = fingerSp(if (small) 12f else 13f),
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
         )
     }
@@ -542,9 +544,9 @@ internal fun PlannerButton(
 @Composable
 internal fun PlannerChip(text: String, on: Boolean, probe: String, tick: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = toolHeight).clip(RoundedCornerShape(6.dp))
-            .background(if (on) Hud.Amber.copy(alpha = 0.16f) else Hud.Surface)
-            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.5f) else Hud.Outline, RoundedCornerShape(6.dp))
+        Modifier.heightIn(min = toolHeight).clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (on) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp))
+            .markBar(on, foot = true)
             .plannerPress(enabled) { onClick() }
             .padding(horizontal = if (WdpTouch.device) 11.dp else 9.dp, vertical = 3.dp)
             .alpha(if (enabled) 1f else 0.4f)
@@ -553,7 +555,7 @@ internal fun PlannerChip(text: String, on: Boolean, probe: String, tick: Boolean
     ) {
         Text(
             (if (tick) (if (on) "☑ " else "☐ ") else "") + text,
-            color = if (on) Hud.Amber else Hud.TextDim, fontSize = fingerSp(12f), maxLines = 1,
+            color = if (on) Hud.Text else Hud.TextDim, fontSize = fingerSp(12f), maxLines = 1,
         )
     }
 }

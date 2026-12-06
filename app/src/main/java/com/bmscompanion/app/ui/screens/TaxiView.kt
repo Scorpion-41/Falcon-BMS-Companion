@@ -898,19 +898,19 @@ private fun SpotCard(route: AfRoute?, spot: AfSpot?, liveSpot: Int?, outbound: B
                     // on BMS's own parking charts, so the list reads the way the chart beside it does.
                     val shape = RoundedCornerShape(if (p.small) 50 else 4)
                     val edge = when {
-                        mine -> Hud.Cyan.copy(alpha = 0.8f)
+                        mine -> if (Hud.onPaper) Hud.Cyan.copy(alpha = 0.8f) else Hud.Amber.copy(alpha = 0.9f)
                         p.alert -> alertInk.copy(alpha = 0.85f)
                         else -> Hud.Outline.copy(alpha = 0.5f)
                     }
                     Text(
                         p.label + if (here) "•" else "",
                         Modifier.clip(shape)
-                            .background(if (mine) Hud.Cyan.copy(alpha = 0.22f) else Hud.Surface)
+                            .background(if (mine && Hud.onPaper) Hud.Cyan.copy(alpha = 0.22f) else Hud.Surface)
                             .border(1.dp, edge, shape)
                             .clickable { onPick(p.n) }
                             .padding(horizontal = if (p.small) 8.dp else 7.dp, vertical = 4.dp),
                         color = when {
-                            mine -> Hud.Cyan
+                            mine -> if (Hud.onPaper) Hud.Cyan else Hud.Text
                             p.alert -> alertInk
                             p.covered -> Hud.Text
                             else -> Hud.TextDim

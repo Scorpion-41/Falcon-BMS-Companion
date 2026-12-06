@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.markRow
 import com.bmscompanion.app.ui.components.quietAccent
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
@@ -1314,7 +1315,7 @@ fun SteerpointList(stpts: List<Stpt>, own: Pair<Double, Double>?, bull: Pair<Dou
     ) {
         stpts.forEach { s ->
             Row(
-                Modifier.fillMaxWidth().clip(hudRound(8)).background(if (selected == s.n) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent)
+                Modifier.fillMaxWidth().markRow(selected == s.n)
                     .clickable(enabled = s.hasPos) { onPick(s) }.padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

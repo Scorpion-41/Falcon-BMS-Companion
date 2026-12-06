@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
 import android.graphics.Bitmap
@@ -201,10 +202,10 @@ fun MissionFilesPane(env: MissionEnv) {
 @Composable
 private fun FileChip(path: String, selected: Boolean, onClick: () -> Unit, onClose: () -> Unit) {
     val name = path.substringAfterLast('\\').substringAfterLast('/')
-    val ink = if (selected) Hud.Cyan else Hud.TextDim
+    val ink = if (selected) Hud.Text else Hud.TextDim
     Row(
-        Modifier.clip(hudRound(8)).background(if (selected) Hud.Cyan.copy(alpha = 0.14f) else Color.Transparent)
-            .border(1.dp, ink.copy(alpha = if (selected) 0.7f else 0.35f), hudRound(8))
+        Modifier.clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (selected) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp)).markBar(selected, foot = true)
             .clickable(onClick = onClick).padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

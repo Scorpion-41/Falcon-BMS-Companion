@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import androidx.compose.foundation.border
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -278,10 +279,10 @@ fun RadioLogCard() {
         val mb = (c.bytes / 1024.0 / 1024.0)
         Text(
             "Delete old logs now (${c.files} files, ${((mb * 10).toLong() / 10.0)} MB)",
-            Modifier.clip(hudRound(10)).background(if (c.files > 0) Hud.Amber else Hud.Surface2)
+            Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, if (c.files > 0) Hud.Amber.copy(alpha = 0.8f) else Hud.Outline, RoundedCornerShape(3.dp))
                 .clickable(enabled = c.files > 0) { scope.launch { said = MissionLink.radioCleanup("", now = true).let { a -> a.error ?: a.value?.cleanup?.error } } }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
-            color = if (c.files > 0) Hud.Bg else Hud.TextDim, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+            color = if (c.files > 0) Hud.Amber else Hud.TextFaint, fontWeight = FontWeight.Bold, fontSize = 13.sp,
         )
         if (c.lastRun > 0) Text("Last clean-up: ${c.lastDeleted} files, ${(c.lastBytes / 1024 / 1024)} MB to the Recycle Bin.", color = Hud.TextDim, fontSize = 12.sp)
         (said ?: c.error)?.let { Text(it, color = Hud.Red, fontSize = 12.sp) }

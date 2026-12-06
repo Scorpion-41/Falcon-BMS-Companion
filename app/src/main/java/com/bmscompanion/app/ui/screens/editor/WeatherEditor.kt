@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.editor
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -269,7 +270,8 @@ internal fun WeatherPage(
 private fun StockChangedLine(t: WxTheater, busy: Boolean, note: String?, onRestore: () -> Unit, onRefresh: () -> Unit) {
     val ours = t.models.filter { it.edited }
     val other = t.models.filter { it.differs && !it.edited }
-    Column(Modifier.fillMaxWidth().background(Hud.Amber.copy(alpha = 0.07f)).padding(horizontal = 14.dp, vertical = 6.dp)) {
+    // a caution bar down its left edge, not a tinted band
+    Column(Modifier.fillMaxWidth().drawBehind { drawRect(Hud.Caution, size = size.copy(width = 2.dp.toPx())) }.padding(horizontal = 14.dp, vertical = 6.dp)) {
         if (ours.isNotEmpty()) {
             ChangedRow(
                 if (ours.size == 1) "BMS's ready-made weather map ${ours[0].name} was changed by an earlier version of this app."

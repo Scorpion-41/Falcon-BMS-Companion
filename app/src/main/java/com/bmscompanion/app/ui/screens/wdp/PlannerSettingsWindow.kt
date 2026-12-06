@@ -437,12 +437,13 @@ private fun Toggle(name: String, what: String, on: Boolean, probe: String, enabl
         }
         // the switch
         Box(
-            Modifier.size(width = 38.dp, height = 22.dp).clip(RoundedCornerShape(11.dp))
-                .background(if (on) Hud.Amber else Hud.Surface3).border(1.dp, if (on) Hud.Amber else Hud.Outline, RoundedCornerShape(11.dp))
+            // a panel switch: a hairline slot, the lever brass when on (no filled track)
+            Modifier.size(width = 38.dp, height = 22.dp).clip(RoundedCornerShape(3.dp))
+                .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
                 .padding(3.dp),
             contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
-            Box(Modifier.size(16.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Hud.Bg else Hud.TextDim))
+            Box(Modifier.size(16.dp).clip(RoundedCornerShape(2.dp)).background(if (on) Hud.Amber else Hud.TextDim))
         }
         Spacer(Modifier.width(2.dp))
     }
