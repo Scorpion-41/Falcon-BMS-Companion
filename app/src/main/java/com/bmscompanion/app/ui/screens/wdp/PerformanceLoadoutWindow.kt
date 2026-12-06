@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.Weapon
@@ -114,6 +115,9 @@ internal class PerfLoadoutWindow(
     cftStart: Boolean = false,
     /** what the save says of a seat's tanks (its starting fuel holds theirs), null where it does not say */
     private val seatCft: (Int) -> Boolean? = { null },
+    /** the app's aircraft and the theater, for the preview's 3-D view (Reference → Hangar); null draws the schematic */
+    private val aircraftKey: String? = null,
+    private val theaterId: String? = null,
     /** OK: the seat shown, and whether the tanks are fitted */
     private val onOk: (Int, Boolean) -> Unit,
 ) : WdpWiring, WdpControlContent {
@@ -216,6 +220,33 @@ internal class PerfLoadoutWindow(
     }
 
     private fun closePicker() { picker?.let { WdpDialogs.close(it) }; picker = null }
+
+    private var preview: WdpPanelWindow? = null
+
+    /**
+     * The loadout preview (GitHub #14): the jet seen from behind with every store drawn on its station
+     * ([LoadoutPreview]), over the window at the device's own size; a tap on a station closes it and picks that station.
+     */
+    private fun openPreview() {
+        if (preview != null) return
+        val w = WdpPanelWindow("Loadout preview — $type · ${SEAT_SHORT[seat]}", maxW = 1100f, maxH = 640f, onDismiss = { preview = null }) {
+            val r = rev
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color.White).plannerProbe("Loadout/PreviewPicture")) {
+                // the jet in 3-D as the BMS PC draws it (the Hangar's view) while it can, else the schematic
+                com.bmscompanion.app.ui.screens.HangarLoadoutPreview(
+                    theaterId, aircraftKey, l, seat, r, Modifier.fillMaxSize(),
+                    onOpened = { preview?.let { WdpDialogs.close(it) }; preview = null },
+                ) { hp ->
+                    guard {
+                        preview?.let { WdpDialogs.close(it) }; preview = null
+                        if (compact) { station = hp; say("", HINT); openPicker() } else tapStation(hp)
+                    }
+                }
+            }
+        }
+        preview = w
+        WdpDialogs.show(w)
+    }
 
     // ================================================================ WDP's own controls
 
@@ -688,6 +719,8 @@ internal class PerfLoadoutWindow(
             @Composable
             fun toggles() {
                 Chip((if (both) "✓ " else "") + "Mirror", both, u, d, "Loadout/Both") { toggleBoth() }
+                Spacer(Modifier.width(u.dp(4f)))
+                Chip("Preview", false, u, d, "Loadout/Preview") { guard { if (overlay) closePicker(); openPreview() } }
                 // the conformal tanks, on a jet that can carry them
                 if (cft != null) {
                     Spacer(Modifier.width(u.dp(4f)))

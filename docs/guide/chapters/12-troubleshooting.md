@@ -56,7 +56,7 @@
 
 **Does it need the internet?** Only to check for updates. Maps, charts and the reference are in the app or drawn by the PC from BMS's own files.
 
-**Is it a cheat in multiplayer?** No: hostile contacts from the live feed are off by default ({{ref:optins}}), unspotted enemy sites never leave the PC, and the map shows only the threats your briefing names and your PPTs.
+**Is it a cheat in multiplayer?** No: hostile contacts from the live feed are off by default ({{ref:optins}}) and held back whenever other pilots are online, unspotted enemy sites never leave the PC, and the map shows only the threats your briefing names and your PPTs.
 
 **Can I use it without Falcon BMS running?** Yes: Reference with its Handbook, and the ground charts, work offline on every device. The Planner and the Command section read BMS's saved files and work with BMS closed.
 

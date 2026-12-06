@@ -26,6 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -381,6 +384,8 @@ private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: St
     if (b.ordnance.isEmpty()) return
     // each jet's drag index and load, as the Planner's Performance page counts them (LoadoutDrag.kt; F-16s only)
     val tables by produceState<LoadoutTables?>(null) { value = loadoutTables() }
+    // the loadout preview (GitHub #14), opened or not on every device
+    var preview by com.bmscompanion.app.data.mission.rememberPrefState("loadout_preview") { com.bmscompanion.app.data.Repo.getInt("loadout_preview", 0) == 1 }
     SectionCard("Loadout", accent = Hud.Amber) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             b.ordnance.forEach { f ->
@@ -397,6 +402,27 @@ private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: St
                             "Drag index ${fig.drag} · load ${"%,d".format(java.util.Locale.US, fig.loadLb)} lb (stores, pylons and racks)",
                             fontSize = 11.sp, color = if (Hud.onPaper) Hud.Amber else Hud.TextDim, modifier = Modifier.padding(top = 2.dp),
                         )
+                        // the stores drawn on the jet's stations, as the Planner hangs them (F-16s)
+                        fig?.loadout?.let { lo ->
+                            if (!Hud.onPaper) Text(
+                                if (preview) "HIDE PREVIEW" else "PREVIEW ›", fontSize = 11.sp, color = Hud.Amber, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(3.dp)).clickable {
+                                    preview = !preview
+                                    com.bmscompanion.app.data.Repo.putInt("loadout_preview", if (preview) 1 else 0)
+                                }.padding(vertical = 2.dp),
+                            )
+                            // on screen the jet in 3-D as the BMS PC draws it (the Hangar's view) while it can, else the schematic
+                            if (preview) {
+                                if (Hud.onPaper) com.bmscompanion.app.ui.screens.wdp.LoadoutPreview(
+                                    lo, 0, Modifier.padding(top = 4.dp).fillMaxWidth().widthIn(max = 620.dp).aspectRatio(2.3f),
+                                    inks = com.bmscompanion.app.ui.screens.wdp.LoadoutInks.LIGHT,
+                                ) else com.bmscompanion.app.ui.screens.HangarLoadoutPreview(
+                                    theaterId, fig.aircraftKey, lo, 0, 0,
+                                    Modifier.padding(top = 4.dp).fillMaxWidth().widthIn(max = 620.dp).aspectRatio(2f).clip(hudRound(6)),
+                                    inks = com.bmscompanion.app.ui.screens.wdp.LoadoutInks.DARK,
+                                )
+                            }
+                        }
                         Spacer(Modifier.height(4.dp))
                         TagFlow {
                             stores.forEach { s ->

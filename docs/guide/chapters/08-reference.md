@@ -1,6 +1,6 @@
 # The Reference section {#reference}
 
-The Reference section works with no PC and no connection: it is all in the app, except the in-game pictures and the deepest map levels, which the BMS PC draws. It has five pages, [[AIRFIELDS]] | [[MAP]] | [[THREATS]] | [[ARSENAL]] | [[HANDBOOK]], with the theater picker and a search key beside them. The search is the Home page's: one search over the reference, the Handbook and the airfields.
+The Reference section works with no PC and no connection: it is all in the app, except the in-game pictures, the deepest map levels and the Hangar's 3D aircraft, which the BMS PC draws. It has six pages, [[AIRFIELDS]] | [[MAP]] | [[THREATS]] | [[ARSENAL]] | [[HANGAR]] | [[HANDBOOK]], with the theater picker and a search key beside them. The search is the Home page's: one search over the reference, the Handbook and the airfields.
 
 The picker chooses which theater's data every page shows. While the device is linked, Reference **follows the theater Falcon BMS is set to** (marked · BMS in the picker); picking another theater pins it, and the Home page's [[FOLLOW BMS]] goes back to following ({{ref:home}}). A theater imported on the PC ({{ref:theaters}}) has a small green arrow beside its name, there and in the Arsenal's theater filter.
 
@@ -62,6 +62,19 @@ The Arsenal has two lists:
 
 - aircraft ([[Aircraft]]): per-theater variants (a drop-down), specs, station-by-station loadouts with rack capacity;
 - stores ([[Weapons & Stores]]): picture, Tactical reference and General info, then **Carried by** (one row per aircraft family, opening to its variants), Data and the other TacRef sections.
+
+## Hangar {#hangar}
+
+An aircraft as Falcon BMS draws it: its own 3D model, in any of its skins, with the pylons, racks and stores of a loadout on their hardpoints, placed the way BMS's loadout screen places them.
+
+![The Hangar](images/reference-hangar.jpg)
+
+- **The aircraft:** each theater opens on its own F-16 (Hellas the HAF Block 52+, the Balkans the F-16CG-40, Israel the F-16I, the Falklands the FAC Block 50, elsewhere the F-16CM-52) and remembers the last one picked there. Press its name to search the theater's aircraft by name or type; [[OPEN IN HANGAR ›]] on an aircraft's Arsenal page opens it here.
+- **Skins** are BMS's texture sets for that model, shown as Skin 1, Skin 2 …: BMS gives them no names. [[GEAR DOWN]] shows the jet parked, where the model's gear pose is known.
+- **The view:** drag to turn it, the wheel or a pinch to zoom, a double tap to put it back. Tap a store to pick its station in the panel.
+- **The panel:** one row per station, its store and how many; tap a row to choose from what the station takes (a window in the middle of the screen, with a search when the list is long, and [[ARSENAL PAGE ›]] for the store on it); [[CLEAR ALL]]. Under it the load's weight, drag index and external fuel, the aircraft's empty, gross and maximum weights, and for the F-16 the Planner's Performance figures (take-off, MIL and MAX climbs, cruise and ceilings) on a standard day at sea level.
+
+The model and its textures are read from your Falcon BMS install on the PC and sent to the device when you open the page. Nothing is stored on the device. With no PC linked, the panel still works and the view shows a flat drawing of the stations. The same 3D view opens from the Planner's Loadout window ([[Preview]]) and the Briefing's Loadout card.
 
 ## Handbook {#handbook}
 

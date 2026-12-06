@@ -67,6 +67,26 @@ object Platform {
      * Null on Android and the PC, where `LocalClipboardManager` does it.
      */
     var copyText: ((String) -> Unit)? = null
+
+    /**
+     * Draws a list of triangles in one call: the Hangar's 3-D view (`HangarView`). [positions] holds x, y per vertex in
+     * the canvas's pixels, [texCoords] u, v per vertex in [texture]'s pixels (null: colours only), [colors] ARGB per
+     * vertex, multiplied with the texture (Skia's MODULATE); the first [vertexCount] vertices are drawn, three a
+     * triangle, in order (later over earlier). The PC and the browser draw through Skia's `drawVertices`, Android
+     * through its Canvas (into a software bitmap below Android 10, whose hardware canvas has no `drawVertices`).
+     * Null where nothing set it.
+     */
+    var drawMesh: ((
+        canvas: androidx.compose.ui.graphics.Canvas, positions: FloatArray, texCoords: FloatArray?, colors: IntArray,
+        vertexCount: Int, texture: androidx.compose.ui.graphics.ImageBitmap?,
+    ) -> Unit)? = null
+
+    /**
+     * A picture from [argb] pixels (ARGB, not premultiplied, row by row), [width] x [height]: the Hangar's still
+     * (`HangarStill`). Skia's raster image on the PC and in the browser, an ARGB_8888 bitmap on Android. Null where
+     * nothing set it (the moving view is then kept).
+     */
+    var imageFromArgb: ((argb: IntArray, width: Int, height: Int) -> androidx.compose.ui.graphics.ImageBitmap?)? = null
 }
 
 /** The actions for the current screen; browser sessions on the PC provide their own. */

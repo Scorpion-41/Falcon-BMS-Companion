@@ -666,6 +666,9 @@ class PerformanceWiring(
             cft = cft, cftStart = plan.cftOn,
             // a save's seat carries its tanks when its starting fuel holds theirs (BMS loads them with the rest)
             seatCft = { s -> seatCft(s) },
+            // the preview's 3-D view (the Hangar's): the app's aircraft for the type, in the page's theater
+            aircraftKey = (aircraftFor(plan.cboType.text) ?: aircraftForItem(plan.cboType.text))?.key,
+            theaterId = theater?.id,
         ) { newSeat, cftOn ->
             seat = newSeat
             // the seat's own fuel from the save, as WDP's window takes fuel_initial[PilotSeat]; what the save says of

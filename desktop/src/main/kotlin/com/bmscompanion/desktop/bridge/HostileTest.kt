@@ -95,7 +95,20 @@ object HostileTest {
             appendLine("   on: ${on?.contacts?.map { it.id }?.sorted()?.joinToString(", ")}")
             check(on != null && listOf("bandit", "helo", "boat", "tank", "chute").all { id -> on.contacts.any { it.id == id } }, "GET /api/contacts carries the hostile ones while on")
             check(on != null && on.contacts.none { it.id == "samsite" }, "a hostile air defence at no known site is kept back either way (KnownSams)")
+
+            // other pilots online (GitHub #13): held back whatever the choice, and the choice still reported
+            Bridge.multiplayerForCheck = true
+            val mpInfo = runCatching {
+                Bridge.json.decodeFromString(BridgeInfo.serializer(), Bridge.handle(ApiRequest("GET", "/api/info")).body.decodeToString()).tacview
+            }.getOrNull()
+            check(mpInfo?.hostiles == false && mpInfo.hostilesChosen == true && mpInfo.multiplayer, "multiplayer: /api/info says off, chosen on, multiplayer")
+            val mp = contacts()
+            check(mp != null && mp.contacts.none { it.hostile }, "multiplayer: GET /api/contacts carries no hostile contact although chosen on")
+            check(HostileContacts.heldBack(BridgeInfo(tacview = mpInfo ?: TacviewStatus())) && HostileContacts.chosen(BridgeInfo(tacview = mpInfo ?: TacviewStatus())), "a device reads it as chosen and held back")
+            Bridge.multiplayerForCheck = false
+            check(infoSays() == true, "alone again: on")
         } finally {
+            Bridge.multiplayerForCheck = null
             Bridge.feedForCheck = null
             runCatching { Bridge.update(reapply = false) { it.copy(ShowHostiles = was) } }
             if (started) runCatching { Bridge.stop() }

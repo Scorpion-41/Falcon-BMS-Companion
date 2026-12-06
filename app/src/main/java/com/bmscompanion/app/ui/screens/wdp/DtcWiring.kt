@@ -1154,9 +1154,22 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
      */
     internal fun session(): Pair<String, String>? {
         val base = loadedText ?: return null
-        val now = cartridgeText() ?: return null
-        return textHash(base) to now
+        // worked out again only when the page changed (as [unsaved]): MissionSync reads this at every poll while another
+        // device's entry waits, and building the text is two whole cartridge saves — 650 ms on a tablet's main thread
+        // every two seconds was the Home banner's stutter (12-06)
+        val v = version
+        if (v == sessionAt && base === sessionBase && page === sessionPage) return sessionCache
+        val now = cartridgeText()
+        sessionCache = now?.let { textHash(base) to it }
+        sessionAt = v; sessionBase = base; sessionPage = page
+        return sessionCache
     }
+    private var sessionAt = -1
+    private var sessionBase: String? = null
+    private var sessionPage: Any? = null
+    private var sessionCache: Pair<String, String>? = null
+    /** the other device's cartridge this page last read the cartridge again for ([takeSession]): once, not at every poll */
+    private var reloadedFor: String? = null
 
     /**
      * Another device's edits ([session]): taken when this page has the same cartridge loaded — the page laid out again
@@ -1167,7 +1180,12 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
         val loaded = loadedText ?: return null
         val st = state ?: return null
         if (textHash(loaded) != base) {
-            if (!loading && !hasEdits()) launch { reloadNow(if (cartridgeFile != null) null else st.callsign, quiet = true) }
+            if (loading) return null
+            // read again once for this other cartridge (the other device may have saved it); still another after that:
+            // its edits were made on a cartridge this one is not, and are left (else it read the cartridge every poll)
+            if (reloadedFor == base || hasEdits()) return if (reloadedFor == base) false else null
+            reloadedFor = base
+            launch { reloadNow(if (cartridgeFile != null) null else st.callsign, quiet = true) }
             return null
         }
         return try {
@@ -1182,7 +1200,12 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
     }
 
     /** A short hash of a cartridge's text, to tell two devices' loaded cartridges apart. */
-    private fun textHash(s: String): String = sessionHash(s)
+    private fun textHash(s: String): String {
+        if (s === hashOf) return hashCache
+        return sessionHash(s).also { hashOf = s; hashCache = it }
+    }
+    private var hashOf: String? = null
+    private var hashCache = ""
 
     private fun launch(block: suspend () -> Unit) {
         // started on the caller's thread: work that never suspends (a fixture, a message) is done by the time the

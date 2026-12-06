@@ -261,9 +261,12 @@ object MfdBench {
         }
         g.font = Font(Font.MONOSPACED, Font.BOLD, maxOf(9, s / 26))
         val top = listOf("CRM", "RWS", "NORM", "OVRD", "CNTL")
-        top.forEachIndexed { k, t -> g.drawString(t, (s * (0.08 + 0.2 * k)).toInt(), (s * 0.06).toInt()) }
-        listOf("FCR", "TGP", "SMS", "WPN", "DCLT").forEachIndexed { k, t -> g.drawString(t, (s * (0.08 + 0.2 * k)).toInt(), (s * 0.97).toInt()) }
-        listOf("A", "40", "C", "4B").forEachIndexed { k, t -> g.drawString(t, (s * 0.02).toInt(), (s * (0.2 + 0.18 * k)).toInt()) }
+        // labels where BMS draws them: centred on its OSBs at 0.20 + 0.15 k of the glass
+        val fm = g.fontMetrics
+        fun centred(t: String, k: Int, y: Double) = g.drawString(t, (s * (0.2 + 0.15 * k)).toInt() - fm.stringWidth(t) / 2, (s * y).toInt())
+        top.forEachIndexed { k, t -> centred(t, k, 0.06) }
+        listOf("FCR", "TGP", "SMS", "WPN", "DCLT").forEachIndexed { k, t -> centred(t, k, 0.97) }
+        listOf("A", "40", "C", "4B").forEachIndexed { k, t -> g.drawString(t, (s * 0.02).toInt(), (s * (0.2 + 0.15 * k)).toInt() + fm.ascent / 2) }
         // contacts: small filled blocks that drift, and a cursor that sweeps
         for (c in 0 until 6) {
             val x = (s * (0.25 + 0.1 * c) + (i * (c + 1)) % 17).toInt()

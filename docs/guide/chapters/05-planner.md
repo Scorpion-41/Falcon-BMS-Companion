@@ -94,7 +94,7 @@ Pop-up, HADB and TOSS share one Attack tab with a slim rail to switch between th
 
 ### Performance and the Loadout window
 
-Pick any F-16 [[Type]] and load it in the [[Loadout]] window: a card per hardpoint, every store in a grouped list with search, then a station (or a station, then a store), [[Mirror]], the totals, [[Cancel]] and [[Apply]]. A store goes on a free hardpoint first, in the order 1, 9, 2, 8, 3, 7, 4, 6, 5, and onto a rack beside another only when no free station takes it: two Mk-84s go on stations 3 and 7. Its OK fills the DataCard's Config rows.
+Pick any F-16 [[Type]] and load it in the [[Loadout]] window: a card per hardpoint, every store in a grouped list with search, then a station (or a station, then a store), [[Mirror]], [[Preview]] (the jet in 3D with the window's stores, as in the Hangar, {{ref:hangar}}), the totals, [[Cancel]] and [[Apply]]. A store goes on a free hardpoint first, in the order 1, 9, 2, 8, 3, 7, 4, 6, 5, and onto a rack beside another only when no free station takes it: two Mk-84s go on stations 3 and 7. Its OK fills the DataCard's Config rows.
 
 ![The Performance page](images/planner-performance.jpg)
 

@@ -246,6 +246,25 @@ fun glassNote(linked: Boolean, rtt: RttState?, canSwitch: Boolean = true): Glass
  */
 internal val MFD_MAX = 430.dp
 
+private val F15_ABCD = Regex("F15[ABCD]")
+
+/** True in an F-15A-D: its MPCD is Falcon BMS's right display, its VSD the left. */
+internal fun mfdF15(aircraft: String?): Boolean =
+    aircraft?.uppercase()?.replace(" ", "")?.replace("-", "")?.let { F15_ABCD.containsMatchIn(it) } == true
+
+/**
+ * The displays left to right (or top to bottom): BMS's left then right, but in the F-15 the MPCD first and the VSD
+ * beside it (GitHub #9).
+ */
+internal fun mfdOrder(aircraft: String?): List<Char> = if (mfdF15(aircraft)) listOf('R', 'L') else listOf('L', 'R')
+
+/** A display's name under its bezel. */
+internal fun mfdName(side: Char, f15: Boolean): String = when {
+    f15 -> if (side == 'R') "MPCD" else "VSD"
+    side == 'L' -> "LEFT MFD"
+    else -> "RIGHT MFD"
+}
+
 /**
  * Where everything on the bezel is, as fractions of its width. One place, so the drawing and the hit testing
  * cannot disagree about where a button is.
@@ -254,23 +273,25 @@ private object Bz {
     const val GLASS = 0.70f            // the 4-inch glass in a 5¼-inch bezel is 0.76; a little less leaves room to tap
     const val MARGIN = (1f - GLASS) / 2
     const val LANE = 0.078f            // the buttons' centre line, from the outer edge
-    const val CAP_LONG = 0.084f        // a cap along the edge it sits on
+    const val CAP_LONG = 0.080f        // a cap along the edge it sits on (0.105 between centres)
     const val CAP_SHORT = 0.066f       // and across it
-    const val CAP_SIDE = 0.074f        // a side cap along its edge: the side buttons are closer together
+    const val CAP_SIDE = 0.076f        // a side cap along its edge
     const val RIB_LONG = 0.050f
     const val RIB_SHORT = 0.013f
     const val ROCKER_W = 0.046f
     const val ROCKER_H = 0.098f
     const val FACE_INSET = 0.012f
 
-    /** The centre of a top or bottom OSB along its edge, as a fraction of the glass from its start. */
-    fun along(i: Int) = 0.1f + 0.2f * i
-
     /**
-     * The same for a side OSB. The side buttons sit closer together, nearer the middle, as on the real bezel: the
-     * corner legends of a side and of the top or bottom row would otherwise be drawn on top of each other.
+     * The centre of an OSB along its edge, as a fraction of the glass from its start: where Falcon BMS draws the
+     * button's legend on its exported picture, 0.20 / 0.35 / 0.50 / 0.65 / 0.80 on all four edges (measured on a
+     * pilot's tablet, GitHub #12: up to 1.5.0 the top and bottom ran 0.1-0.9 and the sides 0.16-0.84, so only the
+     * middle button sat beside its legend).
      */
-    fun alongSide(i: Int) = 0.16f + 0.17f * i
+    fun along(i: Int) = 0.2f + 0.15f * i
+
+    /** The same for a side OSB: the same spacing, as on the real bezel. */
+    fun alongSide(i: Int) = along(i)
 
     /** OSB 1-5 run left to right along the top, 6-10 down the right, 11-15 right to left along the bottom, 16-20 up the left. */
     fun osbCentre(n: Int, s: Float): Offset {
@@ -326,8 +347,9 @@ private fun hit(p: Offset, s: Float): Ctl? {
         return Ctl.Rocker(k, p.y < Bz.rockerCentre(k, s).y)
     }
     if (!(inTop || inBottom || inLeft || inRight)) return null
-    val half = Bz.GLASS * s * 0.1f
-    val halfSide = Bz.GLASS * s * 0.085f
+    // half the spacing of the buttons, so a press between two goes to the nearer
+    val half = Bz.GLASS * s * 0.075f
+    val halfSide = half
     for (n in 1..20) {
         val c = Bz.osbCentre(n, s)
         val onEdge = when ((n - 1) / 5) { 0 -> inTop; 1 -> inRight; 2 -> inBottom; else -> inLeft }
@@ -907,12 +929,11 @@ fun MfdCardBody(
         fun bezels(m: Modifier) = BoxWithConstraints(m, contentAlignment = Alignment.Center) {
             val fit = mfdFit(maxWidth, maxHeight, MfdPrefs.arrange, isMedium(), caption = 0.dp)
             val each = Modifier.size(fit.side)
+            val order = mfdOrder(l?.aircraft)
             if (fit.stacked) Column(verticalArrangement = Arrangement.spacedBy(MFD_GAP)) {
-                panel(l?.mfdLeft.orEmpty(), left, 'L', each)
-                panel(l?.mfdRight.orEmpty(), right, 'R', each)
+                for (s in order) panel(if (s == 'L') l?.mfdLeft.orEmpty() else l?.mfdRight.orEmpty(), if (s == 'L') left else right, s, each)
             } else Row(horizontalArrangement = Arrangement.spacedBy(MFD_GAP)) {
-                panel(l?.mfdLeft.orEmpty(), left, 'L', each)
-                panel(l?.mfdRight.orEmpty(), right, 'R', each)
+                for (s in order) panel(if (s == 'L') l?.mfdLeft.orEmpty() else l?.mfdRight.orEmpty(), if (s == 'L') left else right, s, each)
             }
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(MFD_FULL_PAD)) {
@@ -964,6 +985,8 @@ fun MfdCardBody(
     }) {
         val leftKeys = l?.mfdLeft.orEmpty()
         val rightKeys = l?.mfdRight.orEmpty()
+        val f15 = mfdF15(l?.aircraft)
+        val order = mfdOrder(l?.aircraft)
         val press: (String) -> Unit = { said = it }
         val foot = if (!live && linked) "LIVE PICTURE OFF" else null
         @Composable
@@ -984,13 +1007,11 @@ fun MfdCardBody(
             val each = Modifier.size(fit.side, fit.side + MFD_CAPTION)
             if (fit.stacked) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MFD_GAP), horizontalAlignment = Alignment.CenterHorizontally) {
-                    panel(leftKeys, "LEFT MFD", left, 'L', each)
-                    panel(rightKeys, "RIGHT MFD", right, 'R', each)
+                    for (s in order) panel(if (s == 'L') leftKeys else rightKeys, mfdName(s, f15), if (s == 'L') left else right, s, each)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MFD_GAP, Alignment.CenterHorizontally)) {
-                    panel(leftKeys, "LEFT MFD", left, 'L', each)
-                    panel(rightKeys, "RIGHT MFD", right, 'R', each)
+                    for (s in order) panel(if (s == 'L') leftKeys else rightKeys, mfdName(s, f15), if (s == 'L') left else right, s, each)
                 }
             }
         }

@@ -76,6 +76,18 @@ object BmsKeys {
     private const val LEFT_MODS = 6   // ctrl + alt
     private const val RIGHT_MODS = 5  // shift + alt
 
+    /** The aircraft Falcon BMS says the pilot is in (shared memory's AcName, "F-15C"), set at every read of it. */
+    @Volatile var aircraft: String? = null
+
+    private val F15_ABCD = Regex("F15[ABCD]")
+
+    /**
+     * True in an F-15A to D. For those Falcon BMS loads the key file's twin, `<key file>-F15ABCD.key` (the exe appends
+     * "-F15ABCD" to the pilot's key file), where the **MPCD** is the right display (`SimCBEOSB_<n>R`) bound to
+     * Ctrl+Alt and the VSD has no buttons. Pressing the F-16's Shift+Alt for the MPCD did nothing (GitHub #8).
+     */
+    fun f15(): Boolean = aircraft?.uppercase()?.replace(" ", "")?.replace("-", "")?.let { F15_ABCD.containsMatchIn(it) } == true
+
     // ---------------------------------------------------------------- the key file
 
     private var cached: Map<String, Binding?>? = null
@@ -89,7 +101,9 @@ object BmsKeys {
      */
     private fun fromKeyFile(install: BmsInstall): Map<String, Binding?> {
         val dir = install.baseDir?.let { File(it, "User\\Config") } ?: return emptyMap()
-        val file = activeKeyFile(dir) ?: return emptyMap()
+        val active = activeKeyFile(dir) ?: return emptyMap()
+        // in an F-15A-D, the twin BMS loads for it (absent: the file itself)
+        val file = if (f15()) File(dir, active.name.dropLast(4) + "-F15ABCD.key").takeIf { it.isFile } ?: active else active
         val stamp = file.path to file.lastModified()
         cached?.let { if (cachedFrom == stamp) return it }
         val out = HashMap<String, Binding?>()
@@ -97,12 +111,14 @@ object BmsKeys {
             for (line in file.readLines()) {
                 // the OSBs and the BRT and GAIN rockers are SimCBEOSB_*, and 4.38.2's one-step-per-press rocker
                 // callbacks SimCBKNOB_* (in no stock key file; a pilot may bind them)
-                if (!line.startsWith("SimCBEOSB_") && !line.startsWith("SimCBKNOB_")) continue
+                // the F-15's VSD has no buttons, only its brightness (SimF15VsdBrightness*), worked by the left BRT
+                val vsd = F15_VSD[line.substringBefore(' ')]
+                if (!line.startsWith("SimCBEOSB_") && !line.startsWith("SimCBKNOB_") && vsd == null) continue
                 val f = line.split(' ').filter { it.isNotBlank() }
                 if (f.size < 5) continue
                 val scan = scanOf(f[3]) ?: continue
                 val mods = f[4].toIntOrNull() ?: continue
-                val name = if (f[0].startsWith("SimCBKNOB_")) "KNOB_" + f[0].removePrefix("SimCBKNOB_").uppercase()
+                val name = vsd ?: if (f[0].startsWith("SimCBKNOB_")) "KNOB_" + f[0].removePrefix("SimCBKNOB_").uppercase()
                     else f[0].removePrefix("SimCBEOSB_").uppercase()
                 // A button the pilot has unbound (`0XFFFFFFFF`) is recorded as unbound rather than skipped: skipping
                 // it fell back to the stock key, which on the pilot's own layout may now do something else entirely.
@@ -155,6 +171,9 @@ object BmsKeys {
         return null
     }
 
+    /** The F-15 key file's VSD brightness callbacks, read as the left display's BRT rocker. */
+    private val F15_VSD = mapOf("SimF15VsdBrightnessIncrease" to "BRTUP_L", "SimF15VsdBrightnessDecrease" to "BRTDOWN_L")
+
     /** The key for one button: 1-20, side `L` or `R`. Null when the pilot has unbound it. */
     fun osb(install: BmsInstall, side: Char, n: Int): Binding? {
         if (n !in 1..20) return null
@@ -162,6 +181,8 @@ object BmsKeys {
         if (s != 'L' && s != 'R') return null
         val keys = fromKeyFile(install)
         if ("$n$s" in keys) return keys["$n$s"]
+        // no stock fallback in the F-15: the F-16's Ctrl+Alt for the left display is the F-15's MPCD
+        if (f15()) return null
         return Binding(DEFAULT_SCANS[n - 1], if (s == 'L') LEFT_MODS else RIGHT_MODS)
     }
 
@@ -174,6 +195,7 @@ object BmsKeys {
      */
     fun rockerCallback(side: Char, which: String, up: Boolean): String? {
         val s = side.uppercaseChar().takeIf { it == 'L' || it == 'R' } ?: return null
+        if (f15() && s == 'L') return if (which.lowercase() == "brt") (if (up) "SimF15VsdBrightnessIncrease" else "SimF15VsdBrightnessDecrease") else null
         return when (which.lowercase()) {
             "brt" -> "SimCBEOSB_" + (if (up) "BRTUP_" else "BRTDOWN_") + s
             "gain" -> "SimCBEOSB_" + (if (up) "GAINUP_" else "GAINDOWN_") + s
@@ -230,6 +252,12 @@ object BmsKeys {
     fun rocker(install: BmsInstall, side: Char, which: String, up: Boolean): Binding? {
         val s = side.uppercaseChar().takeIf { it == 'L' || it == 'R' } ?: return null
         val keys = fromKeyFile(install)
+        // in the F-15 only what its key file binds (no F-16 defaults: they would work the other display)
+        if (f15()) return when (which.lowercase()) {
+            "brt" -> keys[(if (up) "BRTUP_" else "BRTDOWN_") + s]
+            "gain" -> keys[(if (up) "GAINUP_" else "GAINDOWN_") + s]
+            else -> null
+        }
         return when (which.lowercase()) {
             "brt" -> ((if (up) "BRTUP_" else "BRTDOWN_") + s).let { key ->
                 if (key in keys) keys[key] else Binding(if (up) 0x0D else 0x0C, if (s == 'L') LEFT_MODS else RIGHT_MODS)
@@ -369,6 +397,20 @@ object BmsKeys {
         all.filter { it.callback.isNotBlank() && it.key.isNotBlank() }.groupBy { it.side + it.which }.forEach { (k, v) ->
             if (v.size == 2 && v[0].key == v[1].key) appendLine("FAIL: $k: up and down share ${v[0].key}")
         }
+        // the F-15 (GitHub #8): BMS loads the key file's -F15ABCD twin, the MPCD is the right display on Ctrl+Alt
+        val was = aircraft
+        try {
+            aircraft = "F-15C"
+            val twin = keyFile(install)?.let { File(it.parentFile, it.name.dropLast(4) + "-F15ABCD.key") }
+            appendLine("F-15C: key file ${if (twin?.isFile == true) twin.name else "(no -F15ABCD twin: the F-16's)"}")
+            val mpcd = osb(install, 'R', 1)
+            appendLine("F-15C: MPCD OSB 1 ${mpcd?.text ?: "(unbound)"}, VSD OSB 1 ${osb(install, 'L', 1)?.text ?: "(none: the VSD has no buttons)"}, " +
+                "VSD BRT up ${rocker(install, 'L', "brt", true)?.text ?: "(unbound)"} (${rockerCallback('L', "brt", true)})")
+            if (twin?.isFile == true && mpcd != null && mpcd.mods and 1 != 0) appendLine("FAIL: F-15C: the MPCD still gets Shift+Alt")
+            if (twin?.isFile == true && osb(install, 'L', 1) != null) appendLine("FAIL: F-15C: a VSD button is bound (it would press an MPCD key)")
+        } finally {
+            aircraft = was
+        }
     }
 
     /** True when the key file gave the bindings, rather than the built-in defaults. */
@@ -383,7 +425,8 @@ object BmsKeys {
      * does nothing is the worst outcome, because the pilot cannot see the PC to know why.
      */
     fun pressOsb(install: BmsInstall, side: Char, n: Int): String {
-        val b = osb(install, side, n) ?: return "OSB $n is not bound to a key in Falcon BMS."
+        val b = osb(install, side, n) ?: return if (f15() && side.uppercaseChar() == 'L') "The F-15's VSD has no buttons in Falcon BMS."
+            else "OSB $n is not bound to a key in Falcon BMS."
         if (!bmsInFront()) return "Falcon BMS is not the window in front on the PC, so nothing was pressed."
         blockedByElevation()?.let { return it }
         return runCatching {

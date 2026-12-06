@@ -261,7 +261,10 @@ fun ThreatDetail(nav: NavHostController, id: String, onBack: (() -> Unit)?) {
     val t by produceState<Threat?>(null, id) { value = Repo.threats().firstOrNull { it.id == id } }
     // the TacRef entry the threat guide names for this threat, by its exact name (the current theater's copy first);
     // none rather than a near name: a prefix match gave the SA-2 the Fan Song radar and the F-15C an Israeli Baz
+    // produceState keeps its last value when the key changes: cleared first, or a threat with no TacRef entry of its
+    // own (the Tombstone) kept the picture of the one shown before it beside the list (GitHub #10)
     val ency by produceState<EncyEntry?>(null, t) {
+        value = null
         val name = t?.tacref ?: return@produceState
         val same = Repo.encyclopedia().filter { it.name == name }
         value = same.firstOrNull { Repo.selectedTheater.value in it.theaters } ?: same.firstOrNull()

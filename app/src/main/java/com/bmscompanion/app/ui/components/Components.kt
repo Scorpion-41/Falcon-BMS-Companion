@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.components
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -1118,6 +1119,7 @@ class PageKey(
  * with a lock. [equalWidths] shares the width between the keys (a phone); otherwise each key takes its legend's width
  * and the row scrolls sideways when it is too narrow. [trailing] goes after the keys (link keys).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PageKeys(
     items: List<PageKey>,
@@ -1142,7 +1144,13 @@ fun PageKeys(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEach { k ->
-                PageKeyCell(k, if (equalWidths) Modifier.weight(1f) else Modifier, tight = equalWidths)
+                // a row that scrolls brings the lit key into view (a phone's Reference keys)
+                val req = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                if (!equalWidths && k.selected) androidx.compose.runtime.LaunchedEffect(Unit) { req.bringIntoView() }
+                PageKeyCell(
+                    k, (if (equalWidths) Modifier.weight(1f) else Modifier).bringIntoViewRequester(req),
+                    tight = equalWidths,
+                )
             }
         }
         trailing()

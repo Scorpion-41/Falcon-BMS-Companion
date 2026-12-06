@@ -1,7 +1,7 @@
 # The guide's pictures: <name>.jpg = <source> [crop=l,t,r,b] [blur=l,t,r,b[,radius]] [width=px]
 # <source> is relative to the shots folder given to make_images.py, laid out as README.md describes
 # (docshots/, docshots-b/, planner/, mfdrender/, taxirender/, airfieldcard/, wxviewrender/, cmdrender/, print/, browser/,
-# shell/, notes/, server/, weather-mission/, vr/). Fractions of the source picture.
+# shell/, notes/, server/, weather-mission/, vr/, hangar/ = --hangarrender). Fractions of the source picture.
 # Check every picture for personal data before adding it.
 
 # Getting started
@@ -55,6 +55,7 @@ vr-boards.jpg = vr/board1.png+vr/board2.png+vr/board4.png
 route-airport-korea-kto-1784.jpg = docshots/route-airport-korea-kto-1784.png
 reference-threats.jpg = docshots/reference-threats.png
 reference-arsenal.jpg = docshots/reference-arsenal.png
+reference-hangar.jpg = hangar/real-f-16cm-52-pc.png
 reference-handbook.jpg = docshots/ref-cockpit-pc.png crop=0.06,0,1,0.4
 route-hotas-f16.jpg = docshots/route-hotas-f16.png
 

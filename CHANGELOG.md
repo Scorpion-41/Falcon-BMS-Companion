@@ -61,8 +61,21 @@ Built for Falcon BMS 4.38.2.
 - **The Planner's pages** fit whole with a margin; their last row of pixels was sometimes cut. When the room allows, a page is drawn at an exact whole scale, so WDP's text and the DataCard's printed captions land on whole pixels.
 - **The Planner's Map and ATO Targets pages** set their small text like the WDP pages around them (Arial, on whole pixels). The Map page's side bar was soft on the PC.
 
+### Hangar (Reference)
+
+- **A new Reference page: Hangar.** It shows an aircraft as Falcon BMS draws it: its own 3D model, in any of its skins, with the pylons, racks and stores of a loadout on their hardpoints, the way BMS's loadout screen hangs them. Rotate, zoom, tap a store to pick its station, and change the loadout on the spot. A side panel lists the loadout and gives the load's weight, drag index and external fuel, and for the F-16 the Planner's take-off, climb and cruise figures. The model and textures are read from your BMS install on the PC and sent to phones, tablets and browsers when asked; nothing is stored on them. Each theater opens on its own F-16 (Hellas the HAF Block 52+, the Balkans the F-16CG-40, Israel the F-16I, the Falklands the FAC Block 50, elsewhere the F-16CM-52), and the aircraft list has a search. Also opened from an aircraft's Arsenal page, the Planner's Loadout window (**Preview**) and the Briefing's Loadout card. Requested by **karpiyon** (GitHub issue #14).
+
+### From GitHub issues
+
+- **The F-15C's MFD card** (requests by **Prime-AP**, GitHub issues #8 and #9): in the F-15C the card now presses the MPCD's buttons with the bindings BMS uses for that jet (the `-F15ABCD` key file), where it sent the F-16's keys and nothing happened. The MPCD is drawn on the left and the VSD on the right, as in the cockpit, and they are named so. The VSD has no buttons in BMS; its BRT rocker works when bound.
+- **The OSBs line up with BMS's labels** (request by **Prime-AP**, GitHub issue #12): the bezel's buttons sat on a different spacing from the labels BMS draws on the glass, so only the middle button of each row was under its label. All twenty are now where BMS puts them.
+- **Live hostile contacts in multiplayer** (request by **Prime-AP**, GitHub issue #13): while other pilots are online in Falcon BMS, hostile contacts from the live feed are held back even when the opt-in is on, and the pages say why. Alone, the opt-in works as before.
+- **The PC's API refuses other web sites** (after a pull request by **ethanrich**, GitHub #1): a web page open on the PC or a device can no longer read the mission or send commands to BMS Companion behind your back. The browser version, the VR boards, OpenKneeboard and the apps are unaffected.
+- **Threat pictures** (report by **TheTurbs**, GitHub issue #10): a threat with no picture of its own, such as the SA-20's Tombstone radar, showed the previous threat's picture. It now shows none.
+
 ### Fixes
 
+- **Stutter on a tablet or phone:** while the Planner's cartridge edits from another device were waiting to be taken, the app rebuilt the cartridge text every two seconds, which froze the screen for over half a second each time (most visible in the Home banner). It is now worked out only when the edits change.
 - **Briefing text in the Windows code page:** a briefing BMS writes in the Windows code page instead of UTF-8 was garbled ("T'osan-up"). It is now read correctly.
 - **The airfield page's Info box** lines up with the ground chart's edge.
 
@@ -181,10 +194,11 @@ Built for Falcon BMS 4.38.2.
 - **Time shifts in days, hours and minutes.** Shift Times (Campaign page) and a flight's route shift use one picker:
   **Later +** / **Earlier −**, boxes for days, hours and minutes (arrows, mouse wheel, arrow keys) and preset chips. The
   button says what it will do ("Shift 2 h 25 min later") and the Campaign page shows the clock before and after. A
-  typed shift also takes combinations such as `1d2h30m`.
+  typed shift also takes combinations such as `1d2h30m`. Requested by **Prime-AP** (GitHub issue #7).
 - **A flight's aircraft type.** The flight inspector's **Aircraft type** line lists every other allied squadron flying
   another type ("<type> — <squadron> at <base>"); picking one moves the flight to that squadron. In BMS a flight's
   aircraft are its squadron's, so this changes one flight without changing its squadron. The loadout is cleared.
+  Requested by **Prime-AP** (GitHub issue #6).
 - **NoPlan as Falcon BMS 4.38.2 reads it.** NoPlan is read for squadrons only: it is the 2D screens' relocate switch the
   other way round. With it, a squadron at an airbase is never moved to another base (a carrier's squadron still moves
   when its task force falls under half strength), and a squadron based off the map flies only with it. Missions are
@@ -221,7 +235,7 @@ Built for Falcon BMS 4.38.2.
   between the boxes. The PC reads the inputs only while a wind triangle is shown or a key is being assigned. Falcon BMS
   sees the same presses; while BMS is in 3D a line under the triangle says so.
 - **Update icon.** While a newer version is out, a small round icon at the top right of every page opens About, whose
-  first card downloads it.
+  first card downloads it. Requested by **salgomriv1** (GitHub issue #3).
 - **User guide (PDF):** a guide to every section, with pictures and an index, published with each release from this
   one on.
 

@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import com.bmscompanion.app.data.ImageAction
 import com.bmscompanion.app.data.Platform
 import com.bmscompanion.app.data.Repo
@@ -93,6 +94,55 @@ private fun imageOf(bytes: ByteArray): androidx.compose.ui.graphics.ImageBitmap?
     android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
 }.getOrNull()
 
+/**
+ * `Platform.drawMesh` on Android (the Hangar's 3-D view): the Canvas's own `drawVertices`, the texture through a
+ * [android.graphics.BitmapShader] with bitmap filtering, the vertex colours multiplied with it. A hardware canvas draws
+ * vertices only from Android 10 (API 29); below that the triangles go into a software bitmap the size of what they
+ * cover, which is then drawn as a picture. Android counts `vertexCount` in floats (two a vertex).
+ */
+private object AndroidMesh {
+    private var heldTexture: androidx.compose.ui.graphics.ImageBitmap? = null
+    private var shader: android.graphics.BitmapShader? = null
+    // white: with no texture the vertex colours are modulated with the paint's colour, black by default
+    private val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply { color = android.graphics.Color.WHITE }
+    private var soft: android.graphics.Bitmap? = null
+
+    private fun shaderOf(t: androidx.compose.ui.graphics.ImageBitmap): android.graphics.BitmapShader? {
+        if (t === heldTexture) return shader
+        val bmp = runCatching { t.asAndroidBitmap() }.getOrNull() ?: return null
+        val src = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && bmp.config == android.graphics.Bitmap.Config.HARDWARE)
+            bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else bmp
+        shader = android.graphics.BitmapShader(src, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+        heldTexture = t
+        return shader
+    }
+
+    fun draw(
+        canvas: androidx.compose.ui.graphics.Canvas, positions: FloatArray, texCoords: FloatArray?, colors: IntArray,
+        vertexCount: Int, texture: androidx.compose.ui.graphics.ImageBitmap?,
+    ) {
+        val n = (vertexCount / 3) * 3
+        if (n <= 0) return
+        val nc = canvas.nativeCanvas
+        val sh = if (texCoords != null) texture?.let { shaderOf(it) } else null
+        paint.shader = sh
+        val tex = if (sh != null) texCoords else null
+        if (android.os.Build.VERSION.SDK_INT >= 29 || !nc.isHardwareAccelerated) {
+            nc.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, n * 2, positions, 0, tex, 0, colors, 0, null, 0, 0, paint)
+            return
+        }
+        var maxX = 1f; var maxY = 1f
+        for (i in 0 until n) { maxX = maxOf(maxX, positions[i * 2]); maxY = maxOf(maxY, positions[i * 2 + 1]) }
+        val w = kotlin.math.ceil(maxX).toInt().coerceIn(1, 4096)
+        val h = kotlin.math.ceil(maxY).toInt().coerceIn(1, 4096)
+        val b = soft?.takeIf { it.width >= w && it.height >= h }
+            ?: android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { soft?.recycle(); soft = it }
+        b.eraseColor(android.graphics.Color.TRANSPARENT)
+        android.graphics.Canvas(b).drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, n * 2, positions, 0, tex, 0, colors, 0, null, 0, 0, paint)
+        nc.drawBitmap(b, 0f, 0f, null)
+    }
+}
+
 class MainActivity : ComponentActivity() {
     /** Old tablets run out of heap quickly: hand the cached images back when Android asks for memory. */
     override fun onTrimMemory(level: Int) {
@@ -116,6 +166,10 @@ class MainActivity : ComponentActivity() {
         Platform.encodePng = ::pngOf
         Platform.encodeJpeg = ::jpegOf
         Platform.decodeImage = ::imageOf
+        Platform.drawMesh = AndroidMesh::draw
+        Platform.imageFromArgb = { argb, w, h ->
+            runCatching { android.graphics.Bitmap.createBitmap(argb, w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap() }.getOrNull()
+        }
         Platform.touchFirst = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
         // an installer left behind by an update that has already happened is a few hundred megabytes of nothing
         com.bmscompanion.app.data.update.Updates.tidyCache()

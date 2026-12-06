@@ -16,7 +16,8 @@ import com.bmscompanion.app.data.wdp.PerformancePlan
  * as the Performance page hangs them ([PerformanceLoadout.fromBriefing]). Only the F-16s, the jets the Planner has
  * pylon and rack data for: elsewhere a sum of the stores alone would not be BMS's figure, so nothing is shown.
  */
-data class LoadoutFigures(val drag: Int, val loadLb: Int)
+/** A jet's drag index and load, and the stores as hung on its stations (seat 0), for the loadout preview. */
+data class LoadoutFigures(val drag: Int, val loadLb: Int, val loadout: PerformanceLoadout? = null, val aircraftKey: String? = null)
 
 /** The tables the figures are read from, loaded once per page. */
 class LoadoutTables(val aircraft: List<Aircraft>, val weapons: Map<String, Weapon>, val racks: PerformanceLoadout.Racks)
@@ -45,7 +46,7 @@ fun loadoutFigures(t: LoadoutTables, type: String?, theaterId: String?, stores: 
     if (type.contains("CFT", ignoreCase = true) || a.name.contains("CFT", ignoreCase = true)) l.airframeDrag = t.racks.cft(a.key, where)?.drag ?: 0
     l.fromBriefing(listOf(stores.map { it.qty to it.name }))
     val tot = l.totals(0)
-    return LoadoutFigures(tot.totalDrag, tot.loadWeight)
+    return LoadoutFigures(tot.totalDrag, tot.loadWeight, l, a.key)
 }
 
 /** The app's aircraft for a briefing's type name: the same name, BMS's data file name, else the name it begins with. */

@@ -96,6 +96,8 @@ object SelfTest {
         "--installsrender" to "--installsrender <out folder>",
         "--wxbrieftest" to "--wxbrieftest out.txt",
         "--targetrender" to "--targetrender <a copy of the BMS folder> <out folder>",
+        "--hangartest" to "--hangartest <a BMS folder> <out folder>",
+        "--hangarrender" to "--hangarrender <out folder> [<a BMS folder>]",
         "--targetcards" to "--targetcards <out folder>",
         "--targetsidetest" to "--targetsidetest out.txt <a BMS folder>",
         "--wxviewrender" to "--wxviewrender <a copy of the BMS folder> <out folder>",
@@ -809,6 +811,16 @@ object SelfTest {
             args.size == 3 && args[0] == "--radiotest" -> report(File(args[1]), RadioTest.run(File(args[2])))
             // --targetrender <a copy of the BMS folder> <out folder> : the target pictures drawn from BMS's own models —
             // coverage, known systems, a mission's set with its timing, the cache (TargetRenderTest.kt; read only)
+            // --hangartest <a BMS folder> <out folder> : the Hangar's scenes and atlases (read only), with pictures
+            args.size == 3 && args[0] == "--hangartest" -> File(args[2]).let { d ->
+                d.mkdirs(); report(File(d, "hangartest.txt"), com.bmscompanion.desktop.bridge.hangar.HangarTest.run(File(args[1]), d))
+            }
+            // --hangarrender <out folder> [<a BMS folder>] : the Hangar's device side headless — a scene built in code
+            // (culling, painter's order, hit-test, timings), the page with and without a PC, and the real models
+            // through the built-in bridge when a BMS folder is given (HangarRender.kt; run with a scratch APPDATA)
+            (args.size == 2 || args.size == 3) && args[0] == "--hangarrender" -> File(args[1]).let { d ->
+                d.mkdirs(); report(File(d, "hangarrender.txt"), HangarRender.run(d, args.getOrNull(2)?.let { File(it) }))
+            }
             args.size == 3 && args[0] == "--targetrender" -> File(args[2]).let { d ->
                 d.mkdirs(); report(File(d, "targetrender.txt"), TargetRenderTest.run(File(args[1]), d))
             }

@@ -515,8 +515,18 @@ object Bridge {
      * What `/api/contacts` serves of one snapshot of the feed: a hostile air defence only at a site the mission knows
      * ([KnownSams]), and no other hostile contact unless the pilot turned them on (`ShowHostiles`, [HostileContacts]).
      */
-    internal fun contactsFor(c: com.bmscompanion.app.data.mission.Contacts): com.bmscompanion.app.data.mission.Contacts =
-        com.bmscompanion.app.data.mission.HostileContacts.filter(KnownSams.filter(c), _settings.value.ShowHostiles)
+    internal fun contactsFor(c: com.bmscompanion.app.data.mission.Contacts, mp: Boolean = multiplayer()): com.bmscompanion.app.data.mission.Contacts =
+        com.bmscompanion.app.data.mission.HostileContacts.filter(KnownSams.filter(c), _settings.value.ShowHostiles && !mp)
+
+    /**
+     * More than one pilot online in Falcon BMS (FlightData2 `pilotsOnline`): hostile contacts are held back whatever
+     * `ShowHostiles` says (1.5.0, GitHub #13). A check may set [multiplayerForCheck].
+     */
+    internal fun multiplayer(): Boolean = multiplayerForCheck
+        ?: runCatching { snapshot().let { it.available && it.pilotsOnline > 1 } }.getOrDefault(false)
+
+    /** For `--hostiletest` only: the multiplayer state in place of shared memory's; null in the pilot's program. */
+    @Volatile internal var multiplayerForCheck: Boolean? = null
 
     /** A made-up feed in place of the Tacview client's, for `--hostiletest` only (HostileTest); null in the pilot's program. */
     @Volatile internal var feedForCheck: (() -> com.bmscompanion.app.data.mission.Contacts)? = null
@@ -545,7 +555,9 @@ object Bridge {
                 connected = tacview.connected,
                 state = tacview.state,
                 objects = tacview.objectCount,
-                hostiles = s.ShowHostiles,
+                hostiles = s.ShowHostiles && !multiplayer(),
+                hostilesChosen = s.ShowHostiles,
+                multiplayer = multiplayer(),
                 realTime = tacviewRealTime(),
             ),
             // planModified moves with what /api/mission carries as `plan` — since 1.3.8 WDP mode's snapshot, and a
@@ -643,6 +655,7 @@ object Bridge {
             path == "/api/movingmap/info" -> return MapTiles.movingInfo()
             // pictures of the mission's targets drawn from BMS's own 3-D models (TargetPictures; read only)
             path.startsWith("/api/targets/") -> return TargetPictures.handle(req)
+            path.startsWith("/api/hangar/") -> return com.bmscompanion.desktop.bridge.hangar.HangarRoutes.handle(req)
             // the pilot's noteboards, kept per mission in the settings folder, never in BMS's (NotesStore, 1.4.1)
             path == "/api/notes" -> return NotesStore.handle(req)
             // the planning every device shares: the Planner's flight, the Upd Kneeboard plan, the Steps (PlannerStateStore)

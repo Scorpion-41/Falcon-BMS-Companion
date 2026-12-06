@@ -11,7 +11,7 @@ The Briefing page shows the mission: in EZBoards mode BMS's printed briefing, in
 - **Target pictures** of the flight's enemy targets and the briefed threat systems, drawn by the PC from BMS's own 3-D models in a targeting-pod look. Each entry has a red × to remove it, [[ADD]] puts another target in, and [[RELOAD]] forgets both. The choice is kept per mission on every device.
 - Mission, package and TOT; departure, recovery and alternate with TACAN, tower, ILS and runways ([[Coords & charts ›]] opens the airfield).
 - The flight plan with TOS and bullseye, word-wrapped so nothing is cut; select a row to show it on the map.
-- DTC targets, the package and roster (your flight marked YOU), the loadout per jet with each F-16's drag index and load.
+- DTC targets, the package and roster (your flight marked YOU), the loadout per jet with each F-16's drag index and load, and [[PREVIEW ›]] for the jet in 3D with that loadout ({{ref:hangar}}).
 - Threats linked to their Threats page, tankers and support, weather with a Sun & Moon line and [[MAP ›]] to Brief → Weather, ROE and emergency procedures.
 - The [[FUEL PLAN]] card ({{ref:fuelplan}}).
 

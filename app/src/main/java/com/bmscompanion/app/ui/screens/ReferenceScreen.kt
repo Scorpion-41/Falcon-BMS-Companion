@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Radar
@@ -73,6 +74,9 @@ enum class ReferenceTab(val id: String, val label: String, val icon: ImageVector
     THREATS("threats", "Threats", Icons.Default.TrackChanges),
     ARSENAL("arsenal", "Arsenal", Icons.Default.Inventory2),
 
+    /** An aircraft in 3-D as Falcon BMS draws it, its loadout changed in place, with the Planner's figures (HangarPage). */
+    HANGAR("hangar", "Hangar", Icons.Default.Flight),
+
     /** The Cockpit handbook (HOTAS, checklists, comms and brevity, HARM & RWR, Encyclopedia, tools, the trainer,
      *  favorites): a rail section of its own until the overhaul, Reference's fifth page since. */
     COCKPIT("cockpit", "Handbook", Icons.Default.MenuBook),
@@ -110,6 +114,7 @@ fun ReferenceScreen(nav: NavHostController, initial: ReferenceTab = ReferenceTab
                 ReferenceTab.MAP -> AirfieldsMapPage(nav)
                 ReferenceTab.THREATS -> ThreatsPage(nav)
                 ReferenceTab.ARSENAL -> ArsenalPage(nav)
+                ReferenceTab.HANGAR -> HangarPage(nav)
                 ReferenceTab.COCKPIT -> CockpitPage(nav)
             }
         }
@@ -117,7 +122,7 @@ fun ReferenceScreen(nav: NavHostController, initial: ReferenceTab = ReferenceTab
 }
 
 /**
- * The five pages, the theater and search, together at the top of the section, flat over one hairline (the page keys).
+ * The six pages, the theater and search, together at the top of the section, flat over one hairline (the page keys).
  *
  * Wide enough (a tablet sideways, the PC window): one row, the five keys, the theater picker and the search key.
  * Narrower: the five share the width and the theater picker takes the line under them
@@ -129,6 +134,7 @@ private fun ReferenceBar(
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(Hud.Bg)) {
         val oneRow = maxWidth >= 900.dp
+        val equal = maxWidth >= 560.dp
         val keys = ReferenceTab.entries.map { t -> PageKey(t.label, null, t == current) { onTab(t) } }
         Column(Modifier.fillMaxWidth()) {
             if (oneRow) {
@@ -138,7 +144,8 @@ private fun ReferenceBar(
                     SearchKey(onSearch)
                 }
             } else {
-                PageKeys(keys, Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp), equalWidths = true)
+                // six legends whole do not share a phone's width: under 560 dp the row scrolls sideways (the lit key brought into view)
+                PageKeys(keys, Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp), equalWidths = equal)
                 Row(
                     Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,

@@ -210,6 +210,8 @@ object SharedMemoryReader {
         }
         val xDot = fd.f(FD.xDot).toDouble()
         val yDot = fd.f(FD.yDot).toDouble()
+        // which key file BMS has loaded depends on the aircraft (the F-15's twin)
+        BmsKeys.aircraft = snap.strings[StringId.AcName]
         var live = Live(
             t = System.currentTimeMillis(),
             flying = snap.flying,

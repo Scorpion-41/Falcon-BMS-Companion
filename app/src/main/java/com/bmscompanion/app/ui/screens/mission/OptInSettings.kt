@@ -77,7 +77,11 @@ fun OptInCard() {
             MissionTabPrefs.showConfig,
         ) { MissionTabPrefs.showConfig = it }
         OptRule()
-        OptInRow(HostileContacts.TITLE, SettingScope.EVERY_DEVICE, HostileContacts.LINE, HostileContacts.on(info), linked) {
+        OptInRow(
+            HostileContacts.TITLE, SettingScope.EVERY_DEVICE,
+            HostileContacts.LINE + if (HostileContacts.heldBack(info)) " " + HostileContacts.HELD else "",
+            HostileContacts.chosen(info), linked,
+        ) {
             MissionLink.setHostiles(it)
         }
         OptRule()

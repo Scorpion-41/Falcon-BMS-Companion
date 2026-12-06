@@ -293,6 +293,11 @@ fun AircraftDetail(nav: NavHostController, key: String, onBack: (() -> Unit)?) {
                 } else {
                     Text("Theaters: " + v.theaters.joinToString { names[it] ?: it }, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
                 }
+                // the aircraft in 3-D with a loadout on it (Reference → Hangar)
+                Text(
+                    "OPEN IN HANGAR ›", color = Hud.Amber, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clip(hudRound(6)).clickable { nav.go(Routes.hangar(a.key)) }.padding(vertical = 8.dp, horizontal = 4.dp),
+                )
                 SectionCard("Performance & specs") {
                     val s = v.spec
                     StatGrid(

@@ -20,13 +20,21 @@ object HostileContacts {
     /** the one line under it */
     const val LINE = "Off: enemy aircraft and ground units from the live traffic are never shown — the app shows only what " +
         "the pilot is briefed or sees in the cockpit."
-    /** what a card, a page or a switch says while the setting is off */
-    const val OFF = "Hostile contacts are off — Setup"
+    /** what a card, a page or a switch says while they are off: held back in multiplayer, else the setting */
+    val OFF: String get() = if (heldBack(MissionLink.info.value)) "Hostile contacts are off in multiplayer" else "Hostile contacts are off — Setup"
     /** the same, as a short tag */
-    const val OFF_SHORT = "Hostiles off — Setup"
+    val OFF_SHORT: String get() = if (heldBack(MissionLink.info.value)) "Hostiles off: multiplayer" else "Hostiles off — Setup"
+    /** said under the switch while other pilots are online */
+    const val HELD = "Held back now: other pilots are online in Falcon BMS (multiplayer)."
 
     /** Whether the PC sends hostile contacts: false without an answer, and from an older PC that does not say. */
     fun on(info: BridgeInfo?): Boolean = info?.tacview?.hostiles == true
+
+    /** The pilot's choice on the PC (what the switch shows), whether or not multiplayer holds them back now. */
+    fun chosen(info: BridgeInfo?): Boolean = info?.tacview?.let { it.hostilesChosen ?: it.hostiles } == true
+
+    /** Chosen on, and held back because other pilots are online (GitHub #13). */
+    fun heldBack(info: BridgeInfo?): Boolean = info?.tacview?.multiplayer == true && chosen(info)
 
     /**
      * What may leave the PC (and be kept on a device) with the setting off: no hostile contact of any kind, air defences

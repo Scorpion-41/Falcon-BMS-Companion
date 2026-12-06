@@ -52,7 +52,7 @@ The Fly pages can be drawn larger on a device: 100 %, 125 % or 150 %, chosen und
 
 ## Live MFDs {#mfd}
 
-The MFDs card shows the live MFD pictures from Falcon BMS in an F-16 bezel. The 20 buttons and the BRT and GAIN rockers press BMS's own keys; SYM and CON have no BMS command and are shown inactive.
+The MFDs card shows the live MFD pictures from Falcon BMS in an F-16 bezel. The 20 buttons and the BRT and GAIN rockers press BMS's own keys; SYM and CON have no BMS command and are shown inactive. In an F-15 the MPCD comes first and the VSD beside it, and the buttons follow BMS's F-15 key file (the VSD has no buttons in BMS; its BRT sets the VSD's brightness).
 
 1. Turn on BMS's RTT export in the Launcher ({{ref:rtt}}).
 2. Put the MFDs card on a Dashboard page (page 2 by default).

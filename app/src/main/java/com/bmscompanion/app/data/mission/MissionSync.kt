@@ -307,6 +307,8 @@ object MissionPrefs {
     )
     val EXCLUDED_PREFIXES: List<String> = listOf(
         "pc_", "dash_", "mission_last_", "planner_sync_aside.", "mission_sync", "bullseye_", "cl:", "open_wp_", "cmd_", "open_cmd_", "@",
+        // the Reference section's Hangar: each device its own aircraft (Reference is not synced)
+        "hangar_",
     )
 
     fun excluded(key: String): Boolean = key in EXCLUDED_KEYS || EXCLUDED_PREFIXES.any { key.startsWith(it) }

@@ -54,6 +54,7 @@ java command line that run uses. Put each check's pictures in a subfolder of one
 | `browser` | `--planneroutcome browser <out> <copy>` (pictures in `browser/`) | writes a cartridge into the copy |
 | `shell` | `--planneroutcome shell <out> <briefing.txt> <Fixture.ini>` (pictures in `shell/`) | the briefing and cartridge copied out under neutral names |
 | `vr` | the PC program started with `--tray`, `BMSC_PORT=47491` and the scratch `APPDATA`, then `msedge --headless=new --window-size=640,1024 --virtual-time-budget=45000 --screenshot=board<n>.png http://127.0.0.1:47491/kneeboard/<n>` for boards 1, 2 and 4 | |
+| `hangar` | `--hangarrender <out> <BMS folder>` (`real-f-16cm-52-pc.png`: the PC's real scene of the BMS model) | reads only |
 
 ### 3. Look at every picture
 

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.drawscope.translate
@@ -153,7 +154,9 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
     val nodeInk = Hud.Green
     val textInk = Hud.TextDim
     val bg = Hud.Bg
-    Canvas0(modifier.clipToBounds().onGloballyPositioned { c -> onScreen = c.boundsInWindow().height > 1f }.drawWithCache {
+    // its own layer: without one, redrawing the banner each frame re-recorded the whole Home page above which it sits
+    // (every module and line of text; 20 ms a frame on a 120 Hz tablet, "slow issue draw commands")
+    Canvas0(modifier.graphicsLayer().clipToBounds().onGloballyPositioned { c -> onScreen = c.boundsInWindow().height > 1f }.drawWithCache {
         val w = size.width
         val h = size.height
         // nothing to draw before the banner has a size (a first layout pass, a window being made)

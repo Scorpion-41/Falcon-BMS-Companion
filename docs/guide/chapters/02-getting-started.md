@@ -208,7 +208,7 @@ Every switch for something the app does not do until asked is on one card, Setup
 |---|---|---|
 | [[Show the AWACS page]] | this device | the GCI console page under Fly ({{ref:awacs}}) |
 | [[Show the Config section]] | this device | Falcon BMS's own settings files, opened from Setup → Falcon BMS ({{ref:config}}) |
-| [[Show hostile contacts (live)]] | every device | enemy aircraft, ships and ground units from the live feed, on the maps, the Picture card, the AWACS page and the VR boards. Off by default, so the app is no cheat: while it is off the PC sends them to no device. The briefing's threats and your PPT rings always show, since they come from the briefing and the cartridge |
+| [[Show hostile contacts (live)]] | every device | enemy aircraft, ships and ground units from the live feed, on the maps, the Picture card, the AWACS page and the VR boards. Off by default, so the app is no cheat: while it is off the PC sends them to no device. While Falcon BMS has other pilots online (multiplayer) they are held back even when it is on. The briefing's threats and your PPT rings always show, since they come from the briefing and the cartridge |
 | [[Pen on the VR boards (experimental)]] | every device | a pen button on each VR board for drawing in OpenKneeboard ({{ref:vr}}) |
 | [[ICP keys for the wind triangle]] | every device | your ICP keypad, or any keys and joystick buttons, typing into the wind triangle ({{ref:tools}}); [[ASSIGN KEYS]] chooses them |
 

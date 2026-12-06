@@ -116,6 +116,9 @@ object Routes {
     const val CONFIG = "config"
     const val COMMAND = "command"
     fun aircraft(key: String) = "aircraft/${Uri.encode(key)}"
+    const val HANGAR = "hangar"
+    /** The Reference section's Hangar on [aircraft] (an app aircraft key) with [load] (`n:storeKey:count,…`) on it. */
+    fun hangar(aircraft: String, load: String = "") = "hangar?aircraft=${Uri.encode(aircraft)}&load=${Uri.encode(load)}"
     fun weapon(key: String) = "weapon/${Uri.encode(key)}"
     fun threat(id: String) = "threat/${Uri.encode(id)}"
     fun airport(theater: String, id: Int) = "airport/${Uri.encode(theater)}/$id"
@@ -214,7 +217,7 @@ private val cockpitHeads = setOf("cockpit", "hotas", "checklists", "checklist", 
 private val tabOwner = mapOf(
     "aircraft" to Routes.REFERENCE, "weapon" to Routes.REFERENCE, "arsenal" to Routes.REFERENCE,
     "threat" to Routes.REFERENCE, "harm" to Routes.REFERENCE, "encyclopedia" to Routes.REFERENCE,
-    "ency" to Routes.REFERENCE, "threats" to Routes.REFERENCE,
+    "ency" to Routes.REFERENCE, "threats" to Routes.REFERENCE, "hangar" to Routes.REFERENCE,
     "airport" to Routes.REFERENCE, "groundchart" to Routes.REFERENCE, "airports" to Routes.REFERENCE,
     // the Cockpit handbook is Reference's fifth page; search lives there too (its icon on Reference's bar)
     "cockpit" to Routes.REFERENCE, "hotas" to Routes.REFERENCE, "checklists" to Routes.REFERENCE, "checklist" to Routes.REFERENCE,
@@ -245,6 +248,11 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     com.bmscompanion.app.ui.screens.mission.ImportedTheatersWatcher()
     // Reference shows the theater Falcon BMS is set to while linked, unless the pilot pinned one (review #13)
     com.bmscompanion.app.ui.screens.TheaterFollow()
+    // the Hangar from a place with no navigation of its own (the Planner's Loadout window's preview)
+    androidx.compose.runtime.DisposableEffect(nav) {
+        com.bmscompanion.app.ui.screens.HangarEntry.opener = { a, l -> nav.go(Routes.hangar(a, l)) }
+        onDispose { com.bmscompanion.app.ui.screens.HangarEntry.opener = null }
+    }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: Routes.HOME
     val head = route.substringBefore('/').substringBefore('?')
@@ -462,6 +470,10 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                     // still their own routes, so every link that opens an aircraft, a threat or an airfield works
                     composable(Routes.ARSENAL) { ArsenalScreen(nav) }
                     composable(Routes.THREATS) { ThreatsScreen(nav) }
+                    composable(
+                        "hangar?aircraft={aircraft}&load={load}",
+                        arguments = listOf(navArgument("aircraft") { defaultValue = "" }, navArgument("load") { defaultValue = "" }),
+                    ) { com.bmscompanion.app.ui.screens.HangarScreen(nav, it.arguments?.getString("aircraft").orEmpty(), it.arguments?.getString("load").orEmpty()) }
                     composable(Routes.AIRPORTS) { AirportsScreen(nav) }
                     composable(Routes.COCKPIT) { CockpitHubScreen(nav) }
                     composable(Routes.MISSION) { com.bmscompanion.app.ui.screens.mission.MissionScreen(nav) }

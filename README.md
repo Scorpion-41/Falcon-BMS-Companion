@@ -8,7 +8,7 @@ Everything it shows about the game is **generated from your Falcon BMS install's
 
 > **User guide:** a complete guide to every section of the app, with pictures and an index: setting up the PC, linking a tablet or phone, planning, briefing and flying a mission, the Planner, Reference, Command and what the app writes into the BMS folder. **[Download BMS-Companion-User-Guide-1.5.0.pdf](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/download/1.5.0/BMS-Companion-User-Guide-1.5.0.pdf)**; it is also on every [release page](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/latest).
 
-> **New in 1.5.0:** a new layout of the same app. The Mission section is three sections in the order a mission is flown, **Plan**, **Brief** and **Fly**; **Home** opens on a world map of the theaters, with search and the Reference and Handbook modules; **Setup** has five pages (Connection, Falcon BMS, VR boards, Preferences, Help); Reference has a **Handbook**; Screenshots are a page of Brief → Files, and Config and About are opened from Setup. A quieter look throughout, with maps, paper kneeboards, VR boards and the Planner's WDP pages as before.
+> **New in 1.5.0:** a new layout of the same app. The Mission section is three sections in the order a mission is flown, **Plan**, **Brief** and **Fly**; **Home** opens on a world map of the theaters, with search and the Reference and Handbook modules; **Setup** has five pages (Connection, Falcon BMS, VR boards, Preferences, Help); Reference has a **Handbook** and a 3D **Hangar**; Screenshots are a page of Brief → Files, and Config and About are opened from Setup. A quieter look throughout, with maps, paper kneeboards, VR boards and the Planner's WDP pages as before.
 
 > Unofficial fan project, not affiliated with Benchmark Sims.
 
@@ -115,9 +115,9 @@ A port of **Falcas's Weapon Delivery Planner** to Falcon BMS 4.38.2, on the PC, 
 </details>
 
 <details>
-<summary><b>Reference</b>: Airfields, Map, Threats, Arsenal, Handbook</summary>
+<summary><b>Reference</b>: Airfields, Map, Threats, Arsenal, Hangar, Handbook</summary>
 
-Offline, on every device. **Airfields**: every field of every theater, its ground chart and **Info** box (coordinates as BMS shows them, runway lengths, every frequency), runways, ILS, ATC patterns, diverts, navaids and instrument charts. **Map**: the theater in Relief, Satellite, Dark, Chart, Topographic and BMS's own styles, down to half a metre a pixel drawn by the PC from BMS's terrain. **Threats**: RWR symbols for both RWRs, HARM/ALIC codes, ECM programs, in-game pictures. **Arsenal**: every flyable aircraft and store with loadouts. **Handbook**: HOTAS for the F-16 and F-15C, checklists, comms and brevity, the Bullseye Trainer, HARM & RWR, the tools (wind triangle, fuel and range), the Encyclopedia and your favourites.
+Offline, on every device. **Airfields**: every field of every theater, its ground chart and **Info** box (coordinates as BMS shows them, runway lengths, every frequency), runways, ILS, ATC patterns, diverts, navaids and instrument charts. **Map**: the theater in Relief, Satellite, Dark, Chart, Topographic and BMS's own styles, down to half a metre a pixel drawn by the PC from BMS's terrain. **Threats**: RWR symbols for both RWRs, HARM/ALIC codes, ECM programs, in-game pictures. **Arsenal**: every flyable aircraft and store with loadouts. **Hangar**: an aircraft in 3D as BMS draws it, its own model and skins with a loadout's pylons, racks and stores on their hardpoints; turn it, zoom, change the loadout on the spot, with the weight, drag and (F-16) the Planner's performance figures beside it. Drawn from your install by the PC; nothing is stored on the device. **Handbook**: HOTAS for the F-16 and F-15C, checklists, comms and brevity, the Bullseye Trainer, HARM & RWR, the tools (wind triangle, fuel and range), the Encyclopedia and your favourites.
 
 <p>
 <img src="docs/screenshots/readme/reference-threats.jpg" width="32%">

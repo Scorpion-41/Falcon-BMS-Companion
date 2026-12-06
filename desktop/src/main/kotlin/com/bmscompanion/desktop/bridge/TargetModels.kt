@@ -209,14 +209,21 @@ object TargetModels {
             Theaters.resolveDir(tables.set.data, "TerrData\\Objects"),
         ).distinctBy { Theaters.canonical(it) }
         val out = HashMap<Int, File>()
+        val all = HashMap<Int, MutableList<File>>()
         for (r in roots) {
             val models = Theaters.resolveDir(r, "Models") ?: continue
             val list = try { models.listFiles()?.toList().orEmpty() } catch (_: Throwable) { emptyList() }
             for (d in list) {
                 val n = d.name.toIntOrNull() ?: continue
-                if (n !in out && d.isDirectory) out[n] = d
+                if (!d.isDirectory) continue
+                all.getOrPut(n) { ArrayList() } += d
+                if (n !in out) out[n] = d
             }
         }
+        // An add-on theater's Models/<n> may hold only some of a model's files (Balkans' 1909: its own Materials.mtl and
+        // pilot textures, the model files the base theater's): the model file is taken from the first folder holding it.
+        for ((n, dirs) in all) if (dirs.size > 1 && Theaters.resolveFile(dirs[0], "Model_0.bml") == null)
+            dirs.firstOrNull { Theaters.resolveFile(it, "Model_0.bml") != null }?.let { out[n] = it }
         out
     }
 

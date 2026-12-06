@@ -79,6 +79,9 @@ fun main() {
     Platform.decodeImage = { bytes ->
         runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
     }
+    // the Hangar's 3-D view: its triangles in one Skia call
+    Platform.drawMesh = SkiaMesh::draw
+    Platform.imageFromArgb = SkiaMesh::imageFromArgb
     // a phone or a tablet: its main pointer is a finger (a laptop with a touch screen has a fine one, a mouse or a pad)
     Platform.touchFirst = touchFirst()
     // the airfield page's divert figures copy on a tap; Compose's own clipboard does not reach the browser's

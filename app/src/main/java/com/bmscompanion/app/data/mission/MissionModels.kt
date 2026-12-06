@@ -270,6 +270,17 @@ data class TacviewStatus(
     /** whether `/api/contacts` carries hostile contacts (`BridgeSettings.ShowHostiles`, off by default; [HostileContacts]) */
     val hostiles: Boolean = false,
     /**
+     * The pilot's own choice of `ShowHostiles`, which [hostiles] is unless other pilots are online ([multiplayer]);
+     * null from a PC before 1.5.0. Additive.
+     */
+    val hostilesChosen: Boolean? = null,
+    /**
+     * Falcon BMS says more than one pilot is online (FlightData2 `pilotsOnline` > 1): hostile contacts are held back
+     * whatever the choice (1.5.0, GitHub #13: in a multiplayer session, PvP above all, the live enemy picture would
+     * be an unfair advantage). Additive.
+     */
+    val multiplayer: Boolean = false,
+    /**
      * BMS's real-time telemetry in its cfg (`set g_bTacviewRealTime 1`, User.cfg over Falcon BMS.cfg), for the map's
      * no-live-traffic notice; null when the PC cannot tell (no BMS folder, or a PC before the overhaul). Additive.
      */

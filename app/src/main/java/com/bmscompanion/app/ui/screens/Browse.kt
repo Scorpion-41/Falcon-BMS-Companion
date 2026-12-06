@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -188,13 +189,22 @@ internal fun cockpitTiles(best: Int) = listOf(
  */
 @Composable
 fun CockpitPage(nav: NavHostController) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
-        ContentColumn(maxWidth = 1100.dp) {
-            TileGrid(cockpitTiles(Repo.getInt("bullseye_best", 0)) + listOf(
-                HubTile("HARM & RWR", "ALIC · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
-                HubTile("Encyclopedia", "TacRef database", Icons.Default.ImportContacts, Hud.Blue, Routes.ENCY),
-                HubTile("Favorites", "Your bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
-            ), nav, code = "HBK")
+    // the cards in the middle of the page's height (the owner, 12-06), scrolling when the page is shorter than they are
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val room = maxHeight
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = room).padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ContentColumn(maxWidth = 1100.dp) {
+                    TileGrid(cockpitTiles(Repo.getInt("bullseye_best", 0)) + listOf(
+                        HubTile("HARM & RWR", "ALIC · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
+                        HubTile("Encyclopedia", "TacRef database", Icons.Default.ImportContacts, Hud.Blue, Routes.ENCY),
+                        HubTile("Favorites", "Your bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
+                    ), nav, code = "HBK")
+                }
+            }
         }
     }
 }

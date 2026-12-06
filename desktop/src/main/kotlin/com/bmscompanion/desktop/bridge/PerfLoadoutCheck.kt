@@ -372,6 +372,15 @@ internal object PerfLoadoutCheck {
                 val w6 = wv()
                 ok(w6["stores"]!!.split(' ').any { it.startsWith("5:") && it.endsWith("x$tank") } && w6["lblFuelExtW"] != "0", "the centreline tank on 5: ext fuel ${w6["lblFuelExtW"]} (${shot("tank5")})")
             }
+            // the loadout preview (GitHub #14): the jet with its stores, over the window
+            d.clickKey("planner/Loadout/Preview")
+            d.settle(4)
+            val pv = edt { WdpDialogs.stack.lastOrNull() as? com.bmscompanion.app.ui.screens.wdp.WdpPanelWindow }
+            ok(pv?.title?.startsWith("Loadout preview") == true && d.rect("planner/Loadout/PreviewPicture") != null,
+                "Preview opens the jet with its stores over the window (${shot("preview")})")
+            edt { WdpDialogs.closeTop() }
+            d.settle(2)
+            ok(top()?.form == "fclsLoadout", "closing the preview hands the window back")
             // a store's facts from the Arsenal
             d.settle(4, 40)
             info("the facts line is drawn for the store last tapped (${shot("facts")})")
@@ -469,6 +478,14 @@ internal object PerfLoadoutCheck {
                 d.clickKey("planner/Loadout/Strip/3")
                 val stores = edt { (WdpDialogs.stack.firstOrNull { it is WdpDialog } as? WdpDialog)?.wiring?.values(emptyList())?.get("stores") }.orEmpty()
                 d.png(File(out, "dev-$label-4-hung.png"))
+                // the preview at the device's size, from the picker's own line
+                d.clickKey("planner/Loadout/Preview")
+                d.settle(4)
+                ok(edt { (WdpDialogs.stack.lastOrNull() as? com.bmscompanion.app.ui.screens.wdp.WdpPanelWindow)?.title?.startsWith("Loadout preview") } == true,
+                    "$label: Preview opens over the window (dev-$label-4b-preview.png)")
+                d.png(File(out, "dev-$label-4b-preview.png"))
+                edt { WdpDialogs.closeTop() }
+                d.settle(2)
                 ok(lit == gbu && stores.split(' ').any { it.startsWith("3:") && it.endsWith("x$gbu") },
                     "$label: $gbu picked, then station 3 on the strip hangs it: $stores (dev-$label-4-hung.png)")
                 d.clickKey("planner/Loadout/Apply")
@@ -510,7 +527,8 @@ internal object PerfLoadoutCheck {
             val f2 = File(out, "charts-last.png"); d.png(f2)
             info("last chart: \"$lastFoot\" (${f2.name})")
             ok(all >= 2, "the window steps through $all charts (diagram, parking, instrument)")
-            d.clickKey("fclsChart/btnClose")
+            // WDP's Close button, where the window still draws it; else the window's own × (Escape)
+            if (d.rect("fclsChart/btnClose") != null) d.clickKey("fclsChart/btnClose") else edt { WdpDialogs.closeTop() }
             ok(top() == null, "Close closes it")
         } finally {
             edt { WdpDialogs.stack.clear() }

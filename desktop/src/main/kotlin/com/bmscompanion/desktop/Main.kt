@@ -140,6 +140,9 @@ fun main(args: Array<String>) {
     com.bmscompanion.app.data.Platform.encodePng = ::skiaPng
     com.bmscompanion.app.data.Platform.encodeJpeg = ::skiaJpeg
     com.bmscompanion.app.data.Platform.decodeImage = ::skiaDecode
+    // the Hangar's 3-D view: its triangles in one Skia call
+    com.bmscompanion.app.data.Platform.drawMesh = SkiaMesh::draw
+    com.bmscompanion.app.data.Platform.imageFromArgb = SkiaMesh::imageFromArgb
     // the Planner's Open and Save: Windows' own file dialog while this window reads Falcon BMS on this PC
     com.bmscompanion.app.data.PcFiles.native = PcFileDialogs
     // an installer left behind by an update that has already happened is a few hundred megabytes of nothing

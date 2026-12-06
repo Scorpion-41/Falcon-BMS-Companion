@@ -132,8 +132,8 @@ object PcServer {
                 if (eq < 0) URLDecoder.decode(kv, Charsets.UTF_8) to ""
                 else URLDecoder.decode(kv.substring(0, eq), Charsets.UTF_8) to URLDecoder.decode(kv.substring(eq + 1), Charsets.UTF_8)
             }
-            ex.responseHeaders.add("Access-Control-Allow-Origin", "*")
-            ex.responseHeaders.add("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            // no CORS headers (GitHub #1, ethanrich): the browser version and the VR boards are served from this same
+            // address, the apps and a linked PC send no Origin, so only another site's page ever needed them
             if (ex.requestMethod == "OPTIONS") return send(ex, ApiResponse(204, "text/plain", ByteArray(0)), cache = false)
 
             val isLocal = ex.remoteAddress.address.isLoopbackAddress
@@ -152,6 +152,7 @@ object PcServer {
 
             when {
                 path.startsWith("/api/") -> {
+                    crossSiteRefusal(ex)?.let { return send(ex, it, cache = false) }
                     if (path == "/api/assets") return send(ex, assetList(query["dir"].orEmpty()), cache = false)
                     val body = ex.requestBody.readBytes()
                     val resp = when {
@@ -196,6 +197,40 @@ object PcServer {
             ex.close()
         }
     }
+
+    /**
+     * Refuses an API call that a web page of another site makes through a browser on this PC or the network
+     * (GitHub #1, after ethanrich's pull request): with no login it could read the mission and the screenshots, and
+     * post — delete screenshots, write the cartridge, run EZBoards. The apps and a linked PC send no `Origin`; the
+     * browser version and the VR boards (OpenKneeboard loads `http://localhost:<port>/kneeboard/<n>`) are this
+     * address, so their `Origin` is the `Host` they called. A `Host` that is no IP address and no local network name
+     * means another site pointed a name of its own at this PC (DNS rebinding).
+     */
+    private fun crossSiteRefusal(ex: HttpExchange): ApiResponse? {
+        val host = ex.requestHeaders.getFirst("Host").orEmpty()
+        val origin = ex.requestHeaders.getFirst("Origin")
+        val site = ex.requestHeaders.getFirst("Sec-Fetch-Site")?.lowercase()
+        val reason = when {
+            host.isNotEmpty() && !isLocalName(host) ->
+                "Open BMS Companion by this PC's IP address or its network name ($host is neither)."
+            origin != null && !origin.equals("http://$host", ignoreCase = true) -> "Web pages of other sites cannot use BMS Companion's API."
+            site == "cross-site" || site == "same-site" -> "Web pages of other sites cannot use BMS Companion's API."
+            else -> return null
+        }
+        return ApiResponse.json("""{"error":"${reason.replace("\"", "'")}"}""", 403)
+    }
+
+    /** An IP address or a local network name (gaming-pc, gaming-pc.local, a router's or a VPN's own names), not a web site's domain. */
+    private fun isLocalName(host: String): Boolean {
+        if (host.startsWith("[")) return true // an IPv6 address
+        val name = host.substringBeforeLast(':').lowercase().trimEnd('.')
+        return ipv4.matches(name) || '.' !in name || LOCAL_SUFFIXES.any { name.endsWith(it) }
+    }
+
+    private val ipv4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+
+    /** Names only a home network or a private VPN gives out: no web site can make one of them point at this PC. */
+    private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain", ".fritz.box", ".ts.net")
 
     // fonts: the screen's faces (Barlow), fetched by the browser version before it shows the app
     private val assetRoots = setOf("data", "img", "maps", "charts", "fonts")
