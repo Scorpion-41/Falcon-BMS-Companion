@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.ui.command
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
@@ -102,8 +103,8 @@ fun CheckLine(label: String, checked: Boolean, swatch: Color? = null, indent: Bo
 fun MiniChip(text: String, selected: Boolean, tint: Color? = null, enabled: Boolean = true, lead: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val ink = tint ?: Hud.Amber
     val box = Modifier.clip(RoundedCornerShape(3.dp))
-        .background(if (selected) ink.copy(alpha = 0.2f) else Hud.Surface)
-        .border(1.dp, if (selected) ink.copy(alpha = 0.9f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+        .border(1.dp, if (selected) ink.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
+        .markBar(selected, foot = true)
         .clickable(enabled = enabled, onClick = onClick)
         .padding(horizontal = 7.dp, vertical = 3.dp)
     val colour = when {
@@ -137,13 +138,13 @@ fun DeskButton(text: String, enabled: Boolean = true, strong: Boolean = false, d
         Text(
             text,
             Modifier.clip(RoundedCornerShape(4.dp))
-                .background(if (strong && enabled) ink else Hud.Surface)
+                .background(Color.Transparent)
                 .border(1.dp, if (enabled) (if (strong) ink else Hud.Outline) else Hud.Outline.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
                 .clickable(enabled = enabled, onClick = onClick)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
             color = when {
                 !enabled -> Hud.TextFaint
-                strong -> Hud.Bg
+                strong -> ink
                 danger -> Hud.Red
                 else -> Hud.Text
             },
@@ -159,8 +160,8 @@ fun ToolChip(text: String, selected: Boolean, tip: String, enabled: Boolean = tr
     Text(
         text,
         Modifier.clip(RoundedCornerShape(3.dp))
-            .background(if (selected) Hud.Amber.copy(alpha = 0.22f) else Color.Transparent)
-            .border(1.dp, if (selected) Hud.Amber else Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
+            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
+            .markBar(selected, foot = true)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         color = if (!enabled) Hud.TextFaint else if (selected) Hud.Amber else Hud.TextDim,

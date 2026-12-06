@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.ui.command.inspectors
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -143,7 +144,7 @@ object FilesPage : CmdPageView {
                 val on = e.file.absolutePath == current.file.absolutePath
                 val pending = sessions[e.file.absolutePath]?.changes ?: 0
                 Column(
-                    Modifier.fillMaxWidth().background(if (on) Hud.Amber.copy(alpha = 0.14f) else Color.Transparent)
+                    Modifier.fillMaxWidth().markBar(on)
                         .clickable { open = e.file.absolutePath }.padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Row {
