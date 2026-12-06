@@ -218,7 +218,7 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
             ) + " Weather of your own is picked and saved in BMS before this: the briefing words the weather loaded when you PRINT.",
         )
         Step(
-            "3", "After the cartridge changes, generate again",
+            "3", "After the cartridge changes, run EZBoards again",
             "EZBoards reads the cartridge as it was when it ran, so kneeboards made before a later SAVE of the DTC do " +
                 "not show it. Press RUN EZBOARDS below, then TAKEOFF in BMS.",
         )
@@ -276,8 +276,10 @@ private fun GenerateAndPopulate(onOpenTab: ((MissionTab) -> Unit)?, onSetup: () 
     val info by MissionLink.info.collectAsState()
     val ezInfo = info?.ezBoards
     // greyed out and unpressable, under the reason: the PC refuses it in WDP mode anyway
-    WdpPausedBox("RUN EZBOARDS", MissionMode.EZ_SUSPENDED) {
-        if (onOpenTab != null) OpenPlannerButton(onOpenTab)
+    // the reason is said once, by the paused state above it ([MissionMode.EZ_SUSPENDED] stays the PC's answer)
+    WdpPausedBox("RUN EZBOARDS", null) {
+        // with no flight open PopulateButton is itself OPEN THE PLANNER: the key is not shown twice
+        if (onOpenTab != null && com.bmscompanion.app.ui.screens.wdp.PlannerPopulate.target(info?.mission) != null) OpenPlannerButton(onOpenTab)
         PopulateButton(onOpenTab ?: { _ -> onSetup() }, showResult = false)
     }
     PlannerPopulate.current(info?.mission)?.let { r ->
@@ -300,9 +302,9 @@ private fun GenerateAndPopulate(onOpenTab: ((MissionTab) -> Unit)?, onSetup: () 
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun WdpPausedBox(label: String, reason: String, keys: @Composable () -> Unit = {}) {
+fun WdpPausedBox(label: String, reason: String?, keys: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(reason, color = Hud.TextDim, fontSize = 12.sp)
+        if (reason != null) Text(reason, color = Hud.TextDim, fontSize = 12.sp)
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
