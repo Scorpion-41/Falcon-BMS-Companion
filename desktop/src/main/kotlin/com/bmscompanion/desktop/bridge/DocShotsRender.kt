@@ -326,12 +326,15 @@ internal object DocShotsRender {
             Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "wdp")))
             shot(out, "planner-guide", PC, "mission", MissionTab.PLANNER, then = { MissionTabRequest.open(MissionTab.PLANNER) })
             Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
+            // the Guide stays open in the Planner's session: close it, or it covers every Planner shot after this one
+            javax.swing.SwingUtilities.invokeAndWait { com.bmscompanion.app.ui.screens.wdp.PlannerWindows.close() }
         }
         for (p in only.filter { it.startsWith("planner:") }.map { it.substringAfter(':') }) {
             com.bmscompanion.app.data.Repo.putInt(guideKey, 1)
             Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "wdp")))
             shot(out, "planner-${p.lowercase()}", PC, "mission", MissionTab.PLANNER, then = {
                 MissionTabRequest.open(MissionTab.PLANNER)
+                com.bmscompanion.app.ui.screens.wdp.PlannerWindows.close()
                 com.bmscompanion.app.ui.screens.wdp.WdpSession.page = p
             })
             Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))

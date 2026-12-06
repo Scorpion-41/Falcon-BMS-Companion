@@ -43,7 +43,7 @@ internal object PlannerGuideText {
                 note("Nothing reaches BMS or the rest of the app until you press one of those three buttons."),
                 sub("WDP mode"),
                 p(
-                    "The Planner works in **WDP mode**. A switch at the top of the Mission section (and in Setup) says " +
+                    "The Planner works in **WDP mode**. The **SOURCE** switch on the Plan bar (and in Setup › Preferences) says " +
                         "where the Mission section comes from, on every device at once:",
                 ),
                 bullets(
@@ -86,7 +86,7 @@ internal object PlannerGuideText {
                 p(
                     "The same ten lines are the Planner's **Steps** (the toolbar's Steps: beside the page on a PC or a tablet " +
                         "held sideways, a sheet on a phone), with the step you are on lit. Optional, before step 1: weather of " +
-                        "your own (made on **Mission → Weather**, or BMS's own settings) is picked and saved in BMS first, " +
+                        "your own (made on **Plan › Weather maker**, or BMS's own settings) is picked and saved in BMS first, " +
                         "before anything reads it (**Weather first**).",
                 ),
                 steps(
@@ -178,7 +178,7 @@ internal object PlannerGuideText {
                         "**BMS must print the briefing as a text file.** Setup, step 2, checks this for you. The app's " +
                             "Briefing pages and EZBoards both read that file.",
                     ),
-                    i("**Switch the Mission section to WDP mode**: **SOURCE** › **PLANNER** on Plan's bar (press it twice), or in Setup. The Planner works only there."),
+                    i("**Switch the Mission section to WDP mode**: **SOURCE** › **PLANNER** on Plan's bar (press it twice), or in Setup › Preferences. The Planner works only there."),
                     i("**If you use EZBoards,** set its folder in Setup and leave “kneeboards on PRINT” on. It runs in EZBoards mode; WDP mode pauses it."),
                     i(
                         "**To see a kneeboard in the cockpit, the 3D pilot model must be on.** It is on by default; in the " +
@@ -203,7 +203,7 @@ internal object PlannerGuideText {
                 ),
                 steps(
                     i(
-                        "**In BMS Companion, Mission → Weather** (optional): pick the mission's theater, then **Save map** for " +
+                        "**In BMS Companion, Plan › Weather maker** (optional): pick the mission's theater, then **Save map** for " +
                             "one weather or **Save series** for weather that changes (start it at the mission's own day and " +
                             "hour: **Mission clock**). In multiplayer, do this on the host's PC.",
                         why = "the host's weather files are the ones BMS sends to everyone.",
@@ -227,7 +227,7 @@ internal object PlannerGuideText {
                 ),
                 bullets(
                     i(
-                        "**Saving the same map again on Mission → Weather does not change a mission that already saved it**: " +
+                        "**Saving the same map again on Plan › Weather maker does not change a mission that already saved it**: " +
                             "BMS flies its own copy. Pick the map and save again.",
                     ),
                     i(
@@ -531,9 +531,9 @@ internal object PlannerGuideText {
                             "**after a new cartridge, run EZBoards again**, or its pages show " +
                             "the old cartridge.",
                     ),
-                    i("**Upd Kneeboard** in the Planner puts your DataCard, and any other pages you choose, on the kneeboard, and **Browse picture…** a picture of your own. The same window opens from **Mission → Kneeboards → OPEN THE PRINTER** in either mode; in EZBoards mode once EZBoards has made its pages for your PRINT."),
+                    i("**Upd Kneeboard** in the Planner puts your DataCard, and any other pages you choose, on the kneeboard, and **Browse picture…** a picture of your own. The same window opens from **Plan › Kneeboards › OPEN THE PRINTER** in either mode; in EZBoards mode once EZBoards has made its pages for your PRINT."),
                     i(
-                        "The **HTML briefing** (html_brief, Mission → Kneeboards) writes pages 1 to 3 when it exports. " +
+                        "The **HTML briefing** (html_brief, Plan › Kneeboards) writes pages 1 to 3 when it exports. " +
                             "**In WDP mode** its **RUN HTML BRIEFING** key is greyed out too, for the same reason; " +
                             "the pages it already exported can still be read.",
                     ),
@@ -563,7 +563,7 @@ internal object PlannerGuideText {
                         "and a buddy's), figures such as joker and bingo, and the briefing's comm ladder and steerpoints. " +
                         "Choosing it opens its editor with the page beside it; **Edit notes…** opens it again. The notes " +
                         "are kept on the BMS PC for this flight, so every device and the VR **Notes** board show them, and " +
-                        "**Keep for the next mission** carries them on. **Mission → Kneeboards → NOTEBOARD** opens the " +
+                        "**Keep for the next mission** carries them on. **Plan › Kneeboards › NOTEBOARD** opens the " +
                         "editor without printing anything.",
                 ),
                 p("Make kneeboards **before you press TAKEOFF**: BMS picks them up as you enter the 3D world."),
@@ -1221,7 +1221,7 @@ internal object PlannerGuideText {
                             "flight again. If the card says the weather file belongs to another save, save this mission's " +
                             "weather again in BMS. If it names an update map (\"map 10100.fmap\"), **MAPS AUTO UPDATE** is on: " +
                             "BMS's own hourly map is in force at the save's clock. Turn it off for a single map, or start your " +
-                            "series at the mission's clock (**Mission clock** on the Weather tab), and save again.",
+                            "series at the mission's clock (**Mission clock** on Plan › Weather maker), and save again.",
                         "weather",
                     ),
                     row(
@@ -1284,7 +1284,7 @@ internal object PlannerGuideText {
                     ),
                     row(
                         "The Planner is greyed out",
-                        "The Mission section is in EZBoards mode. Press **SOURCE** › **PLANNER** twice on Plan's bar, or switch in Setup.",
+                        "The Mission section is in EZBoards mode. Press **SOURCE** › **PLANNER** twice on Plan's bar, or switch in Setup › Preferences.",
                         "start",
                     ),
                     row(

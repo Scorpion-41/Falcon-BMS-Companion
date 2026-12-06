@@ -165,6 +165,12 @@ fun WdpFormView(
     fixedScale: Float? = null,
     /** The page's pinch zoom, where the page offers one ([WdpZoom]); null for none. */
     zoom: WdpZoom? = null,
+    /**
+     * Fit the page with its own top margin repeated under it (the Planner's pages): WDP's pages start a few designer
+     * pixels down and end at their last control, so fitted to the room exactly a card's bottom edge sat on the window's
+     * edge, and the last pixel row of its frame fell to rounding (the overhaul's sign-off, M1).
+     */
+    footMargin: Boolean = false,
     /** Hears the scale the form is drawn at, in pixels per designer pixel. */
     onScale: ((Float) -> Unit)? = null,
     /** null while a page is read-only; the name of the control and its new value otherwise */
@@ -228,7 +234,9 @@ fun WdpFormView(
         // fitted whole: the page is never taller than the room it has, however the window is shaped, and it has no
         // upper limit either, so it keeps growing with the window (the type is laid out at the scale, not stretched)
         val availH = if (fitWidth || !constraints.hasBoundedHeight) Float.MAX_VALUE else constraints.maxHeight.toFloat()
-        val fit = fixedScale ?: minOf(availW / w, availH / h)
+        // (a page's top margin, at most 12 designer pixels, mirrored below it while it is fitted: footMargin)
+        val foot = if (footMargin && form.clientH <= 0) (form.roots.filter { !it.hidden }.minOfOrNull { it.y } ?: 0).coerceIn(0, 12) else 0
+        val fit = fixedScale ?: minOf(availW / w, availH / (h + foot))
         val scale = fit * (zoom?.zoom ?: 1f)
         val cw = w * scale
         val ch = h * scale

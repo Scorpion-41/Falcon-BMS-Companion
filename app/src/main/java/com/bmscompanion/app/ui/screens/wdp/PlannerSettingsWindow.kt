@@ -283,7 +283,7 @@ internal fun ColumnScope.PlannerSettingsWindow(onClose: () -> Unit) {
             val go = PlannerSettings.onSetup
             if (local && go != null) PlannerButton("Change in Setup…", probe = "Settings/ChangeBms", small = true) { onClose(); go() }
         }
-        if (!local) Note("The Planner uses the Falcon BMS folder of the PC it is linked to. Change it there: BMS Companion → Setup → Falcon BMS folder.")
+        if (!local) Note("The Planner uses the Falcon BMS folder of the PC it is linked to. Change it there: BMS Companion › Setup › Falcon BMS.")
         Setting("Build", listOfNotNull(bms?.version, bms?.registryVersion?.takeIf { it != bms?.version }?.let { "registry $it" }).joinToString(" · ").ifEmpty { "Not known" }, "Settings/Build")
         Setting(
             "Theater list", if (base == null) "Not found" else base + "\\Data\\TerrData\\TheaterDefinition\\theater.lst", "Settings/Theaters", mono = base != null,
