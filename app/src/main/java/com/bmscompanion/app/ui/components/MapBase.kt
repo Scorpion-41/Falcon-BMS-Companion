@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.components
 
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -909,22 +911,12 @@ private fun widthStep(px: Float): Int {
  */
 @Composable
 fun MapZoomButtons(onZoom: (Float) -> Unit, modifier: Modifier = Modifier) {
-    val key = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 36.dp
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Hud.Surface.copy(alpha = 0.92f)).border(1.dp, Hud.Outline.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
-    ) {
-        ZoomKey("+", "Zoom in", key) { onZoom(ZoomMath.BUTTON) }
-        Box(Modifier.width(key).height(1.dp).background(Hud.Outline.copy(alpha = 0.7f)))
-        ZoomKey("−", "Zoom out", key) { onZoom(1f / ZoomMath.BUTTON) }
+    // the Taxi page's outlined square keys, apart (the overhaul, S5: one zoom key everywhere)
+    val finger = com.bmscompanion.app.data.Platform.touchFirst
+    Column(modifier, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(if (finger) 10.dp else 6.dp)) {
+        SquareZoomKey(androidx.compose.material.icons.Icons.Default.Add, "Zoom in") { onZoom(ZoomMath.BUTTON) }
+        SquareZoomKey(androidx.compose.material.icons.Icons.Default.Remove, "Zoom out") { onZoom(1f / ZoomMath.BUTTON) }
     }
-}
-
-@Composable
-private fun ZoomKey(text: String, description: String, key: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
-    Box(
-        Modifier.size(key).clickable(onClickLabel = description, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = Hud.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 /** A "Map" chip that opens the map style and landmark options. */

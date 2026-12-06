@@ -203,7 +203,7 @@ fun MediaScreen(nav: NavHostController) {
                 MissionLink.host == null -> MediaEmpty("Connect to the BMS PC", "Screenshots come from the PC running Falcon BMS. Set up the connection first.", "Go to Setup") { nav.goSetup(SetupPage.CONNECTION) }
                 list == null && !online -> MediaEmpty("Connecting…", (state as? LinkState.Offline)?.reason ?: "Waiting for the BMS PC.")
                 list == null -> MediaEmpty("Loading…", "Reading the screenshot folder on the BMS PC.")
-                !list.available -> MediaEmpty("Screenshot folder not found", "BMS Companion looked in ${list.dir ?: "User\\Pictures"}. Take a screenshot in BMS first, or set the screenshots folder in its settings on the PC.")
+                !list.available -> MediaEmpty("Screenshot folder not found", "Take a screenshot in BMS first, or set the screenshots folder in BMS Companion's settings on the PC.", path = list.dir ?: "User\\Pictures")
                 shots.isEmpty() -> MediaEmpty("No screenshots yet", "Take one in Falcon BMS (PrtScr, or your screenshot key). It appears here within a few seconds.")
                 else -> {
                     val groups = remember(shots) { shots.groupBy { dayFormat.format(Date(it.time)) } }
@@ -270,11 +270,17 @@ fun MediaScreen(nav: NavHostController) {
 }
 
 @Composable
-private fun MediaEmpty(title: String, text: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+private fun MediaEmpty(title: String, text: String, action: String? = null, path: String? = null, onAction: (() -> Unit)? = null) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        // the folder looked in, on a line of its own, cut in the middle so its start and its name both show (the review, S13)
+        val pathChars = (maxWidth.value / 7.4f).toInt().coerceAtLeast(24)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Default.PhotoLibrary, null, tint = Hud.TextFaint, modifier = Modifier.size(48.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, color = Hud.Text)
+            if (path != null) {
+                Text("LOOKED IN", style = LocalExtra.current.overline, color = Hud.TextFaint)
+                Text(middleCut(path, pathChars), style = LocalExtra.current.monoSmall, color = Hud.TextDim, maxLines = 1)
+            }
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (action != null && onAction != null) Text(
                 action, Modifier.quietKey().clickable(onClick = onAction).padding(horizontal = 16.dp, vertical = 9.dp),
@@ -375,4 +381,11 @@ fun MediaViewerScreen(nav: NavHostController, startName: String) {
             }
         }
     }
+}
+
+/** [s] cut to [max] characters by taking out its middle ("C:\Users\…\Pictures"). */
+private fun middleCut(s: String, max: Int): String {
+    if (s.length <= max) return s
+    val tail = (max - 1) * 3 / 5
+    return s.take(max - 1 - tail) + "…" + s.takeLast(tail)
 }

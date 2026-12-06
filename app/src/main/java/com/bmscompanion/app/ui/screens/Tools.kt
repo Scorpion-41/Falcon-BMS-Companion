@@ -1,6 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
 import com.bmscompanion.app.ui.theme.hudRound
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -108,7 +109,7 @@ private fun AirportPicker(label: String, list: List<Airport>, selected: Airport?
     var open by remember { mutableStateOf(false) }
     var q by remember { mutableStateOf("") }
     Box(modifier) {
-        Row(Modifier.fillMaxWidth().clip(hudRound(10)).background(Hud.Surface2).clickable { open = true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp)).border(1.dp, Hud.Outline, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)).clickable { open = true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, fontSize = 11.sp, color = Hud.TextDim)
                 Text(selected?.let { (it.icao?.let { i -> "$i · " } ?: "") + it.name } ?: "Select…", maxLines = 1)
@@ -142,7 +143,7 @@ private fun AirfieldBrg() {
             AirportPicker("From", list, a, { a = it }, Modifier.fillMaxWidth())
             AirportPicker("To", list, b, { b = it }, Modifier.fillMaxWidth())
         }
-        IconButton({ val t = a; a = b; b = t }) { Icon(Icons.Default.SwapVert, "Swap", tint = Hud.Amber) }
+        IconButton({ val t = a; a = b; b = t }) { Icon(Icons.Default.SwapVert, "Swap", tint = Hud.TextDim) }
     }
     val x = a; val y = b
     if (x != null && y != null) {

@@ -1222,3 +1222,30 @@ fun Modifier.markRow(on: Boolean, paperTint: androidx.compose.ui.graphics.Color 
  */
 fun quietAccent(accent: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color =
     androidx.compose.ui.graphics.lerp(accent, Hud.TextFaint, 0.55f)
+
+/**
+ * The one zoom key (the overhaul, S5): the Taxi page's outlined square — dark ground, a dim hairline, the glyph in
+ * plain ink, never a brass or tinted fill — for the theater maps, the taxi chart and the chart viewer alike. A key
+ * that cannot act now (zoomed right out) keeps its frame with a faint glyph. 48 dp by finger, as every finger target.
+ */
+@Composable
+fun SquareZoomKey(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    size: androidx.compose.ui.unit.Dp = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 36.dp,
+    enabled: Boolean = true,
+    ground: androidx.compose.ui.graphics.Color = Hud.Bg,
+    ink: androidx.compose.ui.graphics.Color = Hud.Text,
+    line: androidx.compose.ui.graphics.Color = Hud.TextDim,
+    onClick: () -> Unit,
+) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(size).clip(hudRound(8))
+            .background(ground.copy(alpha = 0.88f))
+            .border(1.dp, line.copy(alpha = 0.5f), hudRound(8))
+            .then(if (enabled) Modifier.clickable(onClickLabel = description, onClick = onClick) else Modifier),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(icon, description, tint = if (enabled) ink else Hud.TextFaint, modifier = Modifier.size(size * 0.5f))
+    }
+}

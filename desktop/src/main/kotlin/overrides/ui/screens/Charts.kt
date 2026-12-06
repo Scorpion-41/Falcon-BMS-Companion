@@ -379,20 +379,15 @@ fun ZoomableBitmap(b: Bitmap, modifier: Modifier, background: Color = Color.Whit
             ZoomKey(Icons.Default.FitScreen, "Fit the page", enabled = zoomedIn) { zoomAbout(centre, 1f, smooth = true) }
         }
         // a kneeboard says nothing it does not have to
-        if (!Hud.onPaper) Text("Swipe or drag sideways to turn the page · scroll to zoom", Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(hudRound(8)).background(Hud.Bg.copy(alpha = 0.75f)).border(1.dp, Hud.Outline, hudRound(8)).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp, color = Hud.TextDim)
+        if (!Hud.onPaper) Text("Swipe or drag sideways to turn the page · scroll to zoom", Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Hud.Bg.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp, color = Hud.TextDim)
     }
 }
 
 /** A corner button on the page itself: small enough to keep out of the chart, big enough for a gloved thumb. */
 @Composable
 private fun ZoomKey(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.size(40.dp).clip(hudRound(12))
-            .background(Hud.Bg.copy(alpha = 0.78f))
-            .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.5f) else Hud.Outline.copy(alpha = 0.4f), hudRound(12))
-            .let { if (enabled) it.clickable(onClick = onClick) else it },
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, tint = if (enabled) Hud.Amber else Hud.TextFaint, modifier = Modifier.size(22.dp)) }
+    // the one zoom key (the overhaul, S5): the Taxi page's outlined square
+    com.bmscompanion.app.ui.components.SquareZoomKey(icon, description, size = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 40.dp, enabled = enabled, onClick = onClick)
 }
 
 /** ← → (and PageUp/PageDown) turn the page, Esc closes. The viewer asks for the keyboard as it opens. */
