@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.bmscompanion.app.ui.screens.mission
 
 import com.bmscompanion.app.ui.theme.hudRound
@@ -56,6 +58,13 @@ import com.bmscompanion.app.ui.Kneeboard
 import com.bmscompanion.app.ui.board.BoardKind
 import com.bmscompanion.app.ui.components.MapLook
 import com.bmscompanion.app.ui.components.SectionCard
+import com.bmscompanion.app.ui.components.KeyOutlinedButton
+import com.bmscompanion.app.ui.components.Lamp
+import com.bmscompanion.app.ui.components.LampToggle
+import com.bmscompanion.app.ui.components.OptionKey
+import com.bmscompanion.app.ui.components.markBar
+import com.bmscompanion.app.ui.components.ruledRow
+import androidx.compose.foundation.layout.heightIn
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.LocalExtra
 import com.bmscompanion.desktop.PcConfig
@@ -135,7 +144,7 @@ fun MissionVrBoardsPane() {
                 fixText = "No boards yet. Add one below.",
             )
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PcButton("Preview board 1 here", Icons.Default.Refresh) { previewBoard(1) }
                 if (boards > 0) PcButton("Copy every address", Icons.Default.ContentCopy) {
                     SystemTools.copyToClipboard((1..boards).joinToString("\n") { "$boardBase/kneeboard/$it" })
@@ -159,9 +168,9 @@ fun MissionVrBoardsPane() {
                     onOptions = { o -> push(c.copy(slots = c.slots.map { if (it.n == slot.n) it.copy(options = o) else it })) },
                     onRemove = { push(c.copy(slots = c.slots.filter { it.n != slot.n })) },
                 )
-                Spacer(Modifier.height(6.dp))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PcButton("Add a board", Icons.Default.Add) {
                     val n = (c.slots.maxOfOrNull { it.n } ?: 0) + 1
                     push(c.copy(slots = c.slots + BoardSlot(n, BoardKind.FLIGHT.id)))
@@ -176,14 +185,14 @@ fun MissionVrBoardsPane() {
         SectionCard("3 · How the boards read", accent = Hud.Green) {
             if (c == null) return@SectionCard
             Text("LIGHT", style = LocalExtra.current.overline, color = Hud.TextFaint)
-            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choice("Daylight paper", !c.night) { push(c.copy(night = false)) }
                 Choice("Night", c.night) { push(c.copy(night = true)) }
             }
             Text("Pages that are pictures — the map and the charts — are printed as they are either way.", fontSize = 12.sp, color = Hud.TextFaint)
             Spacer(Modifier.height(8.dp))
             Text("PRINT SIZE", style = LocalExtra.current.overline, color = Hud.TextFaint)
-            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Kneeboard.textSizes.forEachIndexed { i, t -> Choice(t.label, c.print == i) { push(c.copy(print = i)) } }
             }
             Text("A board is drawn at its full resolution whichever of these you pick; this is how large that resolution is used.", fontSize = 12.sp, color = Hud.TextFaint)
@@ -246,10 +255,8 @@ private fun BoardRow(
     var copied by remember(slot.n) { mutableStateOf(false) }
     val url = address?.let { "$it/kneeboard/${slot.n}" }
     val penOn = MissionLink.info.collectAsState().value?.optIns?.vrPen == true
-    Column(
-        Modifier.fillMaxWidth().clip(hudRound(8)).background(Hud.Surface2)
-            .border(1.dp, Hud.Outline, hudRound(8)).padding(horizontal = 8.dp, vertical = 6.dp),
-    ) {
+    // a ruled row (sign-off M6): no plate, no fill; the hairline under it does the separating
+    Column(Modifier.fillMaxWidth().ruledRow().padding(horizontal = 2.dp, vertical = 8.dp)) {
         // everything about a board on one line: which board, what it shows, and the three things you do with it.
         // It wraps rather than clipping, so a narrow window loses no buttons.
         FlowRow(
@@ -258,13 +265,15 @@ private fun BoardRow(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(
-                Modifier.size(24.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)),
+                Modifier.align(Alignment.CenterVertically).size(28.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)),
                 contentAlignment = Alignment.Center,
-            ) { Text("${slot.n}", color = Hud.Text, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-            Box {
+            ) { Text("${slot.n}", color = Hud.Text, style = LocalExtra.current.legend.copy(fontSize = 13.sp)) }
+            Box(Modifier.align(Alignment.CenterVertically)) {
+                // the outlined picker (as the theater's on the Reference bar): a 1 dp edge, no fill
                 Row(
-                    Modifier.clip(RoundedCornerShape(7.dp)).background(Hud.Surface3).clickable { open = true }
-                        .padding(horizontal = 8.dp, vertical = 5.dp).widthIn(min = 150.dp, max = 220.dp),
+                    Modifier.height(if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 34.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
+                        .clickable { open = true }
+                        .padding(horizontal = 10.dp).widthIn(min = 150.dp, max = 220.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(kind.label, Modifier.weight(1f), color = Hud.Text, fontSize = 13.sp, maxLines = 1)
@@ -273,9 +282,9 @@ private fun BoardRow(
                 DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface)) {
                     BoardKind.entries.forEach { k ->
                         Column(
-                            Modifier.fillMaxWidth().clickable { onKind(k); open = false }.padding(horizontal = 12.dp, vertical = 6.dp),
+                            Modifier.fillMaxWidth().markBar(k == kind).clickable { onKind(k); open = false }.padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
-                            Text(k.label, color = if (k == kind) Hud.Amber else Hud.Text, fontSize = 13.sp)
+                            Text(k.label, color = Hud.Text, fontSize = 13.sp, fontWeight = if (k == kind) FontWeight.SemiBold else FontWeight.Normal)
                             Text(k.hint, color = Hud.TextFaint, fontSize = 11.sp)
                         }
                     }
@@ -305,6 +314,7 @@ private fun BoardRow(
         // the pen (Setup → Opt-in features): a button on the board, or a board that is always drawn on
         if (penOn) Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("PEN", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Spacer(Modifier.width(4.dp))
             Choice("Button on the board", slot.options["draw"] != "1") { onOptions(slot.options - "draw") }
             Choice("Always drawing", slot.options["draw"] == "1") { onOptions(slot.options + ("draw" to "1")) }
         }
@@ -316,13 +326,13 @@ private fun BoardRow(
 private fun NotesOptions(options: Map<String, String>, onChange: (Map<String, String>) -> Unit) {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("WHICH NOTEBOARD", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Noteboard 1" to "1", "Noteboard 2" to "2", "Both (two pages)" to "both").forEach { (label, key) ->
                 Choice(label, (options["board"] ?: "1") == key) { onChange(options + ("board" to key)) }
             }
         }
         Text(
-            "Written on any device: Mission → Kneeboards → Edit notes, or a Noteboard page in Upd Kneeboard. The board "
+            "Written on any device: Plan › Kneeboards › Edit notes, or a Noteboard page in Upd Kneeboard. The board "
                 + "reads them again every few seconds.",
             fontSize = 11.sp, color = Hud.TextFaint,
         )
@@ -338,7 +348,7 @@ private fun LiveTaxiOptions(options: Map<String, String>, onChange: (Map<String,
     fun set(key: String, value: String) = onChange(options + (key to value))
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("CHART", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Night" to "night", "Day" to "day").forEach { (label, key) ->
                 Choice(label, (options["chart"] ?: "night") == key) { set("chart", key) }
             }
@@ -362,14 +372,14 @@ private fun GroundChartOptions(options: Map<String, String>, onChange: (Map<Stri
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FieldsOption(options, onChange, "One page per runway of each field, departure first; on the ground at another field, that field comes first.")
         Text("CHART", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Night" to "night", "Day" to "day").forEach { (label, key) ->
                 Choice(label, (options["chart"] ?: "night") == key) { set("chart", key) }
             }
         }
         Text("Night by default: a page of pale concrete is a lamp in the face in a dark cockpit.", fontSize = 11.sp, color = Hud.TextFaint)
         Text("WHICH WAY UP", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Best fit" to "fit", "Heading up" to "heading", "North up" to "north").forEach { (label, key) ->
                 Choice(label, (options["up"] ?: "fit") == key) { set("up", key) }
             }
@@ -381,7 +391,7 @@ private fun GroundChartOptions(options: Map<String, String>, onChange: (Map<Stri
             fontSize = 11.sp, color = Hud.TextFaint,
         )
         Text("HOW CLOSE", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Very close" to "1800", "Close" to "3600", "Wide" to "7000", "The ramp" to "12000").forEach { (label, key) ->
                 Choice(label, (options["span"] ?: "3600") == key) { set("span", key) }
             }
@@ -398,9 +408,9 @@ private fun GroundChartOptions(options: Map<String, String>, onChange: (Map<Stri
 private fun FieldsOption(options: Map<String, String>, onChange: (Map<String, String>) -> Unit, note: String) {
     val on = (options["fields"] ?: "dep,arr,alt").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     Text("FIELDS", style = LocalExtra.current.overline, color = Hud.TextFaint)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Departure" to "dep", "Arrival" to "arr", "Alternate" to "alt").forEach { (label, key) ->
-            Choice(label, key in on) {
+            Toggle(label, key in on) {
                 val next = if (key in on) on - key else on + key
                 if (next.isNotEmpty()) onChange(options + ("fields" to listOf("dep", "arr", "alt").filter { it in next }.joinToString(",")))
             }
@@ -416,67 +426,67 @@ private fun MapOptions(options: Map<String, String>, onChange: (Map<String, Stri
     fun flag(key: String, default: Boolean = true) = options[key]?.let { it == "1" } ?: default
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("MAP STYLE", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MapLook.styles.forEach { (key, name) ->
                 Choice(name, (options["style"] ?: MapLook.style) == key) { set("style", key) }
             }
         }
         Text("ZOOM", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Theater" to "1", "Wide" to "2", "Route" to "4", "Close" to "8", "Very close" to "16").forEach { (label, z) ->
                 Choice(label, (options["zoom"] ?: "4") == z) { set("zoom", z) }
             }
         }
         Text("The board opens at this zoom and stays there, centred on your jet.", fontSize = 11.sp, color = Hud.TextFaint)
         Text("LAYERS", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // hostile traffic is a choice only while the PC sends hostile contacts at all (HostileContacts, off by default)
             val hostilesOn = rememberHostilesOn()
             listOf("route" to "Route", "sams" to "SAMs and threat rings", "traffic" to "Friendly and neutral traffic", "hostiles" to "Hostile traffic")
                 .filter { it.first != "hostiles" || hostilesOn }.forEach { (key, label) ->
-                    Choice(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
+                    Toggle(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
                 }
         }
         if (!rememberHostilesOn()) Text(com.bmscompanion.app.data.mission.HostileContacts.OFF + ": no hostile traffic on any board.", fontSize = 11.sp, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("support" to "Tanker/AWACS tracks").forEach { (key, label) ->
-                Choice(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
+                Toggle(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
             }
         }
         // what the mission puts on the map besides the route: the DTC's lines, the attack (WDP mode's populated one), and
         // a plan a PC still lays over the briefing (off = the briefing and the cartridge as BMS has them)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("lines" to "Lines", "attack" to "Attack", "plan" to "Planner's plan").forEach { (key, label) ->
-                Choice(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
+                Toggle(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("labels" to "Labels", "borders" to "Borders").forEach { (key, label) ->
-                Choice(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
+                Toggle(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
             }
             // the flight's own fields are always drawn; this adds every other one
-            Choice("All airfields", flag("allfields", false)) { set("allfields", if (flag("allfields", false)) "0" else "1") }
-            Choice("Follow the jet", flag("follow")) { set("follow", if (flag("follow")) "0" else "1") }
+            Toggle("All airfields", flag("allfields", false)) { set("allfields", if (flag("allfields", false)) "0" else "1") }
+            Toggle("Follow the jet", flag("follow")) { set("follow", if (flag("follow")) "0" else "1") }
         }
         Text("YOUR JET", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             com.bmscompanion.app.ui.components.OwnJetLook.names.forEachIndexed { i, name ->
                 Choice(name, (options["jet"] ?: "1") == i.toString()) { set("jet", i.toString()) }
             }
         }
         // the jet's shape and colour on this board (OwnJetLook; the board's own, never the device's)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             com.bmscompanion.app.ui.components.OwnJetLook.shapes.forEachIndexed { i, name ->
                 Choice(name, (options["jetshape"] ?: "0") == i.toString()) { set("jetshape", i.toString()) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             com.bmscompanion.app.ui.components.OwnJetLook.colorNames.forEachIndexed { i, name ->
                 Choice(name, (options["jetcolor"] ?: "0") == i.toString()) { set("jetcolor", i.toString()) }
             }
         }
         Text("TOWNS", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MapLook.placeOptions.forEach { (i, name) ->
                 Choice(name, (options["towns"] ?: MapLook.places.toString()) == i.toString()) { set("towns", i.toString()) }
             }
@@ -484,49 +494,38 @@ private fun MapOptions(options: Map<String, String>, onChange: (Map<String, Stri
     }
 }
 
+/** One of several (sign-off M6): the option key — capitals, no box, the brass bar under the one in force. */
 @Composable
-private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        Modifier.clip(hudRound(8))
-            .background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(8))
-            .clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 5.dp),
-        color = if (on) Hud.Text else Hud.TextDim, fontSize = 12.sp,
-    )
-}
+private fun Choice(label: String, on: Boolean, onClick: () -> Unit) = OptionKey(label, on, onClick = onClick)
 
+/** A layer or a field that is on or off, any number at once: a lamp and a label (the design's toggle). */
+@Composable
+private fun Toggle(label: String, on: Boolean, onClick: () -> Unit) = LampToggle(label, on, onClick = onClick)
+
+/** A key of this page (sign-off M6): the panel's outlined key, legend in capitals, its icon dim — never brass. */
 @Composable
 private fun PcButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(hudRound(9)).background(Hud.Surface3).border(1.dp, Hud.Outline, hudRound(9))
-            .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    KeyOutlinedButton(
+        onClick = onClick,
+        // a row of these on every board: 34 dp by mouse (a finger gets 48), lighter than the page's one key of 40
+        modifier = if (com.bmscompanion.app.data.Platform.touchFirst) Modifier.heightIn(min = 48.dp) else Modifier.height(34.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
     ) {
-        Icon(icon, null, tint = Hud.Amber, modifier = Modifier.size(16.dp))
+        Icon(icon, null, tint = Hud.TextDim, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = Hud.Text, fontSize = 13.sp)
+        Text(label.uppercase(), maxLines = 1, softWrap = false)
     }
-}
-
-@Composable
-private fun PcIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(30.dp).clip(hudRound(8)).background(Hud.Surface3).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, tint = Hud.TextDim, modifier = Modifier.size(16.dp)) }
 }
 
 /** One thing that has to be true before any of this works, with the switch that makes it true. */
 @Composable
 private fun Ready(ok: Boolean, okText: String, fixText: String, fix: Pair<String, () -> Unit>? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-        Box(
-            Modifier.padding(top = 2.dp).size(9.dp).clip(RoundedCornerShape(5.dp)).background(if (ok) Hud.Green else Hud.Amber),
-        )
+        // the app's square lamp (sign-off M6): green when it is so, caution when it asks for something
+        Lamp(if (ok) Hud.Green else Hud.Caution, modifier = Modifier.padding(top = 2.dp))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (ok) okText else fixText, fontSize = 13.sp, color = if (ok) Hud.Text else Hud.Amber, lineHeight = 17.sp)
+            Text(if (ok) okText else fixText, fontSize = 13.sp, color = if (ok) Hud.Text else Hud.Caution, lineHeight = 17.sp)
             if (!ok && fix != null) {
                 Spacer(Modifier.height(4.dp))
                 PcButton(fix.first, Icons.Default.Tune) { fix.second() }
@@ -539,13 +538,11 @@ private fun Ready(ok: Boolean, okText: String, fixText: String, fix: Pair<String
 @Composable
 private fun Bind(name: String, what: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
+        // the binding's name as OpenKneeboard words it, in the panel's legend (no plate, no brass: it is not a key here)
         Text(
-            name,
-            Modifier.width(112.dp).clip(RoundedCornerShape(6.dp)).background(Hud.Surface3)
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-            color = Hud.Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            // the keys are a column of buttons: the label sits in the middle of its own, not against the left edge
-            textAlign = TextAlign.Center,
+            name.uppercase(),
+            Modifier.width(112.dp).padding(top = 1.dp),
+            color = Hud.Text, style = LocalExtra.current.legend.copy(fontSize = 12.sp),
         )
         Spacer(Modifier.width(8.dp))
         Text(what, color = Hud.TextDim, fontSize = 12.sp, lineHeight = 16.sp)
@@ -558,7 +555,8 @@ private fun Step(n: Int, text: String) {
         // the digit is centred on the circle, not on its line box: a text box is as tall as its line height, so
         // the number sat high in the disc until the line height was brought down to the size of the digit
         Box(
-            Modifier.padding(top = 1.dp).size(20.dp).clip(hudRound(10)).border(1.dp, Hud.OutlineStrong, hudRound(10)),
+            // square, as the boards' numbers (sign-off M6: no round bullets)
+            Modifier.padding(top = 1.dp).size(20.dp).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Text(

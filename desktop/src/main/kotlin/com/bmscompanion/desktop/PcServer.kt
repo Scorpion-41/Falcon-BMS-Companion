@@ -37,6 +37,9 @@ object PcServer {
     val running: StateFlow<Boolean> = _running
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
+    private val _starting = MutableStateFlow(false)
+    /** A start was asked for and the port is not held yet (Setup says "Starting…" only then). */
+    val starting: StateFlow<Boolean> = _starting
     var port = 0
         private set
 
@@ -74,6 +77,7 @@ object PcServer {
     fun start(port: Int) {
         if (server != null && this.port == port) return
         stop()
+        _starting.value = true
         attempt++
         val mine = attempt
         if (bind(port)) return
@@ -101,6 +105,7 @@ object PcServer {
         this.port = port
         PcServerPort.current = port
         _running.value = true
+        _starting.value = false
         _error.value = null
         true
     }.getOrElse {
@@ -115,6 +120,7 @@ object PcServer {
         server?.stop(0)
         server = null
         _running.value = false
+        _starting.value = false
     }
 
     private fun handle(ex: HttpExchange) {
