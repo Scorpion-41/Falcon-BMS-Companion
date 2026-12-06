@@ -8,7 +8,7 @@ Everything it shows about the game is **generated from your Falcon BMS install's
 
 > **User guide:** a complete guide to every section of the app, with pictures and an index: setting up the PC, linking a tablet or phone, planning, briefing and flying a mission, the Planner, Reference, Command and what the app writes into the BMS folder. **[Download BMS-Companion-User-Guide-1.5.0.pdf](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/download/1.5.0/BMS-Companion-User-Guide-1.5.0.pdf)**; it is also on every [release page](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/latest).
 
-> **New in 1.5.0:** a new layout of the same app. The Mission section is three sections in the order a mission is flown, **Plan**, **Brief** and **Fly**; **Home** is a situation page; **Setup** has five pages (Connection, Falcon BMS, VR boards, Preferences, Help); Reference has a **Handbook**; Screenshots are a page of Brief → Files, and Config and About are opened from Setup. A quieter look throughout, with maps, paper kneeboards, VR boards and the Planner's WDP pages as before. Nothing was taken away.
+> **New in 1.5.0:** a new layout of the same app. The Mission section is three sections in the order a mission is flown, **Plan**, **Brief** and **Fly**; **Home** opens on a world map of the theaters, with search and the Reference and Handbook modules; **Setup** has five pages (Connection, Falcon BMS, VR boards, Preferences, Help); Reference has a **Handbook**; Screenshots are a page of Brief → Files, and Config and About are opened from Setup. A quieter look throughout, with maps, paper kneeboards, VR boards and the Planner's WDP pages as before.
 
 > Unofficial fan project, not affiliated with Benchmark Sims.
 

@@ -59,7 +59,7 @@ pdfmetrics.registerFont(TTFont("Sym", FONTS + "seguisym.ttf"))
 pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-B", italic="Body-I", boldItalic="Body-BI")
 pdfmetrics.registerFontFamily("Mono", normal="Mono", bold="Mono-B", italic="Mono", boldItalic="Mono-B")
 pdfmetrics.registerFont(TTFont("Head", os.path.join(REPO, "app/src/main/assets/fonts/BarlowCondensed-SemiBold.ttf")))
-SYMBOL_CHARS = "\u22ef\u22ee\u2630\u2713\u26f6\u25b6\u25be"  # glyphs Calibri (and Consolas) lack
+SYMBOL_CHARS = "\u22ef\u22ee\u2630\u2713\u26f6\u25b6\u25be\u2715"  # glyphs Calibri (and Consolas) lack
 
 # a muted military palette: olive, brass, slate and brick on warm paper
 INK = colors.HexColor("#23261F")

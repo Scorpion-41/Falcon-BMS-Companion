@@ -170,12 +170,12 @@ Home is the first entry of the navigation rail and the page the app opens on.
 | [[HANDBOOK]] | F-16 HOTAS, F-15C HOTAS, Checklists, Comms & Brevity, Bullseye Trainer and Tools; [[OPEN ›]] opens Reference → Handbook ({{ref:handbook}}) |
 | About BMS Companion | the version and author; a tap opens the About page with the update ({{ref:updates}}) |
 
-**Get started.** Until the device reads Falcon BMS, the card lists what is left, each step with a lamp:
+**Get started.** On a device's first start, a compact strip under the search lists the three steps, each with a lamp, and under them the next step's note and its key:
 
-- on the BMS PC: 1. **This PC reads Falcon BMS**; 2. **Falcon BMS is found**, with [[FALCON BMS SETTINGS]] when it is not; 3. **In Falcon BMS, open the briefing and press PRINT**;
-- on any other device: 1. **Run BMS Companion on the PC that runs Falcon BMS**; 2. **Link this device** ([[LINK THIS DEVICE]] opens Setup → Connection; on a PC [[CHOOSE WHERE BMS RUNS]]); 3. **In Falcon BMS, open the briefing and press PRINT**.
+- on the BMS PC: 1. **This PC reads Falcon BMS**; 2. **Falcon BMS found**, with [[FALCON BMS SETTINGS]] when it is not; 3. **PRINT the briefing in BMS**;
+- on any other device: 1. **BMS Companion on the BMS PC**; 2. **Link this device** ([[LINK THIS DEVICE]] opens Setup → Connection; on a PC [[CHOOSE WHERE BMS RUNS]]), the note saying why a link failed; 3. **PRINT the briefing in BMS**.
 
-Once linked the card goes away.
+It goes away for good once the device has been linked, or when you press its ✕.
 
 > TIP: A theater picked in Reference pins it. [[FOLLOW BMS]] on the Home page goes back to following Falcon BMS, so Reference opens on the theater you are about to fly.
 

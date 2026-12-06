@@ -293,7 +293,7 @@ object MissionPrefs {
         // the Dashboard: each device's own (with the dash_ keys below)
         "mfd_arrange",
         // what a device keeps for itself
-        "mission_epoch", "bms_install_seen", "planner_sync", "swept_version", "prereq_seen",
+        "mission_epoch", "bms_install_seen", "planner_sync", "swept_version", "prereq_seen", "home_started",
         // travels another way
         "kb_print_plan", "planner_steps_state",
         "wdp_popup_ini", "wdp_hadb_ini", "wdp_toss_ini", "wdp_performance_ini", "planner_attack_focus",

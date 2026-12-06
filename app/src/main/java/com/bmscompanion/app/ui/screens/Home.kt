@@ -46,6 +46,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,8 +125,11 @@ fun HomeScreen(nav: NavHostController) {
         Column(Modifier.padding(horizontal = if (medium) 16.dp else 12.dp)) {
             ContentColumn(maxWidth = 1100.dp) {
                 SearchAndTheater(go, isWide())
-                // the first steps while this device is not linked (the mission itself is the rail's: Plan · Brief · Fly)
-                if (!linked) GetStarted(link, info, go)
+                // a first start's steps, until this device has been linked once or the pilot hides them (the mission
+                // itself is the rail's: Plan · Brief · Fly)
+                var started by remember { mutableStateOf(Repo.getInt(HOME_STARTED) == 1) }
+                LaunchedEffect(linked) { if (linked && !started) { Repo.putInt(HOME_STARTED, 1); started = true } }
+                if (!started && !linked) GetStarted(link, info, go) { Repo.putInt(HOME_STARTED, 1); started = true }
                 Modules(go, minTile = 170.dp)
                 AboutRow(go)
                 Text(
@@ -178,7 +183,7 @@ private fun HomeHero(index: DataIndex?, go: HomeGo, height: androidx.compose.ui.
             com.bmscompanion.app.ui.components.UpdateBadge(onClick = { go.route(Routes.ABOUT) })
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 14.dp)) {
-            Text("FALCON BMS ${index?.bmsVersion?.takeIf { it.isNotBlank() } ?: AppVersion.BMS}", style = LocalExtra.current.overline, color = Hud.Amber)
+            Text("FALCON BMS ${AppVersion.BMS}", style = LocalExtra.current.overline, color = Hud.Amber)
             Text("BMS COMPANION", style = MaterialTheme.typography.displaySmall, color = Hud.Text, maxLines = 1)
             Text(
                 "Version ${AppVersion.NAME} · ${theaters.count { it.listed }} theaters · ${theaters.size} incl. add-ons",
@@ -271,72 +276,68 @@ private fun localPc(): Boolean = Repo.deviceKind == "PC" && MissionLink.host == 
 
 // ---------------- get started ----------------
 
-/** Not linked: the three steps of a first start. On the PC's own window it says what the PC is doing, never "set up". */
+/** The device has been linked once: Get started is a first start's help and never shows again (each device its own). */
+internal const val HOME_STARTED = "home_started"
+
+/**
+ * A first start's three steps, as one compact strip: the steps with their lamps on a line (wrapping on a phone), then
+ * the note of the first step not done and its one key. Shown only until this device has been linked once
+ * ([HOME_STARTED]), or until the pilot hides it. On the PC's own window it says what the PC is doing, never "set up".
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GetStarted(link: LinkState, info: BridgeInfo?, go: HomeGo) {
+private fun GetStarted(link: LinkState, info: BridgeInfo?, go: HomeGo, onHide: () -> Unit) {
     val pc = Repo.deviceKind == "PC"
     val online = link is LinkState.Online
-    SectionCard("Get started") {
-        Column {
-            if (localPc()) {
-                StartLine(
-                    1, "This PC reads Falcon BMS",
-                    if (online) "BMS Companion reads Falcon BMS here and serves your other devices." else "Starting the part that reads Falcon BMS…",
-                    Hud.Green, online,
-                )
-                StartRule()
-                val found = info?.bms?.installed
-                val foundNote = if (found == true) (info.bms.install ?: "Found.")
-                    else if (found == false) "Not found: choose the Falcon BMS folder."
-                    else "Waiting for the first reading."
-                StartLine(2, "Falcon BMS is found", foundNote, if (found == false) Hud.Red else Hud.Green, found != null) {
-                    if (found == false) {
-                        Spacer(Modifier.height(8.dp))
-                        KeyButton(onClick = { go.setup(SetupPage.BMS) }) { Text("FALCON BMS SETTINGS") }
-                    }
-                }
-            } else {
-                StartLine(
-                    1, "Run BMS Companion on the PC that runs Falcon BMS",
-                    "The Windows program reads Falcon BMS and serves this device.", Hud.Green, online,
-                )
-                StartRule()
-                val color = if (link is LinkState.Offline) Hud.Red else if (online) Hud.Green else Hud.TextFaint
-                val on = link is LinkState.Offline || online
-                val note = if (link is LinkState.Online) "Linked to ${link.host}."
-                    else if (link is LinkState.Offline) link.reason
-                    else if (link == LinkState.Connecting) "Linking to ${MissionLink.host ?: "the PC"}…"
-                    else if (pc) "Here, or as a client of BMS Companion on another PC."
-                    else "Same Wi-Fi or LAN as the PC; Find BMS PC finds it."
-                StartLine(2, if (pc) "Choose where Falcon BMS runs" else "Link this device", note, color, on) {
-                    if (link != LinkState.Connecting && !online) {
-                        Spacer(Modifier.height(8.dp))
-                        KeyButton(onClick = { go.setup(SetupPage.CONNECTION) }) {
-                            Text(if (pc) "CHOOSE WHERE BMS RUNS" else "LINK THIS DEVICE")
-                        }
+    val local = localPc()
+    val found = info?.bms?.installed
+    val printed = info?.briefing?.available == true
+    data class Step(val title: String, val color: Color, val on: Boolean, val done: Boolean, val note: String)
+    val linkColor = if (link is LinkState.Offline) Hud.Red else if (online) Hud.Green else Hud.TextFaint
+    val steps = if (local) listOf(
+        Step("This PC reads Falcon BMS", Hud.Green, online, online, "Starting the part that reads Falcon BMS…"),
+        Step("Falcon BMS found", if (found == false) Hud.Red else Hud.Green, found != null, found == true,
+            if (found == false) "Falcon BMS was not found: choose its folder." else "Waiting for the first reading."),
+    ) else listOf(
+        Step("BMS Companion on the BMS PC", Hud.Green, online, online, "Run the Windows program on the PC that runs Falcon BMS."),
+        Step(if (pc) "Choose where BMS runs" else "Link this device", linkColor, link is LinkState.Offline || online, online,
+            if (link is LinkState.Offline) link.reason
+            else if (link == LinkState.Connecting) "Linking to ${MissionLink.host ?: "the PC"}…"
+            else if (pc) "Here, or as a client of BMS Companion on another PC."
+            else "Same Wi-Fi or LAN as the PC; Find BMS PC finds it."),
+    )
+    val all = steps + Step("PRINT the briefing in BMS", Hud.Green, printed, printed, "In Falcon BMS, open the briefing and press PRINT.")
+    // a device that is not the BMS PC links when step 1 and 2 are both true: the link's own note (the reason it failed, the
+    // address it tries) says more than step 1's
+    val next = all.firstOrNull { !it.done }?.let { if (!local && it === all[0]) all[1] else it }
+    // the one key: the folder when BMS is not found here, the link while this device is not linked
+    val key: Pair<String, () -> Unit>? =
+        if (local) (if (found == false) "FALCON BMS SETTINGS" to { go.setup(SetupPage.BMS) } else null)
+        else if (!online && link != LinkState.Connecting) (if (pc) "CHOOSE WHERE BMS RUNS" else "LINK THIS DEVICE") to { go.setup(SetupPage.CONNECTION) }
+        else null
+    SectionCard("Get started", trailing = {
+        Icon(Icons.Default.Close, "Hide", tint = Hud.TextDim, modifier = Modifier.size(18.dp).clickable(onClick = onHide))
+    }) {
+        Column(Modifier.padding(vertical = 4.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                all.forEachIndexed { i, st ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}", style = LocalExtra.current.legend, color = Hud.TextDim)
+                        Spacer(Modifier.width(6.dp))
+                        Lamp(st.color, st.on)
+                        Spacer(Modifier.width(6.dp))
+                        Text(st.title, style = MaterialTheme.typography.bodyMedium, color = if (st.done) Hud.TextDim else Hud.Text)
                     }
                 }
             }
-            StartRule()
-            val printed = info?.briefing?.available == true
-            StartLine(3, "In Falcon BMS, open the briefing and press PRINT", "The app follows the printed briefing within a second.", Hud.Green, printed)
-        }
-    }
-}
-
-@Composable
-private fun StartRule() = Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(Hud.Outline))
-
-@Composable
-private fun StartLine(n: Int, title: String, note: String, color: Color, on: Boolean, extra: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
-        Text("$n", style = LocalExtra.current.legend, color = Hud.TextDim, modifier = Modifier.width(18.dp))
-        Lamp(color, on, Modifier.padding(top = 3.dp))
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = Hud.Text)
-            Text(note, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            extra()
+            if (next != null || key != null) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(next?.note ?: "", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (key != null) {
+                    Spacer(Modifier.width(10.dp))
+                    KeyButton(onClick = key.second) { Text(key.first) }
+                }
+            }
         }
     }
 }

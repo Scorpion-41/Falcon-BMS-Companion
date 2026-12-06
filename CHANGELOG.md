@@ -33,7 +33,7 @@ Built for Falcon BMS 4.38.2.
 ### Home
 
 - **A situation display** across the top: the world's land as a dot matrix over a 15° grid, every theater as a node, and brass links running from the Reference theater to the others with pulses along them. The Reference theater is bracketed with its name and coordinates, and a Zulu clock ticks above. It follows the theater you pick.
-- **The rest of the page:** the title with the Falcon BMS version and theater counts; search and the Reference theater; **REFERENCE** (Airfields, Threats, Arsenal, HARM & RWR, Encyclopedia, Favorites) and **HANDBOOK** (F-16 and F-15C HOTAS, Checklists, Comms & Brevity, Bullseye Trainer, Tools) as framed modules; About. Until a device is linked to the PC, **Get started** walks through linking it.
+- **The rest of the page:** the title with the Falcon BMS version and theater counts; search and the Reference theater; **REFERENCE** (Airfields, Threats, Arsenal, HARM & RWR, Encyclopedia, Favorites) and **HANDBOOK** (F-16 and F-15C HOTAS, Checklists, Comms & Brevity, Bullseye Trainer, Tools) as framed modules; About. **Get started** shows only on a device's first start: one compact strip of the three steps (the PC, linking, PRINT) with the next step's note and key. It goes away for good once the device is linked, or with its ✕.
 - **Light on battery and processor:** the display's still parts are drawn once and reused. It moves at 20 frames a second, and stops while it is scrolled out of view, while the window is in the background or the screen is off, and when easy graphics is on.
 
 ### A new look
