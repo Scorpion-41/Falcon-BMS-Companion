@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -156,7 +157,7 @@ private fun TheaterFilter(selected: String?, onSelect: (String?) -> Unit) {
     val name = index?.theaters?.firstOrNull { it.id == selected }?.name ?: "All theaters"
     Box {
         Row(
-            Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).clickable { open = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.clip(hudRound(10)).background(Hud.Surface2).clickable { open = true }.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(name, style = MaterialTheme.typography.labelLarge, color = if (selected == null) Hud.TextDim else Hud.Cyan)
@@ -348,7 +349,7 @@ fun AircraftDetail(nav: NavHostController, key: String, onBack: (() -> Unit)?) {
 fun HeroImage(pic: String?) {
     Column(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(320f / 151f).clip(RoundedCornerShape(16.dp)).background(Hud.Surface2),
+            Modifier.fillMaxWidth().aspectRatio(320f / 151f).clip(hudRound(16)).background(Hud.Surface2),
             contentAlignment = Alignment.Center,
         ) {
             AssetImage(Repo.tacrefImagePath(pic), Modifier.fillMaxSize(), ContentScale.Crop) {
@@ -390,8 +391,8 @@ private fun VariantPicker(variants: List<AircraftVariant>, idx: Int, names: Map<
         fun label(v: AircraftVariant) = v.theaters.joinToString(", ") { names[it] ?: it }
         Box(Modifier.fillMaxWidth().arsenalProbe("variants")) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Hud.Surface2)
-                    .border(1.dp, Hud.Cyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                Modifier.fillMaxWidth().clip(hudRound(10)).background(Hud.Surface2)
+                    .border(1.dp, Hud.Cyan.copy(alpha = 0.45f), hudRound(10))
                     .clickable { open = true }.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -462,7 +463,7 @@ private fun LoadoutSection(nav: NavHostController, v: AircraftVariant, wmap: Map
                 Text((Labels.weaponCategory[c] ?: c).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.Green, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                 byCat[c]!!.forEach { (w, sw) ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { nav.go(Routes.weapon(w.key)) }.padding(vertical = 7.dp, horizontal = 4.dp),
+                        Modifier.fillMaxWidth().clip(hudRound(8)).clickable { nav.go(Routes.weapon(w.key)) }.padding(vertical = 7.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(w.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -485,9 +486,9 @@ private fun StationStrip(stations: List<Pair<Int, String>>, current: Int, onPick
         stations.forEach { (n, label) ->
             val sel = n == current
             Column(
-                Modifier.clip(RoundedCornerShape(10.dp))
+                Modifier.clip(hudRound(10))
                     .background(if (sel) Hud.Amber.copy(alpha = 0.2f) else Hud.Surface2)
-                    .border(1.dp, if (sel) Hud.Amber else Hud.Outline, RoundedCornerShape(10.dp))
+                    .border(1.dp, if (sel) Hud.Amber else Hud.Outline, hudRound(10))
                     .clickable { onPick(n) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

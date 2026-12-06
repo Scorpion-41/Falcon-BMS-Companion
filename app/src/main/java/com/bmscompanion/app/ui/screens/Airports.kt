@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.quietKey
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Canvas
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -154,7 +156,7 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
             }
         } else {
             Row(
-                Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).clickable { open = true }.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                Modifier.clip(hudRound(10)).background(Hud.Surface2).clickable { open = true }.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Default.Public, null, tint = Hud.Cyan, modifier = Modifier.size(18.dp))
@@ -474,7 +476,7 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
         if (!directOpen) picked?.let { a ->
             Row(
                 Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 520.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp)).background(Hud.Surface.copy(alpha = 0.96f)).border(1.dp, Hud.Outline, RoundedCornerShape(14.dp))
+                    .clip(hudRound(14)).background(Hud.Surface.copy(alpha = 0.96f)).border(1.dp, Hud.Outline, hudRound(14))
                     .clickable { onOpen(a.id) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -528,7 +530,7 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
             }
             if (suggesting && results.isNotEmpty()) {
                 Column(
-                    Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Hud.Surface.copy(alpha = 0.97f)).border(1.dp, Hud.Outline, RoundedCornerShape(12.dp)),
+                    Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(hudRound(12)).background(Hud.Surface.copy(alpha = 0.97f)).border(1.dp, Hud.Outline, hudRound(12)),
                 ) {
                     results.forEachIndexed { i, h ->
                         Row(
@@ -545,7 +547,7 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
                 }
             }
             if (!searchFocused) Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(Hud.Bg.copy(alpha = 0.82f)).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
+                Modifier.clip(hudRound(12)).background(Hud.Bg.copy(alpha = 0.82f)).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 val names = listOf("Labels off", "ICAO", "Names")
@@ -678,7 +680,7 @@ fun AirportDetail(nav: NavHostController, theaterId: String, id: Int, onBack: ((
                 SectionCard("Location") {
                     KeyValueRow("Theater position", "N ${Fmt.num(a.x / FT_PER_NM, 1)} nm · E ${Fmt.num(a.y / FT_PER_NM, 1)} nm", mono = true)
                     Spacer(Modifier.height(8.dp))
-                    Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp))) {
+                    Box(Modifier.fillMaxWidth().height(220.dp).clip(hudRound(12))) {
                         TheaterMap(th!!.map, th!!.sizeFt, Modifier.fillMaxSize(), focus = a.x to a.y, focusScale = 5f) { pr ->
                             val p = pr.toScreen(a.x, a.y)
                             drawCircle(Hud.Amber, 9f, p); drawCircle(Color.Black, 9f, p, style = Stroke(2f))
@@ -718,18 +720,17 @@ private fun GroundChartCard(nav: NavHostController, theaterId: String, a: Airpor
         trailing = {
             Text(
                 "Open",
-                Modifier.clip(RoundedCornerShape(8.dp)).background(Hud.Green.copy(alpha = 0.18f))
-                    .border(1.dp, Hud.Green.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                Modifier.quietKey()
                     .clickable(onClick = open)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
-                color = Hud.Green, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             )
         },
     ) {
         Box(
             Modifier.fillMaxWidth().height(if (isMedium()) 320.dp else 240.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                .clip(hudRound(12))
+                .border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(12))
                 .clickable(onClick = open),
         ) {
             AirfieldChart(
@@ -758,7 +759,7 @@ private fun GroundChartCard(nav: NavHostController, theaterId: String, a: Airpor
 
 @Composable
 private fun RunwayEndCard(e: RunwayEnd, cables: List<Int>? = null, cablesKnown: Boolean = false) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(hudRound(10)).background(Hud.Surface2).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("RWY ${e.designator}", style = LocalExtra.current.mono, color = Hud.Amber, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("${Fmt.hdg(e.headingTrue)} T", style = LocalExtra.current.monoSmall, color = Hud.TextDim)
@@ -792,7 +793,7 @@ private fun RunwayEndCard(e: RunwayEnd, cables: List<Int>? = null, cablesKnown: 
 @Composable
 private fun RunwayDiagram(a: Airport, modifier: Modifier) {
     val tm = rememberTextMeasurer()
-    Canvas(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF071018))) {
+    Canvas(modifier.clip(hudRound(12)).background(Color(0xFF071018))) {
         val c = center
         val r = size.minDimension / 2
         drawCircle(Hud.Outline, r * 0.95f, c, style = Stroke(1.5f))
@@ -824,7 +825,7 @@ private fun NearestFields(nav: NavHostController, theaterId: String, a: Airport,
     SectionCard("Nearest diverts", accent = Hud.Green) {
         near.forEach { (o, br) ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { nav.go(Routes.airport(theaterId, o.id)) }.padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().clip(hudRound(8)).clickable { nav.go(Routes.airport(theaterId, o.id)) }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

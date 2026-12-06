@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -282,8 +283,8 @@ private fun PageStatus(state: KbPrintState?, s: KbSlot) {
 private fun CockpitPageCard(state: KbPrintState?, s: KbSlot, w: Int, modifier: Modifier, onOpen: (Char) -> Unit) {
     val earlier = KbCockpit.earlier(state, s) && !KbCockpit.allOriginal(s)
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Hud.Surface2)
-            .border(1.dp, if (KbCockpit.current(state, s) && !KbCockpit.allOriginal(s)) Hud.Green.copy(alpha = 0.45f) else Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+        modifier.clip(hudRound(12)).background(Hud.Surface2)
+            .border(1.dp, if (KbCockpit.current(state, s) && !KbCockpit.allOriginal(s)) Hud.Green.copy(alpha = 0.45f) else Hud.Outline.copy(alpha = 0.5f), hudRound(12))
             .padding(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -338,7 +339,7 @@ fun KneeboardViewSection(nav: NavHostController, boardTables: List<BoardTable>, 
     if (view !in views) view = "cockpit"
     val current = KbCockpit.pages(s).count { KbCockpit.current(s, it) && !KbCockpit.allOriginal(it) }
     Surface(
-        Modifier.fillMaxWidth(), color = Hud.Surface, shape = RoundedCornerShape(16.dp),
+        Modifier.fillMaxWidth(), color = Hud.Surface, shape = hudRound(16),
         border = androidx.compose.foundation.BorderStroke(1.dp, Hud.Outline.copy(alpha = 0.6f)),
     ) {
         Column {
@@ -387,8 +388,8 @@ private fun ViewChips(views: List<String>, view: String, onPick: (String) -> Uni
             val on = v == view
             Text(
                 when (v) { "html" -> "HTML Briefing"; "tables" -> "EZBoards tables"; else -> "In the cockpit" },
-                Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) Hud.Green.copy(alpha = 0.18f) else Hud.Surface2)
-                    .border(1.dp, if (on) Hud.Green.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                Modifier.clip(hudRound(16)).background(if (on) Hud.Green.copy(alpha = 0.18f) else Hud.Surface2)
+                    .border(1.dp, if (on) Hud.Green.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.5f), hudRound(16))
                     .clickable { onPick(v) }.padding(horizontal = 14.dp, vertical = 7.dp).plannerProbe("Kneeboards/ViewTab/$v"),
                 color = if (on) Hud.Text else Hud.TextDim, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
             )
@@ -427,8 +428,8 @@ private fun CockpitPages(nav: NavHostController, wdp: Boolean) {
             val on = ac == acNow
             Text(
                 com.bmscompanion.app.data.mission.KbAircraft.name(ac),
-                Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Hud.Amber.copy(alpha = 0.2f) else Hud.Surface2)
-                    .border(1.dp, if (on) Hud.Amber else Hud.Outline.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                Modifier.clip(hudRound(8)).background(if (on) Hud.Amber.copy(alpha = 0.2f) else Hud.Surface2)
+                    .border(1.dp, if (on) Hud.Amber else Hud.Outline.copy(alpha = 0.4f), hudRound(8))
                     .clickable(enabled = !on && !com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.busy) {
                         com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.switchAircraft(ac, byHand = true)
                     }
@@ -470,7 +471,7 @@ private fun CockpitPages(nav: NavHostController, wdp: Boolean) {
     if (originals.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { CockpitKneeboards.toggleOriginals() }
+            Modifier.fillMaxWidth().clip(hudRound(10)).clickable { CockpitKneeboards.toggleOriginals() }
                 .padding(vertical = 8.dp, horizontal = 4.dp).plannerProbe("Kneeboards/Originals"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -526,8 +527,8 @@ fun CockpitKneeboardCard(nav: NavHostController, onOpenTab: (MissionTab) -> Unit
                     val ink = when { KbCockpit.current(s, p) -> Hud.Green; KbCockpit.earlier(s, p) -> Hud.Amber; else -> Hud.TextDim }
                     Text(
                         "${p.n}",
-                        Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) ink.copy(alpha = 0.22f) else Hud.Surface2)
-                            .border(1.dp, if (on) ink else Hud.Outline.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        Modifier.clip(hudRound(8)).background(if (on) ink.copy(alpha = 0.22f) else Hud.Surface2)
+                            .border(1.dp, if (on) ink else Hud.Outline.copy(alpha = 0.4f), hudRound(8))
                             .clickable { pick = p.n; Repo.putInt("dash_kb_page", p.n) }
                             .padding(horizontal = 11.dp, vertical = 6.dp).plannerProbe("Dash/Kneeboards/${p.n}"),
                         color = if (on) Hud.Text else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -631,8 +632,8 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
                     val on = k == idx
                     Text(
                         "$pn$ps",
-                        Modifier.clip(RoundedCornerShape(9.dp)).background(if (on) ink.copy(alpha = 0.25f) else Hud.Surface2)
-                            .border(1.dp, if (on) ink else Color.Transparent, RoundedCornerShape(9.dp))
+                        Modifier.clip(hudRound(9)).background(if (on) ink.copy(alpha = 0.25f) else Hud.Surface2)
+                            .border(1.dp, if (on) ink else Color.Transparent, hudRound(9))
                             .clickable { i = k }.padding(horizontal = 10.dp, vertical = 8.dp),
                         color = if (on) Hud.Text else ink, fontSize = 13.sp,
                     )
@@ -647,7 +648,7 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
 @Composable
 private fun StepKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).clickable(onClick = onClick),
+        Modifier.size(44.dp).clip(hudRound(10)).background(Hud.Surface2).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = Hud.Amber) }
 }

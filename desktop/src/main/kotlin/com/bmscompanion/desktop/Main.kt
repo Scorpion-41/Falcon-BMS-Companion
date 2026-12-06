@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -384,7 +385,7 @@ private val railServerPage: @Composable () -> Unit = {
 @Composable
 private fun RailButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.padding(vertical = 3.dp).clip(hudRound(12)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, label, tint = Hud.TextDim, modifier = Modifier.size(22.dp))

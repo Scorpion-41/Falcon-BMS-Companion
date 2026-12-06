@@ -1,5 +1,8 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.quietAccent
+import com.bmscompanion.app.ui.components.quietKey
+import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.ui.components.drawDashedLine
 import com.bmscompanion.app.ui.components.AttackInks
@@ -1078,7 +1081,7 @@ fun DrawScope.placeText(tm: androidx.compose.ui.text.TextMeasurer, text: String,
 private fun FlightStrip(live: com.bmscompanion.app.data.mission.Live?, bull: Pair<Double, Double>?) {
     val l = live?.takeIf { it.flying } ?: return
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Bg.copy(alpha = 0.85f)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+        Modifier.clip(hudRound(10)).background(Hud.Bg.copy(alpha = 0.85f)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(10))
             .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1202,7 +1205,7 @@ fun SelectionCard(env: MissionEnv, sel: MapSel, d: MapData, modifier: Modifier, 
     }
 
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Hud.Surface.copy(alpha = 0.97f)).border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(12.dp),
+        modifier.clip(hudRound(14)).background(Hud.Surface.copy(alpha = 0.97f)).border(1.dp, accent.copy(alpha = 0.6f), hudRound(14)).padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -1231,16 +1234,16 @@ fun SelectionCard(env: MissionEnv, sel: MapSel, d: MapData, modifier: Modifier, 
             Spacer(Modifier.height(8.dp))
             Text(
                 if (sel is MapSel.Field) "Airfield details & charts ›" else "${a.name}: details & charts ›",
-                Modifier.clip(RoundedCornerShape(8.dp)).background(Hud.Green.copy(alpha = 0.15f)).clickable { env.theater?.let { th -> env.nav.go(missionAirportRoute(th.id, a.id)) } }.padding(horizontal = 10.dp, vertical = 6.dp),
-                color = Hud.Green, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Modifier.quietKey().clickable { env.theater?.let { th -> env.nav.go(missionAirportRoute(th.id, a.id)) } }.padding(horizontal = 10.dp, vertical = 6.dp),
+                color = Hud.TextDim, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         guide?.let { t ->
             Spacer(Modifier.height(8.dp))
             Text(
                 "Threat guide: ${t.name} ›",
-                Modifier.clip(RoundedCornerShape(8.dp)).background(Hostile.copy(alpha = 0.15f)).clickable { env.nav.go("m/threat/${android.net.Uri.encode(t.id)}") }.padding(horizontal = 10.dp, vertical = 6.dp),
-                color = Hostile, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Modifier.quietKey().clickable { env.nav.go("m/threat/${android.net.Uri.encode(t.id)}") }.padding(horizontal = 10.dp, vertical = 6.dp),
+                color = quietAccent(Hostile), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -1267,7 +1270,7 @@ fun PictureCard(ctcs: List<Contact>, own: Pair<Double, Double>?, ownHdg: Double,
     com.bmscompanion.app.ui.components.SectionCard("Picture", accent = Hostile, trailing = {
         Text("$threats hostile", fontSize = 11.sp, color = Hud.TextDim)
         // same setting as the map's Hostiles chip
-        Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(8.dp)).clickable { MapLayers.hostiles = !MapLayers.hostiles; MapLayers.save() }.padding(4.dp)) {
+        Box(Modifier.padding(start = 6.dp).clip(hudRound(8)).clickable { MapLayers.hostiles = !MapLayers.hostiles; MapLayers.save() }.padding(4.dp)) {
             Tag("HOSTILES", if (MapLayers.hostiles) Hostile else Hud.TextDim, filled = MapLayers.hostiles)
         }
     }) {
@@ -1310,7 +1313,7 @@ fun SteerpointList(stpts: List<Stpt>, own: Pair<Double, Double>?, bull: Pair<Dou
     ) {
         stpts.forEach { s ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (selected == s.n) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent)
+                Modifier.fillMaxWidth().clip(hudRound(8)).background(if (selected == s.n) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent)
                     .clickable(enabled = s.hasPos) { onPick(s) }.padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

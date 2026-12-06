@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -201,7 +202,7 @@ private fun ConnectionCard(onConnected: () -> Unit) {
             if (list.isEmpty()) Text("No BMS PC answered. Enter its address manually below.", color = Hud.Amber, fontSize = 13.sp)
             list.forEach { f ->
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).clickable { host = f.host; port = f.port.toString(); connect(f.host, f.port) }.padding(10.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(hudRound(10)).background(Hud.Surface2).clickable { host = f.host; port = f.port.toString(); connect(f.host, f.port) }.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -261,9 +262,9 @@ private fun Row2(label: String, value: String, ok: Boolean) {
 private fun ActionButton(text: String, primary: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Text(
         text,
-        Modifier.clip(RoundedCornerShape(10.dp))
+        Modifier.clip(hudRound(10))
             .background(if (primary && enabled) Hud.Amber else if (primary) Hud.Surface3 else Color.Transparent)
-            .border(1.dp, if (primary) Color.Transparent else Hud.Amber.copy(alpha = if (enabled) 0.7f else 0.25f), RoundedCornerShape(10.dp))
+            .border(1.dp, if (primary) Color.Transparent else Hud.Amber.copy(alpha = if (enabled) 0.7f else 0.25f), hudRound(10))
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         color = if (primary) (if (enabled) Hud.Bg else Hud.TextFaint) else if (enabled) Hud.Amber else Hud.TextFaint,
         fontWeight = FontWeight.Bold,
@@ -303,7 +304,7 @@ private fun Check(on: Boolean?, text: String) {
 @Composable
 private fun Code(text: String) {
     Text(
-        text, Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF05090C)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(10.dp),
+        text, Modifier.fillMaxWidth().clip(hudRound(8)).background(Color(0xFF05090C)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(8)).padding(10.dp),
         fontFamily = Mono, fontSize = 13.sp, color = Hud.Green,
     )
 }

@@ -238,6 +238,13 @@ private fun schemeFor(s: Skin) = if (s.light) {
  * face. Barlow for text, Barlow Semi Condensed for titles, Barlow Condensed for legends (SIL Open Font Licence,
  * `fonts/` in the app's assets). Paper (a kneeboard) keeps its serif, and the Planner's forms WDP's Arial (`WdpType`).
  */
+/**
+ * The overhaul's corners: a screen's 16, 14 and 12 dp radius becomes 4 dp, 11 to 8 dp becomes 3 dp. On paper (a
+ * kneeboard) the radius [was] stays, so the boards are unchanged. Read at use, never kept in a top-level val.
+ */
+fun hudRound(was: Int): RoundedCornerShape =
+    RoundedCornerShape(if (Hud.onPaper) was.dp else if (was >= 12) 4.dp else 3.dp)
+
 object HudFonts {
     var text: FontFamily? by mutableStateOf(null)
     var title: FontFamily? by mutableStateOf(null)

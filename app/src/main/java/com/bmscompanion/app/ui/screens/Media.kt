@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.quietKey
+import com.bmscompanion.app.ui.theme.hudRound
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -222,8 +224,8 @@ fun MediaScreen(nav: NavHostController) {
                             items(dayShots, key = { it.name }) { s ->
                                 val isSel = s.name in selected
                                 Box(
-                                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2)
-                                        .border(2.dp, if (isSel) Hud.Amber else Color.Transparent, RoundedCornerShape(10.dp))
+                                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(hudRound(10)).background(Hud.Surface2)
+                                        .border(2.dp, if (isSel) Hud.Amber else Color.Transparent, hudRound(10))
                                         .combinedClickable(
                                             onClick = {
                                                 if (selecting) selected = if (isSel) selected - s.name else selected + s.name
@@ -275,8 +277,8 @@ private fun MediaEmpty(title: String, text: String, action: String? = null, onAc
             Text(title, style = MaterialTheme.typography.titleMedium, color = Hud.Text)
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (action != null && onAction != null) Text(
-                action, Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Amber).clickable(onClick = onAction).padding(horizontal = 16.dp, vertical = 9.dp),
-                color = Hud.Bg, fontWeight = FontWeight.Bold,
+                action, Modifier.quietKey().clickable(onClick = onAction).padding(horizontal = 16.dp, vertical = 9.dp),
+                color = Hud.Text, fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -298,7 +300,7 @@ private fun DeleteDialog(count: Int, onDismiss: () -> Unit, onConfirm: () -> Uni
 private fun Toast(text: String, modifier: Modifier, onDone: () -> Unit) {
     LaunchedEffect(text) { kotlinx.coroutines.delay(3500); onDone() }
     Text(
-        text, modifier.padding(16.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface3).border(1.dp, Hud.Outline, RoundedCornerShape(10.dp))
+        text, modifier.padding(16.dp).clip(hudRound(10)).background(Hud.Surface3).border(1.dp, Hud.Outline, hudRound(10))
             .clickable(onClick = onDone).padding(horizontal = 14.dp, vertical = 10.dp),
         color = Hud.Text,
     )

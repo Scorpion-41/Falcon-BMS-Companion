@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.components
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -299,7 +300,7 @@ private fun SearchInput(
         trailingIcon = {
             if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }) { Icon(Icons.Default.Clear, "Clear", tint = Hud.TextDim) }
         },
-        shape = RoundedCornerShape(14.dp),
+        shape = hudRound(14),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         colors = TextFieldDefaults.colors(
@@ -450,8 +451,10 @@ fun StatGrid(stats: List<Stat>, minCell: Dp = 150.dp) {
             visible.chunked(cols).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { s ->
+                        // on screen a figure under its label with a hairline below (the overhaul: no tinted tiles); paper as before
                         Column(
-                            Modifier.weight(1f).background(Hud.Surface2, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+                            if (Hud.onPaper) Modifier.weight(1f).background(Hud.Surface2, hudRound(10)).padding(horizontal = 10.dp, vertical = 8.dp)
+                            else Modifier.weight(1f).ruledRow().padding(horizontal = 2.dp, vertical = 6.dp),
                         ) {
                             Text(s.label, style = MaterialTheme.typography.labelSmall, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
@@ -486,12 +489,13 @@ fun KeyValueRow(label: String, value: String?, mono: Boolean = false, valueColor
 fun Tag(text: String, color: Color = Hud.TextDim, filled: Boolean = false, modifier: Modifier = Modifier) {
     // printed, a tag is a word in a hairline box: the page is one ink, and a coloured pill is the most digital
     // thing on it
-    val ink = if (Hud.onPaper) (if (filled) Hud.Text else Hud.TextDim) else color
+    // on screen (the overhaul): no coloured fill, a muted ink in a quiet hairline box; "filled" keeps its full ink
+    val ink = if (Hud.onPaper) (if (filled) Hud.Text else Hud.TextDim) else if (filled) color else quietAccent(color)
+    val corner = if (Hud.onPaper) RoundedCornerShape(6.dp) else RoundedCornerShape(2.dp)
     Box(
         modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (filled && !Hud.onPaper) color.copy(alpha = 0.18f) else Color.Transparent)
-            .border(1.dp, if (Hud.onPaper) Hud.Outline else color.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+            .clip(corner)
+            .border(1.dp, if (Hud.onPaper) Hud.Outline else color.copy(alpha = if (filled) 0.5f else 0.3f), corner)
             .padding(horizontal = 7.dp, vertical = 2.dp),
     ) {
         Text(text, color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -582,8 +586,8 @@ private fun OnScreenKeyboard(
 ) {
     val rows = listOf("1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM-")
     Column(
-        Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp))
-            .background(Hud.Surface2).border(1.dp, Hud.Outline, RoundedCornerShape(10.dp)).padding(5.dp),
+        Modifier.fillMaxWidth().padding(top = 6.dp).clip(hudRound(10))
+            .background(Hud.Surface2).border(1.dp, Hud.Outline, hudRound(10)).padding(5.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         rows.forEach { row ->
@@ -953,6 +957,18 @@ object Fmt {
     fun titleCase(s: String) = s.lowercase(Locale.US).split('_', ' ').joinToString(" ") { it.replaceFirstChar { c -> c.titlecase(Locale.US) } }
 }
 
+
+/** A key drawn by hand (a link "›", an empty page's action): a 3 dp hairline box and no fill (the overhaul). */
+fun Modifier.quietKey(): Modifier = clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
+
+/**
+ * A flat list row (the overhaul): a hairline under it and, when [marked] (yours, the one shown), a thin brass bar down
+ * its left edge — never a tinted or boxed row. Reads the skin at draw time.
+ */
+fun Modifier.ruledRow(marked: Boolean = false): Modifier = drawBehind {
+    drawLine(Hud.Outline, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
+    if (marked) drawRect(Hud.Amber.copy(alpha = 0.85f), topLeft = Offset.Zero, size = size.copy(width = 2.dp.toPx()))
+}
 
 /**
  * A card's accent as the plate's small square shows it: mixed most of the way to the panel's grey, so a page of cards

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -90,7 +91,7 @@ fun HtmlBriefPages(nav: NavHostController) {
     ) {
         repeat(kb.pages) { i ->
             Column(
-                Modifier.width(142.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2)
+                Modifier.width(142.dp).clip(hudRound(10)).background(Hud.Surface2)
                     .clickable { nav.go(chartRoute("$KNEEBOARD_SCHEME:1", "HTML Briefing kneeboard", kb.pages, i + 1)) },
             ) {
                 Box(Modifier.fillMaxWidth().height(160.dp).background(Color.White)) {

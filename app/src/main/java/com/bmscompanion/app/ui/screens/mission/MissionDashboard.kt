@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.data.mission.ownFlight
 import androidx.compose.foundation.background
@@ -68,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -281,41 +283,41 @@ fun MissionDashboardPane(env: MissionEnv, mapState: MapState, mapSel: MapSel?, o
                 }
                 // Its width and its position do the inviting; the colour stays out of the way. A page a pilot reads
                 // live has one thing on it that should catch the eye, and it is the flying, not a settings button.
+                // flat (the overhaul): a key in words with an outline, lit by a brass edge while customizing
+                Spacer(Modifier.weight(1f))
                 Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                        .background(if (editing) Hud.Amber.copy(alpha = 0.12f) else Hud.Surface2)
-                        .border(1.dp, if (editing) Hud.Amber.copy(alpha = 0.6f) else Hud.Outline.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                    Modifier.clip(RoundedCornerShape(3.dp))
+                        .border(1.dp, if (editing) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
                         .clickable { editing = !editing }
-                        .padding(vertical = 11.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         if (editing) Icons.Default.Check else Icons.Default.Edit, null,
-                        tint = if (editing) Hud.Amber else Hud.TextDim, modifier = Modifier.size(17.dp),
+                        tint = Hud.TextDim, modifier = Modifier.size(17.dp),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (editing) "Done customizing" else "Customize Dashboard",
-                        color = if (editing) Hud.Amber else Hud.Text,
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.bodyMedium,
+                        (if (editing) "Done customizing" else "Customize Dashboard").uppercase(java.util.Locale.US),
+                        color = Hud.Text,
+                        style = LocalExtra.current.legend,
+                        maxLines = 1, softWrap = false,
                     )
                 }
                 // Full screen for the page, not the window: the header and the tab strip step aside and the cards
                 // take the lot. On a tablet propped beside the sim that is a third of the screen back.
                 Spacer(Modifier.width(8.dp))
                 Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (DashFocus.on) Hud.Amber.copy(alpha = 0.12f) else Hud.Surface2)
-                        .border(1.dp, if (DashFocus.on) Hud.Amber.copy(alpha = 0.6f) else Hud.Outline.copy(alpha = 0.8f), RoundedCornerShape(12.dp))
+                    Modifier.size(42.dp).clip(RoundedCornerShape(3.dp))
+                        .border(1.dp, if (DashFocus.on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
                         .clickable { DashFocus.on = !DashFocus.on },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         if (DashFocus.on) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
                         if (DashFocus.on) "Leave full screen" else "Full screen",
-                        tint = if (DashFocus.on) Hud.Amber else Hud.TextDim,
+                        tint = if (DashFocus.on) Hud.Text else Hud.TextDim,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -358,8 +360,8 @@ fun MissionDashboardPane(env: MissionEnv, mapState: MapState, mapSel: MapSel?, o
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         missing.forEach { c ->
                             Row(
-                                Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2)
-                                    .border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                                Modifier.widthIn(max = 320.dp).clip(hudRound(10)).background(Hud.Surface2)
+                                    .border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(10))
                                     .clickable { update(items + DashItem(c, defaultWidthOf(c), 1)) }.padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -396,18 +398,24 @@ private fun PageButtons(key: String, page: Int, modifier: Modifier = Modifier) {
         for (p in 0 until DashLayouts.PAGES) {
             val on = p == page
             val empty = DashLayouts.state(key, p).value.isEmpty()
+            // flat keys (the overhaul): the page shown has a brighter legend and a thin brass bar under it
+            val bar = Hud.Amber
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
-                    .background(if (on) Hud.Amber.copy(alpha = 0.16f) else Hud.Surface2)
-                    .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                    .clickable { DashLayouts.choose(p) },
+                Modifier.size(40.dp).clip(RoundedCornerShape(3.dp))
+                    .clickable { DashLayouts.choose(p) }
+                    .drawBehind {
+                        if (on) {
+                            val h = 2.dp.toPx()
+                            val inset = 8.dp.toPx()
+                            drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(inset, size.height - h), size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, h))
+                        }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     "${p + 1}",
-                    color = when { on -> Hud.Amber; empty -> Hud.TextFaint; else -> Hud.Text },
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    color = when { on -> Hud.Text; empty -> Hud.TextFaint; else -> Hud.TextDim },
+                    style = LocalExtra.current.legend.copy(fontSize = 17.sp),
                 )
             }
         }
@@ -465,7 +473,7 @@ private fun BoardDashboard(
     val rest = items.filter { it.card != DashCard.MAP }
 
     @Composable
-    fun Map(modifier: Modifier) = Box(modifier.clip(RoundedCornerShape(8.dp))) {
+    fun Map(modifier: Modifier) = Box(modifier.clip(hudRound(8))) {
         LiveMap(env, d, mapState, mapSel, onSel, Modifier.fillMaxSize(), flightStrip = false, compactControls = true, fillBox = true)
         if (mapSel != null) SelectionCard(env, mapSel, d, Modifier.align(Alignment.BottomStart).padding(start = 6.dp, end = 56.dp, bottom = 6.dp).widthIn(max = 380.dp).fillMaxWidth()) { onSel(null) }
     }
@@ -531,11 +539,11 @@ private fun SpanMasonry(spans: List<Int>, columns: Int, spacing: Dp = 12.dp, con
 @Composable
 private fun EditBar(item: DashItem, cols: Int, onUp: (() -> Unit)?, onDown: (() -> Unit)?, onWidth: (DashWidth) -> Unit, onHeight: (Int) -> Unit, onRemove: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Amber.copy(alpha = 0.12f))
-            .border(1.dp, Hud.Amber.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).padding(horizontal = 6.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(bottom = 4.dp).clip(hudRound(10)).background(Hud.Surface2)
+            .border(1.dp, Hud.OutlineStrong, hudRound(10)).padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(item.card.title, color = Hud.Amber, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        Text(item.card.title, color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
         IconBox(Icons.Default.ArrowUpward, "Move up", onUp)
         IconBox(Icons.Default.ArrowDownward, "Move down", onDown)
         if (cols > 1) Segmented(DashWidth.entries.map { it.label }, item.width.ordinal) { onWidth(DashWidth.entries[it]) }
@@ -547,7 +555,7 @@ private fun EditBar(item: DashItem, cols: Int, onUp: (() -> Unit)?, onDown: (() 
 @Composable
 private fun IconBox(icon: ImageVector, desc: String, onClick: (() -> Unit)?, tint: Color = Hud.Text) {
     Box(
-        Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = onClick != null) { onClick?.invoke() },
+        Modifier.size(34.dp).clip(hudRound(8)).clickable(enabled = onClick != null) { onClick?.invoke() },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, desc, tint = if (onClick != null) tint else Hud.TextFaint, modifier = Modifier.size(18.dp)) }
 }
@@ -555,7 +563,7 @@ private fun IconBox(icon: ImageVector, desc: String, onClick: (() -> Unit)?, tin
 /** Compact segmented control (e.g. S/M/L). */
 @Composable
 fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Outline, RoundedCornerShape(8.dp))) {
+    Row(Modifier.clip(hudRound(8)).border(1.dp, Hud.Outline, hudRound(8))) {
         labels.forEachIndexed { i, l ->
             Text(
                 l, Modifier.background(if (i == selected) Hud.Amber else Color.Transparent).clickable { onSelect(i) }.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -568,8 +576,8 @@ fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 fun SmallButton(text: String, icon: ImageVector?, primary: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(if (primary) Hud.Amber else Hud.Surface2)
-            .border(1.dp, if (primary) Color.Transparent else Hud.Amber.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+        Modifier.clip(hudRound(10)).background(if (primary) Hud.Amber else Hud.Surface2)
+            .border(1.dp, if (primary) Color.Transparent else Hud.Amber.copy(alpha = 0.55f), hudRound(10))
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -590,7 +598,7 @@ private fun DashCardContent(item: DashItem, env: MissionEnv, d: MapData, mapStat
         DashCard.MAP -> SectionCard("Live map", accent = Hud.Cyan, trailing = { SmallLink("Full map ›") { onOpenTab(MissionTab.MAP) } }) {
             val h = when (item.height) { 0 -> 300.dp; 2 -> 640.dp; else -> 440.dp }
             if (env.theater == null) Text("Connect to the BMS PC to load the theater.", color = Hud.TextDim, fontSize = 13.sp)
-            else Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(10.dp))) {
+            else Box(Modifier.fillMaxWidth().height(h).clip(hudRound(10))) {
                 LiveMap(env, d, mapState, mapSel, onSel, Modifier.fillMaxSize(), flightStrip = false, compactControls = true)
                 if (mapSel != null) SelectionCard(env, mapSel, d, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 64.dp, bottom = 8.dp).widthIn(max = 440.dp).fillMaxWidth()) { onSel(null) }
             }
@@ -707,7 +715,7 @@ fun SmallLink(text: String, onClick: () -> Unit) {
 /** Big value with a small label, for glanceable cards. */
 @Composable
 fun BigStat(label: String, value: String, modifier: Modifier = Modifier, color: Color = Hud.Text, sub: String? = null) {
-    Column(modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(modifier.clip(hudRound(10)).background(Hud.Surface2).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(label, fontSize = 10.sp, color = Hud.TextDim, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Text(value, style = LocalExtra.current.mono.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), color = color, maxLines = 1)
         if (sub != null) Text(sub, fontSize = 11.sp, color = Hud.TextFaint, maxLines = 1)

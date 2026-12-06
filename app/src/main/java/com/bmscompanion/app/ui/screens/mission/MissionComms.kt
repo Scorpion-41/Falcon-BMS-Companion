@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -252,7 +253,7 @@ fun IffCard(merged: MergedMission) {
     SectionCard("IFF (DTC)", accent = Hud.Green, trailing = { if (any) PlanTags(true, true, compact = true) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             codes.forEach { c ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).padding(8.dp)) {
+                Column(Modifier.weight(1f).clip(hudRound(10)).background(Hud.Surface2).padding(8.dp)) {
                     Text(c.label, fontSize = 10.sp, color = Hud.TextDim)
                     Text(c.value, style = LocalExtra.current.mono, color = if (c.fromPlan) PlanInk else Hud.Green)
                     if (c.fromPlan) Text("plan · was ${c.was ?: "—"}", fontSize = 9.sp, color = Hud.TextFaint, maxLines = 1)

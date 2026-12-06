@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,8 +54,8 @@ fun OwnJetSettings(modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // the jet as the map draws it, heading north-east
             Canvas(
-                Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF26323A))
-                    .border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(10.dp)),
+                Modifier.size(72.dp).clip(hudRound(10)).background(Color(0xFF26323A))
+                    .border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(10)),
             ) {
                 // read so the preview draws again when one changes
                 OwnJetLook.lenDp; OwnJetLook.shape; OwnJetLook.color

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -208,8 +209,8 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
         val enabled = link is LinkState.Online && ezInfo?.configured == true && !running
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(if (enabled) Hud.Surface3 else Hud.Surface2)
-                    .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                Modifier.clip(hudRound(12)).background(if (enabled) Hud.Surface3 else Hud.Surface2)
+                    .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), hudRound(12))
                     .clickable(enabled = enabled) { MissionLink.generateBoards() }
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -240,18 +241,18 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
         if (link is LinkState.Online && ezInfo?.configured == true) {
             Spacer(Modifier.height(12.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                Modifier.fillMaxWidth().clip(hudRound(10))
                     .clickable { MissionLink.setBoardsOnPrint(!auto) }
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.size(width = 38.dp, height = 22.dp).clip(RoundedCornerShape(11.dp))
+                    Modifier.size(width = 38.dp, height = 22.dp).clip(hudRound(11))
                         .background(if (auto) Hud.Green.copy(alpha = 0.35f) else Hud.Surface2)
-                        .border(1.dp, if (auto) Hud.Green else Hud.Outline, RoundedCornerShape(11.dp)),
+                        .border(1.dp, if (auto) Hud.Green else Hud.Outline, hudRound(11)),
                     contentAlignment = if (auto) Alignment.CenterEnd else Alignment.CenterStart,
                 ) {
-                    Box(Modifier.padding(horizontal = 3.dp).size(16.dp).clip(RoundedCornerShape(8.dp))
+                    Box(Modifier.padding(horizontal = 3.dp).size(16.dp).clip(hudRound(8))
                         .background(if (auto) Hud.Green else Hud.TextFaint))
                 }
                 Spacer(Modifier.width(12.dp))
@@ -298,11 +299,11 @@ private fun GenerateAndPopulate(onOpenTab: ((MissionTab) -> Unit)?, onSetup: () 
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(width = 38.dp, height = 22.dp).clip(RoundedCornerShape(11.dp)).background(Hud.Surface2)
-                    .border(1.dp, Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(11.dp)),
+                Modifier.size(width = 38.dp, height = 22.dp).clip(hudRound(11)).background(Hud.Surface2)
+                    .border(1.dp, Hud.Outline.copy(alpha = 0.5f), hudRound(11)),
                 contentAlignment = if (auto) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
-                Box(Modifier.padding(horizontal = 3.dp).size(16.dp).clip(RoundedCornerShape(8.dp)).background(Hud.TextFaint.copy(alpha = 0.6f)))
+                Box(Modifier.padding(horizontal = 3.dp).size(16.dp).clip(hudRound(8)).background(Hud.TextFaint.copy(alpha = 0.6f)))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -324,8 +325,8 @@ private fun GenerateAndPopulate(onOpenTab: ((MissionTab) -> Unit)?, onSetup: () 
 @Composable
 fun WdpPausedBox(label: String, reason: String) {
     Column(
-        Modifier.widthIn(max = 460.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(Hud.Surface2)
-            .border(1.dp, Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+        Modifier.widthIn(max = 460.dp).heightIn(min = 44.dp).clip(hudRound(12)).background(Hud.Surface2)
+            .border(1.dp, Hud.Outline.copy(alpha = 0.5f), hudRound(12))
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Text(label, color = Hud.TextFaint.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -337,8 +338,8 @@ fun WdpPausedBox(label: String, reason: String) {
 @Composable
 fun OpenPlannerButton(onOpenTab: (MissionTab) -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(Hud.Surface3)
-            .border(1.dp, modeInk(MissionMode.WDP).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+        Modifier.heightIn(min = 44.dp).clip(hudRound(12)).background(Hud.Surface3)
+            .border(1.dp, modeInk(MissionMode.WDP).copy(alpha = 0.6f), hudRound(12))
             .clickable { onOpenTab(MissionTab.PLANNER) }.padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) { Text(MissionMode.OPEN_PLANNER, color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1) }
@@ -349,8 +350,8 @@ fun OpenPlannerButton(onOpenTab: (MissionTab) -> Unit) {
 private fun SuspendedState(auto: Boolean) {
     val col = modeInk(MissionMode.WDP)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(col.copy(alpha = 0.08f))
-            .border(1.dp, col.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(hudRound(12)).background(col.copy(alpha = 0.08f))
+            .border(1.dp, col.copy(alpha = 0.4f), hudRound(12)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.PauseCircle, null, tint = col, modifier = Modifier.size(20.dp))
@@ -395,8 +396,8 @@ private fun KneeboardState(last: EzRun?, running: Boolean, printed: Boolean, pri
         else -> "Print the briefing in BMS, then generate them below."
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(col.copy(alpha = 0.10f))
-            .border(1.dp, col.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(hudRound(12)).background(col.copy(alpha = 0.10f))
+            .border(1.dp, col.copy(alpha = 0.45f), hudRound(12)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(if (done) Icons.Default.CheckCircle else Icons.Default.ErrorOutline, null, tint = col, modifier = Modifier.size(20.dp))
@@ -430,7 +431,7 @@ private fun ResultBanner(r: EzRun) {
     var open by remember(r.time) { mutableStateOf(!r.ok) }
     val col = if (r.ok) Hud.Green else Hud.Red
     Spacer(Modifier.height(12.dp))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(col.copy(alpha = 0.10f)).border(1.dp, col.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).clickable { open = !open }.padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(hudRound(12)).background(col.copy(alpha = 0.10f)).border(1.dp, col.copy(alpha = 0.45f), hudRound(12)).clickable { open = !open }.padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(if (r.ok) Icons.Default.CheckCircle else Icons.Default.ErrorOutline, null, tint = col, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
@@ -448,7 +449,7 @@ private fun ResultBanner(r: EzRun) {
             }
         }
         AnimatedVisibility(open && r.log.isNotEmpty()) {
-            Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF05090C)).padding(8.dp).horizontalScroll(rememberScrollState())) {
+            Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(hudRound(8)).background(Color(0xFF05090C)).padding(8.dp).horizontalScroll(rememberScrollState())) {
                 r.log.forEach { Text(it, style = LocalExtra.current.monoSmall.copy(fontSize = 11.sp), color = Hud.TextDim, maxLines = 1, softWrap = false) }
             }
         }

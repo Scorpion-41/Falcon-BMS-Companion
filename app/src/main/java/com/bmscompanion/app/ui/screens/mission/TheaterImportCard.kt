@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -146,7 +147,7 @@ private fun clock(s: Int): String = if (s < 60) "${s} s" else "${s / 60} min ${(
 
 @Composable
 private fun JobBox(j: ImportProgress, onCancel: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = hudRound(10)
     val color = when (j.ok) { null -> Hud.Amber; true -> Hud.Green; false -> Hud.Red }
     Column(
         Modifier.fillMaxWidth().clip(shape).background(color.copy(alpha = 0.08f)).border(1.dp, color.copy(alpha = 0.55f), shape)
@@ -190,7 +191,7 @@ private fun JobBox(j: ImportProgress, onCancel: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CandidateRow(c: ImportCandidate, enabled: Boolean, hasLog: Boolean, onImport: () -> Unit, onRemove: () -> Unit, onSaveLog: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = hudRound(10)
     val imported = c.status == ImportCandidate.IMPORTED || c.status == ImportCandidate.CHANGED
     Column(
         Modifier.fillMaxWidth().clip(shape).background(Hud.Surface2).border(1.dp, Hud.Outline.copy(alpha = 0.5f), shape)

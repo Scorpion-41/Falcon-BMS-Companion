@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.animation.animateContentSize
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.components.AssetImage
@@ -197,7 +198,7 @@ private fun ButtonCard(number: Int, b: HotasButton, mode: String?, expanded: Boo
     var open by rememberSaveable(b.id, expanded) { mutableStateOf(expanded) }
     val border = if (expanded) Hud.Amber else Hud.Outline.copy(alpha = 0.6f)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Hud.Surface).border(1.dp, border, RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().clip(hudRound(16)).background(Hud.Surface).border(1.dp, border, hudRound(16))
             .clickable { open = !open }.animateContentSize().padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,7 +231,7 @@ private fun ButtonCard(number: Int, b: HotasButton, mode: String?, expanded: Boo
         if (open) {
             Spacer(Modifier.height(10.dp))
             b.actions.forEach { a ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).padding(10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).clip(hudRound(10)).background(Hud.Surface2).padding(10.dp)) {
                     Text(a.input, style = LocalExtra.current.mono, color = Hud.Green, fontWeight = FontWeight.Bold)
                     if (a.general.isNotBlank()) Text(a.general, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
                     a.byMode.forEach { m ->
@@ -260,7 +261,7 @@ private fun GripDiagram(nav: NavHostController, aircraft: String, control: Hotas
         if (grip != null) {
             val maxH = if (grip.aspect < 1f) 520.dp else 380.dp
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF4F6F8)),
+                Modifier.fillMaxWidth().clip(hudRound(12)).background(Color(0xFFF4F6F8)),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.heightIn(max = maxH).aspectRatio(grip.aspect)) {
@@ -295,7 +296,7 @@ private fun GripDiagram(nav: NavHostController, aircraft: String, control: Hotas
             )
             Text(
                 if (grip.full != null) "Open labelled manual drawing" else "Open full screen to zoom",
-                Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable { nav.go(chartRoute(grip.full ?: grip.path, (if (aircraft == "f16") "F-16" else "F-15C") + " HOTAS · " + control.name)) }.padding(vertical = 4.dp),
+                Modifier.padding(top = 6.dp).clip(hudRound(8)).clickable { nav.go(chartRoute(grip.full ?: grip.path, (if (aircraft == "f16") "F-16" else "F-15C") + " HOTAS · " + control.name)) }.padding(vertical = 4.dp),
                 color = Hud.Cyan, style = MaterialTheme.typography.labelLarge,
             )
             Text(
@@ -316,7 +317,7 @@ private fun FunctionCharts(nav: NavHostController, aircraft: String) {
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             charts.forEach { (title, path) ->
-                Column(Modifier.width(170.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).clickable { nav.go(chartRoute(path, "F-16 HOTAS · $title")) }) {
+                Column(Modifier.width(170.dp).clip(hudRound(10)).background(Hud.Surface2).clickable { nav.go(chartRoute(path, "F-16 HOTAS · $title")) }) {
                     Box(Modifier.fillMaxWidth().height(120.dp).background(Color.White)) {
                         AssetImage(path, Modifier.fillMaxSize().padding(2.dp), ContentScale.Fit, sample = 4)
                     }

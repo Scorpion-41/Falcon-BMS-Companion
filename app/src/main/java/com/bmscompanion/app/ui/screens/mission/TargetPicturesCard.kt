@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -137,7 +138,7 @@ object TargetPics {
 @Composable
 private fun RemoveButton(what: String, onRemove: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onRemove),
+        Modifier.size(40.dp).clip(hudRound(8)).clickable(onClick = onRemove),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Default.Close, "Remove $what", tint = Hostile, modifier = Modifier.size(22.dp))
@@ -194,7 +195,7 @@ fun TargetPicturesCard() {
                     Spacer(Modifier.width(8.dp))
                     // Reload: forget what was added and removed for this mission and ask for its targets again
                     Row(
-                        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Outline, RoundedCornerShape(8.dp))
+                        Modifier.heightIn(min = 40.dp).clip(hudRound(8)).border(1.dp, Hud.Outline, hudRound(8))
                             .clickable {
                                 added.clear(); TargetPics.saveAdded(missionKey, emptyList())
                                 removed.clear(); TargetPics.saveRemoved(missionKey, emptyList())
@@ -293,7 +294,7 @@ fun TargetItemView(theater: String, item: TargetItem, intel: Boolean) {
     }
     big?.let { p ->
         Dialog(onDismissRequest = { big = null }) {
-            Surface(color = Color.Black, shape = RoundedCornerShape(8.dp)) {
+            Surface(color = Color.Black, shape = hudRound(8)) {
                 Column(Modifier.widthIn(max = 1000.dp).clickable { big = null }.padding(8.dp)) {
                     Text(item.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
                     TargetPicture(p, Modifier.fillMaxWidth())
@@ -336,7 +337,7 @@ fun TargetCatalogDialog(theater: String, onDismiss: () -> Unit, onPick: (TargetI
     var query by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(color = Hud.Surface, shape = RoundedCornerShape(12.dp), modifier = Modifier.widthIn(max = 560.dp).heightIn(max = 640.dp)) {
+        Surface(color = Hud.Surface, shape = hudRound(12), modifier = Modifier.widthIn(max = 560.dp).heightIn(max = 640.dp)) {
             Column(Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Add a target", style = LocalExtra.current.overline, color = Hud.Amber, modifier = Modifier.weight(1f))

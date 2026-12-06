@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.quietKey
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -313,14 +315,15 @@ private fun ConfigLocked(state: CfgState, busy: Boolean, onBackUp: () -> Unit) {
             }
         }
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(if (busy) Hud.Surface2 else Hud.Amber)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
+                .background(Hud.Surface2)
+                .border(1.dp, if (busy) Hud.Outline else Hud.Amber.copy(alpha = 0.75f), RoundedCornerShape(3.dp))
                 .clickable(enabled = !busy, onClick = onBackUp)
                 .padding(vertical = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Hud.Amber, strokeWidth = 2.dp)
-            else Text("Click to Back Up and Enable", color = Hud.Bg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            else Text("BACK UP AND ENABLE", color = Hud.Text, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend)
         }
         // If the copy could not be taken — almost always Windows refusing to write where BMS is installed — the
         // reason goes here, where the button is, rather than the button simply doing nothing.
@@ -334,9 +337,9 @@ private fun ConfigLocked(state: CfgState, busy: Boolean, onBackUp: () -> Unit) {
 @Composable
 private fun Warning() {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().clip(hudRound(12))
             .background(Hud.Red.copy(alpha = 0.12f))
-            .border(1.dp, Hud.Red.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+            .border(1.dp, Hud.Red.copy(alpha = 0.55f), hudRound(12))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -359,9 +362,9 @@ private fun ConfigEmpty(title: String, text: String, action: String? = null, onA
             if (action != null && onAction != null) {
                 Text(
                     action,
-                    Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Amber).clickable(onClick = onAction)
+                    Modifier.quietKey().clickable(onClick = onAction)
                         .padding(horizontal = 16.dp, vertical = 9.dp),
-                    color = Hud.Bg, fontWeight = FontWeight.Bold,
+                    color = Hud.Text, fontWeight = FontWeight.SemiBold,
                 )
             }
         }
@@ -546,7 +549,7 @@ private fun HeaderBand(
             Box {
                 Text(
                     "⋯",
-                    Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy) { open = true }
+                    Modifier.clip(hudRound(8)).clickable(enabled = !busy) { open = true }
                         .padding(horizontal = 10.dp, vertical = 2.dp),
                     color = Hud.TextDim, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 )
@@ -584,21 +587,22 @@ private fun HeaderBand(
             )
             Spacer(Modifier.height(8.dp))
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(if (busy) Hud.Surface2 else Hud.Amber)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
+                    .background(Hud.Surface2)
+                    .border(1.dp, if (busy) Hud.Outline else Hud.Amber.copy(alpha = 0.75f), RoundedCornerShape(3.dp))
                     .clickable(enabled = !busy, onClick = onBackUp)
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Hud.Amber, strokeWidth = 2.dp)
-                else Text("Click to Back Up and Enable", color = Hud.Bg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                else Text("BACK UP AND ENABLE", color = Hud.Text, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend)
             }
         }
         // Whatever the PC could not do, in its own words — never a page that quietly does nothing.
         problem?.let {
             Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Hud.Red.copy(alpha = 0.12f))
+                Modifier.fillMaxWidth().clip(hudRound(8)).background(Hud.Red.copy(alpha = 0.12f))
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -610,7 +614,7 @@ private fun HeaderBand(
         note?.let {
             Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Hud.Surface2)
+                Modifier.fillMaxWidth().clip(hudRound(8)).background(Hud.Surface2)
                     .clickable { onNote(null) }.padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -734,7 +738,7 @@ private fun ChoiceField(o: CfgOption, value: String, enabled: Boolean, onSet: (S
     val label = o.c.firstOrNull { it.v == value }?.t ?: value
     Box {
         Row(
-            Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Surface2)
+            Modifier.clip(hudRound(10)).background(Hud.Surface2)
                 .clickable(enabled = enabled) { open = true }
                 .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -770,7 +774,7 @@ private fun ValueField(value: String, default: String, enabled: Boolean, onSet: 
         modifier = Modifier.width(120.dp).onFocusChanged { if (!it.isFocused && text != value) onSet(text) },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
         placeholder = { Text(default, color = Hud.TextFaint, fontSize = 12.sp, maxLines = 1) },
-        shape = RoundedCornerShape(10.dp),
+        shape = hudRound(10),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onSet(text) }),
         colors = TextFieldDefaults.colors(

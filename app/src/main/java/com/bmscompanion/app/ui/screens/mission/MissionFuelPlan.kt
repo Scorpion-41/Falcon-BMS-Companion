@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -345,8 +346,8 @@ private fun LiveStrip(v: FuelPlan.Live) {
         FuelPlan.LiveState.OK -> "ON PLAN" to Hud.Green
     }
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = 0.10f))
-            .border(1.dp, ink.copy(alpha = 0.45f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(hudRound(10)).background(ink.copy(alpha = 0.10f))
+            .border(1.dp, ink.copy(alpha = 0.45f), hudRound(10)).padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(word, color = ink, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.6.sp)
@@ -422,7 +423,7 @@ private fun FuelTable(plan: FuelPlan.Result, compact: Boolean, next: Int? = null
 private fun FuelSettingsFold(s: FuelPlan.Settings) {
     var open by com.bmscompanion.app.data.mission.rememberPrefState("open_fuel_settings") { Repo.getInt("open_fuel_settings", 0) == 1 }
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(8.dp))
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(hudRound(8))
             .clickable { open = !open; Repo.putInt("open_fuel_settings", if (open) 1 else 0) }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

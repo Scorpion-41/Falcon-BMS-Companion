@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -162,7 +163,7 @@ private fun Bullet(text: String) {
 @Composable
 private fun Code(text: String) {
     Text(
-        text, Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF05090C)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(10.dp),
+        text, Modifier.fillMaxWidth().clip(hudRound(8)).background(Color(0xFF05090C)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(8)).padding(10.dp),
         fontFamily = Mono, fontSize = 13.sp, color = Hud.Green,
     )
 }

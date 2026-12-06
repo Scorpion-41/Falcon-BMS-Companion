@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -193,7 +194,7 @@ fun BmsInstallsCard(source: BmsInstallsSource = LinkInstalls, linkedOverride: Bo
 
 @Composable
 private fun InstallRow(e: BmsInstallEntry, enabled: Boolean, onPick: () -> Unit, onRename: () -> Unit, onRemove: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = hudRound(10)
     val canPick = enabled && !e.active && e.exists
     Row(
         Modifier.fillMaxWidth().clip(shape)

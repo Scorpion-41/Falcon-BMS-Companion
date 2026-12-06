@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -196,7 +197,7 @@ internal fun RwrPair(t: Threat, size: androidx.compose.ui.unit.Dp) {
 /** One of the Threats page's three tools: a small outlined button with its name on it. */
 @Composable
 private fun ThreatTool(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, on: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = hudRound(10)
     Row(
         Modifier.clip(shape).background(if (on) tint.copy(alpha = 0.16f) else Hud.Surface2)
             .border(1.dp, if (on) tint.copy(alpha = 0.8f) else Hud.Outline, shape)
@@ -385,7 +386,7 @@ private fun EnvelopeDiagram(t: Threat) {
     val minR = t.num("minRangeNm") ?: 0.0
     val maxAlt = t.num("maxAltFt")!!
     val minAlt = t.num("minAltFt") ?: 0.0
-    Canvas(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF071018))) {
+    Canvas(Modifier.fillMaxWidth().height(200.dp).clip(hudRound(10)).background(Color(0xFF071018))) {
         val padL = 44f; val padB = 28f; val padT = 12f; val padR = 16f
         val w = size.width - padL - padR; val h = size.height - padB - padT
         val xMax = maxR * 1.15; val yMax = maxAlt * 1.15

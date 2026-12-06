@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.ui
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -138,7 +139,7 @@ fun StatusRow(label: String, value: String, ok: Boolean, labelWidth: Int = 104) 
 @Composable
 fun QrCode(text: String, modifier: Modifier) {
     val matrix = remember(text) { runCatching { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 1)) }.getOrNull() }
-    Canvas(modifier.clip(RoundedCornerShape(8.dp)).background(Color.White)) {
+    Canvas(modifier.clip(hudRound(8)).background(Color.White)) {
         val m = matrix ?: return@Canvas
         val cell = size.minDimension / m.width
         for (y in 0 until m.height) for (x in 0 until m.width) if (m.get(x, y)) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.6f, cell + 0.6f))
@@ -147,7 +148,7 @@ fun QrCode(text: String, modifier: Modifier) {
 
 @Composable
 fun Toggle(label: String, sub: String?, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled) { onChange(!on) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(hudRound(8)).clickable(enabled = enabled) { onChange(!on) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 14.sp, color = if (enabled) Hud.Text else Hud.TextFaint)
             if (sub != null) Text(sub, fontSize = 12.sp, color = Hud.TextDim)
@@ -345,9 +346,9 @@ fun DataSourceCard(onSwitchToServer: () -> Unit) {
 @Composable
 private fun SourceChoice(icon: ImageVector, title: String, sub: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().clip(hudRound(12))
             .background(if (selected) Hud.Amber.copy(alpha = 0.14f) else Hud.Surface2)
-            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.75f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.75f) else Hud.Outline.copy(alpha = 0.6f), hudRound(12))
             .clickable(onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -773,7 +774,7 @@ fun GraphicsCard() {
         Spacer(Modifier.height(8.dp))
         for (r in PcRenderer.entries) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().clip(hudRound(8))
                     .clickable { chosen = r; PcConfig.useRenderer(r) }.padding(vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

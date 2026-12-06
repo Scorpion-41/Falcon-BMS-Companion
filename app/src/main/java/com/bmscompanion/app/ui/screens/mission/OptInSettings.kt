@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -99,7 +100,7 @@ fun OptInCard() {
             Text(IcpKeys.BMS_SEES, color = Hud.Amber, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             Text(
                 "Assign keys…",
-                Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Cyan, RoundedCornerShape(8.dp))
+                Modifier.padding(top = 8.dp).clip(hudRound(8)).border(1.dp, Hud.Cyan, hudRound(8))
                     .clickable(enabled = linked) { assigning = true }.padding(horizontal = 12.dp, vertical = 6.dp),
                 color = if (linked) Hud.Cyan else Hud.TextDim, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
             )

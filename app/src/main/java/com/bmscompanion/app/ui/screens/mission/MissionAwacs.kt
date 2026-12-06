@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -307,7 +308,7 @@ private fun AwacsMap(
 
         // quick toggles
         Row(
-            Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(12.dp)).background(Hud.Bg.copy(alpha = 0.84f))
+            Modifier.align(Alignment.TopStart).padding(8.dp).clip(hudRound(12)).background(Hud.Bg.copy(alpha = 0.84f))
                 .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -383,7 +384,7 @@ private fun AwacsSide(
                     val col = if (a.severity >= 3) Hud.Red else Hud.Amber
                     Text(
                         a.text.uppercase(Locale.US),
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(col.copy(alpha = 0.14f)).border(1.dp, col.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        Modifier.fillMaxWidth().clip(hudRound(8)).background(col.copy(alpha = 0.14f)).border(1.dp, col.copy(alpha = 0.5f), hudRound(8))
                             .clickable { focus(a.focus) }.padding(horizontal = 10.dp, vertical = 6.dp),
                         color = col, style = LocalExtra.current.monoSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -412,7 +413,7 @@ private fun AwacsSide(
 
 @Composable
 private fun CallBox(title: String, text: String, accent: Color = Hud.Amber) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF05090C)).border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)).padding(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(hudRound(10)).background(Color(0xFF05090C)).border(1.dp, accent.copy(alpha = 0.45f), hudRound(10)).padding(10.dp)) {
         Text(title, style = LocalExtra.current.overline, color = accent)
         Spacer(Modifier.height(4.dp))
         Text(text, style = LocalExtra.current.mono.copy(fontSize = 14.sp, lineHeight = 20.sp), color = Hud.Text)
@@ -428,7 +429,7 @@ private fun PicturePanel(aw: AwacsState, all: List<Contact>, groups: List<AwGrou
     SectionCard("Hostile groups", accent = Hostile, trailing = { Text("${groups.size} · within ${AwacsSettings.groupNm} nm", fontSize = 11.sp, color = Hud.TextDim) }) {
         if (sorted.isEmpty()) Text("Picture clean", color = Hud.Green, style = LocalExtra.current.mono)
         sorted.forEach { g ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { focus(g.lead) }.padding(vertical = 6.dp)) {
+            Column(Modifier.fillMaxWidth().clip(hudRound(8)).clickable { focus(g.lead) }.padding(vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${g.name}${if (g.size > 1) " ×${g.size}" else ""}", fontWeight = FontWeight.SemiBold, color = Hostile, modifier = Modifier.weight(1f), maxLines = 1)
                     Text(if (g.maxAlt - g.minAlt >= 4000) "${flightLevel(g.minAlt)}-${flightLevel(g.maxAlt)}" else flightLevel(g.maxAlt), style = LocalExtra.current.mono, color = Hostile)
@@ -450,7 +451,7 @@ private fun PicturePanel(aw: AwacsState, all: List<Contact>, groups: List<AwGrou
         if (friends.isEmpty()) Text("No friendly aircraft in the feed.", color = Hud.TextDim, fontSize = 13.sp)
         friends.forEach { f ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (f.id == aw.reference) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent)
+                Modifier.fillMaxWidth().clip(hudRound(8)).background(if (f.id == aw.reference) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent)
                     .clickable { aw.reference = f.id; focus(f); aw.panel = AwPanel.CONTROL }.padding(vertical = 5.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -562,7 +563,7 @@ private fun ControlPanel(aw: AwacsState, all: List<Contact>, groups: List<AwGrou
         threats.take(8).forEach { (g, r) ->
             val closure = closureKts(ref.x, ref.y, ref.hdg, ref.gsKts, g.x, g.y, g.hdg, g.gs)
             val merge = if (closure > 30) r / closure * 60 else null
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { focus(g.lead) }.padding(vertical = 5.dp)) {
+            Column(Modifier.fillMaxWidth().clip(hudRound(8)).clickable { focus(g.lead) }.padding(vertical = 5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${g.name}${if (g.size > 1) " ×${g.size}" else ""}", fontWeight = FontWeight.SemiBold, color = if (r <= AwacsSettings.commitNm) Hud.Red else Hostile, modifier = Modifier.weight(1f))
                     Text("${bra(ref.x, ref.y, g.x, g.y)} ${aspect(g.hdg, g.x, g.y, ref.x, ref.y)}", style = LocalExtra.current.mono, color = Hud.Text)

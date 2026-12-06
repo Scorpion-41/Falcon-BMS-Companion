@@ -1,5 +1,9 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.quietAccent
+import com.bmscompanion.app.ui.components.quietKey
+import com.bmscompanion.app.ui.theme.hudRound
+import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.data.mission.ownFlight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,8 +140,9 @@ fun MissionBriefingPane(env: MissionEnv, showOnMap: (MapSel, Double, Double) -> 
 @Composable
 private fun BriefingSourceNote(title: String, text: String) {
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(12.dp)).background(PlanInk.copy(alpha = 0.08f))
-            .border(1.dp, PlanInk.copy(alpha = 0.4f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        if (Hud.onPaper) Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(hudRound(12)).background(PlanInk.copy(alpha = 0.08f))
+            .border(1.dp, PlanInk.copy(alpha = 0.4f), hudRound(12)).padding(horizontal = 12.dp, vertical = 8.dp)
+        else Modifier.fillMaxWidth().padding(bottom = 10.dp).ruledRow().padding(horizontal = 2.dp, vertical = 8.dp),
     ) {
         Text(title, color = PlanInk, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         Text(text, color = Hud.TextDim, fontSize = 12.sp)
@@ -178,7 +183,7 @@ fun BigRow(items: List<Pair<String, String>>) {
     if (items.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (k, v) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).padding(horizontal = 10.dp, vertical = 7.dp)) {
+            Column(Modifier.weight(1f).clip(hudRound(10)).background(Hud.Surface2).padding(horizontal = 10.dp, vertical = 7.dp)) {
                 Text(k, fontSize = 10.sp, color = Hud.TextDim, fontWeight = FontWeight.SemiBold)
                 // times come as "03:43:00z": drop the z so they fit on one line on phones (label says Z)
                 Text(v.removeSuffix("z").removeSuffix("Z"), style = LocalExtra.current.mono.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = Hud.Amber, maxLines = 1, softWrap = false)
@@ -218,15 +223,20 @@ fun AirbasesCard(env: MissionEnv, bases: Airbases) {
 @Composable
 private fun AirbaseRow(env: MissionEnv, role: String, name: String, a: Airport?) {
     val clickable = a != null && env.theater != null
+    val paper = Hud.onPaper
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Hud.Green.copy(alpha = 0.07f)).border(1.dp, Hud.Green.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-            .clickable(enabled = clickable) { env.nav.go(missionAirportRoute(env.theater!!.id, a!!.id)) }.padding(12.dp),
+        // on screen a row under a hairline, not a tinted box (the overhaul); paper as before
+        if (paper) Modifier.fillMaxWidth().clip(hudRound(12)).background(Hud.Green.copy(alpha = 0.07f)).border(1.dp, Hud.Green.copy(alpha = 0.3f), hudRound(12))
+            .clickable(enabled = clickable) { env.nav.go(missionAirportRoute(env.theater!!.id, a!!.id)) }.padding(12.dp)
+        else Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
+            .clickable(enabled = clickable) { env.nav.go(missionAirportRoute(env.theater!!.id, a!!.id)) }
+            .ruledRow().padding(horizontal = 2.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(role, style = LocalExtra.current.overline, color = Hud.Green)
+            Text(role, style = LocalExtra.current.overline, color = if (paper) Hud.Green else Hud.TextDim)
             Spacer(Modifier.width(8.dp))
             Text(a?.name ?: name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (clickable) Text("Coords & charts ›", color = Hud.Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (clickable) Text("Coords & charts ›", color = if (paper) Hud.Amber else Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         if (a != null) {
             Spacer(Modifier.height(4.dp))
@@ -343,8 +353,9 @@ private fun PackageCard(b: Briefing) {
                 val mineRow = own != null && f === own
                 val pilots = b.roster.firstOrNull { it.callsign == f.callsign }?.pilots.orEmpty()
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (mineRow) Hud.Amber.copy(alpha = 0.10f) else Hud.Surface2)
-                        .border(1.dp, if (mineRow) Hud.Amber.copy(alpha = 0.5f) else Color.Transparent, RoundedCornerShape(10.dp)).padding(10.dp),
+                    if (Hud.onPaper) Modifier.fillMaxWidth().clip(hudRound(10)).background(if (mineRow) Hud.Amber.copy(alpha = 0.10f) else Hud.Surface2)
+                        .border(1.dp, if (mineRow) Hud.Amber.copy(alpha = 0.5f) else Color.Transparent, hudRound(10)).padding(10.dp)
+                    else Modifier.fillMaxWidth().ruledRow(marked = mineRow).padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(f.callsign, style = MaterialTheme.typography.titleSmall, color = if (mineRow) Hud.Amber else Hud.Text)
@@ -374,7 +385,7 @@ private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: St
                 Text(f.flight, style = LocalExtra.current.overline, color = Hud.Green)
                 // Identical jets are merged ("×2") to keep the card short.
                 f.aircraft.groupBy { a -> a.stores }.forEach { (stores, jets) ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).padding(10.dp)) {
+                    Column(if (Hud.onPaper) Modifier.fillMaxWidth().clip(hudRound(10)).background(Hud.Surface2).padding(10.dp) else Modifier.fillMaxWidth().ruledRow().padding(horizontal = 2.dp, vertical = 8.dp)) {
                         Text(jets.joinToString(", ") { it.name }, fontSize = 12.sp, color = Hud.TextDim)
                         val fig = tables?.let { t ->
                             androidx.compose.runtime.remember(t, f.flight, stores, theaterId) { loadoutFigures(t, b.ordnanceType(f.flight), theaterId, stores) }
@@ -388,7 +399,7 @@ private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: St
                             stores.forEach { s ->
                                 val w = weapons[s.name.norm()]
                                 Row(
-                                    Modifier.clip(RoundedCornerShape(8.dp)).background(Hud.Bg).border(1.dp, if (w != null) Hud.Amber.copy(alpha = 0.5f) else Hud.Outline, RoundedCornerShape(8.dp))
+                                    Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, if (w != null) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp))
                                         .clickable(enabled = w != null) { onWeapon(w!!) }.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -467,8 +478,8 @@ private fun ThreatCard(
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 linked.forEach { t ->
                     Text(
-                        "${t.name} ›", Modifier.clip(RoundedCornerShape(8.dp)).background(Hostile.copy(alpha = 0.14f)).clickable { onThreat(t) }.padding(horizontal = 10.dp, vertical = 6.dp),
-                        color = Hostile, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        "${t.name} ›", (if (Hud.onPaper) Modifier.clip(hudRound(8)).background(Hostile.copy(alpha = 0.14f)) else Modifier.quietKey()).clickable { onThreat(t) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = if (Hud.onPaper) Hostile else quietAccent(Hostile), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
             }

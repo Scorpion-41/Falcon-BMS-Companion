@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -277,7 +278,7 @@ fun RadioLogCard() {
         val mb = (c.bytes / 1024.0 / 1024.0)
         Text(
             "Delete old logs now (${c.files} files, ${((mb * 10).toLong() / 10.0)} MB)",
-            Modifier.clip(RoundedCornerShape(10.dp)).background(if (c.files > 0) Hud.Amber else Hud.Surface2)
+            Modifier.clip(hudRound(10)).background(if (c.files > 0) Hud.Amber else Hud.Surface2)
                 .clickable(enabled = c.files > 0) { scope.launch { said = MissionLink.radioCleanup("", now = true).let { a -> a.error ?: a.value?.cleanup?.error } } }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             color = if (c.files > 0) Hud.Bg else Hud.TextDim, fontWeight = FontWeight.Bold, fontSize = 13.sp,

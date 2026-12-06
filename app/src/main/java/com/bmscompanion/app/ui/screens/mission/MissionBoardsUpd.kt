@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -104,9 +105,9 @@ fun UpdKneeboardCard() {
 @Composable
 private fun BigButton(label: String, enabled: Boolean, accent: androidx.compose.ui.graphics.Color, probe: String, onClick: () -> Unit) {
     Box(
-        Modifier.widthIn(min = 150.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.widthIn(min = 150.dp).heightIn(min = 44.dp).clip(hudRound(12))
             .background(if (enabled) Hud.Surface3 else Hud.Surface2)
-            .border(1.dp, if (enabled) accent.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .border(1.dp, if (enabled) accent.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.5f), hudRound(12))
             .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 18.dp, vertical = 12.dp)
             .plannerProbe(probe),

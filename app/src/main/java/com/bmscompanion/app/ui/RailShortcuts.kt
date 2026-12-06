@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,7 +96,7 @@ internal fun RailShortcutItems(navigateTo: (String) -> Unit) {
     Spacer(Modifier.height(6.dp))
     list.forEach { s ->
         Column(
-            Modifier.padding(vertical = 2.dp).widthIn(min = 56.dp).clip(RoundedCornerShape(8.dp)).clickable { s.go(navigateTo) }.padding(vertical = 5.dp, horizontal = 4.dp),
+            Modifier.padding(vertical = 2.dp).widthIn(min = 56.dp).clip(hudRound(8)).clickable { s.go(navigateTo) }.padding(vertical = 5.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(s.icon, s.about, tint = Hud.Cyan, modifier = Modifier.size(20.dp))
@@ -140,7 +141,7 @@ fun KneeboardBusyPill(modifier: Modifier = Modifier) {
     val upd = com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.busy && com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.printing != null
     if (!ezRunning && !upd) return
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Hud.Surface).border(1.dp, Hud.Amber.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+        modifier.clip(hudRound(12)).background(Hud.Surface).border(1.dp, Hud.Amber.copy(alpha = 0.7f), hudRound(12))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.quietKey
+import com.bmscompanion.app.ui.theme.hudRound
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -167,13 +169,13 @@ fun MissionFilesPane(env: MissionEnv) {
                 FileChip(p, i == OpenFiles.selected, onClick = { OpenFiles.select(i) }, onClose = { OpenFiles.close(i) })
             }
             Row(
-                Modifier.clip(RoundedCornerShape(8.dp)).background(Hud.Amber.copy(alpha = 0.14f)).border(1.dp, Hud.Amber.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                Modifier.quietKey()
                     .clickable { scope.launch { pickFile(null) } }.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.FolderOpen, null, tint = Hud.Amber, modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.FolderOpen, null, tint = Hud.TextDim, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Open file…", color = Hud.Amber, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Open file…", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
@@ -191,8 +193,8 @@ private fun FileChip(path: String, selected: Boolean, onClick: () -> Unit, onClo
     val name = path.substringAfterLast('\\').substringAfterLast('/')
     val ink = if (selected) Hud.Cyan else Hud.TextDim
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp)).background(if (selected) Hud.Cyan.copy(alpha = 0.14f) else Color.Transparent)
-            .border(1.dp, ink.copy(alpha = if (selected) 0.7f else 0.35f), RoundedCornerShape(8.dp))
+        Modifier.clip(hudRound(8)).background(if (selected) Hud.Cyan.copy(alpha = 0.14f) else Color.Transparent)
+            .border(1.dp, ink.copy(alpha = if (selected) 0.7f else 0.35f), hudRound(8))
             .clickable(onClick = onClick).padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

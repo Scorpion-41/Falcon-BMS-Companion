@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.ui
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,7 +63,7 @@ fun ServerScreen(onOpenApp: () -> Unit, onOpenAbout: () -> Unit, onUseAsClient: 
             // header: who we are, and the one big switch to the full app
             val header: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(rememberVectorPainter(AppIcon), null, Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)))
+                    Image(rememberVectorPainter(AppIcon), null, Modifier.size(48.dp).clip(hudRound(12)))
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("BMS COMPANION ${com.bmscompanion.app.AppVersion.NAME} · SERVER MODE", style = LocalExtra.current.overline, color = Hud.Amber)
@@ -129,27 +130,28 @@ fun ServerScreen(onOpenApp: () -> Unit, onOpenAbout: () -> Unit, onUseAsClient: 
 @Composable
 private fun OpenAppButton(onClick: () -> Unit, modifier: Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(14.dp))
-            .background(Brush.horizontalGradient(listOf(Hud.Amber, Color(0xFFFFC96B))))
+        // the overhaul: a quiet key (panel grey, brass edge), never a bright gradient
+        modifier.clip(hudRound(14)).background(Hud.Surface2)
+            .border(1.dp, Hud.Amber.copy(alpha = 0.75f), hudRound(14))
             .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Apps, null, tint = Hud.Bg, modifier = Modifier.size(30.dp))
+        Icon(Icons.Default.Apps, null, tint = Hud.TextDim, modifier = Modifier.size(30.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Open the full app", color = Hud.Bg, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text("Maps, AWACS, briefing and reference on this PC", color = Hud.Bg.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Open the full app", color = Hud.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("Maps, AWACS, briefing and reference on this PC", color = Hud.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Hud.Bg)
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Hud.TextDim)
     }
 }
 
 @Composable
 private fun Tile(label: String, value: String, ok: Boolean, sub: String?, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Hud.Surface)
-            .border(1.dp, (if (ok) Hud.Green else Hud.Outline).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+        modifier.clip(hudRound(12)).background(Hud.Surface)
+            .border(1.dp, (if (ok) Hud.Green else Hud.Outline).copy(alpha = 0.45f), hudRound(12))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(label, style = LocalExtra.current.overline, color = Hud.TextFaint, maxLines = 1)

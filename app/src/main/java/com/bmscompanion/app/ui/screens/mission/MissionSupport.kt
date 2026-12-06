@@ -1,5 +1,8 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
+import com.bmscompanion.app.ui.components.quietAccent
+import com.bmscompanion.app.ui.components.ruledRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -384,12 +387,17 @@ fun SupportCard(assets: List<SupportAsset>, title: String = "Tankers & support")
 private fun Head(text: String, widthDp: Int, modifier: Modifier = Modifier) =
     Text(text, if (widthDp > 0) modifier.width(widthDp.dp) else modifier, fontSize = 10.sp, color = Hud.TextFaint, fontWeight = FontWeight.SemiBold)
 
-private fun roleColor(role: String) = when (role) { "Tanker" -> Hud.Green; "AWACS" -> Hud.Cyan; "JSTARS" -> Hud.Magenta; else -> Hud.Amber }
+/** A tanker/AWACS row: flat on screen (hairline, brass bar on yours, the overhaul); on paper the box it always had. */
+private fun supportRow(yours: Boolean): Modifier =
+    if (Hud.onPaper) Modifier.fillMaxWidth().clip(hudRound(10)).background(if (yours) Hud.Amber.copy(alpha = 0.10f) else Hud.Surface2)
+    else Modifier.fillMaxWidth().ruledRow(marked = yours)
+
+private fun roleColor(role: String) = (when (role) { "Tanker" -> Hud.Green; "AWACS" -> Hud.Cyan; "JSTARS" -> Hud.Magenta; else -> Hud.Amber }).let { if (Hud.onPaper) it else quietAccent(it) }
 
 @Composable
 private fun WideRow(a: SupportAsset) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (a.yours) Hud.Amber.copy(alpha = 0.10f) else Hud.Surface2).padding(horizontal = 8.dp, vertical = 6.dp),
+        supportRow(a.yours).padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(a.role, Modifier.width(70.dp), fontSize = 12.sp, color = roleColor(a.role), fontWeight = FontWeight.Bold)
@@ -464,7 +472,7 @@ private fun RadiosLine(a: SupportAsset, modifier: Modifier = Modifier) {
 @Composable
 private fun CompactRow(a: SupportAsset) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (a.yours) Hud.Amber.copy(alpha = 0.10f) else Hud.Surface2).padding(horizontal = 10.dp, vertical = 7.dp),
+        supportRow(a.yours).padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(a.role.uppercase(), fontSize = 10.sp, color = roleColor(a.role), fontWeight = FontWeight.Bold)

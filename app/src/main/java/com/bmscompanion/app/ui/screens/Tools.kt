@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +108,7 @@ private fun AirportPicker(label: String, list: List<Airport>, selected: Airport?
     var open by remember { mutableStateOf(false) }
     var q by remember { mutableStateOf("") }
     Box(modifier) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).clickable { open = true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(hudRound(10)).background(Hud.Surface2).clickable { open = true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, fontSize = 11.sp, color = Hud.TextDim)
                 Text(selected?.let { (it.icao?.let { i -> "$i · " } ?: "") + it.name } ?: "Select…", maxLines = 1)

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -246,8 +247,8 @@ private fun BoardRow(
     val url = address?.let { "$it/kneeboard/${slot.n}" }
     val penOn = MissionLink.info.collectAsState().value?.optIns?.vrPen == true
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Hud.Surface2)
-            .border(1.dp, Hud.Outline, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().clip(hudRound(8)).background(Hud.Surface2)
+            .border(1.dp, Hud.Outline, hudRound(8)).padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         // everything about a board on one line: which board, what it shows, and the three things you do with it.
         // It wraps rather than clipping, so a narrow window loses no buttons.
@@ -487,9 +488,9 @@ private fun MapOptions(options: Map<String, String>, onChange: (Map<String, Stri
 private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
     Text(
         label,
-        Modifier.clip(RoundedCornerShape(8.dp))
+        Modifier.clip(hudRound(8))
             .background(if (on) Hud.Amber.copy(alpha = 0.18f) else Hud.Surface3)
-            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.6f) else Hud.Outline, RoundedCornerShape(8.dp))
+            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.6f) else Hud.Outline, hudRound(8))
             .clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 5.dp),
         color = if (on) Hud.Amber else Hud.TextDim, fontSize = 12.sp,
     )
@@ -498,7 +499,7 @@ private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PcButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(9.dp)).background(Hud.Surface3).border(1.dp, Hud.Outline, RoundedCornerShape(9.dp))
+        Modifier.clip(hudRound(9)).background(Hud.Surface3).border(1.dp, Hud.Outline, hudRound(9))
             .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -511,7 +512,7 @@ private fun PcButton(label: String, icon: androidx.compose.ui.graphics.vector.Im
 @Composable
 private fun PcIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Hud.Surface3).clickable(onClick = onClick),
+        Modifier.size(30.dp).clip(hudRound(8)).background(Hud.Surface3).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = Hud.TextDim, modifier = Modifier.size(16.dp)) }
 }
@@ -557,7 +558,7 @@ private fun Step(n: Int, text: String) {
         // the digit is centred on the circle, not on its line box: a text box is as tall as its line height, so
         // the number sat high in the disc until the line height was brought down to the size of the digit
         Box(
-            Modifier.padding(top = 1.dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Cyan.copy(alpha = 0.18f)),
+            Modifier.padding(top = 1.dp).size(20.dp).clip(hudRound(10)).background(Hud.Cyan.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) {
             Text(

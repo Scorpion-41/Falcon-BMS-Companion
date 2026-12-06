@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -186,7 +187,7 @@ private fun CompactBox(title: String, accent: Color, modifier: Modifier, content
         return
     }
     Surface(
-        modifier, color = Hud.Surface, shape = RoundedCornerShape(12.dp),
+        modifier, color = Hud.Surface, shape = hudRound(12),
         border = BorderStroke(1.dp, Hud.Outline.copy(alpha = 0.6f)),
     ) {
         Column(Modifier.padding(horizontal = PAD_H, vertical = 9.dp)) {

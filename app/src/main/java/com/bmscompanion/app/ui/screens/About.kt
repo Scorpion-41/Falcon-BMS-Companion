@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -411,8 +412,8 @@ private fun Credit(who: String, what: String, url: String?, open: ((String) -> U
 @Composable
 private fun LinkRow(label: String, url: String, icon: ImageVector, accent: Color, open: ((String) -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Hud.Surface2)
-            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().clip(hudRound(12)).background(Hud.Surface2)
+            .border(1.dp, accent.copy(alpha = 0.35f), hudRound(12))
             .let { if (open == null) it else it.clickable { open(url) } }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

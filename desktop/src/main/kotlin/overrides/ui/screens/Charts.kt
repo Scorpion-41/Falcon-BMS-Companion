@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.Animatable
@@ -137,7 +138,7 @@ private fun ChartStrip(title: String, list: List<ChartRef>, nav: NavHostControll
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             list.forEach { c ->
-                Column(Modifier.width(142.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface2).clickable { nav.go(chartRoute(c.file, "$airportName · ${c.title}", c.pages.size, 1, setId, airportId)) }) {
+                Column(Modifier.width(142.dp).clip(hudRound(10)).background(Hud.Surface2).clickable { nav.go(chartRoute(c.file, "$airportName · ${c.title}", c.pages.size, 1, setId, airportId)) }) {
                     Box(Modifier.fillMaxWidth().height(160.dp).background(Color.White)) {
                         AssetImage(c.file, Modifier.fillMaxSize().padding(2.dp), ContentScale.Fit, sample = 8)
                         if (c.pages.size > 1) Text(
@@ -252,7 +253,7 @@ private fun PageBar(page: Int, pages: Int, canPrev: Boolean, canNext: Boolean, o
         ) {
             if (pages > 1) for (p in 1..pages) Text(
                 "$p",
-                Modifier.clip(RoundedCornerShape(9.dp)).background(if (p == page) Hud.Amber else Hud.Surface2).clickable { onPage(p) }
+                Modifier.clip(hudRound(9)).background(if (p == page) Hud.Amber else Hud.Surface2).clickable { onPage(p) }
                     .padding(horizontal = 11.dp, vertical = 9.dp),
                 color = if (p == page) Hud.Bg else Hud.TextDim, fontSize = 13.sp,
             )
@@ -266,9 +267,9 @@ private fun PageBar(page: Int, pages: Int, canPrev: Boolean, canNext: Boolean, o
 @Composable
 private fun PageKey(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(52.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.size(52.dp).clip(hudRound(14))
             .background(if (enabled) Hud.Surface3 else Hud.Surface2)
-            .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.55f) else Hud.Outline.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+            .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.55f) else Hud.Outline.copy(alpha = 0.4f), hudRound(14))
             .let { if (enabled) it.clickable(onClick = onClick) else it },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = if (enabled) Hud.Amber else Hud.TextFaint, modifier = Modifier.size(30.dp)) }
@@ -377,7 +378,7 @@ fun ZoomableBitmap(b: Bitmap, modifier: Modifier, background: Color = Color.Whit
             ZoomKey(Icons.Default.FitScreen, "Fit the page", enabled = zoomedIn) { zoomAbout(centre, 1f, smooth = true) }
         }
         // a kneeboard says nothing it does not have to
-        if (!Hud.onPaper) Text("Swipe or drag sideways to turn the page · scroll to zoom", Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(8.dp)).background(Hud.Bg.copy(alpha = 0.75f)).border(1.dp, Hud.Outline, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp, color = Hud.TextDim)
+        if (!Hud.onPaper) Text("Swipe or drag sideways to turn the page · scroll to zoom", Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(hudRound(8)).background(Hud.Bg.copy(alpha = 0.75f)).border(1.dp, Hud.Outline, hudRound(8)).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp, color = Hud.TextDim)
     }
 }
 
@@ -385,9 +386,9 @@ fun ZoomableBitmap(b: Bitmap, modifier: Modifier, background: Color = Color.Whit
 @Composable
 private fun ZoomKey(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.size(40.dp).clip(hudRound(12))
             .background(Hud.Bg.copy(alpha = 0.78f))
-            .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.5f) else Hud.Outline.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.5f) else Hud.Outline.copy(alpha = 0.4f), hudRound(12))
             .let { if (enabled) it.clickable(onClick = onClick) else it },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = if (enabled) Hud.Amber else Hud.TextFaint, modifier = Modifier.size(22.dp)) }

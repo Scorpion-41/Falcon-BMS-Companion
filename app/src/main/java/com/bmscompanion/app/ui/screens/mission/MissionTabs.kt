@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.data.mission.ownFlight
 import androidx.compose.foundation.background
@@ -499,7 +500,7 @@ fun AcmiReminder(modifier: Modifier = Modifier) {
     val missing = i.tacview.enabled && live?.flying == true && !streaming
     if (!missing || dismissed.value) return
     Row(
-        modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Bg.copy(alpha = 0.9f)).border(1.dp, Hud.Amber.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+        modifier.clip(hudRound(10)).background(Hud.Bg.copy(alpha = 0.9f)).border(1.dp, Hud.Amber.copy(alpha = 0.7f), hudRound(10))
             .padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -530,9 +531,9 @@ fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = nul
     if (!i.tacview.enabled || live?.flying != true || streaming) return
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(hudRound(12))
             .background(Hud.Bg.copy(alpha = 0.92f))
-            .border(1.dp, Hud.Amber.copy(alpha = 0.75f), RoundedCornerShape(12.dp))
+            .border(1.dp, Hud.Amber.copy(alpha = 0.75f), hudRound(12))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -555,7 +556,7 @@ fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = nul
         )
         if (!reached && onSetup != null) Text(
             "Setup",
-            Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Cyan, RoundedCornerShape(8.dp))
+            Modifier.padding(top = 8.dp).clip(hudRound(8)).border(1.dp, Hud.Cyan, hudRound(8))
                 .clickable(onClick = onSetup).padding(horizontal = 14.dp, vertical = 5.dp),
             color = Hud.Cyan, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
         )
@@ -565,7 +566,7 @@ fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = nul
 @Composable
 fun OverlayPill(text: String, color: Color = Hud.Text, modifier: Modifier = Modifier) {
     Text(
-        text, modifier.clip(RoundedCornerShape(8.dp)).background(Hud.Bg.copy(alpha = 0.82f)).border(1.dp, Hud.Outline.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+        text, modifier.clip(hudRound(8)).background(Hud.Bg.copy(alpha = 0.82f)).border(1.dp, Hud.Outline.copy(alpha = 0.7f), hudRound(8)).padding(horizontal = 8.dp, vertical = 4.dp),
         color = color, style = LocalExtra.current.monoSmall, maxLines = 1,
     )
 }
@@ -608,7 +609,7 @@ fun PaneEmpty(title: String, text: String, action: String? = null, onAction: (()
                 Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 if (action != null && onAction != null) {
                     Text(
-                        action, Modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Amber).clickable(onClick = onAction).padding(horizontal = 16.dp, vertical = 9.dp),
+                        action, Modifier.clip(hudRound(10)).background(Hud.Amber).clickable(onClick = onAction).padding(horizontal = 16.dp, vertical = 9.dp),
                         color = Hud.Bg, fontWeight = FontWeight.Bold,
                     )
                 }

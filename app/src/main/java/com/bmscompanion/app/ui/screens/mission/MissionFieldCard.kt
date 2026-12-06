@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,8 +80,8 @@ fun MissionFieldCard(
     BoxWithConstraints(modifier) {
         val thumb = maxWidth >= 420.dp && chart != null
         Column(
-            Modifier.clip(RoundedCornerShape(14.dp)).background(Hud.Surface.copy(alpha = 0.97f))
-                .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            Modifier.clip(hudRound(14)).background(Hud.Surface.copy(alpha = 0.97f))
+                .border(1.dp, accent.copy(alpha = 0.6f), hudRound(14))
                 // scrolls in the height its caller leaves it (inside a scrolling column it is simply as tall as it is)
                 .then(if (constraints.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -95,8 +96,8 @@ fun MissionFieldCard(
                         if (role != null) {
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                role.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Hud.Bg, maxLines = 1,
-                                modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(accent).padding(horizontal = 5.dp, vertical = 1.dp),
+                                role.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1,
+                                modifier = Modifier.border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(2.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
                             )
                         }
                     }
@@ -156,8 +157,8 @@ fun MissionFieldCard(
             Spacer(Modifier.height(9.dp))
             Text(
                 "Airfield page ›",
-                Modifier.clip(RoundedCornerShape(8.dp)).background(accent.copy(alpha = 0.15f))
-                    .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                Modifier.clip(hudRound(8)).background(accent.copy(alpha = 0.15f))
+                    .border(1.dp, accent.copy(alpha = 0.55f), hudRound(8))
                     .clickable(onClick = open).padding(horizontal = 12.dp, vertical = 7.dp),
                 color = accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1,
             )
@@ -182,7 +183,7 @@ private fun FactPair(label: String, value: String, color: Color) {
 @Composable
 private fun FieldThumb(f: Airfield, side: Dp, open: () -> Unit) {
     Box(
-        Modifier.size(side).clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).clickable(onClick = open),
+        Modifier.size(side).clip(hudRound(8)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(8)).clickable(onClick = open),
     ) {
         AirfieldChart(
             field = f,

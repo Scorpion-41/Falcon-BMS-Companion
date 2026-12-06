@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -325,7 +326,7 @@ fun TaxiView(
         Spacer(Modifier.height(8.dp))
 
         val chart = @Composable { m: Modifier ->
-            BoxWithConstraints(m.border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))) {
+            BoxWithConstraints(m.border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(14)).clip(hudRound(14))) {
                 // a short chart (a tablet on its side under the Mission header) puts the turn buttons beside the zoom ones
                 val shortChart = maxHeight < ChartKeys.shortBelow
                 val tallNow = maxHeight > maxWidth
@@ -355,7 +356,7 @@ fun TaxiView(
                 // nothing is drawn over the chart: the field's details are a card under it (FieldCard)
                 // turned, the north arrow in the corner puts it back north up
                 if (TaxiPrefs.turn != 0 || chartState.twist != 0f) Box(
-                    Modifier.align(Alignment.TopEnd).size(52.dp).clip(RoundedCornerShape(10.dp))
+                    Modifier.align(Alignment.TopEnd).size(52.dp).clip(hudRound(10))
                         .clickable { TaxiPrefs.turn = 0; chartState.reset() }.semantics { contentDescription = "North up" },
                 )
                 ZoomButtons(Modifier.align(Alignment.BottomEnd).padding(8.dp), inks, chartState, sideBySide = shortChart)
@@ -501,9 +502,9 @@ fun TaxiPill(text: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         text,
         Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(hudRound(8))
             .background(if (selected) Hud.Cyan.copy(alpha = 0.18f) else Hud.Surface)
-            .border(1.dp, if (selected) Hud.Cyan.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+            .border(1.dp, if (selected) Hud.Cyan.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), hudRound(8))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         color = if (selected) Hud.Cyan else Hud.Text,
@@ -581,9 +582,9 @@ private object ChartKeys {
 
 @Composable
 private fun buttonFace(inks: ChartInks, on: Boolean, describe: String, action: () -> Unit, face: @Composable () -> Unit) = Box(
-    Modifier.size(ChartKeys.key).clip(RoundedCornerShape(8.dp))
+    Modifier.size(ChartKeys.key).clip(hudRound(8))
         .background(if (on) inks.accent.copy(alpha = 0.9f) else inks.ground.copy(alpha = 0.88f))
-        .border(1.dp, inks.dim.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+        .border(1.dp, inks.dim.copy(alpha = 0.5f), hudRound(8))
         .clickable(onClick = action)
         .semantics { contentDescription = describe },
     contentAlignment = Alignment.Center,

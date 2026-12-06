@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -247,8 +248,8 @@ private fun ChecklistFoot(prev: ChecklistSection?, next: ChecklistSection?, onGo
 private fun StepCard(to: ChecklistSection, forward: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tint = if (to.group.contains("Emergenc", true) || to.group.contains("Warning", true)) Hud.Red else Hud.Green
     Row(
-        modifier.clip(RoundedCornerShape(10.dp)).background(Hud.Surface)
-            .border(1.dp, tint.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).clickable(onClick = onClick)
+        modifier.clip(hudRound(10)).background(Hud.Surface)
+            .border(1.dp, tint.copy(alpha = 0.5f), hudRound(10)).clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -290,7 +291,7 @@ private fun ChecklistItemView(
         "subhead" -> Text((it.text ?: it.title ?: "").uppercase(), style = LocalExtra.current.overline, color = Hud.Cyan, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
         "note", "caution", "warning" -> {
             val color = when (it.type) { "warning" -> Hud.Red; "caution" -> Hud.Amber; else -> Hud.Cyan }
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.10f)).border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).padding(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(hudRound(10)).background(color.copy(alpha = 0.10f)).border(1.dp, color.copy(alpha = 0.5f), hudRound(10)).padding(10.dp)) {
                 Text(it.type.uppercase(), style = LocalExtra.current.overline, color = color)
                 Text(it.text ?: "", style = MaterialTheme.typography.bodyMedium, color = Hud.Text)
             }
@@ -303,7 +304,7 @@ private fun ChecklistItemView(
             // in the height of that line.
             val firstLine = with(LocalDensity.current) { (if (body.lineHeight.isSp) body.lineHeight else body.fontSize * 1.4f).toDp() }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                Modifier.fillMaxWidth().clip(hudRound(10))
                     .background(if (hl) Hud.Amber.copy(alpha = 0.12f) else if (checked) Hud.Green.copy(alpha = 0.06f) else Color.Transparent)
                     .clickable(onClick = onToggle).padding(horizontal = 6.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.Top,
@@ -340,7 +341,7 @@ private fun ChecklistTable(it: ChecklistItem) {
             .maxOfOrNull { s -> s.length }.let { n -> (n ?: 6).coerceIn(6, 48).toFloat() }
     }
     val rule = Hud.TextFaint.copy(alpha = 0.18f)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Surface).padding(10.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(hudRound(10)).background(Hud.Surface).padding(10.dp)) {
         val minCol = 72.dp
         val fits = maxWidth >= minCol * cols
         val avg = weights.sum() / cols
@@ -376,7 +377,7 @@ private fun ChecklistTable(it: ChecklistItem) {
 private fun LightView(it: ChecklistItem, highlight: String, refLabel: (String) -> String?, onOpenRef: (String) -> Unit) {
     val lamp = when (it.panel) { "warning" -> Hud.Red; "caution" -> Hud.Amber; else -> Hud.Green }
     val hl = highlight.isNotBlank() && listOf(it.title, it.text, it.action).any { s -> (s ?: "").contains(highlight, true) }
-    val card = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp))
+    val card = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(hudRound(10))
         .background(if (hl) Hud.Amber.copy(alpha = 0.12f) else Hud.Surface).padding(10.dp)
     // the lamp: dark glass with the legend lit in the light's own colour, as on the panel
     val lampView: @Composable (Modifier) -> Unit = { m ->
@@ -543,7 +544,7 @@ fun JsonBlock(e: JsonElement, depth: Int = 0) {
         is JsonPrimitive -> Text(e.contentOrNull ?: "", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
         is JsonArray -> e.forEach { item ->
             if (item is JsonPrimitive) Row(Modifier.padding(vertical = 2.dp)) { Text("•  ", color = Hud.Amber); Text(item.contentOrNull ?: "", style = MaterialTheme.typography.bodyMedium) }
-            else Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Hud.Surface2).padding(8.dp)) { JsonBlock(item, depth + 1) }
+            else Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().clip(hudRound(8)).background(Hud.Surface2).padding(8.dp)) { JsonBlock(item, depth + 1) }
         }
         is JsonObject -> e.forEach { (k, v) ->
             if (k == "source" || k == "id") return@forEach
