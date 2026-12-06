@@ -803,8 +803,9 @@ fun Lamp(color: Color, on: Boolean = true, modifier: Modifier = Modifier) {
 }
 
 /**
- * The primary key: amber, legend in [Hud.OnAccent], 3 dp corners. Material 3's [androidx.compose.material3.Button]
- * with its parameters in the same names and order, so a call site switches by a rename. One per screen.
+ * The primary key: quiet, never a solid fill (the owner, 12-06: professional and military) — the raised plate's grey
+ * with a brass edge and an off-white legend, 3 dp corners. Material 3's [androidx.compose.material3.Button] with its
+ * parameters in the same names and order, so a call site switches by a rename. One per screen.
  */
 @Composable
 fun KeyButton(
@@ -812,9 +813,12 @@ fun KeyButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(3.dp),
-    colors: ButtonColors = ButtonDefaults.buttonColors(),
-    elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
-    border: BorderStroke? = null,
+    colors: ButtonColors = ButtonDefaults.buttonColors(
+        containerColor = Hud.Surface2, contentColor = Hud.Text,
+        disabledContainerColor = Color.Transparent, disabledContentColor = Hud.TextFaint,
+    ),
+    elevation: ButtonElevation? = null,
+    border: BorderStroke? = BorderStroke(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.75f) else Hud.Outline),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,

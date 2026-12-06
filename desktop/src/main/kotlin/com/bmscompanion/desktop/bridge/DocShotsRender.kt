@@ -103,6 +103,18 @@ internal object DocShotsRender {
 
         // (the Radio tab reads the newest *_xlog.txt in the copy's User\Logs, put there by the caller)
         if (want("home")) shot(out, "home", PC, "home")
+        // Home (the ready room) at the three shapes, linked to the copy, and as a device that has never been linked
+        if (want("homes")) {
+            for (sz in listOf(PC, TABLET, PHONE)) shot(out, "home-${sz.name}", sz, "home")
+            unlinked = true
+            for (sz in listOf(PC, PHONE)) shot(out, "home-unlinked-${sz.name}", sz, "home")
+            unlinked = false
+        }
+        // Setup's four pages at the three shapes
+        if (want("setups")) for (pg in com.bmscompanion.app.ui.screens.SetupPage.entries) for (sz in listOf(PC, TABLET, PHONE)) {
+            com.bmscompanion.app.ui.screens.SetupNav.open(pg)
+            shot(out, "setup-${pg.name.lowercase()}-${sz.name}", sz, "setup")
+        }
         // the Dashboard: page 4 laid out for before take-off, page 3 (the flying) with the made-up jet
         DashLayouts.state("wide", 3).value = listOf(
             DashItem(DashCard.MAP, DashWidth.M, 2), DashItem(DashCard.WEATHER), DashItem(DashCard.SUPPORT),
@@ -325,6 +337,9 @@ internal object DocShotsRender {
     }
 
     /** The made-up jet, and the PC saying BMS is in 3D (its poll says otherwise every second, so this is said before every frame). */
+    /** Home as a device never linked: the link idle and nothing known of the PC, said before every frame. */
+    private var unlinked = false
+
     private fun flying(live: Live) {
         setFlow("_live", live.copy(t = System.currentTimeMillis()))
         MissionLink.info.value?.let { i -> if (!i.bms.flying) setFlow("_info", i.copy(bms = i.bms.copy(running = true, flying = true))) }
@@ -366,6 +381,7 @@ internal object DocShotsRender {
             // long enough for the link's first rounds (info, mission, the radio) and the map's tiles
             repeat(140) { i ->
                 if (live != null) flying(live)
+                if (unlinked) { setFlow("_state", com.bmscompanion.app.data.mission.LinkState.Idle); setFlow("_info", null) }
                 val at = t
                 edt {
                     // the section is opened once the graph is set (as the PC window opens a route asked for early)

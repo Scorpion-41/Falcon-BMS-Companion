@@ -14,6 +14,15 @@ import com.bmscompanion.app.ui.components.BmsTopBar
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.screens.mission.MissionSetupPane
 import com.bmscompanion.app.ui.theme.Hud
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.QuestionMark
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.bmscompanion.app.data.Repo
 
 /**
  * Setup: where Falcon BMS runs, how this device reaches it, and the guides for getting both ready.
@@ -46,5 +55,24 @@ fun SetupScreen(nav: NavHostController) {
         )
         // Connecting is the thing this page exists for, so when it succeeds the pilot goes where the data is.
         MissionSetupPane(onConnected = { nav.go(Routes.MISSION) })
+    }
+}
+
+/** Setup's four pages (the overhaul). Persisted by name as the pref setup_page, each device its own (MissionPrefs). */
+enum class SetupPage(val label: String, val icon: ImageVector) {
+    CONNECTION("Connection", Icons.Default.Wifi),
+    BMS("Falcon BMS", Icons.Default.Flight),
+    PREFS("Preferences", Icons.Default.Tune),
+    HELP("Help", Icons.Default.QuestionMark),
+}
+
+/** The Setup page on show; [open] also remembers it. Home's lamps and next step open Setup on a page through it. */
+object SetupNav {
+    var page by mutableStateOf(SetupPage.entries.firstOrNull { it.name == Repo.getString("setup_page") } ?: SetupPage.CONNECTION)
+        private set
+
+    fun open(p: SetupPage) {
+        page = p
+        Repo.putString("setup_page", p.name)
     }
 }

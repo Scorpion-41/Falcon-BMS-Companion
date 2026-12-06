@@ -97,7 +97,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** [at] opens the Reference section on one of its pages; null for a section that is a page of its own. */
-private data class HubTile(
+internal data class HubTile(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
@@ -111,7 +111,7 @@ private data class HubTile(
  * line under it, a hairline under each row. Two columns on a phone, three on a tablet, up to six wide.
  */
 @Composable
-private fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: androidx.compose.ui.unit.Dp = 220.dp) {
+internal fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: androidx.compose.ui.unit.Dp = 220.dp) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cols = (maxWidth / minTile).toInt().coerceIn(2, 6)
         Column {
@@ -136,93 +136,6 @@ private fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: andr
                     }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun HomeScreen(nav: NavHostController) {
-    val index by produceState<DataIndex?>(null, com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) { value = Repo.index() }
-    val best = Repo.getInt("bullseye_best", 0)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        // Hero
-        Box(Modifier.fillMaxWidth().height(210.dp)) {
-            // the bundled overview of Korea's relief (the maps' folders are maps/<mapId>/<style>.webp since 1.4.0)
-            AssetImage("maps/korea/relief.webp", Modifier.fillMaxSize(), ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Hud.Bg.copy(alpha = 0.35f), Hud.Bg))))
-            Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                Text("FALCON BMS", style = LocalExtra.current.overline, color = Hud.Green)
-                Text("BMS Companion", style = MaterialTheme.typography.displaySmall)
-                Text("BMS ${index?.bmsVersion ?: "4.38"} · ${index?.theaters?.count { it.primary } ?: 0} theaters · ${index?.theaters?.size ?: 0} incl. add-ons", color = Hud.TextDim, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            ContentColumn(maxWidth = 1100.dp) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Hud.Surface2).clickable { nav.go(Routes.search()) }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Default.Search, null, tint = Hud.TextDim)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Search everything: aircraft, SAMs, ICAO, TACAN, brevity…", color = Hud.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Default theater", color = Hud.TextDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    TheaterPicker(Repo.selectedTheater.value) { Repo.setTheater(it) }
-                }
-                // Live mission entry point (needs the PC bridge)
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Hud.Green.copy(alpha = 0.10f))
-                        .border(1.dp, Hud.Green.copy(alpha = 0.45f), RoundedCornerShape(14.dp)).clickable { nav.go(Routes.MISSION) }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Default.MyLocation, null, tint = Hud.Green, modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Live mission", style = MaterialTheme.typography.titleMedium, color = Hud.Text)
-                        Text("Map & AWACS picture · briefing · loadout · comms · EZBoards (BMS Companion on the PC)", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text("OPEN ›", color = Hud.Green, style = MaterialTheme.typography.labelLarge)
-                }
-                Text("REFERENCE", style = LocalExtra.current.overline, color = Hud.Amber)
-                TileGrid(
-                    listOf(
-                        // the order of the Reference section's own pages: Airfields first
-                        HubTile("Airfields", "Runways · ILS · TACAN", Icons.Default.LocalAirport, Hud.Cyan, Routes.REFERENCE, ReferenceTab.AIRFIELDS),
-                        HubTile("Threat Guide", "SAM · AAA · fighters · ships", Icons.Default.Radar, Hud.Red, Routes.REFERENCE, ReferenceTab.THREATS),
-                        HubTile("Aircraft", "Flyable types & loadouts", Icons.Default.Flight, Hud.Amber, Routes.REFERENCE, ReferenceTab.ARSENAL),
-                        HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Warning, Hud.Green, Routes.HARM),
-                        HubTile("Encyclopedia", "TacRef database", Icons.Default.MenuBook, Hud.Blue, Routes.ENCY),
-                        HubTile("Favorites", "Your bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
-                    ),
-                    nav,
-                )
-                Text("COCKPIT", style = LocalExtra.current.overline, color = Hud.Amber, modifier = Modifier.padding(top = 6.dp))
-                TileGrid(cockpitTiles(best), nav)
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(Hud.Surface2)
-                        .clickable { nav.go(Routes.ABOUT) }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Default.Info, null, tint = Hud.TextDim)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("About BMS Companion", style = MaterialTheme.typography.titleSmall, color = Hud.Text)
-                            Spacer(Modifier.width(8.dp))
-                            com.bmscompanion.app.ui.components.UpdateDot()
-                        }
-                        Text("Version ${AppVersion.NAME} · by ${AppVersion.AUTHOR} · check for updates", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
-                    }
-                    com.bmscompanion.app.ui.components.UpdateBadge(onClick = { nav.go(Routes.ABOUT) })
-                    Spacer(Modifier.width(10.dp))
-                    Text("OPEN ›", color = Hud.TextDim, style = MaterialTheme.typography.labelLarge)
-                }
-                Text(
-                    "Data extracted from your Falcon BMS ${AppVersion.BMS} install (Objects DB, TacRefDB, Stations+ILS, ATC, BmsRack, theater terrain) and the BMS manuals. Not affiliated with BMS.",
-                    style = MaterialTheme.typography.bodySmall, color = Hud.TextFaint, modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
-                )
             }
         }
     }
