@@ -75,8 +75,10 @@ fun HtmlBriefPages(nav: NavHostController) {
     }
     if (!kb.configured) {
         Text(
-            "UOAF's HTML Briefing tool is not set up: its exported pages show here once it is (see HTML Briefing under " +
-                "Making the kneeboards, below). If you do not use it, nothing here needs your attention.",
+            "UOAF's HTML Briefing tool is not set up: its exported pages show here once it is (" +
+                (if (info.wdpMode) "its folder is set on the BMS PC: Settings → Falcon BMS settings → HTML Briefing folder"
+                else "see HTML Briefing under Making the kneeboards on Plan › Kneeboards") +
+                "). If you do not use it, nothing here needs your attention.",
             style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
         )
         return
@@ -116,18 +118,17 @@ fun HtmlBriefPages(nav: NavHostController) {
 
 /**
  * The making half of html_brief, under **Making the kneeboards** (1.4.1): what the tool is when it is not set up, and
- * **Run HTML Briefing** (greyed in WDP mode); its pages are viewed in the section above ([HtmlBriefPages]).
+ * **Run HTML Briefing**; its pages are viewed in the section above ([HtmlBriefPages]). EZBoards mode only: in WDP mode
+ * the PC refuses the run (its export writes cockpit pages 1-3 over the Planner's, KneeboardInfo.runSuspended), so the
+ * Kneeboards page does not draw this at all and it draws nothing itself; the pages it already exported are still shown.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HtmlBriefRun(onOpenTab: ((MissionTab) -> Unit)? = null) {
+fun HtmlBriefRun() {
     val info by MissionLink.info.collectAsState()
     val kb = info?.kneeboard
     var note by remember { mutableStateOf<String?>(null) }
-    if (kb == null) return
-    // WDP mode (1.3.8): its export writes cockpit pages 1-3 over the Planner's, so the run button is greyed out (the PC
-    // refuses it too, KneeboardInfo.runSuspended); the pages it already exported are still shown
-    val paused = kb.runSuspended || info.wdpMode
+    if (kb == null || kb.runSuspended || info.wdpMode) return
 
     // Not set up. A pilot who has never heard of html_brief cannot be expected to guess that one folder in the
     // settings is all that stands between them and these pages, so the section says it.
@@ -149,12 +150,12 @@ fun HtmlBriefRun(onOpenTab: ((MissionTab) -> Unit)? = null) {
     Text(
         when {
             !kb.available -> kb.message ?: "Nothing exported yet."
-            kb.stale -> "The briefing has been printed since its last export" + if (paused) "." else ": export again to bring its pages up to date."
+            kb.stale -> "The briefing has been printed since its last export: export again to bring its pages up to date."
             else -> "Its last export is up to date with the printed briefing; its pages are in the section above."
         } + " html_brief has no headless export: the button puts its window up on the BMS PC for you to export in.",
         style = MaterialTheme.typography.bodySmall, color = if (kb.stale) Hud.Caution else Hud.TextDim,
     )
-    RunExporter(!kb.available || kb.stale, paused, onOpenTab) { note = it }
+    RunExporter(!kb.available || kb.stale) { note = it }
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Hud.Green) }
 }
 
@@ -163,23 +164,12 @@ fun HtmlBriefRun(onOpenTab: ((MissionTab) -> Unit)? = null) {
  *
  * It belongs here rather than in the settings because this is where its pages are read: exporting is part of preparing
  * a briefing, not part of setting the program up. It is only a shortcut — html_brief has no headless export, so the
- * pilot still presses its own buttons.
- *
- * **In WDP mode** ([paused]) it is greyed out with its reason ([MissionMode.HTML_BRIEF_SUSPENDED]) and **Open the
- * Planner** beside it: its export writes cockpit pages 1-3, which would overwrite the Planner's Upd Kneeboard pages.
+ * pilot still presses its own buttons. Never drawn in WDP mode ([HtmlBriefRun]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RunExporter(urgent: Boolean, paused: Boolean, onOpenTab: ((MissionTab) -> Unit)?, onNote: (String?) -> Unit) {
+private fun RunExporter(urgent: Boolean, onNote: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
-    if (paused) {
-        Box(Modifier.padding(top = 8.dp)) {
-            WdpPausedBox("RUN HTML BRIEFING", MissionMode.HTML_BRIEF_SUSPENDED) {
-                if (onOpenTab != null) OpenPlannerButton(onOpenTab)
-            }
-        }
-        return
-    }
     Box(Modifier.padding(top = 8.dp)) {
         val run = { scope.launch { onNote(MissionLink.openKneeboardExporter()) }; Unit }
         if (urgent) KeyButton(onClick = run) { Text("RUN HTML BRIEFING") }

@@ -128,7 +128,8 @@ enum class MissionTab(val label: String, val icon: ImageVector, val short: Strin
     /**
      * Weapon Delivery Planner, Falcas's program ported into the app (docs/WDP-PORT.md): the same pages,
      * read out of his own layout, running on the phone, the tablet, the browser and the PC alike. It works in **WDP
-     * mode** only: in EZBoards mode its tab is greyed out and shows [PlannerLockedPane] (MissionSource.kt).
+     * mode** only: in EZBoards mode its page is not offered at all ([plannerHiddenNow]: no key on the Plan bar, Home's
+     * Go to row or anywhere else; a request for it opens Kneeboards). The SOURCE switch is the way to WDP mode.
      */
     PLANNER("Planner", Icons.Default.Calculate),
 
@@ -161,7 +162,7 @@ enum class MissionGroup(val label: String, val icon: ImageVector, val all: List<
     BRIEF("Brief", Icons.Default.Article, listOf(MissionTab.BRIEF, MissionTab.COMMS, MissionTab.WEATHER, MissionTab.COCKPIT, MissionTab.FILES)),
     FLY("Fly", Icons.Default.Flight, listOf(MissionTab.DASH, MissionTab.MAP, MissionTab.TAXI, MissionTab.RADIO, MissionTab.AWACS));
 
-    /** The pages shown now (AWACS, Radio and Files follow their prefs). */
+    /** The pages shown now (AWACS, Radio and Files follow their prefs; the Planner only outside EZBoards mode). */
     val tabs: List<MissionTab> get() = all.filter { it in missionTabs }
 
     companion object {
@@ -181,7 +182,9 @@ object MissionNav {
     fun state(): MutableState<MissionTab> {
         if (!loaded) {
             loaded = true
-            var saved = Repo.getString("mission_tab")?.let { s -> MissionTab.entries.firstOrNull { it.name == s } }?.takeIf { it in missionTabs }
+            val raw = Repo.getString("mission_tab")?.let { s -> MissionTab.entries.firstOrNull { it.name == s } }
+            // the Planner left open in WDP mode, read back in EZBoards mode: Plan's Kneeboards page instead
+            var saved = raw?.takeIf { it in missionTabs } ?: MissionTab.BOARDS.takeIf { raw == MissionTab.PLANNER }
             // the generator was the Weather page's second page until the overhaul (`weather_tab_page` 1): read once
             if (Repo.getInt("weather_tab_page", 0) == 1) {
                 if (saved == MissionTab.WEATHER) saved = MissionTab.WXMAKE
@@ -204,8 +207,8 @@ object MissionNav {
     }
 
     /**
-     * A rail press on a group: the page used last in it, else its first. The greyed Planner is passed over in
-     * EZBoards mode (Plan opens on the Kneeboards page then); a press on the Planner key still shows why it is greyed.
+     * A rail press on a group: the page used last in it, else its first. The Planner is passed over in EZBoards mode
+     * (Plan opens on the Kneeboards page then): it is not offered there ([plannerHiddenNow]).
      */
     fun openGroup(g: MissionGroup, wdp: Boolean) {
         val tabs = g.tabs.ifEmpty { g.all }
@@ -249,7 +252,7 @@ object MissionNav {
 /**
  * The Mission views that show the mission itself, and so show [NotPopulatedPane] instead in WDP mode before the first
  * Populate from Planner: nothing of the printed briefing may stand in for the Planner's flight. Kneeboards keeps its
- * page (it has the Populate button beside the greyed GENERATE NOW); Weather and the Planner are not views of it.
+ * page (the cockpit pages and the printer); Weather and the Planner are not views of it.
  */
 val missionViewTabs = setOf(MissionTab.DASH, MissionTab.MAP, MissionTab.TAXI, MissionTab.AWACS, MissionTab.BRIEF, MissionTab.COMMS)
 
@@ -284,10 +287,18 @@ object MissionTabPrefs {
 
 }
 
-/** The tabs this build actually has. */
+/**
+ * The Planner's page is not offered while the PC says the Mission section is in EZBoards mode (the owner's request: in
+ * one mode nothing that belongs only to the other). Unknown (not linked yet) keeps it: there the Planner says it needs
+ * the link ([com.bmscompanion.app.ui.screens.wdp.WdpPane]), and a section reopened on it in WDP mode stays on it.
+ * Read from [MissionLink.info]: every list of pages (the Mission bar, Home) is drawn by a composable that collects it.
+ */
+val plannerHiddenNow: Boolean get() = MissionLink.info.value?.mission?.let { !it.wdp } == true
+
+/** The tabs this build actually has, now. */
 val missionTabs: List<MissionTab> get() = MissionTab.entries.filter {
     (it != MissionTab.AWACS || MissionTabPrefs.showAwacs) && (it != MissionTab.RADIO || RadioTabPrefs.shown) &&
-        (it != MissionTab.FILES || FilesTabPrefs.shown)
+        (it != MissionTab.FILES || FilesTabPrefs.shown) && (it != MissionTab.PLANNER || !plannerHiddenNow)
 }
 
 
@@ -386,25 +397,21 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
         focusVersion++
         onTab(MissionTab.MAP)
     }
-    // EZBoards mode: a switch into it lands on the Briefing (MissionTabRequest), and so does a section that opens on
-    // the greyed-out Planner; a press on the Planner afterwards still shows why it is greyed (PlannerLockedPane)
+    // EZBoards mode: the Planner is not offered there ([plannerHiddenNow]). A page asked for by name (a link, a rail
+    // shortcut, another device) is shown as asked, except the Planner, which opens Plan's Kneeboards page instead; so
+    // does a section on the Planner when the mode becomes (or turns out to be) EZBoards
     val pendingTab = MissionTabRequest.pending
     val mode = info?.mission?.mode
     // the Radio tab shows by itself while the PC has BMS's debug log (RadioTabPrefs)
     LaunchedEffect(info?.radio?.state) { com.bmscompanion.app.data.mission.RadioFeed.noteInfo(info) }
-    var openChecked by remember { mutableStateOf(false) }
-    LaunchedEffect(pendingTab, mode) {
+    LaunchedEffect(pendingTab, mode, tab) {
         if (com.bmscompanion.app.ui.Kneeboard.on) return@LaunchedEffect
+        val ez = mode == MissionMode.EZBOARDS
         val want = MissionTabRequest.take()
-        if (want != null) {
-            // a page asked for by name (a link, a rail shortcut, another device) is shown as asked, the greyed Planner too
-            openChecked = true
-            if (want != tab) onTab(want)
-        } else if (!openChecked && mode != null) {
-            openChecked = true
-            // (the Kneeboards page: Plan's other page, so the section stays in the group the pilot opened)
-            if (mode == MissionMode.EZBOARDS && tab == MissionTab.PLANNER) onTab(MissionTab.BOARDS)
-        }
+        val next = if (want != null && ez && want == MissionTab.PLANNER) MissionTab.BOARDS else want
+        if (next != null) {
+            if (next != tab) onTab(next)
+        } else if (ez && tab == MissionTab.PLANNER) onTab(MissionTab.BOARDS)
     }
     // WDP mode before the first Populate: one empty state on every view of the mission, nothing else
     if (tab in missionViewTabs && mission?.awaitingPopulate == true) { NotPopulatedPane(onTab); return }
@@ -429,13 +436,14 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
         MissionTab.WEATHER -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env, make = false)
         MissionTab.WXMAKE -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env, make = true)
         MissionTab.COCKPIT -> CockpitPagesPane(env, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) })
-        MissionTab.PLANNER -> if (info.wdpMode) {
+        // (in EZBoards mode the page is on its way to Kneeboards, above: nothing is drawn for that frame)
+        MissionTab.PLANNER -> if (info == null || info.wdpMode) {
             // the Plan bar above says what the Mission section shows while online: row B need not say it again
             val linkNow by MissionLink.state.collectAsState()
             androidx.compose.runtime.CompositionLocalProvider(
                 com.bmscompanion.app.ui.screens.wdp.LocalSourceShownAbove provides (linkNow is com.bmscompanion.app.data.mission.LinkState.Online && info != null),
             ) { com.bmscompanion.app.ui.screens.wdp.WdpPane(env, onOpenTab = onTab) }
-        } else PlannerLockedPane()
+        } else Box(Modifier.fillMaxSize())
         MissionTab.FILES -> MissionFilesPane(env)
     }
     }

@@ -24,8 +24,8 @@ import kotlinx.coroutines.launch
  * the printed briefing's forecast), and keeps that snapshot until the next press (`POST /api/mission/populate`,
  * docs/PROTOCOL.md "Mission source"). Every Mission view on every device then shows it.
  *
- * One object, so the four places that offer the button — the Planner's toolbar, the Kneeboards page beside the greyed
- * GENERATE NOW, the Mission section's empty state and the "changed since" hint — take the same flight, ask the same
+ * One object, so the places that offer the button — the Planner's toolbar and the Mission section's empty state —
+ * take the same flight, ask the same
  * question over edits not saved yet, and show the same answer.
  */
 object PlannerPopulate {

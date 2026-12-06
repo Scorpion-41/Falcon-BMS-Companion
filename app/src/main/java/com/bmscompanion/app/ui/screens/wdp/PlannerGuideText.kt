@@ -47,7 +47,7 @@ internal object PlannerGuideText {
                         "where the Mission section comes from, on every device at once:",
                 ),
                 bullets(
-                    i("**EZBoards mode** (the default): BMS's printed briefing, filled when you press PRINT in BMS. The Planner is greyed out."),
+                    i("**EZBoards mode** (the default): BMS's printed briefing, filled when you press PRINT in BMS. The Planner is not offered: the Plan bar has no Planner key until you switch."),
                     i(
                         "**WDP mode**: the Planner, filled from a save and your cartridge when you press **Populate from " +
                             "Planner**. EZBoards' own kneeboards are paused; your cockpit kneeboards come from **Upd Kneeboard**.",
@@ -522,9 +522,9 @@ internal object PlannerGuideText {
                     i(
                         "**EZBoards** runs when you PRINT in **EZBoards mode** (or press **RUN EZBOARDS** on the " +
                             "Kneeboards page). **In WDP mode it is paused**, so it cannot overwrite the Planner's pages: " +
-                            "RUN EZBOARDS is greyed out (with **OPEN THE PLANNER** beside it) and nothing runs on PRINT, " +
-                            "so the cockpit's kneeboards are the Planner's **Upd Kneeboard**. Your EZBoards setting is " +
-                            "kept for when you switch back.",
+                            "the Kneeboards page shows no EZBoards card then and nothing runs on PRINT, so the " +
+                            "cockpit's kneeboards are the Planner's **Upd Kneeboard**. Your EZBoards setting is kept " +
+                            "for when you switch back.",
                     ),
                     i(
                         "EZBoards reads the briefing and your cartridge as they were when it ran, so in EZBoards mode " +
@@ -534,8 +534,8 @@ internal object PlannerGuideText {
                     i("**Upd Kneeboard** in the Planner puts your DataCard, and any other pages you choose, on the kneeboard, and **Browse picture…** a picture of your own. The same window opens from **Plan › Kneeboards › OPEN THE PRINTER** in either mode; in EZBoards mode once EZBoards has made its pages for your PRINT."),
                     i(
                         "The **HTML briefing** (html_brief, Plan › Kneeboards) writes pages 1 to 3 when it exports. " +
-                            "**In WDP mode** its **RUN HTML BRIEFING** key is greyed out too, for the same reason; " +
-                            "the pages it already exported can still be read.",
+                            "Its **RUN HTML BRIEFING** key is on that page **in EZBoards mode only**: in WDP mode it " +
+                            "is not offered, for the same reason; the pages it already exported can still be read.",
                     ),
                 ),
                 p(

@@ -65,8 +65,9 @@ import kotlinx.coroutines.launch
 // The Mission section's two modes, as every screen shows them (1.3.8): EZBoards mode, the BMS briefing filled when the
 // pilot presses PRINT, and WDP mode, the Planner, filled when he presses Populate from Planner. The mode lives on the PC
 // (BridgeInfo.mission; MissionMode has every sentence), so a phone, a tablet, a browser, the PC window and the VR
-// boards always agree. Here: the switch and the line under it, the same switch in Setup, the Planner's locked card in
-// EZBoards mode, the one empty state of WDP mode before the first Populate, and the Populate button itself.
+// boards always agree. Here: the switch and the line under it, the same switch in Setup, the one empty state of WDP
+// mode before the first Populate, and the Populate button itself. (The Planner is simply not offered in EZBoards mode:
+// `plannerHiddenNow` in MissionTabs.kt.)
 
 /** The ink of each mode, on the switch and wherever a mode is named: amber for EZBoards, cyan for WDP. */
 fun modeInk(mode: String): Color = if (mode == MissionMode.WDP) Hud.Cyan else Hud.Amber
@@ -219,8 +220,8 @@ fun sourceLine(info: BridgeInfo?): String {
 }
 
 /**
- * The Planner toolbar's **Populate from Planner** as a key, wherever the Mission section offers it (the Kneeboards page,
- * the empty state): **POPULATE** while a flight is there to populate, **OPEN THE PLANNER** while none is (the overhaul,
+ * The Planner toolbar's **Populate from Planner** as a key, where the Mission section offers it (WDP mode's empty
+ * state, [NotPopulatedPane]): **POPULATE** while a flight is there to populate, **OPEN THE PLANNER** while none is (the overhaul,
  * pilot review 2.5). A primary key ([KeyButton]): no fill, no tint, a brass edge. It does what the Planner's own button
  * does, from outside the Planner:
  *
@@ -327,49 +328,6 @@ fun NotPopulatedPane(onOpenTab: (MissionTab) -> Unit) {
                 // a VR board has no pointer: it says where to press, on the PC or a tablet
                 Text("Press Populate from Planner in BMS Companion (Plan › Planner) and this page fills itself in.", color = Hud.Text, fontSize = 13.sp)
             }
-        }
-    }
-}
-
-/**
- * The Planner in EZBoards mode: greyed out on the tab strip, and this card in its place. It says in one line what WDP
- * mode changes, and switches there with one press (every device follows).
- */
-@Composable
-fun PlannerLockedPane() {
-    val info by MissionLink.info.collectAsState()
-    val link by MissionLink.state.collectAsState()
-    // the Planner may have had the whole window when the mode changed under it (another device switched)
-    LaunchedEffect(Unit) { WdpFocus.on = false }
-    val linked = link is LinkState.Online && info != null
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 520.dp).padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(Icons.Default.Lock, null, tint = Hud.TextDim, modifier = Modifier.size(22.dp))
-            Text("The Planner needs the Planner source (WDP mode)", color = Hud.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text(MissionMode.WDP_CHANGES, color = Hud.TextDim, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
-            Text(
-                "The source now is BMS's printed briefing (EZBoards mode). Switching takes two presses, clears the " +
-                    "Planner's leftovers from your cartridge, and can be undone by switching back.",
-                color = Hud.TextFaint, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center,
-            )
-            val toward = ModeSwitching.toward
-            val armed = ModeSwitching.armed == MissionMode.WDP && toward == null
-            // two presses, as on the SOURCE switch (pilot review #21): the first arms it, the second within four seconds switches
-            com.bmscompanion.app.ui.components.KeyOutlinedButton(
-                onClick = { ModeSwitching.press(MissionMode.WDP) }, enabled = linked && toward == null,
-                modifier = Modifier.heightIn(min = 44.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (armed) Hud.Caution else if (linked) Hud.OutlineStrong else Hud.Outline),
-            ) {
-                if (toward != null) { CircularProgressIndicator(Modifier.size(15.dp), color = Hud.TextDim, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                Text(if (armed) "PRESS AGAIN" else "USE THE PLANNER AS SOURCE", color = if (armed) Hud.Caution else androidx.compose.ui.graphics.Color.Unspecified, maxLines = 1)
-            }
-            if (armed) ModeSwitching.armedLine()?.let { Text(it, color = Hud.Caution, fontSize = 12.sp, textAlign = TextAlign.Center) }
-            if (!linked) Text("Link to BMS Companion on the PC first: the source is kept there, for every device.", color = Hud.Caution, fontSize = 12.sp, textAlign = TextAlign.Center)
-            ModeSwitching.error?.let { Text(it, color = Hud.Red, fontSize = 12.sp, textAlign = TextAlign.Center) }
         }
     }
 }

@@ -147,8 +147,8 @@ object GuideOutcome {
         "Get DTC File", "Save DTC",
         // the Map page's tools (WDP's MAP tab, 1.3.8)
         "Measure", "Save Map", "Auto PPT", "Clear PPT", "Change Area…", "Clear Lines", "Fit",
-        // the Kneeboards page in WDP mode: the greyed EZBoards and html_brief buttons and the way to the Planner (1.3.8)
-        "OPEN THE PLANNER", "RUN HTML BRIEFING",
+        // the Kneeboards page's html_brief key (EZBoards mode only since the overhaul: hidden, not greyed, in WDP mode)
+        "RUN HTML BRIEFING",
         // the attack pages' Coordinates box (1.3.8, D87): the IP picked beside the target
         "IP STPT",
         // 1.3.8 (D94): a steerpoint on the VRP becomes the IP, Pop-up and TOSS in VRP mode, after its one question

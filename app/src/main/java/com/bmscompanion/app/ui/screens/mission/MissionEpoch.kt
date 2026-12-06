@@ -88,8 +88,9 @@ object MissionEpoch {
         if (changed) {
             store(cur)
             reset()
-            // into EZBoards mode the Planner is greyed out: the Mission section opens on the Briefing instead
-            if (prev.mode != cur.mode && cur.mode == MissionMode.EZBOARDS) MissionTabRequest.open(MissionTab.BRIEF)
+            // into EZBoards mode the Planner is greyed out: a device on it stays in Plan, on Kneeboards, so the SOURCE switch
+            // that was just pressed stays in view (the overhaul; up to 1.4.5 the whole section went to the Briefing)
+            if (prev.mode != cur.mode && cur.mode == MissionMode.EZBOARDS && MissionNav.state().value == MissionTab.PLANNER) MissionTabRequest.open(MissionTab.BOARDS)
         } else if (prev.flight.callsign.isBlank() && cur.flight.callsign.isNotBlank()) store(cur)
     }
 

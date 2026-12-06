@@ -163,6 +163,18 @@ val commandShown = androidx.compose.runtime.mutableStateOf(true)
  * A place on the rail. [group] marks the Mission section's three (Plan, Brief, Fly): one route, [Routes.MISSION], and
  * which of them is lit follows the page open in it ([MissionNav]).
  */
+/** Each section's icon carries a little of its own ink (the owner, 12-06: some colour, never vibrant); legends stay grey. */
+@Composable
+private fun railInk(key: String): androidx.compose.ui.graphics.Color = when (key) {
+    "home" -> Hud.Green
+    "plan" -> Hud.Amber
+    "brief" -> Hud.Cyan
+    "fly" -> Hud.Green
+    "command" -> Hud.Red
+    "reference" -> Hud.Blue
+    else -> Hud.TextDim
+}
+
 private data class Tab(
     val key: String, val route: String, val label: String, val icon: ImageVector,
     val group: MissionGroup? = null,
@@ -563,7 +575,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
 @Composable
 private fun RailItem(t: Tab, selected: Boolean, onClick: () -> Unit) {
     val ink = if (selected) Hud.Text else Hud.TextDim
-    val iconInk = ink
+    val iconInk = androidx.compose.ui.graphics.lerp(ink, railInk(t.key), if (selected) 0.7f else 0.45f)
     val bar = Hud.Amber
     Column(
         Modifier.padding(vertical = 2.dp).width(64.dp).heightIn(min = 56.dp)
@@ -602,7 +614,7 @@ fun railLegend(): androidx.compose.ui.text.TextStyle =
 @Composable
 private fun BarItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val ink = if (selected) Hud.Text else Hud.TextDim
-    val iconInk = ink
+    val iconInk = androidx.compose.ui.graphics.lerp(ink, railInk(t.key), if (selected) 0.7f else 0.45f)
     val bar = Hud.Amber
     Column(
         modifier.fillMaxHeight()

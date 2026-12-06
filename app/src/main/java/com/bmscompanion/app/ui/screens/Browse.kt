@@ -2,6 +2,10 @@ package com.bmscompanion.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,31 +115,22 @@ internal data class HubTile(
 )
 
 /**
- * Places to go, as flat rows in columns (the overhaul: no tiles, no tints): a quiet icon at the left, the title and one
- * line under it, a hairline under each row. Two columns on a phone, three on a tablet, up to six wide.
+ * Places to go (the overhaul, after the owner's 12-06 look at it: like 1.4.5's Home, military): each a module of the
+ * panel — a gunmetal plate in a hairline frame, corner brackets and the icon in its category's muted ink, the name
+ * and one line under it, a small reference code ([code]-01…) in the corner; the frame and brackets brighten under
+ * the mouse. Two columns on a phone, up to six wide.
  */
 @Composable
-internal fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: androidx.compose.ui.unit.Dp = 220.dp) {
+internal fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: androidx.compose.ui.unit.Dp = 170.dp, code: String? = null) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cols = (maxWidth / minTile).toInt().coerceIn(2, 6)
-        Column {
-            tiles.chunked(cols).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    row.forEach { t ->
-                        Column(Modifier.weight(1f)) {
-                            Row(
-                                Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(3.dp))
-                                    .clickable { t.at?.let { a -> openAt(a) }; nav.go(t.route) }.padding(horizontal = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(t.icon, null, tint = Hud.TextDim, modifier = Modifier.size(22.dp))
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(t.title, style = MaterialTheme.typography.titleSmall, color = Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(t.subtitle, fontSize = 12.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
+        val tall = if (maxWidth < 600.dp) 96.dp else 108.dp
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            tiles.chunked(cols).forEachIndexed { r, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEachIndexed { c, t ->
+                        PanelTile(t, code?.let { k -> k + "-" + (r * cols + c + 1).toString().padStart(2, '0') }, Modifier.weight(1f).height(tall)) {
+                            t.at?.let { a -> openAt(a) }; nav.go(t.route)
                         }
                     }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -145,7 +140,40 @@ internal fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: and
     }
 }
 
-private fun cockpitTiles(best: Int) = listOf(
+@Composable
+private fun PanelTile(t: HubTile, code: String?, modifier: Modifier, onClick: () -> Unit) {
+    val hover = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val lit by hover.collectIsHoveredAsState()
+    val ink = t.color
+    val frame = if (lit) Hud.OutlineStrong else Hud.Outline
+    val shape = RoundedCornerShape(2.dp)
+    Box(
+        modifier.clip(shape).background(if (lit) Hud.Surface2 else Hud.Surface).border(1.dp, frame, shape)
+            .hoverable(hover).clickable(onClick = onClick)
+            .drawBehind {
+                // corner brackets, top left and bottom right, in the category's ink
+                val a = 11.dp.toPx(); val st = 1.6.dp.toPx(); val i = 1.dp.toPx()
+                val c = ink.copy(alpha = if (lit) 0.95f else 0.6f)
+                drawLine(c, Offset(i, i + st / 2), Offset(i + a, i + st / 2), st); drawLine(c, Offset(i + st / 2, i), Offset(i + st / 2, i + a), st)
+                val r = size.width - i; val b = size.height - i
+                drawLine(c, Offset(r, b - st / 2), Offset(r - a, b - st / 2), st); drawLine(c, Offset(r - st / 2, b), Offset(r - st / 2, b - a), st)
+            }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Icon(t.icon, null, tint = ink, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.weight(1f))
+            Text(t.title, style = MaterialTheme.typography.titleSmall, color = Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.subtitle, fontSize = 12.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (code != null) Text(
+            code, Modifier.align(Alignment.TopEnd), fontFamily = com.bmscompanion.app.ui.theme.Mono, fontSize = 9.5.sp,
+            color = Hud.TextFaint, maxLines = 1,
+        )
+    }
+}
+
+internal fun cockpitTiles(best: Int) = listOf(
     HubTile("F-16 HOTAS", "Real stick & throttle", Icons.Default.ControlCamera, Hud.Green, Routes.hotas("f16")),
     HubTile("F-15C HOTAS", "Real stick & throttle", Icons.Default.ControlCamera, Hud.Green, Routes.hotas("f15c")),
     HubTile("Checklists", "Normal & emergency", Icons.Default.Checklist, Hud.Cyan, Routes.CHECKLISTS),
@@ -166,7 +194,7 @@ fun CockpitPage(nav: NavHostController) {
                 HubTile("HARM & RWR", "ALIC · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
                 HubTile("Encyclopedia", "TacRef database", Icons.Default.ImportContacts, Hud.Blue, Routes.ENCY),
                 HubTile("Favorites", "Your bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
-            ), nav)
+            ), nav, code = "HBK")
         }
     }
 }

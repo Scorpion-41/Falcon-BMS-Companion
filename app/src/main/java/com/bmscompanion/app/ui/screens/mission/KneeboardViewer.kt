@@ -324,7 +324,8 @@ private fun cockpitSides(state: KbPrintState?): List<Char> =
  * The Kneeboards page's top section: every kneeboard of the mission **to look at**, apart from the making of them
  * below. Three views — **In the cockpit** (the page files, what BMS shows in 3D; the default), **HTML Briefing**
  * (html_brief's exported document pages, [htmlBrief]) and **EZBoards tables** (what EZBoards' xbrief read from the
- * briefing, [tables], shown only when there are any) — and a fold remembered per device (`open_kb_view`).
+ * briefing, [tables], shown only when there are any and only in EZBoards mode: EZBoards is paused in WDP mode) — and a
+ * fold remembered per device (`open_kb_view`).
  */
 @Composable
 fun KneeboardViewSection(
@@ -339,11 +340,12 @@ fun KneeboardViewSection(
     val tables = boardTables.filter { it.rows.isNotEmpty() }
     // a table with a title and no rows is xbrief's note under them
     val tablesNote = boardTables.firstOrNull { it.rows.isEmpty() && it.title.isNotBlank() }?.title
-    val info by MissionLink.info.collectAsState()
     val s = CockpitKneeboards.state
     var openPref by com.bmscompanion.app.data.mission.rememberPrefState("open_kb_view") { Repo.getInt("open_kb_view", 1) == 1 }
     val open = !folding || openPref
-    val views = listOfNotNull("cockpit", "html", if (tables.isNotEmpty()) "tables" else null)
+    val info by MissionLink.info.collectAsState()
+    // EZBoards' tables belong to EZBoards mode alone (the owner's request: one mode shows nothing of the other's)
+    val views = listOfNotNull("cockpit", "html", if (tables.isNotEmpty() && !info.wdpMode) "tables" else null)
     var view by com.bmscompanion.app.data.mission.rememberPrefState("kb_view_tab") { Repo.getString("kb_view_tab") ?: "cockpit" }
     if (view !in views) view = "cockpit"
     val current = KbCockpit.pages(s).count { KbCockpit.current(s, it) && !KbCockpit.allOriginal(it) }
@@ -517,7 +519,8 @@ private fun CockpitPages(nav: NavHostController, wdp: Boolean, onSetup: (() -> U
         }
     }
     Text(
-        "Tap a page to read it large. The pages here follow the files by themselves: EZBoards' run, Upd Kneeboard, an HTML Briefing export.",
+        "Tap a page to read it large. The pages here follow the files by themselves: " +
+            (if (wdp) "the kneeboard printer (Upd Kneeboard)." else "EZBoards' run, the kneeboard printer, an HTML Briefing export."),
         style = MaterialTheme.typography.bodySmall, color = Hud.TextFaint, modifier = Modifier.padding(top = 4.dp),
     )
 }

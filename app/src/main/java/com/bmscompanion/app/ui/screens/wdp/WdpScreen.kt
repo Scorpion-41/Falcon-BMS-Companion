@@ -950,7 +950,7 @@ internal fun missionShowsInk(info: com.bmscompanion.app.data.mission.MissionSour
  * and wider, a sheet below that. On a phone the two rows fold into one ([ShellLayout.COMPACT]); held sideways the
  * Planner goes full window by itself.
  *
- * The Planner only runs in WDP mode (the Mission tab strip greys it out in EZBoards mode), and EZBoards is suspended
+ * The Planner only runs in WDP mode (the Mission section does not offer it in EZBoards mode), and EZBoards is suspended
  * there, so it offers no Generate kneeboards (EZBoards): the cockpit's kneeboards are its own Upd Kneeboard.
  */
 @Composable

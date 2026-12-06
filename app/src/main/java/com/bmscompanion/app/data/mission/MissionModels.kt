@@ -76,19 +76,19 @@ object MissionMode {
     /** what each mode fills the Mission section from, in one line */
     const val EZBOARDS_SAYS = "BMS briefing — filled when you press PRINT in BMS"
     const val WDP_SAYS = "Planner — filled from a save file and your cartridge"
-    /** what WDP mode changes, for the card a tap on the greyed Planner shows in EZBoards mode */
+    /** what WDP mode changes (the greyed Planner's card said it up to the overhaul; the Planner is now not offered in EZBoards mode) */
     const val WDP_CHANGES = "In WDP mode the Mission section is filled from the flight you open in the Planner and your saved cartridge, when you press Populate from Planner; EZBoards' own kneeboards are paused."
     /**
-     * Why GENERATE NOW is greyed out (and EZBoards on PRINT suspended) in WDP mode, as the greyed button says it and as
+     * Why GENERATE NOW is refused (and EZBoards on PRINT suspended) in WDP mode, where the devices no longer show it, as
      * the PC refuses a press (`POST /api/ezboards/generate`, 409): EZBoards writes cockpit page 1, the Planner's page.
      */
     const val EZ_SUSPENDED = "WDP mode: EZBoards is paused so it cannot overwrite the Planner's pages. Make the cockpit boards with Planner → Upd Kneeboard."
     /**
-     * Why Run HTML Briefing is greyed out in WDP mode, as the PC refuses it (`POST /api/kneeboard/open`, 409): its
+     * Why Run HTML Briefing is refused in WDP mode (the devices no longer show it there), as the PC refuses it (`POST /api/kneeboard/open`, 409): its
      * export writes cockpit pages 1-3 over the Planner's. Reading an export it already made stays allowed.
      */
     const val HTML_BRIEF_SUSPENDED = "WDP mode: HTML Briefing is not started from here, because its export writes cockpit pages 1-3 over the Planner's. Make the cockpit boards with Planner → Upd Kneeboard."
-    /** the button beside a greyed EZBoards or HTML Briefing button in WDP mode */
+    /** the button that stood beside a greyed EZBoards or HTML Briefing button in WDP mode (no longer drawn; kept for the API) */
     const val OPEN_PLANNER = "Open the Planner"
     /** WDP mode before the first Populate: the one empty state every Mission view shows */
     const val NOT_POPULATED = "Not populated yet — open your flight in the Planner and press Populate from Planner"

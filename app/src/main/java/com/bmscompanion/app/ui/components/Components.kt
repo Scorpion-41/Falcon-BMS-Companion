@@ -96,6 +96,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -368,7 +369,7 @@ private fun SearchInput(
 fun SectionCard(
     title: String? = null,
     modifier: Modifier = Modifier,
-    accent: Color = Hud.Amber,
+    accent: Color = Color.Unspecified,
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -404,7 +405,8 @@ fun SectionCard(
     Column(modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 10.dp)) {
         if (title != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim, modifier = Modifier.weight(1f))
+                HeadingMark(accent)
+                Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = headingInk(accent), modifier = Modifier.weight(1f))
                 trailing?.invoke()
                 if (scope != null) com.bmscompanion.app.ui.screens.mission.ScopeTag(scope, Modifier.padding(start = 10.dp))
             }
@@ -425,7 +427,7 @@ fun SectionCard(
 fun CollapsibleCard(
     title: String,
     initiallyOpen: Boolean = false,
-    accent: Color = Hud.Amber,
+    accent: Color = Color.Unspecified,
     preview: String? = null,
     rememberKey: String? = null,
     content: @Composable () -> Unit,
@@ -461,11 +463,14 @@ fun CollapsibleCard(
             ) {
                 // (on screen no tick: a heading is a legend over a rule, never selection's brass bar)
                 if (paper) {
-                    Box(Modifier.size(width = 3.dp, height = 14.dp).background(accent, RoundedCornerShape(2.dp)))
+                    Box(Modifier.size(width = 3.dp, height = 14.dp).background(if (accent.isSpecified) accent else Hud.Amber, RoundedCornerShape(2.dp)))
                     Spacer(Modifier.width(8.dp))
                 }
                 if (paper) Text(title, style = MaterialTheme.typography.titleSmall, color = Color.Unspecified, modifier = Modifier.weight(1f))
-                else Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim, modifier = Modifier.weight(1f))
+                else {
+                    HeadingMark(accent)
+                    Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = headingInk(accent), modifier = Modifier.weight(1f))
+                }
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Hud.TextDim)
             }
             if (!open && !preview.isNullOrBlank()) {
@@ -488,7 +493,7 @@ fun CollapsibleCard(
 
 /** Long text becomes a collapsible card (with a preview); short text stays a plain card. */
 @Composable
-fun TextCard(title: String, text: String?, accent: Color = Hud.Amber, threshold: Int = 260, initiallyOpen: Boolean = false) {
+fun TextCard(title: String, text: String?, accent: Color = Color.Unspecified, threshold: Int = 260, initiallyOpen: Boolean = false) {
     if (text.isNullOrBlank()) return
     if (text.length <= threshold) SectionCard(title, accent = accent) { Paragraph(text) }
     else CollapsibleCard(title, initiallyOpen = initiallyOpen, accent = accent, preview = text) { Paragraph(text) }
@@ -1227,7 +1232,22 @@ fun Modifier.markRow(on: Boolean, paperTint: androidx.compose.ui.graphics.Color 
  * reads as one quiet panel rather than a row of colours (the owner, 12-06: professional and military, never colourful).
  */
 fun quietAccent(accent: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color =
-    androidx.compose.ui.graphics.lerp(accent, Hud.TextFaint, 0.55f)
+    androidx.compose.ui.graphics.lerp(accent, Hud.TextFaint, 0.3f)
+
+/**
+ * A section heading's colour on screen (the owner, 12-06: some colour, never vibrant): a 6 dp square of the section's
+ * ink before the legend — a square, never a bar, so it is not taken for selection's brass bar — and nothing when the
+ * section named no colour.
+ */
+@Composable
+internal fun HeadingMark(accent: Color) {
+    if (!accent.isSpecified) return
+    Box(Modifier.padding(end = 9.dp).size(6.dp).background(androidx.compose.ui.graphics.lerp(accent, Hud.TextFaint, 0.15f)))
+}
+
+/** The heading legend's ink: the panel's grey with a third of the section's colour in it. */
+internal fun headingInk(accent: Color): Color =
+    if (accent.isSpecified) androidx.compose.ui.graphics.lerp(Hud.TextDim, accent, 0.4f) else Hud.TextDim
 
 /**
  * Sub-pages of a page (sign-off M7): a row of [OptionKey]s — the tier under the page keys, never above them: 13 sp

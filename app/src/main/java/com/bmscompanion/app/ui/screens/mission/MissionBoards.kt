@@ -94,20 +94,23 @@ fun MissionBoardsPane(env: MissionEnv, onSetup: () -> Unit, onOpenTab: ((Mission
             Text("EZBoards' table preview unavailable (xbrief could not read the briefing).", color = Hud.TextFaint, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
         }
 
-        // then making them
+        // then making them. Each mode shows only its own makers (the owner's request): in WDP mode EZBoards and
+        // HTML Briefing are paused on the PC (both would write over the Planner's pages), so their cards are not drawn
+        // at all rather than greyed; the printer works in both modes. html_brief's exported pages stay viewable above.
+        val wdp = info.wdpMode
         Text("MAKING THE KNEEBOARDS", style = LocalExtra.current.overline, color = Hud.TextFaint, modifier = Modifier.padding(start = 2.dp, top = 6.dp))
-        EzGenerateCard(onSetup, onOpenTab)
+        if (!wdp) EzGenerateCard(onSetup)
         UpdKneeboardCard()
 
         // html_brief is somebody else's tool: folded shut for everyone who does not use it, and open ever after for
-        // everyone who does. Its pages are read above; here it is set up and started.
-        CollapsibleCard(
+        // everyone who does. Its pages are read above; here it is set up and started (EZBoards mode only).
+        if (!wdp) CollapsibleCard(
             "HTML Briefing",
             initiallyOpen = false,
             accent = Hud.Amber,
             rememberKey = "kb_html",
             preview = "UOAF's HTML Briefing tool: start its export from here. Nothing here needs you if you do not use it.",
-        ) { HtmlBriefRun(onOpenTab) }
+        ) { HtmlBriefRun() }
 
         // The VR board addresses are set up once, so they live on Setup › VR boards (the review, #17; PC only): one line here
         if (vrBoardsPane != null) {
@@ -118,7 +121,7 @@ fun MissionBoardsPane(env: MissionEnv, onSetup: () -> Unit, onOpenTab: ((Mission
         }
 
         // read once: at the foot, folded
-        WhichKneeboard(info.wdpMode)
+        WhichKneeboard(wdp)
     }
     // only the windows this page opens (and the guide Upd Kneeboard's Help opens): the Planner's others stay the Planner's
     val window = com.bmscompanion.app.ui.screens.wdp.PlannerWindows.open
@@ -148,13 +151,11 @@ fun CockpitPagesPane(env: MissionEnv, onSetup: () -> Unit) {
  * briefing is all a pilot ever does, and the button is for the times that went wrong. So the two steps come first, the
  * state of the kneeboards is stated rather than implied, and the button sits under a rule with its own explanation.
  *
- * **In WDP mode** (1.3.8) EZBoards is suspended on the PC: RUN EZBOARDS is greyed out with the reason, the switch for
- * PRINT shows the pilot's setting as kept but suspended, and beside the greyed key is POPULATE (the Planner's Populate)
- * ([onOpenTab] reaches the Planner when the press needs it). The steps are WDP mode's: the Planner, Save to DTC,
- * Populate, Upd Kneeboard.
+ * **EZBoards mode only**: in WDP mode EZBoards is suspended on the PC and the Kneeboards page does not draw this card
+ * (up to the overhaul it stood there greyed, with its reason and POPULATE beside it); it draws nothing then either.
  */
 @Composable
-fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = null) {
+fun EzGenerateCard(onSetup: () -> Unit) {
     val info by MissionLink.info.collectAsState()
     val ez by MissionLink.ez.collectAsState()
     val link by MissionLink.state.collectAsState()
@@ -162,37 +163,17 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
     val last: EzRun? = listOfNotNull(ez.result, ezInfo?.lastRun).maxByOrNull { it.time }
     val running = ez.running || ezInfo?.running == true
     val printed = info?.briefing?.available == true
-    val wdp = info.wdpMode
     // the PC says so (EzStatus.suspended); a PC that knows the modes but not the flag is suspended by WDP mode alone
-    val suspended = wdp || ezInfo?.suspended == true
+    if (info.wdpMode || ezInfo?.suspended == true) return
 
     // (no mode tag: the Mission bar's source tag says which mode this is)
     SectionCard("EZBoards", accent = Hud.Amber) {
         Text(
-            if (suspended) "The sheets BMS shows in the cockpit. In WDP mode they come from the Planner's Upd " +
-                "Kneeboard, and EZBoards (by Logic) is paused."
-            else "The sheets BMS shows in the cockpit, written from your briefing by EZBoards (by Logic).",
+            "The sheets BMS shows in the cockpit, written from your briefing by EZBoards (by Logic).",
             style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
         )
 
         Spacer(Modifier.height(12.dp))
-        if (suspended) {
-            // WDP mode: the button that matters first (on a phone the steps would push it off the screen), then the
-            // evening in the Planner, where nothing waits on PRINT
-            SuspendedState(ezInfo?.autoOnPrint == true)
-            Spacer(Modifier.height(12.dp))
-            GenerateAndPopulate(onOpenTab, onSetup)
-            Spacer(Modifier.height(14.dp))
-            androidx.compose.material3.HorizontalDivider(color = Hud.Outline.copy(alpha = 0.5f))
-            Spacer(Modifier.height(12.dp))
-            HowItWorks(foldedWhenDone = false) {
-            Step("1", "Open your flight in the Planner", "Open mission…, then pick your flight and seat. Weather of your own is picked and saved in BMS before this (Weather → Map Model, SAVE WTH or the campaign save). PRINT in BMS is optional.")
-            Step("2", "Save to DTC", "In the Planner. Then press LOAD in BMS's DTC window, so the jet has it.")
-            Step("3", MissionMode.POPULATE, "Fills the Mission section, on every device, from that flight and your cartridge as saved.")
-            Step("4", "Upd Kneeboard", "In the Planner: your DataCard and the pages you choose, on the cockpit kneeboard. Then press TAKEOFF in BMS.")
-            }
-            return@SectionCard
-        }
         KneeboardState(last, running, printed, info?.briefing?.generated, ezInfo?.autoOnPrint == true)
 
         Spacer(Modifier.height(14.dp))
@@ -264,7 +245,7 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
         // pilot reading it on a tablet had no way to turn it on from here.
         if (link is LinkState.Online && ezInfo?.configured == true) {
             Spacer(Modifier.height(12.dp))
-            AutoOnPrintRow(auto, enabled = true, note = if (auto) "Printing the briefing in BMS runs EZBoards." else "Printing the briefing runs nothing here.", noteInk = if (auto) Hud.TextDim else Hud.Caution)
+            AutoOnPrintRow(auto, note = if (auto) "Printing the briefing in BMS runs EZBoards." else "Printing the briefing runs nothing here.", noteInk = if (auto) Hud.TextDim else Hud.Caution)
         }
 
         last?.let { ResultBanner(it) }
@@ -272,98 +253,18 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
 }
 
 /**
- * WDP mode: RUN EZBOARDS greyed out under its reason ([WdpPausedBox], [MissionMode.EZ_SUSPENDED]), OPEN THE PLANNER
- * and POPULATE beside it, and EZBoards' PRINT switch as the pilot left it, greyed and marked suspended rather than changed.
- */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun GenerateAndPopulate(onOpenTab: ((MissionTab) -> Unit)?, onSetup: () -> Unit) {
-    val info by MissionLink.info.collectAsState()
-    val ezInfo = info?.ezBoards
-    // greyed out and unpressable, under the reason: the PC refuses it in WDP mode anyway
-    // the reason is said once, by the paused state above it ([MissionMode.EZ_SUSPENDED] stays the PC's answer)
-    WdpPausedBox("RUN EZBOARDS", null) {
-        // with no flight open PopulateButton is itself OPEN THE PLANNER: the key is not shown twice
-        if (onOpenTab != null && com.bmscompanion.app.ui.screens.wdp.PlannerPopulate.target(info?.mission) != null) OpenPlannerButton(onOpenTab)
-        PopulateButton(onOpenTab ?: { _ -> onSetup() }, showResult = false)
-    }
-    PlannerPopulate.current(info?.mission)?.let { r ->
-        Text(
-            PlannerPopulate.resultLine(r), color = if (r.ok) Hud.Green else Hud.Red, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp),
-        )
-    }
-    if (ezInfo?.configured == true) {
-        val auto = ezInfo.autoOnPrint
-        Spacer(Modifier.height(12.dp))
-        AutoOnPrintRow(auto, enabled = false, note = "Suspended in WDP mode. Your setting is kept, and applies again in EZBoards mode.", noteInk = Hud.TextFaint)
-    }
-}
-
-/**
- * A key WDP mode greys out — RUN EZBOARDS (EZBoards writes cockpit page 1) and RUN HTML BRIEFING (its export writes
- * pages 1-3), either of which would overwrite the pages the Planner's Upd Kneeboard made. Flat (the overhaul: no box,
- * no tint): [reason] in one sentence ([MissionMode.EZ_SUSPENDED], [MissionMode.HTML_BRIEF_SUSPENDED]), then a row of
- * keys — the greyed [label] first, then [keys] (the ways on: OPEN THE PLANNER, POPULATE).
- */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-fun WdpPausedBox(label: String, reason: String?, keys: @Composable () -> Unit = {}) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (reason != null) Text(reason, color = Hud.TextDim, fontSize = 12.sp)
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 44.dp)) {
-                Text(label.uppercase(), maxLines = 1)
-            }
-            keys()
-        }
-    }
-}
-
-/** **OPEN THE PLANNER** beside a [WdpPausedBox]: the Planner tab, where Upd Kneeboard makes the cockpit boards. */
-@Composable
-fun OpenPlannerButton(onOpenTab: (MissionTab) -> Unit) {
-    com.bmscompanion.app.ui.components.KeyOutlinedButton(
-        onClick = { onOpenTab(MissionTab.PLANNER) }, modifier = Modifier.heightIn(min = 44.dp),
-    ) { Text(MissionMode.OPEN_PLANNER.uppercase(), maxLines = 1) }
-}
-
-/**
  * EZBoards at PRINT, as a switch ([com.bmscompanion.app.ui.components.PanelSwitch]): the setting lives on the BMS PC,
- * but this is the page that explains it. [enabled] false in WDP mode, where it is suspended and kept as the pilot left it.
+ * but this is the page that explains it. EZBoards mode only (in WDP mode it is suspended, kept as the pilot left it).
  */
 @Composable
-private fun AutoOnPrintRow(auto: Boolean, enabled: Boolean, note: String, noteInk: Color) {
+private fun AutoOnPrintRow(auto: Boolean, note: String, noteInk: Color) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Run EZBoards when you press PRINT", color = if (enabled) Hud.Text else Hud.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("Run EZBoards when you press PRINT", color = Hud.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text(note, color = noteInk, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
-        com.bmscompanion.app.ui.components.PanelSwitch(auto, if (enabled) ({ on -> MissionLink.setBoardsOnPrint(on) }) else null, enabled = enabled)
-    }
-}
-
-/** WDP mode's line in place of [KneeboardState]: EZBoards is paused, and where the cockpit's kneeboards come from. */
-@Composable
-private fun SuspendedState(auto: Boolean) {
-    // a state line, as KneeboardState's (the overhaul): an unlit lamp, the words, a hairline; no tinted box
-    Row(
-        Modifier.fillMaxWidth().ruledRow().padding(horizontal = 2.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        com.bmscompanion.app.ui.components.Lamp(Hud.TextFaint, on = false)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("EZBoards is paused in WDP mode", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text(
-                "The cockpit kneeboards come from the Planner's Upd Kneeboard." +
-                    if (auto) " Nothing runs when you press PRINT until you switch back to EZBoards mode." else "",
-                color = Hud.TextDim, fontSize = 12.sp,
-            )
-        }
+        com.bmscompanion.app.ui.components.PanelSwitch(auto, { on -> MissionLink.setBoardsOnPrint(on) })
     }
 }
 
@@ -534,8 +435,8 @@ internal fun BoardTableCard(t: BoardTable) {
  *
  * Four things around BMS are called a kneeboard and only one of them is the one on your knee in the pit: BMS's own
  * sixteen pages a knee (`KoreaObj/7982-7997.dds`). Three tools write those same files — EZBoards at every PRINT (page 1
- * as it ships), the Planner's Upd Kneeboard (the pages the pilot picks; 1 and 2 unless told otherwise, EZBoards being
- * paused in WDP mode; any half may be a picture of the pilot's own) and the
+ * as it ships, EZBoards mode only), the Planner's Upd Kneeboard (the pages the pilot picks; any half may be a picture of
+ * the pilot's own) and the
  * HTML Briefing tool when it exports (its own pages, 1-3 by default) — and whichever wrote a page last is the one in
  * the cockpit. The VR boards and this app's pages are read outside the sim. What also matters is the order, because
  * all three writers take a snapshot of things the Planner and BMS's saved weather can change, and BMS reads the pages
@@ -543,35 +444,38 @@ internal fun BoardTableCard(t: BoardTable) {
  * is picked under Map Model and saved in BMS; the Planner's Open mission…, Populate and Upd Kneeboard read the weather
  * BMS has saved, and PRINT words the weather loaded at that moment (docs/WEATHER.md).
  *
- * Folded shut, because it is a thing you read once. The long version is docs/KNEEBOARDS.md.
+ * Folded shut, because it is a thing you read once, and worded for the mode in force only. The long version is
+ * docs/KNEEBOARDS.md.
  */
 @Composable
 private fun WhichKneeboard(wdp: Boolean) {
+    // worded for the mode in force only (the owner's request): what the other mode does is not this page's business
     CollapsibleCard("Which kneeboard should I use?", initiallyOpen = false, accent = Hud.TextDim, rememberKey = "kb_which") {
         KbLine(
             "In the cockpit, on your knee",
-            "BMS's own pages, sixteen a knee. Three tools can write them: EZBoards, below, at every PRINT in EZBoards " +
-                "mode (page 1 as it is set up; paused in WDP mode); the Planner's Upd Kneeboard in WDP mode, on the " +
-                "pages you choose there (1, 2 and 3 unless you pick others; Browse picture… puts a picture of your own " +
-                "on one); and the HTML Briefing tool when it exports " +
-                "(pages 1-3; in WDP mode it is not started from here, so it does not overwrite the Planner's pages). " +
-                "Whichever wrote a page last is what you see, and Upd Kneeboard shows who made each one.",
+            if (wdp) "BMS's own pages, sixteen a knee. In WDP mode the kneeboard printer writes them (the Planner's Upd " +
+                "Kneeboard), on the pages you choose there (1, 2 and 3 unless you pick others; Browse picture… puts a " +
+                "picture of your own on one). Whichever wrote a page last is what you see, and the printer shows who " +
+                "made each one."
+            else "BMS's own pages, sixteen a knee. Three tools can write them: EZBoards, below, at every PRINT (page 1 " +
+                "as it is set up); the kneeboard printer, on the pages you choose there (Browse picture… puts a picture " +
+                "of your own on one); and the HTML Briefing tool when it exports (pages 1-3). Whichever wrote a page " +
+                "last is what you see, and the printer shows who made each one.",
         )
         KbLine("In VR", "This app's VR boards, through OpenKneeboard. They are live and follow the jet, and a bound button turns the pages.")
         KbLine("On a tablet beside you", "This app's own pages. Nothing to generate and nothing to go stale.")
-        KbLine("A PDF to print", "UOAF's HTML Briefing tool (a separate download), below. It reads the campaign save and your cartridge, not the printed briefing.")
+        if (!wdp) KbLine("A PDF to print", "UOAF's HTML Briefing tool (a separate download), below. It reads the campaign save and your cartridge, not the printed briefing.")
         Spacer(Modifier.height(8.dp))
         Text(
             "Order matters. Everything below takes a snapshot, so the weather comes first and the kneeboards last. " +
                 "Weather of your own: make it on Plan › Weather maker, then in BMS pick it (Weather → Map Model) and save it " +
                 "(SAVE WTH in a TE, the campaign save in a campaign) before anything else reads it. " +
-                (if (wdp) "In WDP mode: in BMS pick your flight, SAVE the DTC and the mission, and PRINT; in the Planner " +
+                (if (wdp) "In BMS pick your flight, SAVE the DTC and the mission, and PRINT; in the Planner " +
                     "Open mission…, plan and Save to DTC; LOAD in BMS's DTC window; Populate from Planner, Upd " +
-                    "Kneeboard, then TAKEOFF in BMS (EZBoards and HTML Briefing stay paused here: both " +
-                    "would write over the Planner's pages; the VR boards work as always). Weather " +
+                    "Kneeboard, then TAKEOFF in BMS. Weather " +
                     "changed after that? Save it in BMS, Open mission… the same flight again, then Upd Kneeboard and " +
                     "Populate from Planner."
-                else "In EZBoards mode: plan and SAVE the DTC in BMS, press PRINT (EZBoards runs if it is set to), " +
+                else "Plan and SAVE the DTC in BMS, press PRINT (EZBoards runs if it is set to), " +
                     "press RUN EZBOARDS if the DTC was saved again after it, export in HTML Briefing if you use it, " +
                     "then TAKEOFF. Weather changed after PRINT? Save it in BMS and PRINT again (and RUN EZBOARDS if kneeboards are not made at PRINT).") +
                 " BMS reads the pages as you enter the cockpit: anything printed while you are in the cockpit shows the next time you enter.",
@@ -580,7 +484,7 @@ private fun WhichKneeboard(wdp: Boolean) {
         Spacer(Modifier.height(6.dp))
         Text(
             "Leave HTML Briefings unticked in BMS. The HTML Briefing tool does not need it, and turning it on costs " +
-                "you the text briefing that EZBoards and this app both read.",
+                "you the text briefing that " + (if (wdp) "this app reads." else "EZBoards and this app both read."),
             color = Hud.TextFaint, fontSize = 11.5.sp,
         )
     }

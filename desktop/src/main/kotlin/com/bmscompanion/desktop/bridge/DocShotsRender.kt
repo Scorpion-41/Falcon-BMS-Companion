@@ -253,7 +253,8 @@ internal object DocShotsRender {
             }
             Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
         }
-        if (want("planner-locked")) shot(out, "mission-planner-locked", PC, "mission", MissionTab.PLANNER)
+        // EZBoards mode does not offer the Planner (the overhaul): asked for, Plan opens on Kneeboards with no Planner key
+        if (want("planner-locked")) shot(out, "mission-plan-ezboards", PC, "mission", MissionTab.PLANNER)
         if (want("reference")) shot(out, "reference-airfields", PC, "reference")
         if (want("threats")) shot(out, "reference-threats", PC, "threats")
         if (want("arsenal")) shot(out, "reference-arsenal", PC, "arsenal")
@@ -345,7 +346,7 @@ internal object DocShotsRender {
             Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "wdp")))
             val save = only.firstOrNull { it.startsWith("save=") }?.substringAfter('=') ?: "Auto Save.cam"
             shot(out, "planner-ato", PC, "mission", MissionTab.PLANNER, then = {
-                // (asked again once the link says WDP mode: before that the Planner tab is locked and the request is dropped)
+                // (asked again once the link says WDP mode: before that the Planner is not offered and the request opens Kneeboards)
                 MissionTabRequest.open(MissionTab.PLANNER)
                 com.bmscompanion.app.ui.screens.wdp.AtoTargetList.open(com.bmscompanion.app.data.mission.CampRef("Korea KTO", save))
             })

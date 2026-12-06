@@ -731,7 +731,7 @@ object KneeboardPrintSession {
                 // an untouched plan of the other mode is laid again: page 1 is the Planner's in WDP mode
                 laidFor != null && laidFor != now -> {
                     layAgain()
-                    relaid = if (now == MissionMode.WDP) "Mission set laid again for WDP mode: EZBoards is paused, so the Planner's pages start at page 1."
+                    relaid = if (now == MissionMode.WDP) "Mission set laid again for WDP mode: the Planner's pages start at page 1."
                     else "Laid again for EZBoards mode: $ezWords"
                 }
                 // an untouched plan an earlier build laid in its older layout (1.3.8: the two cards alone)
@@ -1073,14 +1073,11 @@ private fun StatusLine(st: KbPrintState?, error: String?, loading: Boolean) {
             if (KbKind.ATTACK in kinds && (KbKind.DATACARD_LEFT in kinds || KbKind.DATACARD_RIGHT in kinds))
                 KneeboardExtraPages.cardAttackNotice()?.let { add(it) }
         }
-        // WDP mode: quiet lines only — EZBoards is paused, so nothing here is its to write
+        // quiet lines only
         val quiet = buildList {
             if (KbAircraft.rightOnly(s.aircraft)) add("F-15C: its kneeboard is on the right leg only, so each page is the right half of ${KbAircraft.fileOf(s.aircraft, 1)}-${KbAircraft.fileOf(s.aircraft, 16)}.")
             s.relaid?.let { add(it) }
-            if (wdp && st != null && st.error == null && st.pages.any { it.ezLeft || it.ezRight }) {
-                val claimed = st.pages.flatMap { p -> listOfNotNull("${p.n} left".takeIf { p.ezLeft }, "${p.n} right".takeIf { p.ezRight }) }
-                add("WDP mode: EZBoards is paused, so the pages it writes in EZBoards mode (${claimed.joinToString(", ")}) are the Planner's too.")
-            }
+            // (WDP mode says nothing of EZBoards' claims: it is paused there, and one mode shows nothing of the other's)
             val made = s.madeIn
             if (st != null && s.planned && s.laidFor == null && made != null && made != s.mode(st))
                 add("This plan was made in ${if (made == MissionMode.WDP) MissionMode.WDP_NAME else MissionMode.EZBOARDS_NAME}: Mission set lays it out for ${if (wdp) MissionMode.WDP_NAME else MissionMode.EZBOARDS_NAME}.")

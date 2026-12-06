@@ -236,7 +236,10 @@ fun WdpFormView(
         val availH = if (fitWidth || !constraints.hasBoundedHeight) Float.MAX_VALUE else constraints.maxHeight.toFloat()
         // (a page's top margin, at most 12 designer pixels, mirrored below it while it is fitted: footMargin)
         val foot = if (footMargin && form.clientH <= 0) (form.roots.filter { !it.hidden }.minOfOrNull { it.y } ?: 0).coerceIn(0, 12) else 0
-        val fit = fixedScale ?: minOf(availW / w, availH / (h + foot))
+        // a page that would be drawn a little over a whole scale is drawn at that scale (the owner, 12-06: WDP's text not
+        // always sharp): Falcas's artwork — every caption of the DataCard is one picture — then lands pixel for pixel and
+        // the type on whole pixels, for at most 12 % more margin; a page that must shrink is fitted as before
+        val fit = fixedScale ?: minOf(availW / w, availH / (h + foot)).let { f -> val whole = kotlin.math.floor(f); if (whole >= 1f && f / whole <= 1.12f) whole else f }
         val scale = fit * (zoom?.zoom ?: 1f)
         val cw = w * scale
         val ch = h * scale
