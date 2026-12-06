@@ -1276,7 +1276,7 @@ fun PictureCard(ctcs: List<Contact>, own: Pair<Double, Double>?, ownHdg: Double,
         }
     }) {
         if (ctcs.isEmpty()) {
-            Text("No AWACS feed. Enable the Tacview real-time stream in BMS (see Setup).", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
+            Text("No live traffic. It comes from BMS's ACMI stream (Setup → Falcon BMS has the steps).", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
             return@SectionCard
         }
         if (!MapLayers.hostiles) { Text("Hostiles hidden. Tap HOSTILES to show them.", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim); return@SectionCard }

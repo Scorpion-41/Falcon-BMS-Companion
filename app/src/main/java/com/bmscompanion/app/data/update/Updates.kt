@@ -163,7 +163,7 @@ object Updates {
         if (s.checking) return
         _state.value = s.copy(checking = true, error = null)
         val result = runCatching {
-            val fetch = Platform.fetchText ?: error("This build cannot reach GitHub.")
+            val fetch = Platform.fetchText ?: error("GitHub could not be reached.")
             val json = fetch("${apiBase()}/releases?per_page=20")
             com.bmscompanion.app.data.Repo.json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Release.serializer()), json)
         }
@@ -371,7 +371,7 @@ object Updates {
         return when {
             m.contains("403") -> "GitHub is rate-limiting this connection. Try again later."
             m.contains("404") -> "The release list could not be found."
-            m.isBlank() -> e::class.simpleName ?: "Could not reach GitHub"
+            m.isBlank() -> e::class.simpleName ?: "GitHub could not be reached."
             else -> m
         }
     }

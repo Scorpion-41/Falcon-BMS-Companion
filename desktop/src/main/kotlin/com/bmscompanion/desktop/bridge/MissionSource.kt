@@ -560,10 +560,10 @@ object MissionSource {
     /** The line under the switch. */
     private fun line(mode: String, p: Populated?, printedAt: Long): String =
         if (mode == MissionMode.WDP) {
-            if (p == null) "From the Planner · not populated yet"
-            else (listOf("From the Planner", "populated ${clock(p.at)}", p.save) + listOfNotNull(p.callsign)).joinToString(" · ")
+            if (p == null) "Planner · not populated yet"
+            else (listOf("Planner", "populated ${clock(p.at)}", p.save) + listOfNotNull(p.callsign)).joinToString(" · ")
         } else {
-            "From BMS briefing · " + if (printedAt > 0) "printed ${clock(printedAt)}" else "not printed yet"
+            "BMS briefing · " + if (printedAt > 0) "printed ${clock(printedAt)}" else "not printed yet"
         }
 
     private fun snapshot(): Stored? {

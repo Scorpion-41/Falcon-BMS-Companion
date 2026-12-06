@@ -18,7 +18,7 @@ object HostileContacts {
     /** the setting's name, on every Setup page */
     const val TITLE = "Show hostile contacts (live)"
     /** the one line under it */
-    const val LINE = "Off: enemy aircraft and ground units from the live feed are never shown — the app shows only what " +
+    const val LINE = "Off: enemy aircraft and ground units from the live traffic are never shown — the app shows only what " +
         "the pilot is briefed or sees in the cockpit."
     /** what a card, a page or a switch says while the setting is off */
     const val OFF = "Hostile contacts are off — Setup"

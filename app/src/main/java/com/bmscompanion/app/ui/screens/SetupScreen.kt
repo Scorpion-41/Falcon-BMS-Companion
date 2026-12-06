@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Tune
@@ -116,7 +117,7 @@ private fun AboutEntryCard(nav: NavHostController) {
 /** Setup's four pages (the overhaul). Persisted by name as the pref setup_page, each device its own (MissionPrefs). */
 enum class SetupPage(val label: String, val icon: ImageVector) {
     CONNECTION("Connection", Icons.Default.Wifi),
-    BMS("Falcon BMS", Icons.Default.Flight),
+    BMS("Falcon BMS", Icons.Default.Memory),
     PREFS("Preferences", Icons.Default.Tune),
     HELP("Help", Icons.Default.QuestionMark),
 }

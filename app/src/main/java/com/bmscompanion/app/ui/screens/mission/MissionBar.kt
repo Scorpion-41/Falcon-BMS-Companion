@@ -156,9 +156,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.hairline(c: android
     drawRect(c, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
 }
 
-/** The source line's ink: amber only while WDP mode waits for its first Populate (something to do). */
+/** The source line's ink: caution only while WDP mode waits for its first Populate (something to do). */
 @Composable
-private fun sourceInk() = MissionLink.info.collectAsState().value?.mission?.let { if (it.wdp && it.populated == null) Hud.Amber else null } ?: Hud.TextDim
+private fun sourceInk() = MissionLink.info.collectAsState().value?.mission?.let { if (it.wdp && it.populated == null) Hud.Caution else null } ?: Hud.TextDim
 
 @Composable
 private fun GroupName(g: MissionGroup) {
@@ -231,7 +231,7 @@ private fun StatusCluster(g: MissionGroup, state: LinkState, badge: String?, idl
         // the link to the PC; a press opens Setup → Connection
         val (ink, lit, word, tip) = when (state) {
             LinkState.Idle -> LinkLook(Hud.TextFaint, false, "NOT LINKED", idleText)
-            LinkState.Connecting -> LinkLook(Hud.Amber, true, "LINK…", "Connecting to " + (MissionLink.host ?: "the PC") + "…")
+            LinkState.Connecting -> LinkLook(Hud.TextDim, true, "LINK…", "Connecting to " + (MissionLink.host ?: "the PC") + "…")
             is LinkState.Online -> LinkLook(Hud.Green, true, badge ?: "LINK", "Linked to BMS Companion on " + (if (badge == "THIS PC") "this PC" else state.host))
             is LinkState.Offline -> LinkLook(Hud.Red, true, "NO LINK", state.reason)
         }
@@ -279,7 +279,7 @@ private fun SourceTag(clickable: Boolean) {
                 if (src.wdp) "WDP" else "EZB",
                 Modifier.border(1.dp, Hud.OutlineStrong, shape).padding(horizontal = 6.dp, vertical = 1.dp),
                 style = LocalExtra.current.legend.copy(fontSize = 12.5.sp),
-                color = if (src.wdp && src.populated == null) Hud.Amber else Hud.TextDim,
+                color = if (src.wdp && src.populated == null) Hud.Caution else Hud.TextDim,
                 maxLines = 1, softWrap = false,
             )
         }
@@ -305,7 +305,7 @@ private fun BarNotes(state: LinkState, plan: Boolean) {
         if (state is LinkState.Offline) add(state.reason to Hud.Red)
         if (state is LinkState.Online) {
             ModeSwitching.error?.let { add(it to Hud.Red) }
-            if (plan) ModeSwitching.armedLine()?.let { add(it to Hud.Amber) }
+            if (plan) ModeSwitching.armedLine()?.let { add(it to Hud.Caution) }
             failed?.let { add(PlannerPopulate.resultLine(it) to Hud.Red) }
         }
     }

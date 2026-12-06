@@ -67,9 +67,9 @@ object MissionMode {
         else -> null
     }
 
-    /** the two positions of the switch */
-    const val EZBOARDS_LABEL = "EZBoards"
-    const val WDP_LABEL = "WDP"
+    /** the two positions of the SOURCE switch (the overhaul, pilot review 2.5: what fills the Mission section, not the tool) */
+    const val EZBOARDS_LABEL = "BMS BRIEFING"
+    const val WDP_LABEL = "PLANNER"
     /** the mode's name in a sentence */
     const val EZBOARDS_NAME = "EZBoards mode"
     const val WDP_NAME = "WDP mode"
@@ -107,8 +107,8 @@ object MissionMode {
  * Which mode the Mission section is in ([mode], [MissionMode]), since when ([switched], ms; 0 = never switched on this
  * PC), WDP mode's snapshot as it was taken ([populated]; null until the first Populate from Planner, and kept across a
  * switch to EZBoards mode and a restart of the PC program), and [line]: the one line under the switch, worded on the PC
- * ("From BMS briefing · printed 22:40", "From the Planner · populated 22:51 · Auto Save.cam · Cyborg6", "From the
- * Planner · not populated yet").
+ * ("BMS briefing · printed 22:40", "Planner · populated 22:51 · Auto Save.cam · Cyborg6", "Planner · not
+ * populated yet").
  */
 @Serializable
 data class MissionSourceInfo(

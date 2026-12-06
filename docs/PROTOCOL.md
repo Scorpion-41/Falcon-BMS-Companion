@@ -110,7 +110,7 @@ When the PC is a **client** of another BMS PC, `/api/...` calls it receives are 
                               "missionFile": "Auto Save.ini", "missionFileModified": 1790600000000, "attack": false,
                               "notes": [], "changed": [], "weatherFile": "Auto Save.twx", "weatherFileModified": 1790600000000,
                               "briefingFrom": "printed", "briefingPrinted": 1790599000000 },
-               "line": "From the Planner · populated 22:51 · Auto Save.cam · Cyborg6" }
+               "line": "Planner · populated 22:51 · Auto Save.cam · Cyborg6" }
 }
 ```
 `tacview.realTime` (the overhaul, additive): whether BMS's cfg sets `g_bTacviewRealTime 1` (User.cfg over Falcon BMS.cfg,

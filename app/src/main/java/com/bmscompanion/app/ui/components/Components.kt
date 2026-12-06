@@ -1099,7 +1099,7 @@ class PageKey(
 
 /**
  * A row of page keys, flat on the ground over one hairline (no plate, no pills: the owner wants the panel quiet): the
- * page shown has its legend and icon lit and a thin brass bar along its foot; the others are dim; a locked one is faint
+ * page shown has its legend lit (no icons: the legend is the control) and a thin brass bar along its foot; the others are dim; a locked one is faint
  * with a lock. [equalWidths] shares the width between the keys (a phone); otherwise each key takes its legend's width
  * and the row scrolls sideways when it is too narrow. [trailing] goes after the keys (link keys).
  */
@@ -1158,12 +1158,10 @@ private fun PageKeyCell(k: PageKey, modifier: Modifier, tight: Boolean = false) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
+        // a page key is its legend alone (the review, 2.7): [PageKey.icon] is kept for callers, never drawn
         if (k.locked) {
             Icon(Icons.Default.Lock, null, tint = iconInk, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(5.dp))
-        } else if (k.icon != null) {
-            Icon(k.icon, null, tint = iconInk, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
         }
         Text(
             k.label.uppercase(Locale.US), style = LocalExtra.current.legend, color = ink,

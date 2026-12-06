@@ -397,7 +397,7 @@ private val railFullScreen: @Composable () -> Unit = {
 private val railServerPage: @Composable () -> Unit = {
     val actions = LocalPcActions.current
     com.bmscompanion.desktop.ui.command.Tip("Server page: the light page that keeps serving your devices") {
-        RailButton(Icons.Default.Dns, "Server", actions.switchToServer)
+        RailButton(Icons.Default.Dns, "Server page", actions.switchToServer)
     }
 }
 
@@ -425,7 +425,9 @@ private fun RailButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     ) {
         Icon(icon, label, tint = Hud.TextDim, modifier = Modifier.size(22.dp))
         androidx.compose.foundation.layout.Spacer(Modifier.size(3.dp))
-        Text(label.uppercase(java.util.Locale.US), style = com.bmscompanion.app.ui.railLegend(), color = Hud.TextDim, maxLines = 1)
+        // two words at most, one under the other where the rail is too narrow for both ("SERVER PAGE")
+        Text(label.uppercase(java.util.Locale.US), style = com.bmscompanion.app.ui.railLegend(), color = Hud.TextDim, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

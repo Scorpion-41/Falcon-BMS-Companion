@@ -360,7 +360,7 @@ fun SupportCard(assets: List<SupportAsset>, title: String = "Tankers & support")
     val summary = assets.groupingBy { it.role }.eachCount().entries.joinToString(" · ") { (role, n) -> if (n == 1) role else "$n ${role}s" }
     SectionCard(title, accent = Hud.Cyan, trailing = { if (assets.isNotEmpty()) Text(summary, fontSize = 11.sp, color = Hud.TextDim) }) {
         if (assets.isEmpty()) {
-            Text("No tankers or AWACS in this mission yet. They come from the printed briefing, and airborne ones from the AWACS feed.", fontSize = 13.sp, color = Hud.TextDim)
+            Text("No tankers or AWACS in this mission yet. They come from the printed briefing, and airborne ones from the live traffic.", fontSize = 13.sp, color = Hud.TextDim)
             return@SectionCard
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -371,7 +371,7 @@ fun SupportCard(assets: List<SupportAsset>, title: String = "Tankers & support")
                 }
                 assets.forEach { a -> if (wide) WideRow(a) else CompactRow(a) }
                 if (assets.none { it.role == "Tanker" }) Text(
-                    "No tanker in the briefing or on the AWACS feed. Ask AWACS for \"Vector to nearest tanker\" to get one's TACAN and UHF.",
+                    "No tanker in the briefing or in the live traffic. Ask AWACS for \"Vector to nearest tanker\" to get one's TACAN and UHF.",
                     fontSize = 11.sp, color = Hud.TextFaint, lineHeight = 15.sp,
                 )
                 if (assets.any { it.tacanDefault }) Text(

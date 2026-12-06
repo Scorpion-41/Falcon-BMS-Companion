@@ -122,9 +122,9 @@ fun MissionAwacsPane(env: MissionEnv, aw: AwacsState, onOpenTab: (MissionTab) ->
 
     if (contacts?.connected != true && all.isEmpty()) {
         PaneEmpty(
-            "No AWACS feed",
-            "The AWACS page needs BMS's Tacview real-time stream: set g_bTacviewRealTime 1 in Falcon BMS User.cfg and start ACMI recording in 3D (Setup has the steps).",
-            "Setup",
+            "No live traffic",
+            "The AWACS page needs live traffic, from BMS's ACMI stream: set g_bTacviewRealTime 1 in Falcon BMS User.cfg and start ACMI recording in 3D.",
+            "SETUP ›",
         ) { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) }
         return
     }
@@ -448,7 +448,7 @@ private fun PicturePanel(aw: AwacsState, all: List<Contact>, groups: List<AwGrou
     }
     val friends = all.filter { it.friendly && it.isAirborneTrack() && !it.isCrew() }.sortedBy { it.group ?: it.name }
     SectionCard("Friendlies", accent = Friendly, trailing = { Text("tap to control", fontSize = 11.sp, color = Hud.TextFaint) }) {
-        if (friends.isEmpty()) Text("No friendly aircraft in the feed.", color = Hud.TextDim, fontSize = 13.sp)
+        if (friends.isEmpty()) Text("No friendly aircraft in the live traffic.", color = Hud.TextDim, fontSize = 13.sp)
         friends.forEach { f ->
             Row(
                 Modifier.fillMaxWidth().clip(hudRound(8)).background(if (f.id == aw.reference) Hud.Amber.copy(alpha = 0.12f) else Color.Transparent)
@@ -531,7 +531,7 @@ private fun HostilesOffNote() {
 private fun ControlPanel(aw: AwacsState, all: List<Contact>, groups: List<AwGroup>, bull: Pair<Double, Double>?, ref: Contact?, airports: List<Airport>, focus: (Contact) -> Unit) {
     val friends = all.filter { it.friendly && it.isAirborneTrack() && !it.isCrew() }.sortedBy { it.group ?: it.name }
     SectionCard("Controlled flight", accent = Hud.Amber) {
-        if (friends.isEmpty()) { Text("No friendly aircraft in the feed.", color = Hud.TextDim, fontSize = 13.sp); return@SectionCard }
+        if (friends.isEmpty()) { Text("No friendly aircraft in the live traffic.", color = Hud.TextDim, fontSize = 13.sp); return@SectionCard }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             friends.distinctBy { it.group ?: it.id }.forEach { f -> HudChip(f.group ?: f.name ?: f.id, f.id == aw.reference) { aw.reference = f.id; focus(f) } }
         }

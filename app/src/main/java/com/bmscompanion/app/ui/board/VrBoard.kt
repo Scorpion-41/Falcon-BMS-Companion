@@ -1490,7 +1490,7 @@ private fun picturePages(env: MissionEnv): List<BoardPage> {
     val hostiles = all.filter { it.hostile && it.kind == "air" }
     // the PC sends no hostile contact unless the pilot turned them on (HostileContacts, off by default)
     if (!com.bmscompanion.app.ui.screens.mission.rememberHostilesOn()) return listOf(BoardPage("Picture") {
-        BoardNotice("Hostile contacts are off", "The live feed's enemy is shown only when Show hostile contacts (live) is on in Setup.")
+        BoardNotice("Hostile contacts are off", "Enemy live traffic is shown only when Show hostile contacts (live) is on in Setup.")
     })
     if (hostiles.isEmpty()) return listOf(BoardPage("Picture") {
         BoardNotice("No hostile air", "The picture comes from BMS's Tacview feed — press F in the cockpit to start ACMI recording.")

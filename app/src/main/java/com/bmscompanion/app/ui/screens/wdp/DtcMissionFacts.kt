@@ -149,7 +149,7 @@ internal object DtcMissionFacts {
                 if (s.threatId == null || s.threatId !in briefed) continue
                 val ref = reference.firstOrNull { it.id == s.threatId }
                 if (sites.any { it.at.dist(Pt(s.x, s.y)) < 3000.0 }) continue
-                sites += DtcFromMission.Site(listOfNotNull(ref?.name, s.label) + ref?.aliases.orEmpty(), Pt(s.x, s.y), "the Tacview feed", ref?.category)
+                sites += DtcFromMission.Site(listOfNotNull(ref?.name, s.label) + ref?.aliases.orEmpty(), Pt(s.x, s.y), "live traffic", ref?.category)
             }
         }
         if (sites.isEmpty()) notes += NO_SITES
@@ -303,5 +303,5 @@ internal object DtcMissionFacts {
     private val TACAN = Regex("\\b(\\d{1,3})\\s?([XY])\\b")
 
     const val NO_SITES = "No air-defence site is known yet: the briefing gives none with a position. While Falcon BMS is flying, the " +
-        "Tacview feed (ACMI recording, F) reports the sites of the systems the briefing names."
+        "Live traffic (ACMI recording, F) reports the sites of the systems the briefing names."
 }

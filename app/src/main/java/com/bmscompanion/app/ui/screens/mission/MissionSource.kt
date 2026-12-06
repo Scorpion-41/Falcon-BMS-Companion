@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,10 +117,7 @@ object ModeSwitching {
     }
 
     /** What the armed press would do, in one line, while it waits for the second press. */
-    fun armedLine(): String? = armed?.let { m ->
-        (if (m == MissionMode.WDP) "Source: the Planner (WDP mode)" else "Source: BMS's printed briefing (EZBoards mode)") +
-            ". Clears the Planner's leftovers from the cartridge. Press again to switch."
-    }
+    fun armedLine(): String? = armed?.let { m -> "SWITCH TO ${sourceWord(m)} · CLEARS PLANNER LEFTOVERS · PRESS AGAIN" }
 
     /**
      * Switches every device to [mode]. Instant and asks nothing; the PC clears every leftover of the Planner's still in
@@ -153,7 +151,7 @@ object ModeSwitching {
 }
 
 /** The SOURCE switch's words for each mode (pilot review 2.5): what fills the Mission section, not the tool's name. */
-fun sourceWord(mode: String): String = if (mode == MissionMode.WDP) "PLANNER" else "BMS BRIEFING"
+fun sourceWord(mode: String): String = if (mode == MissionMode.WDP) MissionMode.WDP_LABEL else MissionMode.EZBOARDS_LABEL
 
 /**
  * The SOURCE switch (the overhaul, pilot review #21): two labelled positions in one 1 dp frame, the active one in
@@ -199,7 +197,7 @@ fun SourceSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifie
                         if (armed == m && toward == null) "PRESS AGAIN" else sourceWord(m),
                         style = legend.copy(fontSize = if (large) 14.sp else 12.5.sp),
                         color = when {
-                            armed == m -> Hud.Amber
+                            armed == m -> Hud.Caution
                             on -> Hud.Text
                             enabled -> Hud.TextDim
                             else -> Hud.TextFaint
@@ -216,13 +214,15 @@ fun SourceSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifie
 fun sourceLine(info: BridgeInfo?): String {
     val src = info?.mission ?: MissionSourceInfo()
     src.line?.takeIf { it.isNotBlank() }?.let { return it }
-    return if (src.wdp) "From the Planner · " + if (src.populated == null) "not populated yet" else "populated"
-    else "From BMS briefing · " + if (info?.briefing?.available == true) "printed" + (info.briefing.generated?.let { " $it" } ?: "") else "not printed yet"
+    return if (src.wdp) "Planner · " + if (src.populated == null) "not populated yet" else "populated"
+    else "BMS briefing · " + if (info?.briefing?.available == true) "printed" + (info.briefing.generated?.let { " $it" } ?: "") else "not printed yet"
 }
 
 /**
- * **Populate from Planner** as a button, wherever the Mission section offers it (the Kneeboards page, the empty
- * state). It does what the Planner's own button does, from outside the Planner:
+ * The Planner toolbar's **Populate from Planner** as a key, wherever the Mission section offers it (the Kneeboards page,
+ * the empty state): **POPULATE** while a flight is there to populate, **OPEN THE PLANNER** while none is (the overhaul,
+ * pilot review 2.5). A primary key ([KeyButton]): no fill, no tint, a brass edge. It does what the Planner's own button
+ * does, from outside the Planner:
  *
  * - with a save's flight open in the Planner (or, on a device where it is not, the flight populated last), it
  *   populates at once and says what it did under the button;
@@ -231,7 +231,7 @@ fun sourceLine(info: BridgeInfo?): String {
  * - with no flight at all, it opens the Planner at Open mission….
  */
 @Composable
-fun PopulateButton(onOpenTab: (MissionTab) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, label: String = MissionMode.POPULATE, showResult: Boolean = !compact) {
+fun PopulateButton(onOpenTab: (MissionTab) -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, showResult: Boolean = !compact) {
     val info by MissionLink.info.collectAsState()
     val link by MissionLink.state.collectAsState()
     val t = PlannerPopulate.target(info?.mission)
@@ -245,35 +245,28 @@ fun PopulateButton(onOpenTab: (MissionTab) -> Unit, modifier: Modifier = Modifie
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val shape = RoundedCornerShape(if (compact) 8.dp else 12.dp)
-        Row(
-            Modifier.heightIn(min = if (compact) 32.dp else 44.dp).clip(shape)
-                .background(if (enabled) Hud.Cyan.copy(alpha = if (compact) 0.16f else 0.20f) else Hud.Surface2)
-                .border(1.dp, if (enabled) Hud.Cyan.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f), shape)
-                .clickable(enabled = enabled, onClick = press)
-                .padding(horizontal = if (compact) 10.dp else 16.dp, vertical = if (compact) 4.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        com.bmscompanion.app.ui.components.KeyButton(
+            onClick = press, enabled = enabled,
+            modifier = Modifier.heightIn(min = if (compact) 36.dp else 44.dp),
         ) {
-            if (busy) CircularProgressIndicator(Modifier.size(if (compact) 13.dp else 16.dp), color = Hud.Cyan, strokeWidth = 2.dp)
-            else Icon(Icons.Default.Publish, null, tint = if (enabled) Hud.Cyan else Hud.TextFaint, modifier = Modifier.size(if (compact) 15.dp else 18.dp))
-            Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
-            Column {
-                Text(
-                    if (busy) "Populating…" else label,
-                    color = if (enabled || busy) Hud.Cyan else Hud.TextFaint, fontWeight = FontWeight.Bold, fontSize = if (compact) 12.5.sp else 14.sp, maxLines = 1,
-                )
-                // which flight a press takes, so the button never surprises: the open flight, the last one again, or
-                // none yet (then the press opens the Planner at Open mission…)
-                if (!compact) Text(
-                    when {
-                        t == null -> "Open your flight in the Planner first"
-                        t.again -> "again: " + t.label
-                        else -> t.label
-                    },
-                    color = Hud.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(14.dp), color = Hud.TextDim, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
             }
+            Text(
+                when {
+                    busy -> "POPULATING…"
+                    t == null -> "OPEN THE PLANNER"
+                    else -> "POPULATE"
+                },
+                maxLines = 1,
+            )
         }
+        // which flight a press takes, so the key never surprises: the open flight, or the last one again
+        if (!compact && t != null) Text(
+            if (t.again) "Again: " + t.label else t.label,
+            color = Hud.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
         if (showResult) PlannerPopulate.current(info?.mission)?.let { r ->
             Text(
                 PlannerPopulate.resultLine(r), color = if (r.ok) Hud.Green else Hud.Red, fontSize = 12.sp, lineHeight = 15.sp,
@@ -299,7 +292,8 @@ fun NotPopulatedPane(onOpenTab: (MissionTab) -> Unit) {
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ModeTag(MissionMode.WDP)
+            // (a VR board has no Mission bar to say the source: there the tag stands in for it)
+            if (Hud.onPaper) ModeTag(MissionMode.WDP)
             Text("Not populated yet", style = MaterialTheme.typography.titleMedium, color = Hud.Text)
             Text(
                 "In WDP mode the Mission section shows the flight you open in the Planner, with your saved cartridge, once " +
@@ -312,15 +306,22 @@ fun NotPopulatedPane(onOpenTab: (MissionTab) -> Unit) {
                 NumberedLine("3", "Populate from Planner: every device shows it.")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                     PopulateButton(onOpenTab)
-                    if (PlannerPopulate.target(info?.mission) != null) PlainButton("Open the Planner") { onOpenTab(MissionTab.PLANNER) }
+                    if (PlannerPopulate.target(info?.mission) != null) {
+                        com.bmscompanion.app.ui.components.KeyOutlinedButton(
+                            onClick = { onOpenTab(MissionTab.PLANNER) }, modifier = Modifier.heightIn(min = 44.dp),
+                        ) { Text("OPEN THE PLANNER", maxLines = 1) }
+                    }
                 }
-                Column {
-                    Text("Want BMS's printed briefing instead?", color = Hud.TextFaint, fontSize = 12.sp)
-                    Text(
-                        "Switch to EZBoards mode", Modifier.clip(RoundedCornerShape(4.dp)).clickable { ModeSwitching.to(MissionMode.EZBOARDS) }.padding(vertical = 4.dp),
-                        color = modeInk(MissionMode.EZBOARDS), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                // the way back to BMS's printed briefing: the SOURCE switch on the Plan bar (two presses there), not a
+                // one-press switch from here
+                Text(
+                    "To follow BMS's printed briefing instead, change the source in Plan ›",
+                    Modifier.clip(RoundedCornerShape(3.dp))
+                        .clickable { MissionNav.openGroup(MissionGroup.PLAN, wdp = true) }
+                        .heightIn(min = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 32.dp)
+                        .wrapContentHeight(Alignment.CenterVertically),
+                    color = Hud.Amber, fontSize = 13.sp,
+                )
             } else {
                 // a VR board has no pointer: it says where to press, on the PC or a tablet
                 Text("Press Populate from Planner in BMS Companion (the Planner or Mission → Kneeboards) and this page fills itself in.", color = Hud.Text, fontSize = 13.sp)
@@ -347,25 +348,26 @@ fun PlannerLockedPane() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(Icons.Default.Lock, null, tint = Hud.TextDim, modifier = Modifier.size(22.dp))
-            Text("The Planner works in WDP mode", color = Hud.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text("The Planner needs the Planner source (WDP mode)", color = Hud.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Text(MissionMode.WDP_CHANGES, color = Hud.TextDim, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
             Text(
-                "You are in EZBoards mode: the Mission section comes from BMS's printed briefing. Switching asks nothing, " +
-                    "clears the Planner's leftovers from your cartridge, and you can switch back at any time.",
+                "The source now is BMS's printed briefing (EZBoards mode). Switching takes two presses, clears the " +
+                    "Planner's leftovers from your cartridge, and can be undone by switching back.",
                 color = Hud.TextFaint, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center,
             )
             val toward = ModeSwitching.toward
-            Row(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(3.dp))
-                    .border(1.dp, if (linked) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp))
-                    .clickable(enabled = linked && toward == null) { ModeSwitching.to(MissionMode.WDP) }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            val armed = ModeSwitching.armed == MissionMode.WDP && toward == null
+            // two presses, as on the SOURCE switch (pilot review #21): the first arms it, the second within four seconds switches
+            com.bmscompanion.app.ui.components.KeyOutlinedButton(
+                onClick = { ModeSwitching.press(MissionMode.WDP) }, enabled = linked && toward == null,
+                modifier = Modifier.heightIn(min = 44.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (armed) Hud.Caution else if (linked) Hud.OutlineStrong else Hud.Outline),
             ) {
                 if (toward != null) { CircularProgressIndicator(Modifier.size(15.dp), color = Hud.TextDim, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                Text("Switch to WDP mode", color = if (linked) Hud.Text else Hud.TextFaint, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(if (armed) "PRESS AGAIN" else "USE THE PLANNER AS SOURCE", color = if (armed) Hud.Caution else androidx.compose.ui.graphics.Color.Unspecified, maxLines = 1)
             }
-            if (!linked) Text("Connect to BMS Companion on the PC first: the mode is kept there, for every device.", color = Hud.Amber, fontSize = 12.sp, textAlign = TextAlign.Center)
+            if (armed) ModeSwitching.armedLine()?.let { Text(it, color = Hud.Caution, fontSize = 12.sp, textAlign = TextAlign.Center) }
+            if (!linked) Text("Link to BMS Companion on the PC first: the source is kept there, for every device.", color = Hud.Caution, fontSize = 12.sp, textAlign = TextAlign.Center)
             ModeSwitching.error?.let { Text(it, color = Hud.Red, fontSize = 12.sp, textAlign = TextAlign.Center) }
         }
     }
@@ -389,7 +391,7 @@ fun MissionSourceCard() {
         )
         Spacer(Modifier.height(10.dp))
         SourceSwitch(src, enabled = linked, large = true)
-        ModeSwitching.armedLine()?.let { Text(it, color = Hud.Amber, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+        ModeSwitching.armedLine()?.let { Text(it, color = Hud.Caution, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         Spacer(Modifier.height(10.dp))
         val mode = src?.mode ?: MissionMode.EZBOARDS
         ModeMeaning(MissionMode.EZBOARDS, MissionMode.EZBOARDS_NAME, MissionMode.EZBOARDS_SAYS, mode == MissionMode.EZBOARDS)
@@ -397,12 +399,12 @@ fun MissionSourceCard() {
         Spacer(Modifier.height(8.dp))
         if (linked) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(modeInk(mode)))
+                com.bmscompanion.app.ui.components.Lamp(modeInk(mode))
                 Spacer(Modifier.width(8.dp))
                 Text(sourceLine(info), color = Hud.Text, fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         } else {
-            Text("Connect to BMS Companion on the PC to choose: the mode is kept there.", color = Hud.Amber, fontSize = 12.sp)
+            Text("Link to BMS Companion on the PC to choose: the source is kept there.", color = Hud.Caution, fontSize = 12.sp)
         }
         ModeSwitching.error?.let { Text(it, color = Hud.Red, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
         Spacer(Modifier.height(8.dp))
@@ -421,7 +423,7 @@ fun MissionSourceCard() {
 private fun ModeMeaning(mode: String, name: String, says: String, on: Boolean) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
         Text(
-            name, Modifier.width(118.dp), color = if (on) modeInk(mode) else Hud.TextDim,
+            name, Modifier.width(118.dp), color = if (on) Hud.Text else Hud.TextDim,
             fontSize = 12.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
         )
         Text(says.replaceFirstChar { it.uppercase() }, color = if (on) Hud.Text else Hud.TextDim, fontSize = 12.5.sp)
@@ -444,14 +446,6 @@ private fun NumberedLine(n: String, text: String) {
         Spacer(Modifier.width(10.dp))
         Text(text, Modifier.padding(top = 2.dp), color = Hud.Text, fontSize = 13.sp, lineHeight = 18.sp)
     }
-}
-
-@Composable
-private fun PlainButton(text: String, onClick: () -> Unit) {
-    Box(
-        Modifier.heightIn(min = 44.dp).clip(hudRound(12)).background(Hud.Surface3).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1) }
 }
 
 /**

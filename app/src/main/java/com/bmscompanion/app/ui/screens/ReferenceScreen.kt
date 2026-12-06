@@ -21,7 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
 import com.bmscompanion.app.ui.components.PageKey
@@ -68,12 +70,12 @@ import com.bmscompanion.app.ui.theme.Hud
 enum class ReferenceTab(val id: String, val label: String, val icon: ImageVector) {
     AIRFIELDS("airfields", "Airfields", Icons.Default.FlightLand),
     MAP("map", "Map", Icons.Default.Map),
-    THREATS("threats", "Threats", Icons.Default.Radar),
-    ARSENAL("arsenal", "Arsenal", Icons.Default.RocketLaunch),
+    THREATS("threats", "Threats", Icons.Default.TrackChanges),
+    ARSENAL("arsenal", "Arsenal", Icons.Default.Inventory2),
 
     /** The Cockpit handbook (HOTAS, checklists, comms and brevity, HARM & RWR, Encyclopedia, tools, the trainer,
      *  favorites): a rail section of its own until the overhaul, Reference's fifth page since. */
-    COCKPIT("cockpit", "Cockpit", Icons.Default.Speed),
+    COCKPIT("cockpit", "Handbook", Icons.Default.MenuBook),
 }
 
 /** Which page the section opens on next time it is entered, so a deep link lands where it meant to. */
@@ -118,7 +120,7 @@ fun ReferenceScreen(nav: NavHostController, initial: ReferenceTab = ReferenceTab
  * The five pages, the theater and search, together at the top of the section, flat over one hairline (the page keys).
  *
  * Wide enough (a tablet sideways, the PC window): one row, the five keys, the theater picker and the search key.
- * Narrower: the five share the width (legends only under 760 dp) and the theater picker takes the line under them
+ * Narrower: the five share the width and the theater picker takes the line under them
  * with the search key beside it, so nothing is ever scrolled out of sight.
  */
 @Composable
@@ -127,8 +129,7 @@ private fun ReferenceBar(
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(Hud.Bg)) {
         val oneRow = maxWidth >= 900.dp
-        val stacked = maxWidth < 760.dp
-        val keys = ReferenceTab.entries.map { t -> PageKey(t.label, if (stacked) null else t.icon, t == current) { onTab(t) } }
+        val keys = ReferenceTab.entries.map { t -> PageKey(t.label, null, t == current) { onTab(t) } }
         Column(Modifier.fillMaxWidth()) {
             if (oneRow) {
                 PageKeys(keys, Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp)) {
@@ -150,16 +151,16 @@ private fun ReferenceBar(
     }
 }
 
-/** Search everything (aircraft, SAMs, ICAO, TACAN, brevity…), as Home's search does: a framed key, the picker's height. */
+/** Search the reference, the handbook and the airfields, as Home's search does: a framed key, the picker's height. */
 @Composable
 private fun SearchKey(onSearch: () -> Unit) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(3.dp)
     Box(
         Modifier.padding(start = 6.dp).size(if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 40.dp).clip(shape)
             .border(1.dp, Hud.OutlineStrong, shape)
-            .clickable(onClickLabel = "Search everything") { onSearch() },
+            .clickable(onClickLabel = "Search") { onSearch() },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Default.Search, "Search everything", tint = Hud.TextDim, modifier = Modifier.size(20.dp))
+        Icon(Icons.Default.Search, "Search the reference, handbook and airfields", tint = Hud.TextDim, modifier = Modifier.size(20.dp))
     }
 }

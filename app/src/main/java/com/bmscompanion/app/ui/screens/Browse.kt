@@ -23,6 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ControlCamera
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.ImportContacts
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Checklist
@@ -143,16 +146,16 @@ internal fun TileGrid(tiles: List<HubTile>, nav: NavHostController, minTile: and
 }
 
 private fun cockpitTiles(best: Int) = listOf(
-    HubTile("F-16 HOTAS", "Real stick & throttle", Icons.Default.Gamepad, Hud.Green, Routes.hotas("f16")),
-    HubTile("F-15C HOTAS", "Real stick & throttle", Icons.Default.SettingsInputComponent, Hud.Green, Routes.hotas("f15c")),
+    HubTile("F-16 HOTAS", "Real stick & throttle", Icons.Default.ControlCamera, Hud.Green, Routes.hotas("f16")),
+    HubTile("F-15C HOTAS", "Real stick & throttle", Icons.Default.ControlCamera, Hud.Green, Routes.hotas("f15c")),
     HubTile("Checklists", "Normal & emergency", Icons.Default.Checklist, Hud.Cyan, Routes.CHECKLISTS),
     HubTile("Comms & Brevity", "9-line · ATC · tanker", Icons.Default.RecordVoiceOver, Hud.Magenta, Routes.COMMS),
-    HubTile("Bullseye Trainer", if (best > 0) "Best score $best" else "SA & orientation game", Icons.Default.TrackChanges, Hud.Amber, Routes.BULLSEYE),
+    HubTile("Bullseye Trainer", if (best > 0) "Best score $best" else "SA & orientation game", Icons.Default.GpsFixed, Hud.Amber, Routes.BULLSEYE),
     HubTile("Tools", "Calculators & converters", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
 )
 
 /**
- * The Cockpit handbook: Reference's fifth page (the overhaul; a rail section of its own before). Every place it leads to
+ * The Handbook: Reference's fifth page (the overhaul; a rail section of its own before). Every place it leads to
  * keeps its own route and its back arrow.
  */
 @Composable
@@ -160,20 +163,20 @@ fun CockpitPage(nav: NavHostController) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
         ContentColumn(maxWidth = 1100.dp) {
             TileGrid(cockpitTiles(Repo.getInt("bullseye_best", 0)) + listOf(
-                HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Warning, Hud.Green, Routes.HARM),
-                HubTile("Encyclopedia", "TacRef database", Icons.Default.MenuBook, Hud.Blue, Routes.ENCY),
+                HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
+                HubTile("Encyclopedia", "TacRef database", Icons.Default.ImportContacts, Hud.Blue, Routes.ENCY),
                 HubTile("Favorites", "Your bookmarks", Icons.Default.Star, Hud.Amber, Routes.FAVORITES),
             ), nav)
         }
     }
 }
 
-/** The `cockpit` route (old links, a VR board's Cockpit section): the same page under a top bar of its own. */
+/** The `cockpit` route (old links, a VR board's Handbook section): the same page under a top bar of its own. */
 @Composable
 fun CockpitHubScreen(nav: NavHostController) {
     Column(Modifier.fillMaxSize()) {
         BmsTopBar(
-            "Cockpit", "HOTAS · checklists · comms · training",
+            "Handbook", "HOTAS · checklists · comms · training",
             onBack = if (com.bmscompanion.app.ui.Kneeboard.on) null else ({ nav.popBackStack() }),
         )
         CockpitPage(nav)
@@ -334,11 +337,11 @@ fun SearchScreen(nav: NavHostController, initial: String) {
 /** The handbook a pilot reaches for in flight (the overhaul, pilot review #15): the empty search page's six tiles. */
 private val handbookTiles = listOf(
     HubTile("Checklists", "Normal & emergency", Icons.Default.Checklist, Hud.Cyan, Routes.CHECKLISTS),
-    HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Warning, Hud.Green, Routes.HARM),
+    HubTile("HARM & RWR", "ALIC codes · RWR symbols", Icons.Default.Radar, Hud.Green, Routes.HARM),
     HubTile("Comms & Brevity", "9-line · ATC · tanker", Icons.Default.RecordVoiceOver, Hud.Magenta, Routes.COMMS),
     HubTile("Tools", "Calculators & converters", Icons.Default.Build, Hud.Blue, Routes.TOOLS),
     HubTile("Airfields", "Charts · frequencies · runways", Icons.Default.FlightLand, Hud.Cyan, Routes.REFERENCE, ReferenceTab.AIRFIELDS),
-    HubTile("Threats", "SAMs · AAA · ships · RWR", Icons.Default.Radar, Hud.Red, Routes.REFERENCE, ReferenceTab.THREATS),
+    HubTile("Threats", "SAMs · AAA · ships · RWR", Icons.Default.TrackChanges, Hud.Red, Routes.REFERENCE, ReferenceTab.THREATS),
 )
 
 /** This device's last searches that led somewhere (MissionPrefs: `search_recent`, each device its own). */
@@ -394,9 +397,9 @@ private suspend fun searchAll(q: String): List<Hit> {
     Repo.aircraft().forEach { a -> val s = score(a.name); if (s > 0) out += Hit("Aircraft", a.name, "${a.familyTitle} · ${a.role}", Routes.aircraft(a.key), s) }
     Repo.threats().forEach { t ->
         val s = maxOf(score(t.name), t.aliases.maxOfOrNull { score(it) } ?: 0, if (t.rwr.values.any { it?.norm() == nq }) 60 else 0, if (t.harmAlic?.contains(q) == true) 60 else 0)
-        if (s > 0) out += Hit("Threat guide", t.name, listOfNotNull(t.side, Labels.threatCategory[t.category], t.rwrSymbol()?.let { "RWR $it" }).joinToString(" · "), Routes.threat(t.id), s)
+        if (s > 0) out += Hit("Threats", t.name, listOfNotNull(t.side, Labels.threatCategory[t.category], t.rwrSymbol()?.let { "RWR $it" }).joinToString(" · "), Routes.threat(t.id), s)
     }
-    Repo.weapons().forEach { w -> val s = score(w.name); if (s > 0) out += Hit("Weapons & stores", w.name, Labels.weaponCategory[w.category] ?: w.category, Routes.weapon(w.key), s) }
+    Repo.weapons().forEach { w -> val s = score(w.name); if (s > 0) out += Hit("Stores", w.name, Labels.weaponCategory[w.category] ?: w.category, Routes.weapon(w.key), s) }
     val index = Repo.index()
     val seenSets = HashSet<String>()
     for (t in index.theaters.filter { it.primary }) {

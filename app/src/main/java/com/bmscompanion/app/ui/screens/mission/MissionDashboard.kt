@@ -866,7 +866,7 @@ private fun BullseyeCard(d: MapData) {
     SectionCard("Bullseye", accent = Hud.Cyan) {
         val bull = d.bull
         val own = d.ownPos
-        if (bull == null) { Text("No bullseye yet (in 3D, or from the AWACS feed).", color = Hud.TextDim, fontSize = 13.sp); return@SectionCard }
+        if (bull == null) { Text("No bullseye yet (in 3D, or from the live traffic).", color = Hud.TextDim, fontSize = 13.sp); return@SectionCard }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BigStat("YOU FROM BULLS", own?.let { bra(bull.first, bull.second, it.first, it.second) } ?: "—", Modifier.weight(1f), Hud.Cyan)
             BigStat("BULLS FROM YOU", own?.let { bra(it.first, it.second, bull.first, bull.second) } ?: "—", Modifier.weight(1f))

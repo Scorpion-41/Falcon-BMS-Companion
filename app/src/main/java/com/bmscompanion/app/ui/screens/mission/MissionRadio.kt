@@ -301,12 +301,13 @@ object RadioStripPrefs {
     val OPTIONS = listOf(0, 1, 2, 3, 4, 6)
 }
 
-/** "Strip under every page: Off 1 2 3 4 6" — the radio strip's choice, as small chips. */
+/** "Radio strip under Mission pages: OFF 1 2 3 4 6 lines" — the radio strip's choice, as option keys. */
 @Composable
 fun RadioStripChooser() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Last calls under every Mission page", color = Hud.TextDim, fontSize = 12.sp)
+        Text("Radio strip under Mission pages", color = Hud.TextDim, fontSize = 12.sp)
         RadioStripPrefs.OPTIONS.forEach { n -> HudChip(if (n == 0) "Off" else "$n", RadioStripPrefs.lines == n) { RadioStripPrefs.choose(n) } }
+        Text("lines", color = Hud.TextDim, fontSize = 12.sp)
     }
 }
 

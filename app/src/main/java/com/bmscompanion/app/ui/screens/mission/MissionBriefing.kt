@@ -260,7 +260,7 @@ private fun SteerpointTable(stpts: List<Stpt>, own: Pair<Double, Double>?, bull:
     val planned = anyPlan && stpts.any { it.fromPlan || it.notInJet }
     SectionCard("Flight plan", accent = Hud.Amber, trailing = {
         if (planned) PlanTags(true, stpts.any { it.notInJet }, Modifier.padding(end = 6.dp))
-        Text("tap to show on map", fontSize = 10.sp, color = Hud.TextFaint)
+        Text("Select a row to show it on the map", fontSize = 12.sp, color = Hud.TextFaint)
     }) {
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             Head("#", 28.dp); Head("STPT", null, Modifier.weight(1f)); Head("TOS", 74.dp); Head("ALT", 52.dp); Head(if (bull != null) "BULLS" else "", 62.dp)
@@ -296,7 +296,7 @@ private fun SteerpointTable(stpts: List<Stpt>, own: Pair<Double, Double>?, bull:
                 Text(if (bull != null && s.hasPos) bra(bull.first, bull.second, s.x!!, s.y!!) else "", Modifier.width(62.dp), style = LocalExtra.current.monoSmall, color = Hud.Cyan)
             }
         }
-        if (stpts.none { it.hasPos }) Text("Save the DTC in BMS (or enter 3D) to get steerpoint positions on the map.", fontSize = 11.sp, color = Hud.TextFaint, modifier = Modifier.padding(top = 6.dp))
+        if (stpts.none { it.hasPos }) Text("No steerpoint positions yet. Save the DTC in BMS, or enter 3D.", fontSize = 11.sp, color = Hud.TextFaint, modifier = Modifier.padding(top = 6.dp))
         if (stpts.any { it.planRow }) Text("PLAN rows are steerpoints the Planner added; the briefing does not have them.", fontSize = 11.sp, color = Hud.TextFaint, modifier = Modifier.padding(top = 4.dp))
         if (stpts.any { it.notInJet }) Text("NOT IN JET: Save to DTC in the Planner, then LOAD in BMS's DTC window.", fontSize = 11.sp, color = Hud.TextFaint, modifier = Modifier.padding(top = 2.dp))
         if (own != null) Spacer(Modifier.height(2.dp))
@@ -444,7 +444,7 @@ private fun ThreatCard(
         }
         if (ppts.isNotEmpty()) {
             Text(
-                "Pre-planned (DTC) · tap to show on map", style = LocalExtra.current.overline, color = Hud.TextFaint,
+                "Pre-planned (DTC) · select one to show it on the map", style = LocalExtra.current.overline, color = Hud.TextFaint,
                 modifier = Modifier.padding(top = if (blocks.isEmpty()) 0.dp else 10.dp, bottom = 2.dp),
             )
             // the rings first, then the markers (an AWACS, a tanker, a friendly: points with no ring)

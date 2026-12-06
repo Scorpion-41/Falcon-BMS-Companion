@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.LocalLibrary
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.LocalContentColor
@@ -171,7 +172,7 @@ private val allTabs = listOf(
     Tab("command", Routes.COMMAND, "Command", Icons.Default.Flag),
     // Airfields, the map, Threats, Arsenal and the Cockpit handbook are one section: all reference rather than anything
     // live. See ReferenceScreen.
-    Tab("reference", Routes.REFERENCE, "Reference", Icons.Default.MenuBook),
+    Tab("reference", Routes.REFERENCE, "Reference", Icons.Default.LocalLibrary),
     Tab("setup", Routes.SETUP, "Setup", Icons.Default.Settings),
 )
 
@@ -185,8 +186,8 @@ private val tabs: List<Tab>
 /** What a VR board's ☰ offers: the sections as they were before the overhaul (the board's layout is unchanged). */
 private val kneeTabs = listOf(
     Tab("mission", Routes.MISSION, "Mission", Icons.Default.MyLocation),
-    Tab("reference", Routes.REFERENCE, "Reference", Icons.Default.MenuBook),
-    Tab("cockpit", Routes.COCKPIT, "Cockpit", Icons.Default.Speed),
+    Tab("reference", Routes.REFERENCE, "Reference", Icons.Default.LocalLibrary),
+    Tab("cockpit", Routes.COCKPIT, "Handbook", Icons.Default.MenuBook),
 )
 
 /** The pages of the Cockpit handbook, Reference's fifth page (and a VR board's Cockpit section). */

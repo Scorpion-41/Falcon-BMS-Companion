@@ -101,10 +101,10 @@ private fun MissionTaxiBody(env: MissionEnv) {
 
     val streaming = contacts?.contacts?.isNotEmpty() == true || (info?.tacview?.objects ?: 0) > 0
     val note = when {
-        live?.flying != true -> "No live position yet: BMS is not in 3D. Pick your spot below and the chart works the same."
+        live?.flying != true -> "Not in 3D. Select your spot to plan the route."
         // on a ship the feed is not only for other aircraft: it is the only thing that says where the ship is
         f.ship != null && you == null && !streaming ->
-            "Your place on the deck needs ACMI recording — press F in the cockpit. The ship moves, and only the Tacview feed says where it is and which way it is heading."
+            "Your place on the deck needs ACMI recording — press F in the cockpit. The ship moves, and only live traffic (BMS's ACMI stream) says where it is and which way it is heading."
         f.ship != null && you == null -> "You are not on this ship."
         you == null -> "You are not at this field — the chart is working from the spot you pick."
         !streaming -> "Other aircraft need ACMI recording — press F in the cockpit."
