@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.data.mission.LinkState
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.ui.components.Masonry
+import com.bmscompanion.app.ui.screens.SetupPage
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.Mono
@@ -43,11 +44,36 @@ import com.bmscompanion.app.ui.theme.Mono
 // served it, so there is nothing to connect. It shows what that PC sees, and the BMS-side setup.
 
 @Composable
-fun MissionSetupPane(onConnected: () -> Unit) {
+fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNECTION, lead: @Composable () -> Unit = {}) {
     val state by MissionLink.state.collectAsState()
     val info by MissionLink.info.collectAsState()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Masonry(minColumn = 440.dp, maxColumns = 2) {
+            // Setup's four pages (the overhaul): each card as it was, on the page it answers
+            when (page) {
+                SetupPage.CONNECTION -> BrowserCard(state, info)
+                SetupPage.BMS -> {
+                    lead()
+                    BmsInstallsCard()
+                    TheaterImportCard()
+                    MfdSetupCard()
+                    RadioLogCard()
+                }
+                SetupPage.PREFS -> {
+                    MissionSourceCard()
+                    OptInCard()
+                }
+                SetupPage.HELP -> {
+                    lead()
+                    Guides()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowserCard(state: LinkState, info: com.bmscompanion.app.data.mission.BridgeInfo?) {
             SectionCard("Connected through a browser", accent = Hud.Cyan) {
                 StatusRow(
                     "PC",
@@ -70,12 +96,11 @@ fun MissionSetupPane(onConnected: () -> Unit) {
                 Spacer(Modifier.padding(4.dp))
                 Para("The whole app runs in this browser; BMS Companion on the PC provides the data. Settings (BMS folders, AWACS feed, EZBoards) are changed on the PC.")
             }
-            MissionSourceCard()
-            BmsInstallsCard()
-            TheaterImportCard()
-            OptInCard()
-            MfdSetupCard()
-            RadioLogCard()
+}
+
+/** The guides (Setup › Help). */
+@Composable
+private fun Guides() {
             GuideStep(1, "Use it like an app", Hud.Amber) {
                 Para("**iPhone/iPad (Safari):** Share → **Add to Home Screen**. It opens full screen with its own icon.")
                 Para("**Android (Chrome):** menu ⋮ → **Add to Home screen** or **Install app**.")
@@ -105,8 +130,6 @@ fun MissionSetupPane(onConnected: () -> Unit) {
                 Bullet("**Blank page or an update message**: the browser version needs Safari 18.2 (iOS 18.2) or newer, or a current Chrome, Edge or Firefox.")
                 Bullet("**No live data**: check the status above; the PC decides where the data comes from.")
             }
-        }
-    }
 }
 
 @Composable

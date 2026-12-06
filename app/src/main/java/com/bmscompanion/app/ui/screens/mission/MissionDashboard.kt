@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.data.mission.ownFlight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -250,7 +251,7 @@ fun MissionDashboardPane(env: MissionEnv, mapState: MapState, mapSel: MapSel?, o
 
         // The MFDs card's full page: the two bezels and nothing else (MissionScreen and AppRoot hide their chrome too)
         if (MfdFull.on) {
-            MfdFullPage(d.live, onSetup = { env.nav.go(com.bmscompanion.app.ui.Routes.SETUP) }, onExit = { MfdFull.on = false })
+            MfdFullPage(d.live, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) }, onExit = { MfdFull.on = false })
             return@BoxWithConstraints
         }
 
@@ -603,7 +604,7 @@ private fun DashCardContent(item: DashItem, env: MissionEnv, d: MapData, mapStat
         }
         DashCard.DED -> SectionCard("DED", accent = Hud.Green) { if (l == null || !l.flying) NotFlying() else DedPanel(l) }
         DashCard.MFDS -> MfdCard(
-            l, item.width, onSetup = { env.nav.go(com.bmscompanion.app.ui.Routes.SETUP) },
+            l, item.width, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) },
             // a VR board has nothing to press it with, and is the whole board already
             onFull = if (Kneeboard.on) null else ({ MfdFull.on = true }),
         )

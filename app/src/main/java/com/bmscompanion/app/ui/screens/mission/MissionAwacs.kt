@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -85,7 +86,7 @@ private class Track(val c: Contact, val x: Double, val y: Double)
 fun MissionAwacsPane(env: MissionEnv, aw: AwacsState, onOpenTab: (MissionTab) -> Unit) {
     val th = env.theater
     if (th == null) {
-        PaneEmpty("No theater yet", "Connect to the BMS PC to load the mission theater.", "Setup") { env.nav.go(com.bmscompanion.app.ui.Routes.SETUP) }
+        PaneEmpty("No theater yet", "Connect to the BMS PC to load the mission theater.", "Setup") { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) }
         return
     }
     val contacts by MissionLink.contacts.collectAsState()
@@ -123,7 +124,7 @@ fun MissionAwacsPane(env: MissionEnv, aw: AwacsState, onOpenTab: (MissionTab) ->
             "No AWACS feed",
             "The AWACS page needs BMS's Tacview real-time stream: set g_bTacviewRealTime 1 in Falcon BMS User.cfg and start ACMI recording in 3D (Setup has the steps).",
             "Setup",
-        ) { env.nav.go(com.bmscompanion.app.ui.Routes.SETUP) }
+        ) { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) }
         return
     }
 

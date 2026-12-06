@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.data.mission.ownFlight
 import androidx.compose.foundation.background
 import com.bmscompanion.app.ui.theme.LocalExtra
@@ -423,7 +424,7 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
         MissionTab.BRIEF -> MissionBriefingPane(env, showOnMap)
         MissionTab.COMMS -> MissionCommsPane(env)
         MissionTab.RADIO -> MissionRadioPane(env)
-        MissionTab.BOARDS -> MissionBoardsPane(env, onSetup = { env.nav.go(Routes.SETUP) }, onOpenTab = onTab)
+        MissionTab.BOARDS -> MissionBoardsPane(env, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) }, onOpenTab = onTab)
         MissionTab.WEATHER -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env)
         MissionTab.PLANNER -> if (info.wdpMode) com.bmscompanion.app.ui.screens.wdp.WdpPane(env, onOpenTab = onTab) else PlannerLockedPane()
         MissionTab.FILES -> MissionFilesPane(env)

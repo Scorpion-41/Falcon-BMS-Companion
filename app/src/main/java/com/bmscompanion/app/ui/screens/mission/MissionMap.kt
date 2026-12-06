@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.ui.components.drawDashedLine
 import com.bmscompanion.app.ui.components.AttackInks
 import com.bmscompanion.app.ui.components.drawAttackModel
@@ -337,7 +338,7 @@ fun rememberMapData(env: MissionEnv): MapData {
 @Composable
 fun MissionMapPane(env: MissionEnv, state: MapState, sel: MapSel?, onSel: (MapSel?) -> Unit, onOpenTab: (MissionTab) -> Unit) {
     if (env.theater == null) {
-        PaneEmpty("No theater yet", "Connect to the BMS PC to load the mission theater.", "Setup") { env.nav.go(com.bmscompanion.app.ui.Routes.SETUP) }
+        PaneEmpty("No theater yet", "Connect to the BMS PC to load the mission theater.", "Setup") { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) }
         return
     }
     val d = rememberMapData(env)
@@ -734,7 +735,7 @@ fun LiveMap(
         ) { FlightStrip(d.live, d.bull) }
         // The picture is missing whenever BMS is not recording, and a VR board has no pointer to dismiss a corner
         // pill with, so the warning sits in the middle of the map on every copy of it and leaves when data arrives.
-        AcmiCenterNotice(Modifier.align(Alignment.Center), onSetup = if (bare) null else ({ env.nav.go(com.bmscompanion.app.ui.Routes.SETUP) }))
+        AcmiCenterNotice(Modifier.align(Alignment.Center), onSetup = if (bare) null else ({ env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) }))
         // recenter
         if (!bare) Box(
             Modifier.align(Alignment.BottomEnd).padding(12.dp).size(46.dp).clip(RoundedCornerShape(23.dp)).background(Hud.Surface.copy(alpha = 0.95f))

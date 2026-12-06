@@ -46,6 +46,7 @@ import com.bmscompanion.app.data.mission.FoundBridge
 import com.bmscompanion.app.data.mission.LinkState
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.ui.components.Masonry
+import com.bmscompanion.app.ui.screens.SetupPage
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.LocalExtra
@@ -66,26 +67,47 @@ import kotlinx.coroutines.launch
 // server for devices): this tab says where Falcon BMS runs, holds the settings and shows the guides for every kind of device.
 
 @Composable
-fun MissionSetupPane(onConnected: () -> Unit) {
+fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNECTION, lead: @Composable () -> Unit = {}) {
     val actions = LocalPcActions.current
     val status = rememberPcStatus()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Masonry(minColumn = 440.dp, maxColumns = 2) {
-            DataSourceCard(onSwitchToServer = actions.switchToServer)
-            PcStatusCard(status)
-            MissionSourceCard()
-            BmsInstallsCard()
-            TheaterImportCard()
-            OptInCard()
-            if (!PcConfig.bmsOnThisPc) RemoteConnectionCard(onConnected)
-            if (PcConfig.bmsOnThisPc) SetupChecklistCard(status)
-            ConnectDevicesCard(status)
-            TabsCard()
-            MfdSetupCard()
-            RadioLogCard()
-            if (PcConfig.bmsOnThisPc) BmsSettingsCard()
-            GraphicsCard()
-            StartupCard()
+            // Setup's four pages (the overhaul): each card as it was, on the page it answers
+            when (page) {
+                SetupPage.CONNECTION -> {
+                    DataSourceCard(onSwitchToServer = actions.switchToServer)
+                    PcStatusCard(status)
+                    if (!PcConfig.bmsOnThisPc) RemoteConnectionCard(onConnected)
+                    ConnectDevicesCard(status)
+                }
+                SetupPage.BMS -> {
+                    lead()
+                    BmsInstallsCard()
+                    if (PcConfig.bmsOnThisPc) SetupChecklistCard(status)
+                    if (PcConfig.bmsOnThisPc) BmsSettingsCard()
+                    TheaterImportCard()
+                    MfdSetupCard()
+                    RadioLogCard()
+                }
+                SetupPage.PREFS -> {
+                    MissionSourceCard()
+                    TabsCard()
+                    OptInCard()
+                    GraphicsCard()
+                    StartupCard()
+                }
+                SetupPage.HELP -> {
+                    lead()
+                    Guides()
+                }
+            }
+        }
+    }
+}
+
+/** The guides (Setup › Help). */
+@Composable
+private fun Guides() {
             GuideStep(1, "Which devices, which files", Hud.Amber) {
                 Bullet("**PC with Falcon BMS**: install **BMS Companion** (this program). Use the full app here, or the light **server page** when it only serves other devices.")
                 Bullet("**Android phone or tablet**: BMS Companion on the BMS PC + the Android app (APK).")
@@ -154,8 +176,6 @@ fun MissionSetupPane(onConnected: () -> Unit) {
                 Bullet("**Map shows the wrong theater**: the app follows the theater BMS reports; add-on theaters use their base map.")
                 Para("**Reporting a bug?** Anything that goes wrong is written to a log next to the settings: **%APPDATA%\\BMS Companion\\error.log** — paste that path into Explorer, or press **Open the error log** at the bottom of the server page's **Falcon BMS settings** card. Sending the last entry with your report saves a lot of guessing.")
             }
-        }
-    }
 }
 
 /** Client: find or enter the BMS PC, like the Android app. */

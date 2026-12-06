@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,7 +64,7 @@ fun MissionScreen(nav: NavHostController) {
                 state, info, live,
                 badge = mode?.let { if (it == LinkMode.LOCAL) "THIS PC" else "LAN" },
                 idleText = "Choose where Falcon BMS runs in Setup to see live mission data",
-                onSetup = { nav.go(com.bmscompanion.app.ui.Routes.SETUP) },
+                onSetup = { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) },
             )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { WindowControls.toggleOnTop() }) {

@@ -48,6 +48,7 @@ import com.bmscompanion.app.data.mission.FoundBridge
 import com.bmscompanion.app.data.mission.LinkState
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.ui.components.Masonry
+import com.bmscompanion.app.ui.screens.SetupPage
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.LocalExtra
@@ -55,18 +56,39 @@ import com.bmscompanion.app.ui.theme.Mono
 import kotlinx.coroutines.launch
 
 @Composable
-fun MissionSetupPane(onConnected: () -> Unit) {
+fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNECTION, lead: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Masonry(minColumn = 440.dp, maxColumns = 2) {
-            ConnectionCard(onConnected)
-            StatusCard()
-            MissionSourceCard()
-            BmsInstallsCard()
-            TheaterImportCard()
-            OptInCard()
-            TabsCard()
-            MfdSetupCard()
-            RadioLogCard()
+            // Setup's four pages (the overhaul): each card as it was, on the page it answers
+            when (page) {
+                SetupPage.CONNECTION -> {
+                    ConnectionCard(onConnected)
+                    StatusCard()
+                }
+                SetupPage.BMS -> {
+                    lead()
+                    BmsInstallsCard()
+                    TheaterImportCard()
+                    MfdSetupCard()
+                    RadioLogCard()
+                }
+                SetupPage.PREFS -> {
+                    MissionSourceCard()
+                    TabsCard()
+                    OptInCard()
+                }
+                SetupPage.HELP -> {
+                    lead()
+                    Guides()
+                }
+            }
+        }
+    }
+}
+
+/** The guides (Setup › Help). */
+@Composable
+private fun Guides() {
             GuideStep(1, "Run BMS Companion on the BMS PC", Hud.Amber) {
                 Para("Install **BMS Companion for Windows** (BMS-Companion-PC.msi or the portable zip) from the project's GitHub Releases page on the PC that runs Falcon BMS.")
                 Para("It opens on its **server page** (or the full app, if you use it there too). Either way it reads Falcon BMS and serves this device.")
@@ -119,8 +141,6 @@ fun MissionSetupPane(onConnected: () -> Unit) {
                 Bullet("**EZBoards fails**: open the log on the Boards tab. Common causes are a missing .NET 8 runtime or no briefing printed.")
                 Bullet("**Map shows the wrong theater**: the app follows the theater BMS reports; add-on theaters use their base map.")
             }
-        }
-    }
 }
 
 @Composable

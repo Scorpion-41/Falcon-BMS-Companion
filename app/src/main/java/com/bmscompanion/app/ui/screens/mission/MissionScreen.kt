@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,7 +72,7 @@ fun MissionScreen(nav: NavHostController) {
     // Back leaves the MFDs' full page before it leaves the section (this file is Android's alone)
     androidx.activity.compose.BackHandler(enabled = MfdFull.on) { MfdFull.on = false }
     Column(Modifier.fillMaxSize().background(Hud.Bg)) {
-        if (!focused) MissionHeader(state, info, onSetup = { nav.go(com.bmscompanion.app.ui.Routes.SETUP) })
+        if (!focused) MissionHeader(state, info, onSetup = { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) })
         // where everything below comes from, on every tab: the EZBoards | WDP switch and its line (MissionSource.kt)
         if (!focused) MissionSourceBar(onTab)
         if (!focused) MissionTabStrip(tab, onTab)

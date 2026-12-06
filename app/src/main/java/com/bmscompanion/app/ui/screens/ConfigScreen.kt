@@ -239,7 +239,7 @@ fun ConfigScreen(nav: NavHostController) {
         val s = state
         when {
             MissionLink.host == null && !online ->
-                ConfigEmpty("Connect to the BMS PC", "These are Falcon BMS's own settings files, read and written on the PC that runs it. Set the connection up first.", "Go to Setup") { nav.go(Routes.SETUP) }
+                ConfigEmpty("Connect to the BMS PC", "These are Falcon BMS's own settings files, read and written on the PC that runs it. Set the connection up first.", "Go to Setup") { nav.goSetup(SetupPage.CONNECTION) }
             !online ->
                 ConfigEmpty("Waiting for the PC", "BMS Companion is not answering on the PC. Start it there and this page fills in by itself.")
             s == null && !asked -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Hud.Amber) }

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ fun MissionScreen(nav: NavHostController) {
                 state, info, live,
                 badge = null,
                 idleText = "Connecting to BMS Companion on the PC…",
-                onSetup = { nav.go(com.bmscompanion.app.ui.Routes.SETUP) },
+                onSetup = { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.CONNECTION) },
             )
         }
         // where everything below comes from, on every tab: the EZBoards | WDP switch and its line (MissionSource.kt)
