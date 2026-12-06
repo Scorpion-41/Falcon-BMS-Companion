@@ -233,11 +233,12 @@ private fun AirbaseRow(env: MissionEnv, role: String, name: String, a: Airport?)
             .clickable(enabled = clickable) { env.nav.go(missionAirportRoute(env.theater!!.id, a!!.id)) }
             .ruledRow().padding(horizontal = 2.dp, vertical = 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(role, style = LocalExtra.current.overline, color = if (paper) Hud.Green else Hud.TextDim)
+        // the name wraps (a phone cut "Pyeongtaek AAF (RKSG), 17 nm southwest of Y…"); the role sits on its first line
+        Row(verticalAlignment = Alignment.Top) {
+            Text(role, style = LocalExtra.current.overline, color = if (paper) Hud.Green else Hud.TextDim, modifier = Modifier.padding(top = 3.dp))
             Spacer(Modifier.width(8.dp))
-            Text(a?.name ?: name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (clickable) Text("Coords & charts ›", color = if (paper) Hud.Amber else Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(a?.name ?: name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (clickable) Text("Coords & charts ›", modifier = Modifier.padding(top = 2.dp), color = if (paper) Hud.Amber else Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         if (a != null) {
             Spacer(Modifier.height(4.dp))
@@ -270,7 +271,7 @@ private fun SteerpointTable(stpts: List<Stpt>, own: Pair<Double, Double>?, bull:
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable(enabled = s.hasPos) { onPick(s) }.padding(vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${s.n}", Modifier.width(28.dp), style = LocalExtra.current.monoSmall, color = if (s.fromPlan || s.notInJet) PlanInk else if (s.isTarget) Hostile else Hud.Amber)
+                Text("${s.n}", Modifier.width(28.dp), style = LocalExtra.current.monoSmall, color = if (s.fromPlan || s.notInJet) PlanInk else if (s.isTarget) Hostile else Hud.TextDim)
                 Column(Modifier.weight(1f)) {
                     Text(
                         // word-wrapped, never cut: a steerpoint's name and its comment are shown whole

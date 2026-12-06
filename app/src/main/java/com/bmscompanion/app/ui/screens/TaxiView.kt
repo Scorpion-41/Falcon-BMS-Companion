@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.material.icons.filled.FitScreen
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -377,6 +379,10 @@ fun TaxiView(
                     upHeading = TaxiPrefs.turn.takeIf { it > 0 }?.toDouble(),
                     fitRotation = TaxiPrefs.turn == TaxiPrefs.TURN_FIT,
                     onTapSpot = if (isShip) null else ({ spot -> pickedSpot = spot.n }),
+                    // the field fitted clear of the key column at the right (one column, two when short beside the
+                    // zoom keys), 16 dp at the foot and 12 at the top for the labels above the field's edge: no runway end or its heading under a key (the sign-off, M10)
+                    fitInsetEnd = 8.dp + ChartKeys.key * (if (!phone && shortChart) 2 else 1) + (if (!phone && shortChart) ChartKeys.groupGap else 0.dp) + 12.dp,
+                    fitInsetBottom = 16.dp, fitInsetTop = 12.dp,
                 )
                 // nothing is drawn over the chart: the field's details are a card under it (FieldCard)
                 // turned, the north arrow in the corner puts it back north up
@@ -468,7 +474,7 @@ private fun TaxiSheet(pageDp: Float, title: String, content: @Composable (Modifi
             Text(title, Modifier.weight(1f), color = Hud.Text, fontSize = 12.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             androidx.compose.material3.Icon(
                 if (panel > 0f) androidx.compose.material.icons.Icons.Default.ExpandMore else androidx.compose.material.icons.Icons.Default.ExpandLess,
-                null, tint = Hud.Cyan, modifier = Modifier.padding(horizontal = 10.dp).size(22.dp),
+                null, tint = Hud.TextDim, modifier = Modifier.padding(horizontal = 10.dp).size(22.dp),
             )
         }
         if (panel > 0f) content(Modifier.fillMaxWidth().height(panel.dp))
@@ -703,8 +709,8 @@ private fun iconFace(inks: ChartInks, v: androidx.compose.ui.graphics.vector.Ima
 /** Zoom in, zoom out, fit — the fit button an icon: the browser's font has no ⤢ (CLAUDE.md, the glyph gotcha). */
 @Composable
 private fun zoomColumn(inks: ChartInks, state: com.bmscompanion.app.ui.components.ChartState) {
-    buttonFace(inks, false, "Zoom in", { state.zoomBy(com.bmscompanion.app.ui.components.ZoomMath.BUTTON) }) { Text("+", color = inks.ink, fontSize = ChartKeys.glyph) }
-    buttonFace(inks, false, "Zoom out", { state.zoomBy(1f / com.bmscompanion.app.ui.components.ZoomMath.BUTTON) }) { Text("−", color = inks.ink, fontSize = ChartKeys.glyph) }
+    buttonFace(inks, false, "Zoom in", { state.zoomBy(com.bmscompanion.app.ui.components.ZoomMath.BUTTON) }) { iconFace(inks, androidx.compose.material.icons.Icons.Default.Add, false) }
+    buttonFace(inks, false, "Zoom out", { state.zoomBy(1f / com.bmscompanion.app.ui.components.ZoomMath.BUTTON) }) { iconFace(inks, androidx.compose.material.icons.Icons.Default.Remove, false) }
     buttonFace(inks, false, "Fit the chart", { state.reset() }) { iconFace(inks, androidx.compose.material.icons.Icons.Default.FitScreen, false) }
 }
 

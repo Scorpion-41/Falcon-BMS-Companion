@@ -563,7 +563,7 @@ private fun WhichKneeboard(wdp: Boolean) {
         Spacer(Modifier.height(8.dp))
         Text(
             "Order matters. Everything below takes a snapshot, so the weather comes first and the kneeboards last. " +
-                "Weather of your own: make it on the Weather tab, then in BMS pick it (Weather → Map Model) and save it " +
+                "Weather of your own: make it on Plan › Weather maker, then in BMS pick it (Weather → Map Model) and save it " +
                 "(SAVE WTH in a TE, the campaign save in a campaign) before anything else reads it. " +
                 (if (wdp) "In WDP mode: in BMS pick your flight, SAVE the DTC and the mission, and PRINT; in the Planner " +
                     "Open mission…, plan and Save to DTC; LOAD in BMS's DTC window; Populate from Planner, Upd " +
