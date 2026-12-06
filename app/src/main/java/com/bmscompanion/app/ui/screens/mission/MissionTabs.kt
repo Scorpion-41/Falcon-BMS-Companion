@@ -96,7 +96,7 @@ import com.bmscompanion.app.ui.theme.Hud
  * There is no **Setup** tab either: setting the program up is not part of a mission, and a device that cannot reach
  * the PC used to have to open the section that was empty because of it. It is a section of its own now.
  */
-enum class MissionTab(val label: String, val icon: ImageVector) {
+enum class MissionTab(val label: String, val icon: ImageVector, val short: String = label) {
     DASH("Dashboard", Icons.Default.Dashboard),
     MAP("Map", Icons.Default.Map),
     TAXI("Taxi", Icons.Default.AltRoute),
@@ -132,6 +132,18 @@ enum class MissionTab(val label: String, val icon: ImageVector) {
      * read only, through the PC's guarded `/api/files/view`). Shown unless the pilot turns it off ([FilesTabPrefs]).
      */
     FILES("Files", Icons.Default.FolderOpen),
+
+    /**
+     * The weather generator (Plan, the overhaul): making a mission's weather is planning, so it is a Plan page of its own
+     * rather than the second page of Brief → Weather, which only reads the weather the mission flies.
+     */
+    WXMAKE("Weather maker", Icons.Default.Cloud, short = "Wx maker"),
+
+    /**
+     * The cockpit kneeboard pages as BMS will show them (Brief, the overhaul): read at briefing time, so they are a Brief
+     * page; Plan → Kneeboards keeps the same view at its top for checking after a print ([KneeboardViewSection]).
+     */
+    COCKPIT("Cockpit pages", Icons.Default.Assignment, short = "Cockpit"),
 }
 
 /**
@@ -140,8 +152,8 @@ enum class MissionTab(val label: String, val icon: ImageVector) {
  * and every "Mission → …" link keep working; the group follows from the tab ([MissionNav.group]).
  */
 enum class MissionGroup(val label: String, val icon: ImageVector, val all: List<MissionTab>) {
-    PLAN("Plan", Icons.Default.EditNote, listOf(MissionTab.PLANNER, MissionTab.BOARDS)),
-    BRIEF("Brief", Icons.Default.Description, listOf(MissionTab.BRIEF, MissionTab.COMMS, MissionTab.WEATHER, MissionTab.FILES)),
+    PLAN("Plan", Icons.Default.EditNote, listOf(MissionTab.PLANNER, MissionTab.BOARDS, MissionTab.WXMAKE)),
+    BRIEF("Brief", Icons.Default.Description, listOf(MissionTab.BRIEF, MissionTab.COMMS, MissionTab.WEATHER, MissionTab.COCKPIT, MissionTab.FILES)),
     FLY("Fly", Icons.Default.Flight, listOf(MissionTab.DASH, MissionTab.MAP, MissionTab.TAXI, MissionTab.RADIO, MissionTab.AWACS));
 
     /** The pages shown now (AWACS, Radio and Files follow their prefs). */
@@ -164,7 +176,12 @@ object MissionNav {
     fun state(): MutableState<MissionTab> {
         if (!loaded) {
             loaded = true
-            val saved = Repo.getString("mission_tab")?.let { s -> MissionTab.entries.firstOrNull { it.name == s } }?.takeIf { it in missionTabs }
+            var saved = Repo.getString("mission_tab")?.let { s -> MissionTab.entries.firstOrNull { it.name == s } }?.takeIf { it in missionTabs }
+            // the generator was the Weather page's second page until the overhaul (`weather_tab_page` 1): read once
+            if (Repo.getInt("weather_tab_page", 0) == 1) {
+                if (saved == MissionTab.WEATHER) saved = MissionTab.WXMAKE
+                Repo.putInt("weather_tab_page", 0)
+            }
             val start = saved ?: MissionTab.DASH
             // a kneeboard is served by the PC it talks to, and only offers the tabs worth having in the cockpit
             holder.value = if (com.bmscompanion.app.ui.Kneeboard.on && start !in kneeboardMissionTabs) MissionTab.DASH else start
@@ -195,7 +212,7 @@ object MissionNav {
         saveMissionTab(t)
     }
 
-    /** Set by AppRoot: opens a route from a link key on the page strip (Screenshots). */
+    /** Set by AppRoot: opens a route from the Mission section (the bar's search key, Files' Screenshots). */
     var openRoute: ((String) -> Unit)? = null
 }
 
@@ -321,60 +338,6 @@ fun saveMissionTab(t: MissionTab) {
 }
 
 /**
- * The open group's pages as a row of keys (Plan: Planner, Kneeboards; Brief: Briefing, Comms, Weather, Files; Fly:
- * Dashboard, Map, Taxi, Radio, AWACS), with a link key at the end where the group leads elsewhere: Plan's **Make
- * weather ›** (the Weather page's generator) and Brief's **Screenshots ›** (the Media screen). On a phone the keys
- * share the width with no icons, so nothing scrolls, and the link key takes a slim line under them.
- */
-@Composable
-fun MissionTabStrip(tab: MissionTab, onTab: (MissionTab) -> Unit) {
-    val phone = !isMedium()
-    val info by MissionLink.info.collectAsState()
-    // the Planner is greyed out in EZBoards mode on every device; a press on it shows why, and the way to WDP mode
-    val plannerLocked = !info.wdpMode
-    val g = MissionGroup.of(tab)
-    val keys = g.tabs.map { t ->
-        com.bmscompanion.app.ui.components.PageKey(
-            t.label, if (phone) null else t.icon, t == tab, locked = t == MissionTab.PLANNER && plannerLocked,
-        ) { onTab(t) }
-    }
-    val link: Pair<String, () -> Unit>? = when (g) {
-        MissionGroup.PLAN -> "Make weather ›" to {
-            com.bmscompanion.app.ui.screens.editor.WeatherTabPage.show(false)
-            onTab(MissionTab.WEATHER)
-        }
-        MissionGroup.BRIEF -> "Screenshots ›" to { MissionNav.openRoute?.invoke(Routes.MEDIA); Unit }
-        MissionGroup.FLY -> null
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
-        com.bmscompanion.app.ui.components.PageKeys(keys, Modifier.fillMaxWidth(), equalWidths = phone) {
-            if (link != null && !phone) {
-                Spacer(Modifier.width(8.dp))
-                LinkKey(link.first, link.second)
-            }
-        }
-        if (link != null && phone) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { LinkKey(link.first, link.second, slim = true) }
-        }
-    }
-}
-
-/** A key that leads out of the strip: no plate, the legend in TextDim, the chevron in its words. */
-@Composable
-private fun LinkKey(label: String, onClick: () -> Unit, slim: Boolean = false) {
-    Box(
-        Modifier.height(if (slim) 30.dp else if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 40.dp)
-            .clip(RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label.uppercase(java.util.Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim,
-            maxLines = 1, softWrap = false,
-        )
-    }
-}
-
-/**
  * The content of the selected tab. State that must survive switching tabs (map position and selection,
  * AWACS tools) lives here rather than inside the panes.
  */
@@ -417,7 +380,13 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
     if (tab in missionViewTabs && mission?.awaitingPopulate == true) { NotPopulatedPane(onTab); return }
     // the last radio calls under every page but the Radio page itself (RadioStripPrefs; off until chosen)
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+    // Fly's text size (FlyTextSize, this device's): the Fly pages laid out at a larger density, as a VR board's print size is
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    val flyPct = FlyTextSize.pct
+    val density = if (flyPct != 100 && !com.bmscompanion.app.ui.Kneeboard.on && MissionGroup.of(tab) == MissionGroup.FLY)
+        androidx.compose.ui.unit.Density(baseDensity.density * flyPct / 100f, baseDensity.fontScale) else baseDensity
     Box(Modifier.fillMaxWidth().weight(1f)) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides density) {
     when (tab) {
         MissionTab.DASH -> MissionDashboardPane(env, mapState, mapSel, { mapSel = it }, onOpenTab = onTab)
         MissionTab.MAP -> MissionMapPane(env, mapState, mapSel, { mapSel = it }, onOpenTab = onTab)
@@ -427,60 +396,15 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
         MissionTab.COMMS -> MissionCommsPane(env)
         MissionTab.RADIO -> MissionRadioPane(env)
         MissionTab.BOARDS -> MissionBoardsPane(env, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) }, onOpenTab = onTab)
-        MissionTab.WEATHER -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env)
+        MissionTab.WEATHER -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env, make = false)
+        MissionTab.WXMAKE -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env, make = true)
+        MissionTab.COCKPIT -> CockpitPagesPane(env, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) })
         MissionTab.PLANNER -> if (info.wdpMode) com.bmscompanion.app.ui.screens.wdp.WdpPane(env, onOpenTab = onTab) else PlannerLockedPane()
         MissionTab.FILES -> MissionFilesPane(env)
     }
     }
+    }
     if (tab != MissionTab.RADIO && !com.bmscompanion.app.ui.Kneeboard.on) RadioStrip { onTab(MissionTab.RADIO) }
-    }
-}
-
-/** "MISSION ● LINKED 04:12:30Z" and the status line below it. Shared with the PC header. */
-@Composable
-fun MissionStatus(
-    state: LinkState,
-    info: com.bmscompanion.app.data.mission.BridgeInfo?,
-    live: com.bmscompanion.app.data.mission.Live?,
-    badge: String?,
-    idleText: String,
-    onSetup: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val (dot, label) = when (state) {
-        LinkState.Idle -> Hud.TextFaint to "NOT CONNECTED"
-        LinkState.Connecting -> Hud.Amber to "CONNECTING…"
-        is LinkState.Online -> Hud.Green to "LINKED"
-        is LinkState.Offline -> Hud.Red to "NO LINK"
-    }
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // the group on show (PLAN, BRIEF, FLY): the Mission section is three on the rail
-            Text(MissionNav.group.label.uppercase(java.util.Locale.US), style = MaterialTheme.typography.titleLarge, color = Hud.Text)
-            Spacer(Modifier.width(12.dp))
-            com.bmscompanion.app.ui.components.Lamp(dot)
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = LocalExtra.current.overline, color = dot, modifier = Modifier.clickable(onClick = onSetup))
-            if (badge != null) {
-                Spacer(Modifier.width(8.dp))
-                Text(badge, style = LocalExtra.current.overline, color = Hud.TextFaint)
-            }
-            if (state is LinkState.Online && live != null && live.timeSec > 0 && live.flying) {
-                Spacer(Modifier.width(12.dp))
-                Text(zulu(live.timeSec), style = LocalExtra.current.monoSmall, color = Hud.Cyan)
-            }
-        }
-        val sub = when (state) {
-            is LinkState.Offline -> state.reason
-            is LinkState.Online -> listOfNotNull(
-                info?.bms?.let { b -> if (!b.running) "BMS not running" else if (b.flying) "BMS in 3D" else "BMS in UI" },
-                com.bmscompanion.app.data.TheaterLabels.ui(info?.bms?.theater),
-                info?.tacview?.takeIf { it.connected }?.let { "AWACS feed ${it.objects}" },
-            ).joinToString(" · ")
-            LinkState.Connecting -> MissionLink.host ?: ""
-            LinkState.Idle -> idleText
-        }
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = if (state is LinkState.Offline) Hud.Red.copy(alpha = 0.85f) else Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -521,6 +445,10 @@ fun AcmiReminder(modifier: Modifier = Modifier) {
  *
  * Only the *picture* needs the stream: the jet's own position comes from BMS's shared memory, so the Taxi page and
  * the ownship symbol keep working whether or not the recording runs.
+ *
+ * Three lamps say which link of the chain is missing (the overhaul, pilot review #29): BMS's real-time telemetry in
+ * its cfg (`g_bTacviewRealTime`, read by the PC: [com.bmscompanion.app.data.mission.TacviewStatus.realTime]), BMS in
+ * 3D, and the ACMI recording — known not running when the PC reaches the stream and it carries nothing, else unknown.
  */
 @Composable
 fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = null) {
@@ -530,37 +458,51 @@ fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = nul
     val i = info ?: return
     val streaming = (contacts?.connected == true || i.tacview.connected) && (contacts?.contacts?.isNotEmpty() == true || i.tacview.objects > 0)
     if (!i.tacview.enabled || live?.flying != true || streaming) return
+    // connected with nothing in it is a recording not started; not connected is the cfg's stream off (or BMS's port)
+    val reached = contacts?.connected == true || i.tacview.connected
+    val cfg = i.tacview.realTime
+    val shape = RoundedCornerShape(3.dp)
     Column(
-        modifier
-            .clip(hudRound(12))
-            .background(Hud.Bg.copy(alpha = 0.92f))
-            .border(1.dp, Hud.Amber.copy(alpha = 0.75f), hudRound(12))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier.widthIn(max = 440.dp)
+            .background(Hud.Bg.copy(alpha = 0.94f), shape)
+            .border(1.dp, Hud.OutlineStrong, shape)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
-        Text(
-            "PRESS F",
-            Modifier.border(2.dp, Hud.Amber, RoundedCornerShape(7.dp)).padding(horizontal = 12.dp, vertical = 3.dp),
-            color = Hud.Amber, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+        Text("NO LIVE TRAFFIC", style = LocalExtra.current.legend, color = Hud.Text)
+        Text("Live traffic comes from BMS's ACMI stream.", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+        NoticeLamp(
+            "Telemetry in the cfg",
+            when (cfg) { true -> "ON"; false -> "OFF"; null -> "UNKNOWN" },
+            when (cfg) { true -> Hud.Green; false -> Hud.Red; null -> Hud.TextFaint },
+            lit = cfg != null,
         )
-        Spacer(Modifier.height(8.dp))
-        Text("No live picture", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-        // Two causes, told apart by whether the PC reaches BMS's stream at all: connected with nothing in it is a
-        // recording not started; not connected (with F pressed and an .acmi file written, a pilot's report) is BMS's
-        // real-time telemetry switched off in its cfg, which pressing F never fixes.
-        val reached = contacts?.connected == true || i.tacview.connected
-        Text(
-            if (reached) "BMS streams traffic only while ACMI is recording. Press F in the cockpit to start it."
-            else "Pressed F and still nothing? BMS's real-time stream is off: add set g_bTacviewRealTime 1 to " +
-                "Falcon BMS User.cfg and restart BMS. Setup has the steps.",
-            color = Hud.TextDim, fontSize = 11.5.sp, textAlign = TextAlign.Center,
+        NoticeLamp("BMS in 3D", "YES", Hud.Green, lit = true)
+        NoticeLamp(
+            "ACMI recording (F)",
+            if (reached) "NOT RECORDING · PRESS F" else "UNKNOWN",
+            if (reached) Hud.Amber else Hud.TextFaint,
+            lit = reached,
         )
-        if (!reached && onSetup != null) Text(
-            "Setup",
-            Modifier.padding(top = 8.dp).quietKey()
-                .clickable(onClick = onSetup).padding(horizontal = 14.dp, vertical = 5.dp),
-            color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
-        )
+        val fix = when {
+            cfg == false -> "Add set g_bTacviewRealTime 1 to Falcon BMS User.cfg and restart BMS."
+            reached -> "Press F in the cockpit: BMS streams traffic only while ACMI records."
+            else -> "Pressed F and still nothing? Setup has the steps."
+        }
+        Text(fix, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim, modifier = Modifier.padding(top = 8.dp))
+        if (!reached && onSetup != null) {
+            com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = onSetup, modifier = Modifier.padding(top = 10.dp)) { Text("SETUP ›") }
+        }
+    }
+}
+
+@Composable
+private fun NoticeLamp(label: String, state: String, ink: Color, lit: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.bmscompanion.app.ui.components.Lamp(ink, on = lit)
+        Spacer(Modifier.width(8.dp))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(8.dp))
+        Text(state, style = LocalExtra.current.legend.copy(fontSize = 12.5.sp), color = if (lit) Hud.Text else Hud.TextDim, maxLines = 1, softWrap = false)
     }
 }
 

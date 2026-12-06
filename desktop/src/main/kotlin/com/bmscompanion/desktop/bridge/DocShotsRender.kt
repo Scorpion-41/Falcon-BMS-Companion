@@ -195,7 +195,7 @@ internal object DocShotsRender {
             appendLine("     fuel plan: " + (plan?.let { com.bmscompanion.app.data.mission.FuelPlan.summary(it) + ", ${it.rows.size} steerpoints" } ?: "none"))
         }
         if (want("map")) shot(out, "mission-map", PC, "mission", MissionTab.MAP)
-        if (want("map-live")) shot(out, "mission-map-live", PC, "mission", MissionTab.MAP, live)
+        if (want("map-live")) shot(out, "mission-map-live", PC, "mission", MissionTab.MAP, live, then = { MissionTabRequest.open(MissionTab.MAP) })
         if (want("briefing")) {
             shot(out, "mission-briefing", PC, "mission", MissionTab.BRIEF)
             // the Loadout card's drag index and load per jet (LoadoutDrag.kt), as the card words them
@@ -287,10 +287,21 @@ internal object DocShotsRender {
             shot(out, "ref-airfields-${s.name}", s, "reference")
         }
         if (want("phone-briefing")) shot(out, "phone-briefing", PHONE, "mission", MissionTab.BRIEF)
-        if (want("phone-map")) shot(out, "phone-map", PHONE, "mission", MissionTab.MAP, live)
+        if (want("phone-map")) shot(out, "phone-map", PHONE, "mission", MissionTab.MAP, live, then = { MissionTabRequest.open(MissionTab.MAP) })
         // the Taxi page with the airfield's Info box among its cards (the departure field, no jet)
         if (want("taxi")) for (s in listOf(PC, TABLET, PHONE)) shot(out, "mission-taxi-${s.name}", s, "mission", MissionTab.TAXI)
-        if (want("phone-dash")) { DashLayouts.choose(2); shot(out, "phone-dash-flying", PHONE, "mission", MissionTab.DASH, live) }
+        if (want("phone-dash")) { DashLayouts.choose(2); shot(out, "phone-dash-flying", PHONE, "mission", MissionTab.DASH, live, then = { MissionTabRequest.open(MissionTab.DASH) }) }
+        // the overhaul: Brief → Cockpit pages, Plan → Weather maker, the Dashboard not in 3D, Fly's text size at 125 %
+        if (want("brief-cockpit")) for (s in listOf(PC, PHONE)) shot(out, "brief-cockpit-${s.name}", s, "mission", MissionTab.COCKPIT, then = { MissionTabRequest.open(MissionTab.COCKPIT) })
+        if (want("wxmaker")) shot(out, "plan-wxmaker", PC, "mission", MissionTab.WXMAKE, then = { MissionTabRequest.open(MissionTab.WXMAKE) })
+        if (want("dash-idle")) { DashLayouts.choose(2); for (s in listOf(PC, PHONE)) shot(out, "dash-idle-${s.name}", s, "mission", MissionTab.DASH, then = { MissionTabRequest.open(MissionTab.DASH) }) }
+        if (want("fly-text")) {
+            com.bmscompanion.app.ui.screens.mission.FlyTextSize.choose(125)
+            DashLayouts.choose(2)
+            shot(out, "fly-text-125-phone", PHONE, "mission", MissionTab.DASH, live, then = { MissionTabRequest.open(MissionTab.DASH) })
+            shot(out, "fly-text-125-tablet", TABLET, "mission", MissionTab.MAP, live, then = { MissionTabRequest.open(MissionTab.MAP) })
+            com.bmscompanion.app.ui.screens.mission.FlyTextSize.choose(100)
+        }
         // the switch into WDP mode, and the Mission section's page before the first Populate
         if (want("wdp")) {
             val r = Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "wdp")))

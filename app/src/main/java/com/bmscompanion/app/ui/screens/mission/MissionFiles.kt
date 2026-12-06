@@ -177,6 +177,16 @@ fun MissionFilesPane(env: MissionEnv) {
                 Spacer(Modifier.width(6.dp))
                 Text("Open file…", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
+            // BMS's screenshots (the grid, the viewer, share and delete): a place among the PC's files since the overhaul,
+            // where a pilot looks after the flight (it was a link on Brief's page strip)
+            Row(
+                Modifier.clip(RoundedCornerShape(3.dp)).clickable { openScreenshots() }.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Image, null, tint = Hud.TextDim, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Screenshots ›", color = Hud.TextDim, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
         val path = OpenFiles.current
@@ -214,6 +224,9 @@ private fun kindIcon(kind: String?): ImageVector = when (kind) {
     else -> Icons.Default.Description
 }
 
+/** BMS's screenshots: the Media screen (its route stays the Mission section's, so the rail keeps Brief lit). */
+private fun openScreenshots() { MissionNav.openRoute?.invoke(com.bmscompanion.app.ui.Routes.MEDIA) }
+
 /** Nothing open yet: where to start looking. */
 @Composable
 private fun FilesStart(onPick: (String?) -> Unit) {
@@ -229,6 +242,7 @@ private fun FilesStart(onPick: (String?) -> Unit) {
             SmallButton("Documents", null, primary = false) { onPick("@documents") }
             SmallButton("Desktop", null, primary = false) { onPick("@desktop") }
             SmallButton("Downloads", null, primary = false) { onPick("@downloads") }
+            SmallButton("Screenshots", Icons.Default.Image, primary = false) { openScreenshots() }
         }
     }
 }

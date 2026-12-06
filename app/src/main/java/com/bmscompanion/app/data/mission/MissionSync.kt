@@ -302,6 +302,8 @@ object MissionPrefs {
         "open_threat_pictures", "mission_tab_config",
         // the overhaul: the Setup page on show, each device its own (with mission_last_<group> below)
         "setup_page",
+        // the overhaul: Fly's text size (read at arm's length on this screen) and this device's recent searches
+        "fly_text_pct", "search_recent",
     )
     val EXCLUDED_PREFIXES: List<String> = listOf(
         "pc_", "dash_", "mission_last_", "planner_sync_aside.", "mission_sync", "bullseye_", "cl:", "open_wp_", "cmd_", "open_cmd_", "@",

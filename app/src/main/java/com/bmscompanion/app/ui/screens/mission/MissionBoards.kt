@@ -25,10 +25,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import com.bmscompanion.app.data.Repo
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,7 +86,7 @@ fun MissionBoardsPane(env: MissionEnv, onSetup: () -> Unit, onOpenTab: ((Mission
         // Looking at them first (1.4.1): every kneeboard of the mission, as BMS will show it in the cockpit, the HTML
         // Briefing pages and EZBoards' tables — the page opened on the explanation, and the pages were a scroll away
         val tables = board?.tables.orEmpty()
-        KneeboardViewSection(env.nav, tables) { HtmlBriefPages(env.nav) }
+        KneeboardViewSection(env.nav, tables, onSetup = onSetup) { HtmlBriefPages(env.nav) }
         if (tables.none { it.rows.isNotEmpty() } && ezInfo?.configured == true && info?.briefing?.available == true && !info.wdpMode) {
             Text("EZBoards' table preview unavailable (xbrief could not read the briefing).", color = Hud.TextFaint, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
         }
@@ -120,6 +123,19 @@ fun MissionBoardsPane(env: MissionEnv, onSetup: () -> Unit, onOpenTab: ((Mission
 }
 
 /**
+ * Brief → **Cockpit pages** (the overhaul): the cockpit kneeboard as BMS will show it, read at briefing time — the same
+ * view Plan → Kneeboards keeps at its top for checking after a print ([KneeboardViewSection]), here alone and unfolded,
+ * with its HTML Briefing and EZBoards tables views.
+ */
+@Composable
+fun CockpitPagesPane(env: MissionEnv, onSetup: () -> Unit) {
+    val mission by MissionLink.mission.collectAsState()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        KneeboardViewSection(env.nav, mission?.board?.tables.orEmpty(), folding = false, onSetup = onSetup) { HtmlBriefPages(env.nav) }
+    }
+}
+
+/**
  * What to do in BMS, whether it worked, and the manual way out.
  *
  * The button used to be the whole card, which put the least-used path first: with auto-generate on, printing the
@@ -144,7 +160,8 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
     // the PC says so (EzStatus.suspended); a PC that knows the modes but not the flag is suspended by WDP mode alone
     val suspended = wdp || ezInfo?.suspended == true
 
-    SectionCard("BMS kneeboards", accent = Hud.Amber, trailing = { if (info != null) ModeTag(if (wdp) MissionMode.WDP else MissionMode.EZBOARDS) }) {
+    // (no mode tag: the Mission bar's source tag says which mode this is)
+    SectionCard("BMS kneeboards", accent = Hud.Amber) {
         Text(
             if (suspended) "The sheets BMS shows in the cockpit. In WDP mode they come from the Planner's Upd " +
                 "Kneeboard, and EZBoards (by Logic) is paused."
@@ -162,25 +179,26 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
             Spacer(Modifier.height(14.dp))
             androidx.compose.material3.HorizontalDivider(color = Hud.Outline.copy(alpha = 0.5f))
             Spacer(Modifier.height(12.dp))
-            Text("BEFORE THE MISSION STARTS", style = LocalExtra.current.overline, color = Hud.TextFaint)
-            Spacer(Modifier.height(6.dp))
+            HowItWorks(foldedWhenDone = false) {
             Step("1", "Open your flight in the Planner", "Open mission…, then pick your flight and seat. Weather of your own is picked and saved in BMS before this (Weather → Map Model, SAVE WTH or the campaign save). PRINT in BMS is optional.")
             Step("2", "Save to DTC", "In the Planner. Then press LOAD in BMS's DTC window, so the jet has it.")
             Step("3", MissionMode.POPULATE, "Fills the Mission section, on every device, from that flight and your cartridge as saved.")
             Step("4", "Upd Kneeboard", "In the Planner: your DataCard and the pages you choose, on the cockpit kneeboard. Then press TAKEOFF in BMS.")
+            }
             return@SectionCard
         }
         KneeboardState(last, running, printed, info?.briefing?.generated, ezInfo?.autoOnPrint == true)
 
         Spacer(Modifier.height(14.dp))
-        Text("BEFORE THE MISSION STARTS", style = LocalExtra.current.overline, color = Hud.TextFaint)
-        Spacer(Modifier.height(6.dp))
+        // the how-to folds shut by itself once EZBoards has worked (a pilot who saw it work needs the page, not the
+        // explanation); a fold the pilot chose is kept (`open_kb_howto`)
+        val auto = ezInfo?.autoOnPrint == true
+        HowItWorks(foldedWhenDone = last?.ok == true) {
         // Only tell the pilot that PRINT does it by itself when it actually will. The setting lived on the PC and
         // defaults to off, so this page used to promise something that did not happen and gave no reason why.
         // The order is the one docs/KNEEBOARDS.md gives: EZBoards reads the cartridge as well as the briefing, so
         // the DTC is saved before PRINT, and a Planner save (which needs the printed briefing, so comes after it)
         // has to be followed by another run.
-        val auto = ezInfo?.autoOnPrint == true
         Step(
             "1", "Save the DTC",
             "On the DTC screen press SAVE. That supplies the steerpoints, radio presets, IFF and weapon target names, " +
@@ -203,6 +221,7 @@ fun EzGenerateCard(onSetup: () -> Unit, onOpenTab: ((MissionTab) -> Unit)? = nul
             "EZBoards reads the cartridge as it was when it ran, so kneeboards made before a later SAVE of the DTC do " +
                 "not show it. Press GENERATE NOW below, then TAKEOFF in BMS.",
         )
+        }
 
         Spacer(Modifier.height(14.dp))
         androidx.compose.material3.HorizontalDivider(color = Hud.Outline.copy(alpha = 0.5f))
@@ -408,6 +427,26 @@ private fun KneeboardState(last: EzRun?, running: Boolean, printed: Boolean, pri
             Text(detail, color = Hud.TextDim, fontSize = 12.sp)
         }
     }
+}
+
+/**
+ * The numbered steps of the evening under a fold, **HOW IT WORKS**: open until the pilot folds it, or folded by itself
+ * once [foldedWhenDone] (EZBoards has run successfully) while the pilot never chose; the choice is `open_kb_howto`.
+ */
+@Composable
+private fun HowItWorks(foldedWhenDone: Boolean, steps: @Composable () -> Unit) {
+    var chosen by com.bmscompanion.app.data.mission.rememberPrefState("open_kb_howto") { Repo.getInt("open_kb_howto", -1) }
+    val open = if (chosen < 0) !foldedWhenDone else chosen == 1
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
+            .clickable { chosen = if (open) 0 else 1; Repo.putInt("open_kb_howto", chosen) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("HOW IT WORKS", style = LocalExtra.current.overline, color = Hud.TextDim, modifier = Modifier.weight(1f))
+        Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Fold" else "Unfold", tint = Hud.TextDim, modifier = Modifier.size(20.dp))
+    }
+    if (open) steps()
 }
 
 /** A numbered thing to do, in BMS rather than here. */

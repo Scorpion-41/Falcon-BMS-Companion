@@ -76,7 +76,7 @@ fun FlightTiles(live: Live?, bull: Pair<Double, Double>?, compact: Boolean) {
     val l = live?.takeIf { it.flying }
     SectionCard("Ownship", accent = Hud.Amber, trailing = { l?.aircraft?.let { Text(it, fontSize = 11.sp, color = Hud.TextDim) } }) {
         if (l == null) {
-            Text("Not in 3D", color = Hud.TextDim, style = MaterialTheme.typography.bodySmall)
+            NotIn3DText()
             return@SectionCard
         }
         val fuelLow = l.bingo > 0 && l.fuelTotal <= l.bingo
@@ -308,4 +308,4 @@ internal fun dedLine(text: String, invert: String?): androidx.compose.ui.text.An
 // The MFD bezels and their card live in MissionMfd.kt.
 
 @Composable
-private fun NotFlyingHere() = Text("Not in 3D", color = Hud.TextDim, fontSize = 12.sp)
+private fun NotFlyingHere() = NotIn3DText()

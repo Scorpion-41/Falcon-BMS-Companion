@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -326,14 +327,22 @@ private fun cockpitSides(state: KbPrintState?): List<Char> =
  * briefing, [tables], shown only when there are any) — and a fold remembered per device (`open_kb_view`).
  */
 @Composable
-fun KneeboardViewSection(nav: NavHostController, boardTables: List<BoardTable>, htmlBrief: @Composable () -> Unit) {
+fun KneeboardViewSection(
+    nav: NavHostController, boardTables: List<BoardTable>,
+    /** false on Brief → Cockpit pages, a page of its own: no fold and no heading (the Mission bar names the page) */
+    folding: Boolean = true,
+    /** Setup → Falcon BMS, for the key under "cannot find the cockpit pages" */
+    onSetup: (() -> Unit)? = null,
+    htmlBrief: @Composable () -> Unit,
+) {
     PollCockpitKneeboards()
     val tables = boardTables.filter { it.rows.isNotEmpty() }
     // a table with a title and no rows is xbrief's note under them
     val tablesNote = boardTables.firstOrNull { it.rows.isEmpty() && it.title.isNotBlank() }?.title
     val info by MissionLink.info.collectAsState()
     val s = CockpitKneeboards.state
-    var open by com.bmscompanion.app.data.mission.rememberPrefState("open_kb_view") { Repo.getInt("open_kb_view", 1) == 1 }
+    var openPref by com.bmscompanion.app.data.mission.rememberPrefState("open_kb_view") { Repo.getInt("open_kb_view", 1) == 1 }
+    val open = !folding || openPref
     val views = listOfNotNull("cockpit", "html", if (tables.isNotEmpty()) "tables" else null)
     var view by com.bmscompanion.app.data.mission.rememberPrefState("kb_view_tab") { Repo.getString("kb_view_tab") ?: "cockpit" }
     if (view !in views) view = "cockpit"
@@ -341,15 +350,15 @@ fun KneeboardViewSection(nav: NavHostController, boardTables: List<BoardTable>, 
     // a section like every other (the overhaul): no box, the plate's tick and legend, a hairline under it
     run {
         Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 10.dp)) {
-            Row(
-                Modifier.fillMaxWidth().clickable { open = !open; Repo.putInt("open_kb_view", if (open) 1 else 0) }
+            if (folding) Row(
+                Modifier.fillMaxWidth().clickable { openPref = !openPref; Repo.putInt("open_kb_view", if (openPref) 1 else 0) }
                     .padding(vertical = 4.dp).plannerProbe("Kneeboards/ViewFold"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(width = 2.dp, height = 11.dp).background(com.bmscompanion.app.ui.components.quietAccent(Hud.Green)))
                 Spacer(Modifier.width(7.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("KNEEBOARDS FOR THIS MISSION", style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend, color = Hud.TextDim)
+                    Text("COCKPIT PAGES", style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend, color = Hud.TextDim)
                     if (!open) Text(
                         if (s == null) "What BMS shows in the cockpit, and the HTML Briefing pages."
                         else if (current > 0) "$current ${if (current == 1) "page" else "pages"} made for this mission, as BMS shows them in the cockpit."
@@ -359,8 +368,8 @@ fun KneeboardViewSection(nav: NavHostController, boardTables: List<BoardTable>, 
                 }
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Hud.TextDim)
             }
-            Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(1.dp).background(Hud.Outline))
-            if (open) Column(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
+            if (folding) Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(1.dp).background(Hud.Outline))
+            if (open) Column(Modifier.padding(top = if (folding) 10.dp else 2.dp, bottom = 4.dp)) {
                 ViewChips(views, view) { view = it; Repo.putString("kb_view_tab", it) }
                 Spacer(Modifier.height(10.dp))
                 when (view) {
@@ -373,7 +382,7 @@ fun KneeboardViewSection(nav: NavHostController, boardTables: List<BoardTable>, 
                         Masonry(minColumn = 480.dp, maxColumns = 2) { tables.forEach { BoardTableCard(it) } }
                         tablesNote?.let { Text(it, fontSize = 11.sp, color = Hud.TextFaint, modifier = Modifier.padding(top = 6.dp, start = 4.dp)) }
                     }
-                    else -> CockpitPages(nav, info.wdpMode)
+                    else -> CockpitPages(nav, info.wdpMode, onSetup)
                 }
             }
         }
@@ -411,12 +420,36 @@ private fun cockpitProblem(): String? {
     }
 }
 
+/**
+ * The empty state when the pages cannot be shown (the overhaul's one pattern, left-aligned): the state in capitals, the
+ * reason in one sentence, and the fix as a key — Setup → Falcon BMS, where the BMS folder and its theaters are — when
+ * the PC could not find them. Not linked is said without a key: the Mission bar's LINK lamp leads to Connection.
+ */
+@Composable
+internal fun CockpitProblem(reason: String, onSetup: (() -> Unit)?) {
+    val linked = MissionLink.state.collectAsState().value is LinkState.Online
+    Column(Modifier.widthIn(max = 480.dp).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.bmscompanion.app.ui.components.Lamp(Hud.TextFaint, on = false)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (linked) "CANNOT FIND THE COCKPIT PAGES" else "NOT LINKED",
+                style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend, color = Hud.Text,
+            )
+        }
+        Text(reason, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim)
+        if (linked && onSetup != null) com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = onSetup, modifier = Modifier.padding(top = 2.dp)) {
+            Text("CHECK THE BMS FOLDER ›")
+        }
+    }
+}
+
 /** **In the cockpit**: the theater's pages in BMS's order, two halves each, BMS's own pages folded away. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CockpitPages(nav: NavHostController, wdp: Boolean) {
+private fun CockpitPages(nav: NavHostController, wdp: Boolean, onSetup: (() -> Unit)? = null) {
     val s = CockpitKneeboards.state
-    cockpitProblem()?.let { Text(it, color = Hud.TextDim, fontSize = 13.sp); return }
+    cockpitProblem()?.let { CockpitProblem(it, onSetup); return }
     if (s == null) { Box(Modifier.fillMaxWidth().height(120.dp)) { LoadingBox() }; return }
     val all = KbCockpit.pages(s)
     val shown = CockpitKneeboards.shownPages(s)
@@ -577,7 +610,9 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
     if (order.isEmpty()) {
         Column(Modifier.fillMaxSize().background(Hud.Bg)) {
             BmsTopBar("Cockpit kneeboard", onBack = close)
-            Box(Modifier.fillMaxSize().padding(24.dp)) { cockpitProblem()?.let { Text(it, color = Hud.TextDim) } ?: LoadingBox() }
+            Box(Modifier.fillMaxSize().padding(24.dp)) {
+                cockpitProblem()?.let { CockpitProblem(it) { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) } } ?: LoadingBox()
+            }
         }
         return
     }
