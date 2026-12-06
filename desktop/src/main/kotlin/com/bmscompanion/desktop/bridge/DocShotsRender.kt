@@ -261,7 +261,13 @@ internal object DocShotsRender {
             com.bmscompanion.app.ui.screens.mission.OpenFiles.open(f["html"]!!.path)
             shot(out, "phone-files-html", PHONE, "mission", MissionTab.FILES)
         }
-        if (want("phone-briefing")) shot(out, "phone-briefing", PHONE, "mission", MissionTab.BRIEF)
+        // the overhaul's three Mission groups (Plan, Brief, Fly) at the three shapes
+        if (want("groups")) for (s in listOf(PC, TABLET, PHONE)) {
+            shot(out, "group-plan-${s.name}", s, "mission", MissionTab.BOARDS)
+            shot(out, "group-brief-${s.name}", s, "mission", MissionTab.BRIEF)
+            shot(out, "group-fly-${s.name}", s, "mission", MissionTab.DASH)
+        }
+        if (want("phone-briefing"))shot(out, "phone-briefing", PHONE, "mission", MissionTab.BRIEF)
         if (want("phone-map")) shot(out, "phone-map", PHONE, "mission", MissionTab.MAP, live)
         // the Taxi page with the airfield's Info box among its cards (the departure field, no jet)
         if (want("taxi")) for (s in listOf(PC, TABLET, PHONE)) shot(out, "mission-taxi-${s.name}", s, "mission", MissionTab.TAXI)

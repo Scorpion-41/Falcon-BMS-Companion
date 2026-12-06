@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material.icons.filled.Home
@@ -44,17 +43,10 @@ import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Density
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +87,20 @@ import com.bmscompanion.app.ui.screens.ThreatsScreen
 import com.bmscompanion.app.ui.screens.ToolsScreen
 import com.bmscompanion.app.ui.screens.WeaponDetailRoute
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.screens.mission.MissionGroup
+import com.bmscompanion.app.ui.screens.mission.MissionNav
+import com.bmscompanion.app.ui.screens.mission.wdpMode
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 
 object Routes {
     const val HOME = "home"
@@ -146,42 +152,61 @@ var commandSection: (@Composable (NavHostController) -> Unit)? = null
 /** Whether the Command section is listed now: the PC sets it while its window reads Falcon BMS on this PC ("This PC"). */
 val commandShown = androidx.compose.runtime.mutableStateOf(true)
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+/**
+ * A place on the rail. [group] marks the Mission section's three (Plan, Brief, Fly): one route, [Routes.MISSION], and
+ * which of them is lit follows the page open in it ([MissionNav]).
+ */
+private data class Tab(
+    val key: String, val route: String, val label: String, val icon: ImageVector,
+    val group: MissionGroup? = null,
+)
 
 private val allTabs = listOf(
-    Tab(Routes.HOME, "Home", Icons.Default.Home),
-    Tab(Routes.MISSION, "Mission", Icons.Default.MyLocation),
+    Tab("home", Routes.HOME, "Home", Icons.Default.Home),
+    // the Mission section as the three parts of a sortie, drawn as one bracket labelled MISSION (the overhaul)
+    Tab("plan", Routes.MISSION, "Plan", MissionGroup.PLAN.icon, MissionGroup.PLAN),
+    Tab("brief", Routes.MISSION, "Brief", MissionGroup.BRIEF.icon, MissionGroup.BRIEF),
+    Tab("fly", Routes.MISSION, "Fly", MissionGroup.FLY.icon, MissionGroup.FLY),
     // the campaign editor: listed only where the platform set commandSection (the PC's own window)
-    Tab(Routes.COMMAND, "Command", Icons.Default.Flag),
-    // Arsenal, Threats and Airfields are one section: all three are reference rather than anything live, and three
-    // rail entries for them crowded out the sections that do change. See ReferenceScreen.
-    Tab(Routes.REFERENCE, "Reference", Icons.Default.MenuBook),
-    Tab(Routes.COCKPIT, "Cockpit", Icons.Default.Speed),
-    Tab(Routes.MEDIA, "Media", Icons.Default.PhotoLibrary),
-    Tab(Routes.SETUP, "Setup", Icons.Default.Settings),
-    Tab(Routes.CONFIG, "Config", Icons.Default.Tune),
+    Tab("command", Routes.COMMAND, "Command", Icons.Default.Flag),
+    // Airfields, the map, Threats, Arsenal and the Cockpit handbook are one section: all reference rather than anything
+    // live. See ReferenceScreen.
+    Tab("reference", Routes.REFERENCE, "Reference", Icons.Default.MenuBook),
+    Tab("setup", Routes.SETUP, "Setup", Icons.Default.Settings),
 )
 
 /**
- * The sections this pilot has. Config edits Falcon BMS's own settings files, so it is off until it is asked for on
- * Setup → Mission pages: nobody meets it by wandering into it. (The weather and the data cartridge live on the
- * Mission section's Editor tab instead, each behind its own backup.)
+ * The sections this pilot has. Media (Screenshots) is reached from Brief's page strip and Config from Setup, so
+ * neither is a rail entry any more; the Command section only where the platform has it.
  */
 private val tabs: List<Tab>
-    get() = allTabs.filter {
-        (it.route != Routes.CONFIG || com.bmscompanion.app.ui.screens.mission.MissionTabPrefs.showConfig) &&
-            (it.route != Routes.COMMAND || (commandSection != null && commandShown.value))
-    }
+    get() = allTabs.filter { it.route != Routes.COMMAND || (commandSection != null && commandShown.value) }
+
+/** What a VR board's ☰ offers: the sections as they were before the overhaul (the board's layout is unchanged). */
+private val kneeTabs = listOf(
+    Tab("mission", Routes.MISSION, "Mission", Icons.Default.MyLocation),
+    Tab("reference", Routes.REFERENCE, "Reference", Icons.Default.MenuBook),
+    Tab("cockpit", Routes.COCKPIT, "Cockpit", Icons.Default.Speed),
+)
+
+/** The pages of the Cockpit handbook, Reference's fifth page (and a VR board's Cockpit section). */
+private val cockpitHeads = setOf("cockpit", "hotas", "checklists", "checklist", "comms", "bullseye", "tools", "favorites", "galley")
 
 private val tabOwner = mapOf(
     "aircraft" to Routes.REFERENCE, "weapon" to Routes.REFERENCE, "arsenal" to Routes.REFERENCE,
     "threat" to Routes.REFERENCE, "harm" to Routes.REFERENCE, "encyclopedia" to Routes.REFERENCE,
     "ency" to Routes.REFERENCE, "threats" to Routes.REFERENCE,
     "airport" to Routes.REFERENCE, "groundchart" to Routes.REFERENCE, "airports" to Routes.REFERENCE,
-    "hotas" to Routes.COCKPIT, "checklists" to Routes.COCKPIT, "checklist" to Routes.COCKPIT, "comms" to Routes.COCKPIT,
-    "bullseye" to Routes.COCKPIT, "tools" to Routes.COCKPIT,
+    // the Cockpit handbook is Reference's fifth page; search lives there too (its icon on Reference's bar)
+    "cockpit" to Routes.REFERENCE, "hotas" to Routes.REFERENCE, "checklists" to Routes.REFERENCE, "checklist" to Routes.REFERENCE,
+    "comms" to Routes.REFERENCE, "bullseye" to Routes.REFERENCE, "tools" to Routes.REFERENCE, "favorites" to Routes.REFERENCE,
+    "search" to Routes.REFERENCE, "galley" to Routes.REFERENCE,
     // "m/..." = reference pages opened from the Mission section; they stay under the Mission tab
     "m" to Routes.MISSION,
+    // Screenshots: Brief's link key (and "media/view", the picture viewer)
+    "media" to Routes.MISSION,
+    // BMS config and About: reached from Setup
+    "config" to Routes.SETUP, "about" to Routes.SETUP,
 )
 
 fun NavHostController.go(route: String) = navigate(route) { launchSingleTop = true }
@@ -202,7 +227,12 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: Routes.HOME
     val head = route.substringBefore('/').substringBefore('?')
-    val currentTab = tabs.firstOrNull { it.route == head }?.route ?: tabOwner[head] ?: Routes.HOME
+    val ownerRoute = tabs.firstOrNull { it.route == head }?.route ?: tabOwner[head] ?: Routes.HOME
+    // which of the rail's places is lit: in the Mission section, the group of the open page (Screenshots is Brief's
+    // whatever page the section was on)
+    val missionGroup = if (head == "media") MissionGroup.BRIEF else MissionNav.group
+    val currentKey = if (ownerRoute == Routes.MISSION) missionGroup.name.lowercase() else tabs.firstOrNull { it.route == ownerRoute }?.key ?: "home"
+    val linkInfo by com.bmscompanion.app.data.mission.MissionLink.info.collectAsState()
     // (the MFDs' full page takes the rail's width too: two bezels side by side are bounded by the width)
     val immersive = head == "bullseye" || head == "chart" || route.startsWith("media/view") ||
         (com.bmscompanion.app.ui.screens.mission.MfdFull.on && head == Routes.MISSION)
@@ -213,7 +243,8 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     val knee = Kneeboard.on
     val rail = isMedium() && !immersive && !knee
 
-    val onTab: (String) -> Unit = { r ->
+    // a section by its route, the way every rail press went before the overhaul; [current] is the section on show
+    val goRoute: (String, String) -> Unit = { r, current ->
         if (r == Routes.HOME) {
             // Home is the start destination, so this pops the sections off and shows it. It is one navigate and no
             // more: popBackStack + clearBackStack took entries out from under the NavHost while it was still showing
@@ -224,7 +255,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                 popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
             }
-        } else if (r == currentTab) {
+        } else if (r == current) {
             // Re-selecting the current section returns to its main page.
             if (head != r && !nav.popBackStack(r, inclusive = false)) {
                 nav.navigate(r) {
@@ -241,14 +272,47 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
         }
     }
 
+    // The Mission section, showing whatever page MissionNav holds now: from one of its own sub-pages (m/…, Screenshots)
+    // back to it, else into it. One navigate at most (the NavBackStackEntry gotcha in CLAUDE.md).
+    val goMission: (Boolean) -> Unit = { restore ->
+        if (ownerRoute == Routes.MISSION) {
+            if (head != Routes.MISSION && !nav.popBackStack(Routes.MISSION, inclusive = false)) {
+                nav.navigate(Routes.MISSION) {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = false }
+                    launchSingleTop = true
+                }
+            }
+        } else {
+            nav.navigate(Routes.MISSION) {
+                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = restore
+            }
+        }
+    }
+
+    val onTab: (Tab) -> Unit = { t ->
+        val g = t.group
+        if (g == null) goRoute(t.route, ownerRoute)
+        else {
+            // the section left as it was (an airfield opened from Brief) comes back only to the group it was left in
+            val sameGroup = g == MissionNav.group
+            if (t.key != currentKey || head != Routes.MISSION) MissionNav.openGroup(g, linkInfo.wdpMode)
+            goMission(sameGroup && ownerRoute != Routes.MISSION)
+        }
+    }
+    SideEffect { MissionNav.openRoute = { r -> nav.go(r) } }
+
     // What the kneeboard's â° offers: the reference sections. The Home hub only leads to them, and nobody browses
     // screenshots from the cockpit, so both are left out.
     // the Mission section as the pilot left it on another device: its settings and the Planner's entries live, where the
     // pilot was when this device becomes active (MissionSync, 1.4.2)
-    com.bmscompanion.app.ui.screens.mission.MissionSyncWatcher(currentTab == Routes.MISSION) { onTab(Routes.MISSION) }
+    // (the page the other device was on is already MissionNav's: only the section is opened here)
+    com.bmscompanion.app.ui.screens.mission.MissionSyncWatcher(ownerRoute == Routes.MISSION) { goMission(false) }
 
-    val kneeSections = tabs.filter { it.route != Routes.HOME && it.route != Routes.MEDIA && it.route != Routes.CONFIG && it.route != Routes.SETUP }
-        .map { t -> KneeboardSection(t.route, t.label, t.icon) { onTab(t.route) } }
+    // a board's sections are the ones it always had: Mission, Reference, Cockpit
+    val kneeCurrent = if (head in cockpitHeads) Routes.COCKPIT else ownerRoute
+    val kneeSections = kneeTabs.map { t -> KneeboardSection(t.route, t.label, t.icon) { goRoute(t.route, kneeCurrent) } }
 
     // The sections, as pages the VR program can flip between, and the flipping followed back into the app. Both are
     // no-ops outside a VR board: publishPages is only set where the program offers the API.
@@ -285,11 +349,11 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     ) {
     Row(Modifier.fillMaxSize().background(Hud.Bg)) {
         if (rail) {
-            NavigationRail(
-                containerColor = Hud.Surface,
+            Column(
                 // the insets are this padding's alone: the rail's own would follow the bar the keyboard brings with it
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                modifier = Modifier.fillMaxHeight().windowInsetsPadding(noKeyboard.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
+                Modifier.width(76.dp).fillMaxHeight().background(Hud.Bg)
+                    .windowInsetsPadding(noKeyboard.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // What the window itself offers, kept apart from the sections: full screen at the top, where it is
                 // out of the way of the list, and the server page at the foot. Neither is a place to navigate to,
@@ -309,23 +373,33 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    tabs.forEach { t ->
-                        NavigationRailItem(
-                            // Room between one section and the next: the label of one sat directly under the icon
-                            // of the next, and on a rail of eight sections that reads as one column of text.
-                            modifier = Modifier.padding(vertical = 5.dp),
-                            selected = currentTab == t.route,
-                            onClick = { onTab(t.route) },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label) },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Hud.Bg, indicatorColor = Hud.Amber,
-                                selectedTextColor = Hud.Amber, unselectedIconColor = Hud.TextDim, unselectedTextColor = Hud.TextDim,
-                            ),
-                        )
+                    // Plan, Brief and Fly sit in one bracket labelled MISSION: three parts of one section
+                    val shown = tabs
+                    var i = 0
+                    while (i < shown.size) {
+                        val t = shown[i]
+                        if (t.group != null) {
+                            val run = shown.drop(i).takeWhile { it.group != null }
+                            // a heading between two hairlines, not a box: the panel groups with rules
+                            Spacer(Modifier.height(6.dp))
+                            Box(Modifier.width(56.dp).height(1.dp).background(Hud.Outline))
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "MISSION", color = Hud.TextFaint, fontSize = 10.5.sp, letterSpacing = 1.2.sp,
+                                fontFamily = com.bmscompanion.app.ui.theme.HudFonts.legend, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            )
+                            run.forEach { m -> RailItem(m, currentKey == m.key) { onTab(m) } }
+                            Spacer(Modifier.height(2.dp))
+                            Box(Modifier.width(56.dp).height(1.dp).background(Hud.Outline))
+                            Spacer(Modifier.height(6.dp))
+                            i += run.size
+                        } else {
+                            RailItem(t, currentKey == t.key) { onTab(t) }
+                            i++
+                        }
                     }
-                    // the pilot's shortcuts (Setup → Mission pages), none until chosen
-                    RailShortcutItems { r -> if (r == Routes.MISSION) onTab(r) else nav.go(r) }
+                    // the pilot's shortcuts (Setup → Mission pages), none until chosen; a Mission page lands in its group
+                    RailShortcutItems { r -> if (r == Routes.MISSION) goMission(false) else nav.go(r) }
                 }
                 val foot = railBottom
                 if (foot != null) {
@@ -334,7 +408,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                     Spacer(Modifier.height(10.dp))
                 }
             }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.Outline.copy(alpha = 0.5f)))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.Outline))
         }
         Column(Modifier.weight(1f)) {
             Box(
@@ -344,7 +418,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
               // On a kneeboard the page gets the whole board: the â° sections button and the page's own â¯ options
               // float over it and fade out with the mouse. Everywhere else this just draws the page.
               // A numbered board has no chrome at all: the â° is a button, and a board has nothing to press it with.
-              KneeboardFrame(enabled = knee, chrome = !immersive && Kneeboard.slot == null, sections = kneeSections, current = currentTab) {
+              KneeboardFrame(enabled = knee, chrome = !immersive && Kneeboard.slot == null, sections = kneeSections, current = kneeCurrent) {
                 val slot = Kneeboard.slot
                 if (slot != null) {
                     com.bmscompanion.app.ui.board.VrBoardScreen(nav, slot)
@@ -454,18 +528,14 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
               }
             }
             if (!rail && !immersive && !knee) {
-                NavigationBar(containerColor = Hud.Surface, tonalElevation = 0.dp, windowInsets = noKeyboard.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)) {
-                    tabs.forEach { t ->
-                        NavigationBarItem(
-                            selected = currentTab == t.route,
-                            onClick = { onTab(t.route) },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = 11.sp, letterSpacing = 0.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Hud.Bg, indicatorColor = Hud.Amber,
-                                selectedTextColor = Hud.Amber, unselectedIconColor = Hud.TextDim, unselectedTextColor = Hud.TextDim,
-                            ),
-                        )
+                // the phone's bar: a rule on top, one item per section, the lit one amber with a bar on its top edge
+                Column(Modifier.fillMaxWidth().background(Hud.Surface)) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
+                    Row(
+                        Modifier.fillMaxWidth().windowInsetsPadding(noKeyboard.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).height(56.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        tabs.forEach { t -> BarItem(t, currentKey == t.key, Modifier.weight(1f)) { onTab(t) } }
                     }
                 }
             }
@@ -475,4 +545,61 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     com.bmscompanion.app.ui.screens.wdp.PcFileWindowHost()
 }
 }
+}
+
+/**
+ * One place on the rail: icon over legend. Lit = a thin brass bar at the rail's outer edge and a brighter icon and
+ * legend; no plate and no filled colour (the panel stays flat and muted).
+ */
+@Composable
+private fun RailItem(t: Tab, selected: Boolean, onClick: () -> Unit) {
+    val ink = if (selected) Hud.Text else Hud.TextDim
+    val iconInk = ink
+    val bar = Hud.Amber
+    Column(
+        Modifier.padding(vertical = 2.dp).width(64.dp).heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .then(
+                if (selected) Modifier.drawBehind {
+                    drawRect(bar, size = size.copy(width = 2.dp.toPx()))
+                } else Modifier,
+            )
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(t.icon, t.label, tint = iconInk, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(
+            t.label, color = ink, fontSize = 11.5.sp, letterSpacing = 0.3.sp, maxLines = 1, softWrap = false,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        )
+    }
+}
+
+/** One place on the phone's bar: icon over legend; lit = a thin brass bar on the top edge and a brighter legend. */
+@Composable
+private fun BarItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val ink = if (selected) Hud.Text else Hud.TextDim
+    val iconInk = ink
+    val bar = Hud.Amber
+    Column(
+        modifier.fillMaxHeight()
+            .then(
+                if (selected) Modifier.drawBehind {
+                    drawRect(bar, size = size.copy(height = 2.dp.toPx()))
+                } else Modifier,
+            )
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(t.icon, t.label, tint = iconInk, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(
+            t.label, color = ink, fontSize = 11.sp, letterSpacing = 0.sp, maxLines = 1, softWrap = false,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        )
+    }
 }

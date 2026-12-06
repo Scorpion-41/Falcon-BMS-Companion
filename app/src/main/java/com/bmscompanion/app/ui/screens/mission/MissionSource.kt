@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -125,18 +126,25 @@ object ModeSwitching {
 fun ModeSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifier = Modifier, large: Boolean = false) {
     val mode = source?.mode ?: MissionMode.EZBOARDS
     val toward = ModeSwitching.toward
-    val shape = RoundedCornerShape(if (large) 12.dp else 10.dp)
+    val shape = RoundedCornerShape(3.dp)
+    val rule = Hud.Outline
     Row(
-        modifier.height(if (large) 44.dp else 34.dp).clip(shape).background(Hud.Surface).border(1.dp, Hud.Outline, shape),
+        modifier.height(if (large) 44.dp else 34.dp).clip(shape).drawBehind {
+            val h = 1.dp.toPx()
+            drawRect(rule, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         listOf(MissionMode.EZBOARDS to MissionMode.EZBOARDS_LABEL, MissionMode.WDP to MissionMode.WDP_LABEL).forEachIndexed { i, (m, label) ->
             val on = m == mode
             val ink = modeInk(m)
-            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.Outline))
+            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 8.dp).background(Hud.Outline))
             Row(
                 Modifier.fillMaxHeight()
-                    .background(if (on) ink.copy(alpha = 0.18f) else Color.Transparent)
+                    .then(if (on) Modifier.drawBehind {
+                        val h = 2.dp.toPx()
+                        drawRect(ink, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
+                    } else Modifier)
                     .clickable(enabled = enabled && !on && toward == null) { ModeSwitching.to(m) }
                     .padding(horizontal = if (large) 20.dp else 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -149,7 +157,7 @@ fun ModeSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifier 
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    label, color = if (on) ink else if (enabled) Hud.TextDim else Hud.TextFaint,
+                    label, color = if (on) Hud.Text else if (enabled) Hud.TextDim else Hud.TextFaint,
                     fontSize = if (large) 15.sp else 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1,
                 )
             }
@@ -181,6 +189,35 @@ fun MissionSourceBar(onOpenTab: (MissionTab) -> Unit, modifier: Modifier = Modif
     val error = ModeSwitching.error
     // this device's own refusal, while nothing has been populated since (by it or by another device)
     val failed = PlannerPopulate.current(src)?.takeIf { !it.ok && src.wdp }
+    if (MissionNav.group != MissionGroup.PLAN) {
+        // Brief and Fly: the mode as a tag and the source line, one slim row; the switch itself is Plan's (a switch
+        // clears the Planner's leftovers, which has no business being one stray tap away in flight). A press opens Plan.
+        Column(
+            modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))
+                .clickable { MissionNav.openGroup(MissionGroup.PLAN, src.wdp) }
+                .padding(start = 12.dp, end = 10.dp, top = 1.dp, bottom = 2.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // flat: a lamp in the mode's ink and the mode's name as a quiet legend (no filled tag)
+                com.bmscompanion.app.ui.components.Lamp(modeInk(src.mode))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (src.wdp) "WDP MODE" else "EZBOARDS MODE", style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend,
+                    color = Hud.TextDim, fontSize = 12.5.sp, maxLines = 1, softWrap = false,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    sourceLine(i) + installSuffix(i), Modifier.weight(1f, fill = false),
+                    color = if (src.wdp && src.populated == null) Hud.Amber else Hud.TextDim,
+                    fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            (error ?: failed?.let { PlannerPopulate.resultLine(it) })?.let {
+                Text(it, Modifier.padding(top = 2.dp), color = Hud.Red, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     Column(modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 2.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ModeSwitch(src, enabled = true)
@@ -273,7 +310,6 @@ fun NotPopulatedPane(onOpenTab: (MissionTab) -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 560.dp).fillMaxWidth()
-                .then(if (Hud.onPaper) Modifier else Modifier.clip(RoundedCornerShape(16.dp)).background(Hud.Surface).border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(16.dp)))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -320,14 +356,11 @@ fun PlannerLockedPane() {
     val linked = link is LinkState.Online && info != null
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(16.dp)).background(Hud.Surface).border(1.dp, Hud.Outline, RoundedCornerShape(16.dp))
-                .padding(22.dp),
+            Modifier.widthIn(max = 520.dp).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(Hud.Cyan.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Lock, null, tint = Hud.Cyan, modifier = Modifier.size(22.dp))
-            }
+            Icon(Icons.Default.Lock, null, tint = Hud.TextDim, modifier = Modifier.size(22.dp))
             Text("The Planner works in WDP mode", color = Hud.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Text(MissionMode.WDP_CHANGES, color = Hud.TextDim, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
             Text(
@@ -337,13 +370,14 @@ fun PlannerLockedPane() {
             )
             val toward = ModeSwitching.toward
             Row(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(if (linked) Hud.Cyan else Hud.Surface3)
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(3.dp))
+                    .border(1.dp, if (linked) Hud.OutlineStrong else Hud.Outline, RoundedCornerShape(3.dp))
                     .clickable(enabled = linked && toward == null) { ModeSwitching.to(MissionMode.WDP) }
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (toward != null) { CircularProgressIndicator(Modifier.size(15.dp), color = Hud.Bg, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
-                Text("Switch to WDP mode", color = if (linked) Hud.Bg else Hud.TextFaint, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                if (toward != null) { CircularProgressIndicator(Modifier.size(15.dp), color = Hud.TextDim, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                Text("Switch to WDP mode", color = if (linked) Hud.Text else Hud.TextFaint, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
             if (!linked) Text("Connect to BMS Companion on the PC first: the mode is kept there, for every device.", color = Hud.Amber, fontSize = 12.sp, textAlign = TextAlign.Center)
             ModeSwitching.error?.let { Text(it, color = Hud.Red, fontSize = 12.sp, textAlign = TextAlign.Center) }

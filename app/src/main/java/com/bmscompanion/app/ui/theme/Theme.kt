@@ -71,13 +71,16 @@ private val MapDark = Skin(
  * cockpit's colour code for state — green go, amber caution or selected, red warning, cyan advisory.
  */
 private val PanelDark = Skin(
-    bg = Color(0xFF0B0E0C), surface = Color(0xFF131815), surface2 = Color(0xFF1B221D), surface3 = Color(0xFF252E28),
-    outline = Color(0xFF38463D),
-    green = Color(0xFF5FE38C), amber = Color(0xFFFFB21A), cyan = Color(0xFF5CCFE6),
-    red = Color(0xFFFF645C), blue = Color(0xFF74A2FF), magenta = Color(0xFFDB8FF2),
-    text = Color(0xFFECEEE6), textDim = Color(0xFFA7B2A9), textFaint = Color(0xFF78867D),
+    // a muted, military panel (the owner, 12-06: professional, never bright or colourful): gunmetal olive ground,
+    // flat plates, off-white legends, and five desaturated signal colours that keep their meaning — brass for
+    // selected and caution, olive green for go, slate teal for advisory, brick for warning, steel for friendly
+    bg = Color(0xFF0F110F), surface = Color(0xFF171A17), surface2 = Color(0xFF1E221E), surface3 = Color(0xFF272C27),
+    outline = Color(0xFF343A33),
+    green = Color(0xFF86A872), amber = Color(0xFFC8A24E), cyan = Color(0xFF7BA3AE),
+    red = Color(0xFFD06C58), blue = Color(0xFF7F95B5), magenta = Color(0xFFA28CA8),
+    text = Color(0xFFDCDED5), textDim = Color(0xFFA0A598), textFaint = Color(0xFF80867A),
     light = false,
-    outlineStrong = Color(0xFF5E6E63), onAccent = Color(0xFF1A1200),
+    outlineStrong = Color(0xFF656D62), onAccent = Color(0xFF15130D),
 )
 
 /**

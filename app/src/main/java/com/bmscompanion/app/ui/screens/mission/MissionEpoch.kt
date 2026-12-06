@@ -120,6 +120,8 @@ object MissionTabRequest {
 
     fun open(tab: MissionTab) {
         pending = tab
+        // the open page itself, so the rail lights the right group (Plan, Brief, Fly) before the section is drawn
+        runCatching { MissionNav.set(tab) }
         // the section may not be on screen: it then opens on this tab from the preferences
         runCatching { saveMissionTab(tab) }
     }

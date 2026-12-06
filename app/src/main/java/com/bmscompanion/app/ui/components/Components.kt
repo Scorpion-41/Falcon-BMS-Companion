@@ -345,27 +345,21 @@ fun SectionCard(
         }
         return
     }
-    // the Panel's plate: flat, square-cornered, a hairline edge; the accent only lights the small square beside the
-    // engraved title, so a page of plates is not a rainbow
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = Hud.Surface,
-        shape = RoundedCornerShape(4.dp),
-        border = BorderStroke(1.dp, Hud.Outline),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            if (title != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).background(accent, RoundedCornerShape(2.dp)))
-                    Spacer(Modifier.width(8.dp))
-                    Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.Text, modifier = Modifier.weight(1f))
-                    trailing?.invoke()
-                }
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(1.dp).background(Hud.Outline))
-                Spacer(Modifier.height(10.dp))
+    // a section, not a card (the owner, 12-06: as professional as possible, cards not prominent): no box, no fill, no
+    // edge — an engraved legend in the panel's grey with a short brass tick, a hairline rule under it, and the content
+    // on the panel's own ground; the gap between sections does the separating
+    Column(modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 10.dp)) {
+        if (title != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 2.dp, height = 11.dp).background(quietAccent(accent)))
+                Spacer(Modifier.width(7.dp))
+                Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim, modifier = Modifier.weight(1f))
+                trailing?.invoke()
             }
-            content()
+            Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(Hud.Outline))
+            Spacer(Modifier.height(10.dp))
         }
+        content()
     }
 }
 
@@ -399,36 +393,38 @@ fun CollapsibleCard(
     }
     // a kneeboard keeps the fold as it was drawn up to 1.4.5; the screen draws the Panel's plate
     val paper = Hud.onPaper
+    // on screen a section like SectionCard's (no box, no fill): the legend row folds, a rule under it
     Surface(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
-        color = Hud.Surface,
-        shape = RoundedCornerShape(if (paper) 16.dp else 4.dp),
-        border = BorderStroke(1.dp, if (paper) Hud.Outline.copy(alpha = 0.6f) else Hud.Outline),
+        color = if (paper) Hud.Surface else Color.Transparent,
+        shape = RoundedCornerShape(if (paper) 16.dp else 0.dp),
+        border = if (paper) BorderStroke(1.dp, Hud.Outline.copy(alpha = 0.6f)) else null,
     ) {
         Column {
             Row(
                 Modifier.fillMaxWidth().clickable(onClick = toggle)
-                    .padding(horizontal = if (paper) 16.dp else 14.dp, vertical = if (paper) 14.dp else 12.dp),
+                    .padding(horizontal = if (paper) 16.dp else 2.dp, vertical = if (paper) 14.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (paper) Box(Modifier.size(width = 3.dp, height = 14.dp).background(accent, RoundedCornerShape(2.dp)))
-                else Box(Modifier.size(8.dp).background(accent, RoundedCornerShape(2.dp)))
-                Spacer(Modifier.width(8.dp))
-                Text(title, style = MaterialTheme.typography.titleSmall, color = if (paper) Color.Unspecified else Hud.Text, modifier = Modifier.weight(1f))
+                else Box(Modifier.size(width = 2.dp, height = 11.dp).background(quietAccent(accent)))
+                Spacer(Modifier.width(if (paper) 8.dp else 7.dp))
+                if (paper) Text(title, style = MaterialTheme.typography.titleSmall, color = Color.Unspecified, modifier = Modifier.weight(1f))
+                else Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim, modifier = Modifier.weight(1f))
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Hud.TextDim)
             }
             if (!open && !preview.isNullOrBlank()) {
                 Text(
                     preview, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
                     modifier = Modifier.fillMaxWidth().clickable(onClick = toggle)
-                        .padding(start = if (paper) 27.dp else 30.dp, end = if (paper) 16.dp else 14.dp, bottom = if (paper) 14.dp else 12.dp),
+                        .padding(start = if (paper) 27.dp else 11.dp, end = if (paper) 16.dp else 2.dp, bottom = if (paper) 14.dp else 8.dp),
                 )
             }
             AnimatedVisibility(open, enter = fadeIn()) {
                 if (paper) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
                 else Column {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(1.dp).background(Hud.Outline))
-                    Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 14.dp)) { content() }
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 2.dp).height(1.dp).background(Hud.Outline))
+                    Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 10.dp)) { content() }
                 }
             }
         }
@@ -649,14 +645,15 @@ fun HudChip(text: String, selected: Boolean, onClick: () -> Unit) {
         selected = selected,
         onClick = onClick,
         label = { Text(text, maxLines = 1) },
-        // the Panel's chip is a key: square, an edge and no fill until it is lit amber
+        // the Panel's chip is a key: square, an edge and no fill; lit = a neutral plate, a brighter legend, a brass edge
+        // (no hue fills: the owner wants the panel muted)
         shape = if (paper) FilterChipDefaults.shape else RoundedCornerShape(3.dp),
         colors = FilterChipDefaults.filterChipColors(
             // printed, a dim grey on a cream chip on a cream page is three shades of nothing: ink and a tinted chip
             containerColor = if (paper) Hud.Surface3 else Color.Transparent,
             labelColor = if (paper) Hud.Text else Hud.TextDim,
-            selectedContainerColor = Hud.Amber.copy(alpha = if (paper) 0.22f else 0.14f),
-            selectedLabelColor = Hud.Amber,
+            selectedContainerColor = if (paper) Hud.Amber.copy(alpha = 0.22f) else Hud.Surface2,
+            selectedLabelColor = if (paper) Hud.Amber else Hud.Text,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true, selected = selected,
@@ -865,10 +862,10 @@ class PageKey(
 )
 
 /**
- * A row of page keys on one plate, divided by hairlines like a row of OSBs: the page shown has its legend lit, its
- * icon amber, an amber bar along its foot and an inset fill; the others are dim; a locked one is faint with a lock.
- * [equalWidths] shares the width between the keys (a phone); otherwise each key takes its legend's width and the
- * plate scrolls sideways when the row is too narrow. [trailing] goes after the plate (link keys).
+ * A row of page keys, flat on the ground over one hairline (no plate, no pills: the owner wants the panel quiet): the
+ * page shown has its legend and icon lit and a thin brass bar along its foot; the others are dim; a locked one is faint
+ * with a lock. [equalWidths] shares the width between the keys (a phone); otherwise each key takes its legend's width
+ * and the row scrolls sideways when it is too narrow. [trailing] goes after the keys (link keys).
  */
 @Composable
 fun PageKeys(
@@ -878,20 +875,23 @@ fun PageKeys(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val keyHeight = if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 40.dp
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    val rule = Hud.Outline
+    Row(
+        modifier.drawBehind {
+            val h = 1.dp.toPx()
+            drawRect(rule, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(
             Modifier
                 .then(if (equalWidths) Modifier.weight(1f) else Modifier.weight(1f, fill = false))
                 .height(keyHeight)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Hud.Surface)
-                .border(1.dp, Hud.Outline, RoundedCornerShape(4.dp))
                 .then(if (equalWidths) Modifier else Modifier.horizontalScroll(rememberScrollState())),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items.forEachIndexed { i, k ->
-                if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.Outline))
-                PageKeyCell(k, if (equalWidths) Modifier.weight(1f) else Modifier)
+            items.forEach { k ->
+                PageKeyCell(k, if (equalWidths) Modifier.weight(1f) else Modifier, tight = equalWidths)
             }
         }
         trailing()
@@ -899,29 +899,26 @@ fun PageKeys(
 }
 
 @Composable
-private fun PageKeyCell(k: PageKey, modifier: Modifier) {
+private fun PageKeyCell(k: PageKey, modifier: Modifier, tight: Boolean = false) {
     val ink = when {
         k.locked -> Hud.TextFaint
         k.selected -> Hud.Text
         else -> Hud.TextDim
     }
-    val iconInk = when {
-        k.locked -> Hud.TextFaint
-        k.selected -> Hud.Amber
-        else -> Hud.TextDim
-    }
+    val iconInk = ink
     val bar = Hud.Amber
     Row(
         modifier
             .fillMaxHeight()
             .then(
-                if (k.selected) Modifier.background(Hud.Surface2).drawBehind {
+                if (k.selected) Modifier.drawBehind {
                     val h = 2.dp.toPx()
                     drawRect(bar, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
                 } else Modifier,
             )
             .clickable(onClick = k.onClick)
-            .padding(horizontal = 12.dp),
+            // (keys sharing a phone's width keep only a little air, so five legends fit without an ellipsis)
+            .padding(horizontal = if (tight) 3.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -951,3 +948,11 @@ object Fmt {
     fun hdg(v: Double) = String.format(Locale.US, "%03d°", (Math.round(v).toInt() % 360 + 360) % 360)
     fun titleCase(s: String) = s.lowercase(Locale.US).split('_', ' ').joinToString(" ") { it.replaceFirstChar { c -> c.titlecase(Locale.US) } }
 }
+
+
+/**
+ * A card's accent as the plate's small square shows it: mixed most of the way to the panel's grey, so a page of cards
+ * reads as one quiet panel rather than a row of colours (the owner, 12-06: professional and military, never colourful).
+ */
+fun quietAccent(accent: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color =
+    androidx.compose.ui.graphics.lerp(accent, Hud.TextFaint, 0.55f)

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AltRoute
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Cloud
@@ -128,6 +129,71 @@ enum class MissionTab(val label: String, val icon: ImageVector) {
      * read only, through the PC's guarded `/api/files/view`). Shown unless the pilot turns it off ([FilesTabPrefs]).
      */
     FILES("Files", Icons.Default.FolderOpen),
+}
+
+/**
+ * The three parts of a sortie the rail shows (the overhaul): **Plan** (prepare it), **Brief** (read it), **Fly** (in
+ * the cockpit). A grouping of [MissionTab] only: one route, one enum, one saved tab, so MissionSync, [MissionTabRequest]
+ * and every "Mission → …" link keep working; the group follows from the tab ([MissionNav.group]).
+ */
+enum class MissionGroup(val label: String, val icon: ImageVector, val all: List<MissionTab>) {
+    PLAN("Plan", Icons.Default.EditNote, listOf(MissionTab.PLANNER, MissionTab.BOARDS)),
+    BRIEF("Brief", Icons.Default.Description, listOf(MissionTab.BRIEF, MissionTab.COMMS, MissionTab.WEATHER, MissionTab.FILES)),
+    FLY("Fly", Icons.Default.Flight, listOf(MissionTab.DASH, MissionTab.MAP, MissionTab.TAXI, MissionTab.RADIO, MissionTab.AWACS));
+
+    /** The pages shown now (AWACS, Radio and Files follow their prefs). */
+    val tabs: List<MissionTab> get() = all.filter { it in missionTabs }
+
+    companion object {
+        fun of(t: MissionTab): MissionGroup = entries.first { t in it.all }
+    }
+}
+
+/**
+ * The open Mission page, held outside the screen so the rail can see it (which of Plan, Brief and Fly is lit) and
+ * set it. Read once from the prefs, as the screen's own state was; every MissionScreen copy uses it through
+ * [rememberMissionTab].
+ */
+object MissionNav {
+    private val holder = mutableStateOf(MissionTab.DASH)
+    private var loaded = false
+
+    fun state(): MutableState<MissionTab> {
+        if (!loaded) {
+            loaded = true
+            val saved = Repo.getString("mission_tab")?.let { s -> MissionTab.entries.firstOrNull { it.name == s } }?.takeIf { it in missionTabs }
+            val start = saved ?: MissionTab.DASH
+            // a kneeboard is served by the PC it talks to, and only offers the tabs worth having in the cockpit
+            holder.value = if (com.bmscompanion.app.ui.Kneeboard.on && start !in kneeboardMissionTabs) MissionTab.DASH else start
+        }
+        return holder
+    }
+
+    /** The group of the open page (Compose state: the rail follows a page changed inside the section). */
+    val group: MissionGroup get() = MissionGroup.of(state().value)
+
+    /** Sets the open page from outside the section ([MissionTabRequest]); a board keeps to its own pages. */
+    fun set(t: MissionTab) {
+        if (com.bmscompanion.app.ui.Kneeboard.on && t !in kneeboardMissionTabs) return
+        state().value = t
+    }
+
+    /**
+     * A rail press on a group: the page used last in it, else its first. The greyed Planner is passed over in
+     * EZBoards mode (Plan opens on the Kneeboards page then); a press on the Planner key still shows why it is greyed.
+     */
+    fun openGroup(g: MissionGroup, wdp: Boolean) {
+        val tabs = g.tabs.ifEmpty { g.all }
+        val last = Repo.getString("mission_last_" + g.name)
+            ?.let { s -> MissionTab.entries.firstOrNull { it.name == s } }
+            ?.takeIf { it in tabs && !(it == MissionTab.PLANNER && !wdp) }
+        val t = last ?: if (g == MissionGroup.PLAN && !wdp) MissionTab.BOARDS else tabs.first()
+        set(t)
+        saveMissionTab(t)
+    }
+
+    /** Set by AppRoot: opens a route from a link key on the page strip (Screenshots). */
+    var openRoute: ((String) -> Unit)? = null
 }
 
 /**
@@ -241,53 +307,67 @@ private fun PublishMapMission(env: MissionEnv) {
     SideEffect { if (MapFocus.mission != focus && focus != null) MapFocus.mission = focus }
 }
 
-/** The open tab, remembered across launches; Setup until a bridge is configured. */
+/** The open tab, remembered across launches ([MissionNav], so the rail sees it too). */
 @Composable
-fun rememberMissionTab(): MutableState<MissionTab> = rememberSaveable {
-    val savedName = Repo.getString("mission_tab")
-    val saved = savedName?.let { s -> MissionTab.entries.firstOrNull { it.name == s } }?.takeIf { it in missionTabs }
-    val start = saved ?: MissionTab.DASH
-    // a kneeboard is served by the PC it talks to, and only offers the tabs worth having in the cockpit
-    mutableStateOf(if (com.bmscompanion.app.ui.Kneeboard.on && start !in kneeboardMissionTabs) MissionTab.DASH else start)
+fun rememberMissionTab(): MutableState<MissionTab> = remember { MissionNav.state() }
+
+/** The open tab for the next launch, and the page last used in its group (each device its own: MissionPrefs). */
+fun saveMissionTab(t: MissionTab) {
+    Repo.putString("mission_tab", t.name)
+    Repo.putString("mission_last_" + MissionGroup.of(t).name, t.name)
 }
 
-fun saveMissionTab(t: MissionTab) = Repo.putString("mission_tab", t.name)
-
+/**
+ * The open group's pages as a row of keys (Plan: Planner, Kneeboards; Brief: Briefing, Comms, Weather, Files; Fly:
+ * Dashboard, Map, Taxi, Radio, AWACS), with a link key at the end where the group leads elsewhere: Plan's **Make
+ * weather ›** (the Weather page's generator) and Brief's **Screenshots ›** (the Media screen). On a phone the keys
+ * share the width with no icons, so nothing scrolls, and the link key takes a slim line under them.
+ */
 @Composable
 fun MissionTabStrip(tab: MissionTab, onTab: (MissionTab) -> Unit) {
-    val medium = isMedium()
+    val phone = !isMedium()
     val info by MissionLink.info.collectAsState()
     // the Planner is greyed out in EZBoards mode on every device; a press on it shows why, and the way to WDP mode
     val plannerLocked = !info.wdpMode
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        missionTabs.forEach { t ->
-            val sel = t == tab
-            val locked = t == MissionTab.PLANNER && plannerLocked
-            val ink = when { locked -> Hud.TextFaint.copy(alpha = 0.7f); sel -> Hud.Amber; else -> Hud.TextDim }
-            Row(
-                Modifier.clip(RoundedCornerShape(10.dp))
-                    .background(if (sel && !locked) Hud.Amber.copy(alpha = 0.16f) else if (locked) Hud.Surface.copy(alpha = 0.5f) else Hud.Surface)
-                    .border(
-                        1.dp,
-                        if (sel && !locked) Hud.Amber.copy(alpha = 0.6f) else if (sel) Hud.TextFaint.copy(alpha = 0.6f) else Hud.Outline.copy(alpha = if (locked) 0.35f else 0.6f),
-                        RoundedCornerShape(10.dp),
-                    )
-                    .clickable { onTab(t) }
-                    .padding(horizontal = if (medium) 14.dp else 11.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(t.icon, null, tint = ink, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(t.label, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                if (locked) {
-                    Spacer(Modifier.width(5.dp))
-                    Icon(Icons.Default.Lock, "WDP mode only", tint = ink, modifier = Modifier.size(13.dp))
-                }
+    val g = MissionGroup.of(tab)
+    val keys = g.tabs.map { t ->
+        com.bmscompanion.app.ui.components.PageKey(
+            t.label, if (phone) null else t.icon, t == tab, locked = t == MissionTab.PLANNER && plannerLocked,
+        ) { onTab(t) }
+    }
+    val link: Pair<String, () -> Unit>? = when (g) {
+        MissionGroup.PLAN -> "Make weather ›" to {
+            com.bmscompanion.app.ui.screens.editor.WeatherTabPage.show(false)
+            onTab(MissionTab.WEATHER)
+        }
+        MissionGroup.BRIEF -> "Screenshots ›" to { MissionNav.openRoute?.invoke(Routes.MEDIA); Unit }
+        MissionGroup.FLY -> null
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
+        com.bmscompanion.app.ui.components.PageKeys(keys, Modifier.fillMaxWidth(), equalWidths = phone) {
+            if (link != null && !phone) {
+                Spacer(Modifier.width(8.dp))
+                LinkKey(link.first, link.second)
             }
         }
+        if (link != null && phone) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { LinkKey(link.first, link.second, slim = true) }
+        }
+    }
+}
+
+/** A key that leads out of the strip: no plate, the legend in TextDim, the chevron in its words. */
+@Composable
+private fun LinkKey(label: String, onClick: () -> Unit, slim: Boolean = false) {
+    Box(
+        Modifier.height(if (slim) 30.dp else if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 40.dp)
+            .clip(RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label.uppercase(java.util.Locale.US), style = LocalExtra.current.legend, color = Hud.TextDim,
+            maxLines = 1, softWrap = false,
+        )
     }
 }
 
@@ -320,10 +400,14 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
     LaunchedEffect(pendingTab, mode) {
         if (com.bmscompanion.app.ui.Kneeboard.on) return@LaunchedEffect
         val want = MissionTabRequest.take()
-        if (want != null && want != tab) onTab(want)
-        else if (!openChecked && mode != null) {
+        if (want != null) {
+            // a page asked for by name (a link, a rail shortcut, another device) is shown as asked, the greyed Planner too
             openChecked = true
-            if (mode == MissionMode.EZBOARDS && tab == MissionTab.PLANNER) onTab(MissionTab.BRIEF)
+            if (want != tab) onTab(want)
+        } else if (!openChecked && mode != null) {
+            openChecked = true
+            // (the Kneeboards page: Plan's other page, so the section stays in the group the pilot opened)
+            if (mode == MissionMode.EZBOARDS && tab == MissionTab.PLANNER) onTab(MissionTab.BOARDS)
         }
     }
     // WDP mode before the first Populate: one empty state on every view of the mission, nothing else
@@ -368,9 +452,10 @@ fun MissionStatus(
     }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("MISSION", style = MaterialTheme.typography.titleLarge, color = Hud.Text)
+            // the group on show (PLAN, BRIEF, FLY): the Mission section is three on the rail
+            Text(MissionNav.group.label.uppercase(java.util.Locale.US), style = MaterialTheme.typography.titleLarge, color = Hud.Text)
             Spacer(Modifier.width(12.dp))
-            Box(Modifier.size(9.dp).clip(CircleShape).background(dot))
+            com.bmscompanion.app.ui.components.Lamp(dot)
             Spacer(Modifier.width(6.dp))
             Text(label, style = LocalExtra.current.overline, color = dot, modifier = Modifier.clickable(onClick = onSetup))
             if (badge != null) {
@@ -531,11 +616,9 @@ fun PaneEmpty(title: String, text: String, action: String? = null, onAction: (()
         return
     }
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        // the Panel's empty state: a centred plate, an unlit lamp and the legend, one sentence, at most one key
+        // the Panel's empty state: on the ground (no plate), an unlit lamp and the legend, one sentence, at most one key
         Column(
             Modifier.widthIn(max = 440.dp)
-                .background(Hud.Surface, RoundedCornerShape(4.dp))
-                .border(1.dp, Hud.Outline, RoundedCornerShape(4.dp))
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),

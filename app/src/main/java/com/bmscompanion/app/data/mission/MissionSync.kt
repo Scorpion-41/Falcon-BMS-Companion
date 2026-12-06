@@ -300,9 +300,11 @@ object MissionPrefs {
         // not the Mission section
         "theater", "favorites", "map_field_labels", "map_tacan_labels", "map_nav_labels",
         "open_threat_pictures", "mission_tab_config",
+        // the overhaul: the Setup page on show, each device its own (with mission_last_<group> below)
+        "setup_page",
     )
     val EXCLUDED_PREFIXES: List<String> = listOf(
-        "pc_", "dash_", "planner_sync_aside.", "mission_sync", "bullseye_", "cl:", "open_wp_", "cmd_", "open_cmd_", "@",
+        "pc_", "dash_", "mission_last_", "planner_sync_aside.", "mission_sync", "bullseye_", "cl:", "open_wp_", "cmd_", "open_cmd_", "@",
     )
 
     fun excluded(key: String): Boolean = key in EXCLUDED_KEYS || EXCLUDED_PREFIXES.any { key.startsWith(it) }
