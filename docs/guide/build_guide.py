@@ -2,8 +2,8 @@
 
     python docs/guide/build_guide.py [--out <file.pdf>]
 
-Needs Python 3.10+ with reportlab and pymupdf (pip install reportlab pymupdf) and the Windows fonts Calibri,
-Consolas and Segoe UI Symbol. The version and the Falcon BMS version are read from AppVersion.kt, so the title page,
+Needs Python 3.10+ with reportlab and pymupdf (pip install reportlab pymupdf), the Windows fonts Calibri,
+Consolas and Segoe UI Symbol, and Barlow Condensed SemiBold from the app's assets (headings). The version and the Falcon BMS version are read from AppVersion.kt, so the title page,
 the running footer and the file name follow each release. See README.md beside this file.
 
 Chapter markup (a small subset of Markdown):
@@ -11,10 +11,11 @@ Chapter markup (a small subset of Markdown):
   [[Label]]                  an on-screen label, drawn as a chip
   `path`                     a file, folder or typed value
   **bold**  *italic*
-  > TIP: / NOTE: / CAUTION: / WRITES:   a coloured box (green, blue, amber, red)
-  ![Caption](images/x.jpg)   a picture with its caption (skipped with a warning when the file is missing)
+  > TIP: / NOTE: / CAUTION: / WRITES:   a box with a coloured bar (olive, slate, brick, brass)
+  ![Caption](images/x.jpg)   a picture with its caption (a missing file stops the build)
   1. step   - bullet          | table | rows |   ``` code ```
   {{ref:anchor}} -> "section 3.4" (a link)   {{chap:anchor}} -> "3"   {{version}}  {{bms}}
+  {{needspace:60}}           on a line of its own: a new page unless 60 mm are left (before a long table)
 """
 import argparse
 import glob
@@ -57,24 +58,29 @@ pdfmetrics.registerFont(TTFont("Mono-B", FONTS + "consolab.ttf"))
 pdfmetrics.registerFont(TTFont("Sym", FONTS + "seguisym.ttf"))
 pdfmetrics.registerFontFamily("Body", normal="Body", bold="Body-B", italic="Body-I", boldItalic="Body-BI")
 pdfmetrics.registerFontFamily("Mono", normal="Mono", bold="Mono-B", italic="Mono", boldItalic="Mono-B")
-SYMBOL_CHARS = "\u22ef\u2630\u2713\u26f6"  # glyphs Calibri lacks
+pdfmetrics.registerFont(TTFont("Head", os.path.join(REPO, "app/src/main/assets/fonts/BarlowCondensed-SemiBold.ttf")))
+SYMBOL_CHARS = "\u22ef\u22ee\u2630\u2713\u26f6\u25b6\u25be"  # glyphs Calibri (and Consolas) lack
 
-INK = colors.HexColor("#1E2A36")
-ACCENT = colors.HexColor("#1F5C99")
-ACCENT_DARK = colors.HexColor("#143D66")
-AMBER = colors.HexColor("#C77700")
-RULE = colors.HexColor("#C9D3DD")
-TABLE_HEAD = colors.HexColor("#E3EBF3")
-TABLE_ALT = colors.HexColor("#F6F8FA")
-CHIP_BG = "#E6EEF8"
-CHIP_INK = "#14467A"
+# a muted military palette: olive, brass, slate and brick on warm paper
+INK = colors.HexColor("#23261F")
+ACCENT = colors.HexColor("#3F5236")
+ACCENT_DARK = colors.HexColor("#1B1E19")
+AMBER = colors.HexColor("#C8A24E")
+RULE = colors.HexColor("#CFD1C6")
+TABLE_HEAD = colors.HexColor("#E8E9DF")
+TABLE_ALT = colors.HexColor("#F7F7F2")
+CHIP_BG = "#ECEADC"
+CHIP_INK = "#2A2318"
 CODE_INK = "#5A3E1B"
+LINK = "#3E5A68"
+OVERLINE = "#8A6A1F"
+GREY = colors.HexColor("#5E6258")   # running header, footer, captions: still dark enough to print
 
-BOXES = {  # kind: (label, background, border, ink)
-    "TIP": ("Tip", "#E9F6EC", "#2E8B47", "#1D5E30"),
-    "NOTE": ("Note", "#E8F1FB", "#2F6FB3", "#1C4877"),
-    "CAUTION": ("Caution", "#FFF4E0", "#D98A00", "#7A4D00"),
-    "WRITES": ("Important: writes to BMS files", "#FDECEC", "#C62828", "#8A1C1C"),
+BOXES = {  # kind: (label, pale tint, bar, ink)
+    "TIP": ("Tip", "#EEF1E8", "#3F5236", "#2E3C27"),
+    "NOTE": ("Note", "#ECF0F1", "#3E5A68", "#2C424D"),
+    "CAUTION": ("Caution", "#F6ECE9", "#8A3B2E", "#6B2C22"),
+    "WRITES": ("Important: writes to BMS files", "#F5F0E3", "#8A6A1F", "#5E4813"),
 }
 
 PAGE_W, PAGE_H = A4
@@ -91,20 +97,20 @@ def style(name, **kw):
 S = {
     "body": style("body"),
     "cell": style("cell", fontSize=9.3, leading=12, spaceAfter=0),
-    "cellhead": style("cellhead", fontName="Body-B", fontSize=9.3, leading=12, spaceAfter=0, textColor=ACCENT_DARK),
-    "h1": style("h1", fontName="Body-B", fontSize=24, leading=29, textColor=ACCENT_DARK, spaceAfter=10, spaceBefore=0),
-    "h2": style("h2", fontName="Body-B", fontSize=15, leading=19, textColor=ACCENT, spaceBefore=12, spaceAfter=6),
-    "h3": style("h3", fontName="Body-B", fontSize=12, leading=15.5, textColor=INK, spaceBefore=9, spaceAfter=4),
-    "caption": style("caption", fontName="Body-I", fontSize=9, leading=11.5, textColor=colors.HexColor("#56606B"),
+    "cellhead": style("cellhead", fontName="Head", fontSize=10, leading=12, spaceAfter=0, textColor=ACCENT_DARK),
+    "h1": style("h1", fontName="Head", fontSize=27, leading=31, textColor=ACCENT_DARK, spaceAfter=10, spaceBefore=0),
+    "h2": style("h2", fontName="Head", fontSize=17, leading=20, textColor=ACCENT, spaceBefore=12, spaceAfter=6, keepWithNext=1),
+    "h3": style("h3", fontName="Head", fontSize=13.5, leading=16, textColor=INK, spaceBefore=9, spaceAfter=4, keepWithNext=1),
+    "caption": style("caption", fontName="Body-I", fontSize=9, leading=11.5, textColor=GREY,
                      alignment=TA_CENTER, spaceBefore=3, spaceAfter=10),
     "box": style("box", fontSize=10, leading=13.5, spaceAfter=0),
     "list": style("list", spaceAfter=3),
     "code": style("code", fontName="Mono", fontSize=9, leading=12, textColor=colors.HexColor("#2B2B2B")),
-    "toc0": style("toc0", fontName="Body-B", fontSize=11.5, leading=14.5, spaceBefore=4, spaceAfter=0),
-    "toc1": style("toc1", fontSize=9.8, leading=12, leftIndent=16, spaceAfter=0),
+    "toc0": style("toc0", fontName="Head", fontSize=13, leading=15.5, spaceBefore=4, spaceAfter=0),
+    "toc1": style("toc1", fontName="Head", fontSize=10.8, leading=12.6, leftIndent=16, spaceAfter=0),
     "index": style("index", fontSize=9.5, leading=12.4, spaceAfter=0, leftIndent=10, firstLineIndent=-10),
-    "indexletter": style("indexletter", fontName="Body-B", fontSize=12, leading=15, textColor=ACCENT, spaceBefore=6,
-                         spaceAfter=2),
+    "indexletter": style("indexletter", fontName="Head", fontSize=13, leading=15, textColor=ACCENT, spaceBefore=6,
+                         spaceAfter=2, keepWithNext=1),
 }
 
 # ---------------------------------------------------------------- inline markup
@@ -114,18 +120,22 @@ def esc(t):
 def symbols(t):
     return re.sub("([%s])" % SYMBOL_CHARS, r'<font name="Sym">\1</font>', t)
 
-def chip(label):
+def chip(label, tight=False):
     if len(label) <= 26:  # short labels never break across lines
         label = label.replace(" ", "&#160;")
-    return ('<font name="Mono-B" size="8.6" color="%s" backColor="%s">&#160;%s&#160;</font>'
-            % (CHIP_INK, CHIP_BG, label))
+    # before . , ; : ) the closing pad would read as a space before the punctuation
+    return ('<font name="Mono-B" size="8.6" color="%s" backColor="%s">&#160;%s%s</font>'
+            % (CHIP_INK, CHIP_BG, label, "" if tight else "&#160;"))
 
 class Refs:
     sections = {}   # anchor -> (number string, key)
     chapters = {}   # anchor -> chapter number
 
+def subst(text):
+    return text.replace("{{version}}", VERSION).replace("{{bms}}", BMS)
+
 def inline(text):
-    t = text.replace("{{version}}", VERSION).replace("{{bms}}", BMS)
+    t = subst(text)
     t = esc(t)
     codes, chips = [], []
     t = re.sub(r"`([^`]+)`", lambda m: codes.append(m.group(1)) or "\x00C%d\x00" % (len(codes) - 1), t)
@@ -138,12 +148,12 @@ def inline(text):
         if a not in Refs.sections:
             print("warning: unknown ref", a); return "?"
         num, key = Refs.sections[a]
-        return '<a href="#%s" color="#1F5C99">section %s</a>' % (key, num)
+        return '<a href="#%s" color="%s">section %s</a>' % (key, LINK, num)
     t = re.sub(r"\{\{ref:([\w-]+)\}\}", ref, t)
     t = re.sub(r"\{\{chap:([\w-]+)\}\}", lambda m: str(Refs.chapters.get(m.group(1), "?")), t)
     t = re.sub(r"\x00C(\d+)\x00", lambda m: '<font name="Mono" size="9" color="%s">%s</font>'
                % (CODE_INK, codes[int(m.group(1))]), t)
-    t = re.sub(r"\x00K(\d+)\x00", lambda m: chip(chips[int(m.group(1))]), t)
+    t = re.sub(r"\x00K(\d+)\x00(?=([.,;:)]?))", lambda m: chip(chips[int(m.group(1))], bool(m.group(2))), t)
     return symbols(t)
 
 # ---------------------------------------------------------------- flowables
@@ -153,7 +163,7 @@ class Heading(Paragraph):
         st = {0: S["h1"], 1: S["h2"], 2: S["h3"]}[level]
         shown = ("%s&#160;&#160;%s" % (number, text)) if number else text
         if level == 0 and number:
-            shown = '<font color="#7FA3C8" size="15">Chapter %s</font><br/>%s' % (number, text)
+            shown = '<font color="%s" size="11">CHAPTER %s</font><br/>%s' % (OVERLINE, number, text)
         Paragraph.__init__(self, shown, st)
 
 class ChapterRule(Flowable):
@@ -167,10 +177,9 @@ def callout(kind, text):
     label, bg, border, ink = BOXES[kind]
     p = Paragraph('<font name="Body-B" color="%s">%s.</font> %s' % (ink, label, inline(text)), S["box"])
     t = Table([[p]], colWidths=[FRAME_W])
-    t.setStyle(TableStyle([
+    t.setStyle(TableStyle([  # flat: a pale tint and the left bar, no frame
         ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(bg)),
         ("LINEBEFORE", (0, 0), (0, -1), 3.2, colors.HexColor(border)),
-        ("BOX", (0, 0), (-1, -1), 0.4, colors.HexColor(border)),
         ("LEFTPADDING", (0, 0), (-1, -1), 9), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
         ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
     ]))
@@ -182,10 +191,11 @@ def picture(path, caption, missing):
         missing.append(path); return []
     img = Image(full)
     iw, ih = img.imageWidth, img.imageHeight
-    max_w, max_h = FRAME_W, 118 * mm
+    max_w, max_h = FRAME_W, 88 * mm  # a landscape picture: at most 88 mm tall
     if iw < ih:  # a phone or a tall page: narrower
-        max_w = min(FRAME_W, 70 * mm); max_h = 125 * mm
-    scale = min(max_w / iw, max_h / ih)
+        max_w = min(FRAME_W, 70 * mm); max_h = 120 * mm
+    # never enlarged past 110 pixels an inch: a small crop stays sharp rather than filling the width
+    scale = min(max_w / iw, max_h / ih, 72 / 110)
     img.drawWidth, img.drawHeight = iw * scale, ih * scale
     frame = Table([[img]], colWidths=[img.drawWidth + 2])
     frame.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.6, RULE),
@@ -198,18 +208,43 @@ def table(rows):
     cells = [r for r in cells if not all(re.fullmatch(r":?-{2,}:?", c) for c in r)]
     n = max(len(r) for r in cells)
     cells = [r + [""] * (n - len(r)) for r in cells]
-    # column widths from the longest words and the text lengths, the first column kept compact
-    plain = [[re.sub(r"\[\[|\]\]|\*\*|`", "", c) for c in r] for r in cells]
-    lens = [max(len(r[i]) for r in plain) for i in range(n)]
-    words = [max((len(w) for r in plain for w in r[i].split()), default=4) for i in range(n)]
-    want = [max(min(l, 60), w * 1.15, 6) for l, w in zip(lens, words)]
-    total = sum(want)
-    widths = [FRAME_W * w / total for w in want]
-    floor = 22 * mm
-    for i in range(n):
-        if widths[i] < floor and lens[i] > 8:
-            widths[i] = floor
-    widths = [w * FRAME_W / sum(widths) for w in widths]
+    # column widths from the text lengths (a file name or a label counts wider: monospaced), each column at least
+    # as wide as its longest unbreakable piece (a word, a path, a short chip) so nothing breaks inside a word
+    def weighted(c):
+        mono = sum(len(a) + len(b) for a, b in re.findall(r"`([^`]+)`|\[\[(.+?)\]\]", c))
+        return len(re.sub(r"\[\[|\]\]|\*\*|`", "", c)) + 0.35 * mono
+
+    def pieces(c, head):
+        """the widths in points of the pieces of a cell that cannot break"""
+        out = []
+        for m in re.finditer(r"`([^`]+)`|\[\[(.+?)\]\]|([^`\[\s]+)", re.sub(r"\*\*", "", c)):
+            code, chp, word = m.groups()
+            if code:
+                out += [pdfmetrics.stringWidth(w, "Mono", 9) for w in code.split()]
+            elif chp:
+                parts = [chp] if len(chp) <= 26 else chp.split()
+                out += [pdfmetrics.stringWidth(p, "Mono-B", 8.6) + 10 for p in parts]
+            else:
+                out.append(pdfmetrics.stringWidth(word, "Head" if head else "Body", 10 if head else 9.3))
+        return out
+
+    lens = [max(weighted(r[i]) for r in cells) for i in range(n)]
+    want = [max(min(l, 60), 6) for l in lens]
+    least = [min(max(16 * mm, max((w for ri, r in enumerate(cells) for w in pieces(r[i], ri == 0)), default=0) + 12),
+                 FRAME_W * 0.45) for i in range(n)]
+    widths = [FRAME_W * w / sum(want) for w in want]
+    fixed = set()
+    for _ in range(n):  # columns below their least width get it; the rest share what is left
+        low = [i for i in range(n) if i not in fixed and widths[i] < least[i]]
+        if not low:
+            break
+        fixed.update(low)
+        free = FRAME_W - sum(least[i] for i in fixed)
+        rest = [i for i in range(n) if i not in fixed]
+        for i in fixed:
+            widths[i] = least[i]
+        for i in rest:
+            widths[i] = free * want[i] / sum(want[j] for j in rest)
     data = [[Paragraph(inline(c), S["cellhead"] if ri == 0 else S["cell"]) for c in r] for ri, r in enumerate(cells)]
     t = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
     st = [("BACKGROUND", (0, 0), (-1, 0), TABLE_HEAD),
@@ -221,6 +256,8 @@ def table(rows):
     for i in range(2, len(data), 2):
         st.append(("BACKGROUND", (0, i), (-1, i), TABLE_ALT))
     t.setStyle(TableStyle(st))
+    if len(data) <= 11:  # a short table (ten rows or fewer) is never split across pages
+        return [KeepTogether([Spacer(1, 2), t]), Spacer(1, 9)]
     return [Spacer(1, 2), t, Spacer(1, 9)]
 
 def list_item(text, mark, numbered):
@@ -273,19 +310,19 @@ def parse(lines, missing):
                 if c > 1:
                     story.append(PageBreak())
                 num, key = str(c), "h_" + (anchor or "c%d" % c)
-                story.append(Heading(inline(text), 0, num, key, text))
+                story.append(Heading(inline(text), 0, num, key, subst(text)))
                 story.append(ChapterRule())
                 story.append(Spacer(1, 6))
             elif lvl == 2:
                 s += 1; sub += 1
                 num, key = "%d.%d" % (c, s), "h_" + (anchor or "s%d_%d" % (c, s))
                 story.append(CondPageBreak(38 * mm))
-                story.append(Heading(inline(text), 1, num, key, text))
+                story.append(Heading(inline(text), 1, num, key, subst(text)))
             else:
                 sub += 1
                 key = "h_" + (anchor or "x%d" % sub)
                 story.append(CondPageBreak(28 * mm))
-                story.append(Heading(inline(text), 2, None, key, text))
+                story.append(Heading(inline(text), 2, None, key, subst(text)))
             i += 1; continue
         if line.startswith("```"):
             flush(); code = []; i += 1
@@ -294,7 +331,7 @@ def parse(lines, missing):
             i += 1
             pre = Preformatted("\n".join(code), S["code"])
             t = Table([[pre]], colWidths=[FRAME_W])
-            t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F2F4F6")),
+            t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F2F2EC")),
                                    ("BOX", (0, 0), (-1, -1), 0.4, RULE), ("LEFTPADDING", (0, 0), (-1, -1), 8),
                                    ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
             story += [t, Spacer(1, 8)]
@@ -308,6 +345,9 @@ def parse(lines, missing):
             kind, body = (km.group(1), km.group(2)) if km else ("NOTE", text)
             story += callout(kind, body)
             continue
+        nm = re.match(r"^\{\{needspace:(\d+)\}\}\s*$", line)
+        if nm:  # start on a new page unless this much room (mm) is left: keeps a long table's head with its rows
+            flush(); story.append(CondPageBreak(int(nm.group(1)) * mm)); i += 1; continue
         im = re.match(r"^!\[(.*?)\]\((.*?)\)\s*$", line)
         if im:
             flush(); story += picture(im.group(2), im.group(1), missing); i += 1; continue
@@ -365,27 +405,27 @@ class GuideDoc(BaseDocTemplate):
     def title_page(self, canv, doc):
         canv.saveState()
         canv.bookmarkPage("page1")
-        canv.setFillColor(colors.HexColor("#14263A")); canv.rect(0, PAGE_H * 0.42, PAGE_W, PAGE_H * 0.58, stroke=0, fill=1)
+        canv.setFillColor(colors.HexColor("#171A17")); canv.rect(0, PAGE_H * 0.42, PAGE_W, PAGE_H * 0.58, stroke=0, fill=1)
         canv.setFillColor(AMBER); canv.rect(0, PAGE_H * 0.42 - 5, PAGE_W, 5, stroke=0, fill=1)
-        canv.setFillColor(colors.HexColor("#7FA3C8")); canv.setFont("Body-B", 13)
+        canv.setFillColor(colors.HexColor("#C8A24E")); canv.setFont("Head", 14)
         canv.drawString(MARGIN_L, PAGE_H - 62 * mm, "USER GUIDE")
-        canv.setFillColor(colors.white); canv.setFont("Body-B", 40)
+        canv.setFillColor(colors.HexColor("#DCDED5")); canv.setFont("Head", 46)
         canv.drawString(MARGIN_L, PAGE_H - 80 * mm, "BMS Companion")
-        canv.setFont("Body", 15); canv.setFillColor(colors.HexColor("#D7E3F0"))
+        canv.setFont("Head", 17); canv.setFillColor(colors.HexColor("#C8A24E"))
         canv.drawString(MARGIN_L, PAGE_H - 92 * mm, "for Falcon BMS %s" % BMS)
-        canv.setFont("Body", 12); canv.setFillColor(colors.HexColor("#B9CCE0"))
+        canv.setFont("Body", 12); canv.setFillColor(colors.HexColor("#A0A598"))
         y = PAGE_H - 112 * mm
         for line in ["The live mission, a mission planner, a campaign editor, ground charts, weather,",
                      "VR kneeboards and an offline reference, on Windows, Android and any browser."]:
             canv.drawString(MARGIN_L, y, line); y -= 16
-        canv.setFillColor(INK); canv.setFont("Body-B", 14)
+        canv.setFillColor(INK); canv.setFont("Head", 16)
         canv.drawString(MARGIN_L, PAGE_H * 0.42 - 26 * mm, "Version %s" % VERSION)
-        canv.setFont("Body", 11.5); canv.setFillColor(colors.HexColor("#46525E"))
+        canv.setFont("Body", 11.5); canv.setFillColor(GREY)
         yy = PAGE_H * 0.42 - 34 * mm
         for line in ["Falcon BMS %s" % BMS,
                      "BMS Companion for Windows  \u00b7  BMS Companion for Android  \u00b7  the browser version"]:
             canv.drawString(MARGIN_L, yy, line); yy -= 15
-        canv.setFont("Body", 9); canv.setFillColor(colors.HexColor("#6B7682"))
+        canv.setFont("Body", 9); canv.setFillColor(GREY)
         for k, line in enumerate([
                 "An unofficial fan project, not affiliated with Benchmark Sims. The Planner is a port of Weapon Delivery",
                 "Planner by Falcas. github.com/Scorpion-41/Falcon-BMS-Companion"]):
@@ -400,13 +440,13 @@ class GuideDoc(BaseDocTemplate):
         canv.setStrokeColor(RULE); canv.setLineWidth(0.6)
         top = PAGE_H - MARGIN_T + 9 * mm
         canv.line(MARGIN_L, top - 3, PAGE_W - MARGIN_R, top - 3)
-        canv.setFont("Body", 8.5); canv.setFillColor(colors.HexColor("#6B7682"))
+        canv.setFont("Head", 9.5); canv.setFillColor(GREY)
         canv.drawString(MARGIN_L, top, self.chapter)
         canv.drawRightString(PAGE_W - MARGIN_R, top, "BMS Companion %s User Guide" % VERSION)
         canv.line(MARGIN_L, MARGIN_B - 7 * mm, PAGE_W - MARGIN_R, MARGIN_B - 7 * mm)
         canv.setFont("Body-B", 9); canv.setFillColor(ACCENT_DARK)
         canv.drawCentredString(PAGE_W / 2, MARGIN_B - 12 * mm, str(doc.page))
-        canv.setFont("Body", 8); canv.setFillColor(colors.HexColor("#8A949E"))
+        canv.setFont("Body", 8); canv.setFillColor(GREY)
         canv.drawString(MARGIN_L, MARGIN_B - 12 * mm, "Falcon BMS %s" % BMS)
         canv.restoreState()
 
@@ -449,7 +489,8 @@ def index_story(entries):
         if first != letter:
             letter = first
             rows.append(Paragraph(letter if letter.isalpha() else "#", S["indexletter"]))
-        links = ", ".join('<a href="#page%d" color="#1F5C99">%d</a>' % (p, p) for p in pages)
+        links = ", ".join('<a href="#page%d" color="%s">%d</a>' % (p, LINK, p) if isinstance(p, int) else
+                          '<a href="#page%d" color="%s">%d–%d</a>' % (p[0], LINK, p[0], p[1]) for p in pages)
         rows.append(Paragraph("%s&#160;&#160;%s" % (inline(term), links), S["index"]))
     story += rows  # the index template has two columns
     return story
@@ -489,7 +530,15 @@ def find_pages(pdf, first_body, index_from):
     doc = fitz.open(pdf)
     texts = {}
     for n in range(first_body, index_from):
-        texts[n] = " ".join(doc[n - 1].get_text().split())
+        page = doc[n - 1]
+        # the body frame only: the running header (the chapter's name) and the footer would match on every page
+        body = fitz.Rect(0, MARGIN_T - 4 * mm, page.rect.width, page.rect.height - MARGIN_B + 3 * mm)
+        texts[n] = " ".join(page.get_text(clip=body).split())
+    toc = [(lvl, t, p) for lvl, t, p in doc.get_toc() if first_body <= p < index_from]
+    heads = [(t, p) for lvl, t, p in toc]
+    starts = [p for lvl, t, p in toc if lvl == 1] + [index_from]
+    chapters = [(t, p, next(q for q in starts if q > p)) for lvl, t, p in toc if lvl == 1]  # title, first, end
+    doc.close()
     out = []
     for name, phrases, nocase in read_terms():
         counts = {}
@@ -500,8 +549,17 @@ def find_pages(pdf, first_body, index_from):
                 counts[n] = k
         if not counts:
             print("index: no page for", name); continue
-        best = sorted(counts, key=lambda n: (-counts[n], n))[:8]
-        out.append((name, sorted(best)))
+        named = [x for x in phrases + [re.sub(r"\s*\(.*?\)", "", name).strip()] if x]
+
+        def names(title):  # whole words, so "Plan" is not found in "The Planner"
+            return any(re.search(r"(?<!\w)%s(?!\w)" % re.escape(x), title, re.I if nocase else 0) for x in named)
+        # a page whose heading names the term always comes first, then the pages naming it most; a chapter named
+        # after the term (the Planner, the Command section) is listed as its range of pages, then up to six others
+        chap = next(((p0, p1 - 1) for t, p0, p1 in chapters if names(t)), None)
+        headed = [p for t, p in heads if names(t) and not (chap and chap[0] <= p <= chap[1])]
+        ranked = [n for n in sorted(counts, key=lambda n: (-counts[n], n)) if not (chap and chap[0] <= n <= chap[1])]
+        best = sorted(list(dict.fromkeys(headed + ranked))[:6 if chap else 8])
+        out.append((name, ([chap] if chap else []) + best))
     out.sort(key=lambda e: e[0].lower())
     return out
 
@@ -513,6 +571,11 @@ def main():
     missing = []
     tmp = a.out + ".pass1.pdf"
     build(tmp, [], missing)
+    if missing:  # a picture the text names must exist: stop rather than print a guide with holes
+        for m in sorted(set(missing)):
+            print("missing picture:", m)
+        os.remove(tmp)
+        sys.exit("%d picture(s) missing: nothing written" % len(set(missing)))
     import fitz
     d = fitz.open(tmp)
     toc = d.get_toc()
@@ -525,8 +588,6 @@ def main():
     build(a.out, entries, [])
     d = fitz.open(a.out)
     pages = d.page_count; d.close()
-    for m in sorted(set(missing)):
-        print("missing picture:", m)
     print("wrote %s: %d pages, %.1f MB" % (a.out, pages, os.path.getsize(a.out) / 1e6))
 
 if __name__ == "__main__":

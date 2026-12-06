@@ -1,12 +1,12 @@
 # The Command section: campaign editor {#command}
 
-The Command section edits Falcon BMS campaigns, TEs and trainings and the theater data they use. It is part of the PC window only: a rail entry between Mission and Reference, shown while the window reads Falcon BMS on that PC. A window linked to another PC does not show it.
+The Command section edits Falcon BMS campaigns, TEs and trainings and the theater data they use. It is part of the PC window only: a rail entry between the MISSION sections (Plan, Brief, Fly) and Reference, shown while the window reads Falcon BMS on that PC. A window linked to another PC does not show it.
 
 > CAUTION: The Command section is new. Keep a copy of a campaign you value before editing it, and report anything unexpected on the project's GitHub page or in the forum thread, with the save and what you did.
 
 ## Opening a file
 
-1. Open [[Command]] in the rail.
+1. Open [[COMMAND]] on the rail.
 2. Press [[Open…]]. Every theater's campaign folder is listed, newest first, with campaign starts and BMS's own files marked; [[Show BMS's own files (starts, shipped TEs and trainings)]] hides or shows them. Recent files are listed too. [[Browse…]] opens Windows' file dialog, and a file dropped on the window opens as well.
 3. Pick a campaign (`.cam`), TE (`.tac`) or training (`.trn`) save.
 
@@ -50,11 +50,12 @@ The map shows every side: objectives by type and owner, units with their routes,
 ## What can be edited
 
 - **Flights**: callsign, mission, the [[Aircraft type]] (any allied squadron flying another type, the flight moved to it), seats and pilots, laser code, fuel, skins; waypoints, with times recalculated from locked points; loadouts per hardpoint, limited to the aircraft's legal stores.
-- **Packages, squadrons and ground units**: squadrons with base moves (their flights follow), roster, aircraft type, the 48 pilots and stores (a store set to 0 is saved as set, but the campaign may refill it in a future supply cycle); battalions, brigades and task forces. [[Add…]] on the Units page adds a squadron at an airbase or carrier, a flight, a battalion, brigade or task force; clone and delete clean up every reference. **Orders** and **Halt** for ground units; the **NoPlan** and **Set by HQ** planning flags, each with a line on what it does. NoPlan is BMS's 2D squadron **relocate** switch the other way round: on, BMS never moves the squadron to another base (a carrier's squadron still moves when the task force falls below half strength), and a squadron with no airbase in the theater needs it to be tasked at all. Missions are planned from a squadron either way. On a ground unit NoPlan changes nothing in Falcon BMS {{bms}}; **Set by HQ** off is what holds a unit where it is.
+- **Packages, squadrons and ground units**: squadrons with base moves (their flights follow), roster, aircraft type, the 48 pilots and stores (a store set to 0 is saved as set, but the campaign may refill it in a future supply cycle); battalions, brigades and task forces. [[Add…]] on the Units page adds a squadron at an airbase or carrier, a flight, a battalion, brigade or task force; clone and delete clean up every reference. **Orders** and **Halt** for ground units; the **NoPlan** and **Set by HQ** planning flags, each with a line on what it does.
+  - **NoPlan**: Falcon BMS {{bms}} reads it for squadrons only. Off, BMS may relocate the squadron to another base; on, it never does (a carrier's squadron still moves when the task force falls below half strength). A squadron with no airbase in the theater needs it on to be tasked at all. On a ground unit it changes nothing: **Set by HQ** off is what holds a unit where it is.
 - **Bulk operations**: resupply all, full rosters, reset spotting, a team's units to another, every unit of a class to another, air defences on every objective of a type, and [[Hold air defence and artillery where they are]] (Set by HQ off for a team's air-defence or artillery battalions, or back to their HQ).
 - **Objectives**: in a save, what BMS records (owner, supply, fuel, losses, building damage). A campaign start can be edited in full (name, class, owner, priority, position, links, radar coverage worked out from the terrain, adding and deleting objectives) only after [[Edit BMS's campaign start]].
 - **Teams**: stances, name, colour and flag, experience, priorities, ground and air actions, air tasking requests and airbase schedules; adding a team.
-- **Campaign**: the header (clock, start and end, campaign period, bullseye, TE settings), [[Shift Times]] for every time in the save (days, hours and minutes in their own boxes, each with arrows, the wheel and the arrow keys, presets, Later or Earlier; the button names the shift and the page shows the clock before and after; a flight's route shifts the same way in its inspector), the squadron list, the territory map shown and painted, events, primary objectives.
+- **Campaign**: the header (clock, start and end, campaign period, bullseye, TE settings), the squadron list, the territory map shown and painted, events and primary objectives. [[Shift Times]] moves every time in the save later or earlier by days, hours and minutes; the button names the shift and the page shows the clock before and after. A flight's route shifts the same way in its inspector.
 - **Pilots**: pilot and callsign usage, with recount and clear.
 - **Checks**: one report of ids, references, rosters, objective changes BMS would not read, links, air-defence spots, callsign usage and team settings, each with a [[Fix]] button, and [[Fix all]].
 - **Stats** per team and type.
@@ -63,6 +64,8 @@ The map shows every side: objectives by type and owner, units with their routes,
 Units and objectives can be exported with [[Export CSV…]].
 
 ![The Units page](images/command-units.jpg)
+
+![The Checks page](images/command-checks.jpg)
 
 ## Saving safely
 
@@ -75,5 +78,3 @@ Units and objectives can be exported with [[Export CSV…]].
 **Campaign starts.** [[Edit BMS's campaign start]] writes a start in place only once its backup copy is there; [[Restore BMS's original]] puts it back. The page warns which saves use that start, since editing a start's objectives in place affects them.
 
 > WRITES: The Command section writes `.cam`, `.tac` and `.trn` saves and the theater's campaign database files. Every file is written the way Falcon BMS's own save writes it, read back and verified before it replaces the old one, and a file saved without edits is identical to the original. BMS's files are copied once into `Campaign\BMS Companion Backup\Command\` with a README and a backup record; after a Falcon BMS update the copies are refreshed and the earlier ones kept in `Older copies`.
-
-![The Checks page](images/command-checks.jpg)

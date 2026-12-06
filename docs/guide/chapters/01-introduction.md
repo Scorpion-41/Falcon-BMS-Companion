@@ -1,18 +1,50 @@
 # Introduction
 
-BMS Companion is a companion for Falcon BMS {{bms}}. It shows the live mission, plans it, prints it on the cockpit kneeboard, edits campaigns and carries an offline reference of every airfield, aircraft, store and threat of the sim, so that the sim never has to be left for a second program.
+BMS Companion works beside Falcon BMS {{bms}}. It plans the mission, briefs it, prints it on the cockpit kneeboard and follows it live in flight; it edits campaigns; and it carries an offline reference of every airfield, aircraft, store and threat in the sim.
 
 ## One app, three ways to run it
 
-The same screens run in three places. They are built from one code base, so a page looks and works the same everywhere; only the layout adapts to the width of the screen.
+The same screens run on Windows, on Android and in a browser. Only the layout changes with the width of the screen.
 
 | Deliverable | Runs on | What it is |
 |---|---|---|
 | **BMS Companion for Windows** | the PC that runs Falcon BMS (and, optionally, a laptop) | Reads Falcon BMS, serves every other device over the home network, and is the full app in its own window. Installed with the MSI or run from the portable zip. |
-| **BMS Companion for Android** | Android 8 or newer, phones and tablets | The full app. The reference works on its own; the live Mission section links to the BMS PC. |
+| **BMS Companion for Android** | Android 8 or newer, phones and tablets | The full app. The reference works on its own; the mission pages link to the BMS PC. |
 | **The browser version** | iPhone, iPad, Mac, Linux, Chromebook, any current browser | The whole app, loaded from the BMS PC and run in the browser. Nothing to install on the device. |
 
 The PC program reads the sim locally and sends plain data, never screen captures, so it costs nothing in frame rate. Any mix of devices works at the same time: the full app on a second monitor, a tablet on the knee and an iPad for a friend acting as AWACS.
+
+
+## What is new in {{version}}
+
+Version 1.5.0 is a new layout of the same app. Nothing was taken away; much was moved:
+
+- **Home** shows the theaters on a world map, one search over the reference and the Handbook, and the REFERENCE and HANDBOOK modules; until a device is linked it also lists three steps to get started ({{ref:home}}).
+- **Mission** is now three sections on the rail, in the order a mission is flown: **Plan**, **Brief** and **Fly** (chapter {{chap:mission}}).
+- **Setup** has five pages: Connection, Falcon BMS, VR boards (on the PC), Preferences and Help ({{ref:setup}}).
+- **Reference** has a fifth page, **Handbook**: HOTAS, checklists, comms and brevity, the Bullseye Trainer, the tools, HARM & RWR, the Encyclopedia and your favourites.
+- A quieter look: muted colours, flat sections, and one brass bar marking what is selected. Maps, the paper kneeboards, the VR boards and the Planner's WDP pages look as before.
+
+![The Briefing on a phone](images/phone-briefing.jpg)
+
+## Where the 1.4.x pages went {#moved}
+
+{{needspace:60}}
+| Before (1.4.x) | Now ({{version}}) |
+|---|---|
+| Mission tabs Dashboard, Map, Taxi, Radio, AWACS | **Fly** (chapter {{chap:fly}}) |
+| Mission tabs Briefing, Comms, Files | **Brief** (chapter {{chap:brief}}) |
+| Kneeboards for this mission | Brief → Cockpit pages ({{ref:cockpitpages}}) |
+| Mission tabs Planner, Kneeboards (making them) | **Plan** (chapter {{chap:plan}}) |
+| Make weather | Plan → Weather maker ({{ref:weathermaker}}) |
+| Mission weather | Brief → Weather ({{ref:weather}}) |
+| VR boards setup | Setup → VR boards ({{ref:vr}}) |
+| Cockpit section | Reference → Handbook ({{ref:handbook}}) |
+| Media section | Brief → Files → Screenshots ({{ref:media}}) |
+| Config section | Setup → Falcon BMS → BMS config ({{ref:config}}) |
+| About | Setup → Help → About and updates, or the update icon ({{ref:updates}}) |
+| The AWACS and Config switches | Setup → Preferences → Optional features ({{ref:optins}}) |
+| The EZBoards / WDP switch | the [[SOURCE]] switch on the Plan bar: [[BMS BRIEFING]] (EZBoards mode) or [[PLANNER]] (WDP mode) ({{ref:modes}}) |
 
 ## Where the data comes from
 
@@ -24,25 +56,34 @@ The install is read only, except where a feature writes on request. Chapter {{ch
 
 ## How to read this guide
 
-Chapter 2 sets the program up. Chapters 3 to 7 describe each section of the app as it appears in the navigation rail: Mission, the Planner (a tab of Mission), Reference, Command, and the smaller sections and settings. Chapter 8 sums up what is written into the Falcon BMS folder. Chapters 9 and 10 hold troubleshooting and a glossary, and an index closes the guide.
+- Chapter {{chap:start}}: installing, setting up Falcon BMS, linking your devices, then the Home page and Setup.
+- Chapter {{chap:mission}}: the Mission section as a whole (Plan, Brief and Fly, the mission's source, sync between devices).
+- Chapters {{chap:plan}} to {{chap:fly}}: a mission in order: Plan (kneeboards and the weather maker), the Planner, Brief and Fly.
+- Chapter {{chap:reference}}: Reference and its Handbook. Chapter {{chap:command}}: the Command section (campaign editor).
+- Chapter {{chap:other}}: Falcon BMS's own settings, installs, theaters, updates and the PC program.
+- Chapter {{chap:writes}}: everything the app writes into the Falcon BMS folder; then troubleshooting, a glossary and an index.
 
 Most features have numbered steps. The pictures were drawn by the app itself from a test copy of a Falcon BMS folder; a picture may differ slightly from your screen in its data, its size or its theater.
 
 ### Conventions
 
+On-screen names are quoted exactly as the app shows them, drawn as a label (or in bold for a section or page named in running text), and a path through the app is written with arrows: Plan → Kneeboards.
+
 | Style | Meaning |
 |---|---|
-| [[Save to DTC]] | A button, tab, menu entry, switch or other label exactly as the app shows it. |
+| [[RUN EZBOARDS]], [[Save to DTC]] | A button, page, card, menu entry, switch or other label exactly as the app shows it. |
 | `User\Config` | A file, folder or value typed into a file. |
 | **Bold** | A term being defined, or a word to stress. |
-| Mission → Planner | A path through the app: open Mission, then Planner. |
+| Plan → Kneeboards | A path through the app: open Plan on the rail, then its Kneeboards page. |
 
-> TIP: A green box is a tip: a shortcut or a better way to do something.
+The app draws its keys, page names and card titles in capitals (for example [[OPEN THE PRINTER]] or [[FALCON BMS INSTALLS]]), and the guide quotes them that way. Switches, menu entries, the Planner's WDP pages and the Command section keep their mixed case, and so do their labels here.
 
-> NOTE: A blue box is a note: background that helps to understand a feature.
+> TIP: A tip box: a shortcut or a better way to do something.
 
-> CAUTION: An amber box is a caution: something that can lead to a wrong result or lost work if it is overlooked.
+> NOTE: A note box: background that helps to understand a feature.
 
-> WRITES: A red box is important: the feature writes into the Falcon BMS folder, or the step cannot be undone. It says what is written and how to go back.
+> CAUTION: A caution box: something that can lead to a wrong result or lost work if it is overlooked.
+
+> WRITES: A writes box: the feature writes into the Falcon BMS folder, or the step cannot be undone. It says what is written and how to go back.
 
 > NOTE: BMS Companion is an unofficial fan project and is not affiliated with Benchmark Sims. The Planner is a port of Weapon Delivery Planner (WDP) by Falcas; its pages, attack geometry, ballistics and performance tables are his work.

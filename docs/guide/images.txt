@@ -1,47 +1,70 @@
 # The guide's pictures: <name>.jpg = <source> [crop=l,t,r,b] [blur=l,t,r,b[,radius]] [width=px]
 # <source> is relative to the shots folder given to make_images.py, laid out as README.md describes
-# (docshots/, planner/, mfdrender/, taxirender/, airfieldcard/, wxviewrender/, cmdrender/, print/, browser/, shell/,
-# weather-mission/, weather-make/, vr/). Fractions of the source picture.
+# (docshots/, docshots-b/, planner/, mfdrender/, taxirender/, airfieldcard/, wxviewrender/, cmdrender/, print/, browser/,
+# shell/, notes/, server/, weather-mission/, vr/). Fractions of the source picture.
 # Check every picture for personal data before adding it.
 
+# Getting started
 home.jpg = docshots/home.png
-setup.jpg = docshots/setup.png
-mission-wdp-notpopulated.jpg = docshots/mission-wdp-notpopulated.png crop=0,0,1,0.86
+setup.jpg = docshots-b/setup-connection-pc.png
+setup-theaters.jpg = docshots-b2/setup-bms-pc.png crop=0.06,0.125,1,0.385
+setup-optional.jpg = gui/setup-prefs.png crop=0.068,0.274,0.527,0.804
+server-page.jpg = server/server-page.png crop=0.005,0.037,0.995,0.783
+
+# Mission: the bar and the two modes
+mission-bar.jpg = docshots/group-plan-pc.png crop=0.06,0,1,0.057
+mission-wdp-notpopulated.jpg = docshots-b/mission-wdp-notpopulated.png crop=0,0,1,0.75
+
+# Plan
+plan-kneeboards.jpg = docshots-b/kneeboards-ezboards-pc.png
+planner-upd-kneeboard.jpg = print/print/window-linked-default.png crop=0.125,0.04,0.875,0.96
+noteboard-editor.jpg = notes/notes/editor-pc.png crop=0.125,0.04,0.875,0.96
+weather-generator.jpg = docshots/plan-wxmaker.png
+
+# The Planner
+planner-pick-flight.jpg = browser/browser/06-picker.png crop=0.125,0.04,0.875,0.96
+planner-datacard.jpg = planner/planner-datacard.png
+planner-dtc.jpg = gui/dtc-stpt.png crop=0.005,0.037,0.995,0.991
+planner-popup.jpg = planner/planner-popup.png
+planner-performance.jpg = planner/planner-performance.png
+planner-map.jpg = planner/planner-map.png
+
+# Brief
+mission-briefing.jpg = docshots/mission-briefing.png
+fuel-dash-pc.jpg = docshots/fuel-dash-pc.png crop=0,0,1,0.72
+mission-comms.jpg = docshots/mission-comms.png
+mission-weather.jpg = wxviewrender/wxview-mapmodel-pc.png crop=0,0.115,0.775,0.807
+mission-weather-type.jpg = weather-mission/route-mission.png
+brief-cockpit-pages.jpg = docshots/brief-cockpit-pc.png
+mission-files-pdf.jpg = docshots/mission-files-pdf.png
+brief-screenshots.jpg = docshots/route-media.png
+
+# Fly
 mission-dash-preflight.jpg = docshots/mission-dash-preflight.png
 mission-dash-flying.jpg = docshots/mission-dash-flying.png
-mission-dash-ded.jpg = docshots/mission-dash-ded.png crop=0.06,0.27,1,0.73
+mission-dash-ded.jpg = docshots/mission-dash-ded.png crop=0.06,0.12,1,0.7
 mission-mfds.jpg = mfdrender/mfd-live-pc.png crop=0,0,1,0.83
 mission-map.jpg = docshots/mission-map.png
 mission-airfield-card.jpg = airfieldcard/card-pc.png
 taxi.jpg = taxirender/taxi-pc-1600x900.png crop=0,0.13,1,1
-mission-taxi-ship.jpg = taxirender/taxi-tablet-1280x800px-landscape-1.5x-ship.png
-mission-briefing.jpg = docshots/mission-briefing.png
-fuel-dash-pc.jpg = docshots/fuel-dash-pc.png
-mission-comms.jpg = docshots/mission-comms.png
+mission-taxi-ship.jpg = gui/carrier-chart.png crop=0.068,0.037,0.995,0.991
 mission-radio.jpg = docshots/mission-radio.png
-mission-files-pdf.jpg = docshots/mission-files-pdf.png
-kneeboards-ezboards-pc.jpg = docshots/kneeboards-ezboards-pc.png
-planner-upd-kneeboard.jpg = print/window-linked-default.png crop=0.125,0.04,0.875,0.96
-mission-weather.jpg = wxviewrender/wxview-mapmodel-pc.png
-mission-weather-type.jpg = weather-mission/route-mission.png
-weather-generator.jpg = weather-make/route-mission.png
 vr-boards.jpg = vr/board1.png+vr/board2.png+vr/board4.png
-planner-guide.jpg = docshots/planner-guide.png
-planner-pick-flight.jpg = browser/06-picker.png crop=0.125,0.04,0.875,0.96
-planner-datacard.jpg = planner/planner-datacard.png
-planner-dtc.jpg = shell/w1920x1080-dtc.png
-planner-popup.jpg = planner/planner-popup.png
-planner-performance.jpg = planner/planner-performance.png
-planner-map.jpg = planner/planner-map.png
-planner-ato.jpg = planner/planner-ato.png
+
+# Reference
 route-airport-korea-kto-1784.jpg = docshots/route-airport-korea-kto-1784.png
-route-groundchart-korea-kto-1784.jpg = docshots/route-groundchart-korea-kto-1784.png
 reference-threats.jpg = docshots/reference-threats.png
 reference-arsenal.jpg = docshots/reference-arsenal.png
+reference-handbook.jpg = docshots/ref-cockpit-pc.png crop=0.06,0,1,0.4
 route-hotas-f16.jpg = docshots/route-hotas-f16.png
+
+# Command
 command-open.jpg = docshots/route-command.png
 command-map.jpg = cmdrender/map-1600.png
 command-units.jpg = cmdrender/units-1600.png
 command-checks.jpg = cmdrender/checks-1600.png
-route-config.jpg = docshots/route-config.png crop=0,0,1,0.52
+
+# Other
+route-config.jpg = docshots-c/route-config.png crop=0.06,0,1,0.62
+setup-about.jpg = weather-mission/route-about.png
 phone-briefing.jpg = docshots/phone-briefing.png

@@ -1,5 +1,90 @@
 # Changelog
 
+## 1.5.0 (BMS 4.38.2) — December 2026
+
+**Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **Setup → Help → About → Download**, or the update icon at the top right, then **Install**; existing settings are kept. The user guide, `BMS-Companion-User-Guide-1.5.0.pdf`, is published beside them and has been rewritten for the new layout.
+
+The whole app has been redesigned: how it is organised, how it looks and how it is worded. **No feature was removed.** Every 1.4.5 feature has a place in the new layout, and the table at the end of these notes lists where each one went. The redesign was checked against 1.4.5 feature by feature, and with the same developer checks.
+
+Built for Falcon BMS 4.38.2.
+
+### A new layout, following the mission
+
+- **The rail:** **Home**, then **MISSION** in three sections, **Plan · Brief · Fly**, then **Command** (PC), **Reference** and **Setup**. It has six entries in place of eight. The Mission section's eleven tabs are now spread over the three steps of a sortie:
+  - **Plan:** Planner, Kneeboards, Weather maker. What is done in 2D before the flight.
+  - **Brief:** Briefing, Comms, Weather, Cockpit pages, Files. What is read before stepping to the jet; **Cockpit pages** shows exactly the kneeboard pages BMS will show on your knee.
+  - **Fly:** Dashboard, Map, Taxi, Radio and, when switched on, AWACS. What is used in the cockpit.
+- **One Mission bar** replaces the four rows that stood above each Mission page. It holds the group's name, its page keys, the BMS and link lamps, a Zulu clock, the mission's source tag (tap it for the full line) and search.
+- **The source switch** is renamed **SOURCE: BMS BRIEFING | PLANNER** (formerly EZBoards | WDP). It sits only in Plan's bar and Setup → Preferences, and takes two presses, so a stray tap in the cockpit can no longer change the mission's source.
+- **Each mode shows only its own controls.** In BMS BRIEFING mode there is no Planner page, and no Populate or "Open the Planner" button. In PLANNER mode the EZBoards card, HTML Briefing's Run button, the EZBoards tables view and the "EZBoards is paused" lines are gone; HTML Briefing's exported pages stay viewable. Each mode's explanations are worded for that mode. Switching into BMS BRIEFING mode while on the Planner opens Kneeboards; otherwise you stay where you are, with the switch in view.
+- **Reference takes in the Cockpit section**, now called **Handbook**: HOTAS, checklists, comms and brevity, the bullseye trainer, tools, and HARM & RWR.
+- **Reference follows Falcon BMS's theater** by default (" · BMS" beside the theater's name), or the theater you pin. The choice is beside the picker on Home and Reference.
+- **Moved:**
+  - **Screenshots (Media):** Brief → Files → Screenshots.
+  - **Config:** Setup → Falcon BMS, still switched off until you turn it on.
+  - **About:** Setup → Help, as well as the update icon.
+  - **The VR boards' setup:** Setup → VR boards on the PC, with a pointer from Plan → Kneeboards.
+- **Setup in five pages:** Connection, Falcon BMS, VR boards (PC), Preferences and Help, in place of one long page of about 25 cards. Each setting is marked **THIS DEVICE** or **EVERY DEVICE**, so it is clear which ones a phone changes for everyone. The setup checklist marks each step REQUIRED or OPTIONAL.
+- **Theater import** stays on Setup → Falcon BMS → **Theaters**, now right under the installs. An imported theater appears in every theater list like a shipped one, with its small green arrow. This includes a theater flying a shipped theater's terrain, which before was folded under that theater and could not be picked.
+- **The rail's shortcuts** can now also be Cockpit pages, Checklists, Threats, Search and AWACS.
+- **On the PC,** pin and full screen sit at the top of the rail and the server page at its foot. In a window narrower than 600 dp they are in the bottom bar's ⋮ menu.
+- **Android's Back** walks back through Setup's pages and the Mission groups.
+
+### Home
+
+- **A situation display** across the top: the world's land as a dot matrix over a 15° grid, every theater as a node, and brass links running from the Reference theater to the others with pulses along them. The Reference theater is bracketed with its name and coordinates, and a Zulu clock ticks above. It follows the theater you pick.
+- **The rest of the page:** the title with the Falcon BMS version and theater counts; search and the Reference theater; **REFERENCE** (Airfields, Threats, Arsenal, HARM & RWR, Encyclopedia, Favorites) and **HANDBOOK** (F-16 and F-15C HOTAS, Checklists, Comms & Brevity, Bullseye Trainer, Tools) as framed modules; About. Until a device is linked to the PC, **Get started** walks through linking it.
+- **Light on battery and processor:** the display's still parts are drawn once and reused. It moves at 20 frames a second, and stops while it is scrolled out of view, while the window is in the background or the screen is off, and when easy graphics is on.
+
+### A new look
+
+- **A muted, military palette:** a gunmetal-olive ground, off-white text, desaturated brass for selection, olive green for "go", brick red for warnings, and a separate amber for caution. Each section has its own quiet colour on its rail icon and headings. Nothing bright.
+- **No cards:** sections are a heading in grey capitals over a hairline rule, with no boxes or tinted panels.
+- **Selection is a thin brass bar,** never a filled block: the rail, page keys, option keys, list rows, the Planner's toolbar and the Command section.
+- **Type:** Barlow, with condensed capitals for headings, keys and the rail, centred optically in their keys.
+- **One kind of each control:** outlined keys, option keys, two-position switches, square lamps, one zoom key and one link style.
+- **Plainer wording:**
+  - RUN EZBOARDS (formerly GENERATE NOW);
+  - OPEN THE PRINTER and the **Kneeboard printer** window (Upd Kneeboard as reached from the Kneeboards page);
+  - NOTEBOARD (formerly Edit notes);
+  - Threats (formerly Threat guide);
+  - Live traffic for the stream of other aircraft, on Setup and the map's notice (formerly AWACS feed / live picture).
+  
+  The Planner's toolbar keeps its names.
+- **Drawn as before, on purpose:** the maps, the paper kneeboard pages, the VR boards and the WDP forms inside the Planner.
+
+### In flight and before it
+
+- **Fly text size:** 100, 125 or 150 % for the Fly pages, set per device.
+- **No live traffic, explained:** when other aircraft are missing, the notice says why with two lamps, whether BMS's cfg has its real-time telemetry on and whether the stream is arriving, and opens the exact Setup line that fixes it.
+- **Checklists** are grouped by their section prefix, with repeated items numbered.
+- **The Planner's pages** fit whole with a margin; their last row of pixels was sometimes cut. When the room allows, a page is drawn at an exact whole scale, so WDP's text and the DataCard's printed captions land on whole pixels.
+- **The Planner's Map and ATO Targets pages** set their small text like the WDP pages around them (Arial, on whole pixels). The Map page's side bar was soft on the PC.
+
+### Fixes
+
+- **Briefing text in the Windows code page:** a briefing BMS writes in the Windows code page instead of UTF-8 was garbled ("T'osan-up"). It is now read correctly.
+- **The airfield page's Info box** lines up with the ground chart's edge.
+
+### Where every 1.4.5 feature went
+
+| 1.4.5 | 1.5.0 |
+|---|---|
+| Mission → Dashboard, Map, Taxi, Radio, AWACS | Fly |
+| Mission → Briefing, Comms, Weather (the mission's), Files | Brief |
+| Mission → Planner, Kneeboards | Plan |
+| Mission → Weather → Make weather | Plan → Weather maker |
+| Kneeboards → Kneeboards for this mission | Brief → Cockpit pages (also at the top of Plan → Kneeboards) |
+| Kneeboards → VR boards | Setup → VR boards (PC) |
+| The EZBoards \| WDP switch above every Mission page | SOURCE: BMS BRIEFING \| PLANNER in Plan's bar and Setup → Preferences |
+| The source line above every Mission page | The source tag on the Mission bar |
+| Cockpit (rail) | Reference → Handbook |
+| Media (rail) | Brief → Files → Screenshots |
+| Config (rail) | Setup → Falcon BMS |
+| About (Home) | Setup → Help, and the update icon |
+| Setup (one page) | Setup's five pages |
+| Home's tiles | Home's REFERENCE and HANDBOOK modules |
+
 ## 1.4.5 (BMS 4.38.2) — December 2026
 
 **Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **About → Download**, then **Install**; existing settings are kept. The user guide, `BMS-Companion-User-Guide-1.4.5.pdf`, is published beside them.
@@ -10,7 +95,7 @@ keys for the wind triangle and a pen for the VR boards), shortcuts on the naviga
 true runway headings on the ground charts, a VR board of the cockpit's kneeboard pages, and clearer tools in the Command
 section.
 
-Built for Falcon BMS 4.38.2, and for 4.38.2 only.
+Built for Falcon BMS 4.38.2.
 
 ### Theater import
 

@@ -18,7 +18,8 @@ title page, the footer and the file name follow each release.
 
 ## Rebuilding
 
-Needs Python 3.10+ with `pip install reportlab pymupdf pillow`, and the Windows fonts Calibri, Consolas and Segoe UI Symbol.
+Needs Python 3.10+ with `pip install reportlab pymupdf pillow`, the Windows fonts Calibri, Consolas and Segoe UI Symbol,
+and `app/src/main/assets/fonts/BarlowCondensed-SemiBold.ttf` (headings, contents, table heads).
 
 ### 1. A copy of a Falcon BMS folder
 
@@ -41,8 +42,8 @@ java command line that run uses. Put each check's pictures in a subfolder of one
 
 | Subfolder | Check | Notes |
 |---|---|---|
-| `docshots` | `--docshots <copy> <out> home setup dash-preflight dash-flying dash-map dash-ded fuel map map-live briefing comms radio kneeboards-all wdp planner-guide reference threats arsenal files taxi phone-briefing phone-map phone-dash route:config route:hotas/f16 route:checklists route:harm route:bullseye route:airport/korea-kto/1784 route:groundchart/korea-kto/1784 route:command seg=1` | `pc-app.properties` with `planner_guide_seen=0`, so the Guide opens |
-| `planner` | `--docshots <copy> <out> planner:DATACARD planner:BRIEFING planner:MAP planner:DTC planner:POPUP planner:TOSS planner:PERFORMANCE planner-ato` | a separate run with `planner_guide_seen=1`, or the Guide covers every page |
+| `docshots` | `--docshots <copy> <out> home setup dash-preflight dash-flying dash-map dash-ded fuel map map-live briefing comms radio kneeboards-all brief-cockpit wxmaker wdp reference threats arsenal files taxi phone-briefing phone-map phone-dash route:config route:hotas/f16 route:checklists route:harm route:bullseye route:airport/korea-kto/1784 route:groundchart/korea-kto/1784 route:command seg=1` | `pc-app.properties` with `planner_guide_seen=1`, so the Planner's Guide does not cover a page |
+| `planner` | `--docshots <copy> <out> planner:DATACARD planner:BRIEFING planner:MAP planner:DTC planner:POPUP planner:TOSS planner:PERFORMANCE` | a separate run with `planner_guide_seen=1`, or the Guide covers every page |
 | `weather-mission`, `weather-make` | `--docshots <copy> <out> route:mission` | `pc-app.properties` `mission_tab=WEATHER` and `weather_tab_page=0` / `1` |
 | `mfdrender` | `--mfdrender <out>` | made-up MFD pictures |
 | `taxirender` | `--taxirender <out>` | |
@@ -68,16 +69,22 @@ python docs/guide/make_images.py <shots folder> --readme   # readme-next/screens
 python docs/guide/build_guide.py                           # dist/BMS-Companion-User-Guide-<version>.pdf
 ```
 
-`build_guide.py` builds twice: the first pass finds the pages of each index term, the second prints the index. It
-lists any picture it could not find and any index term with no page; `--out` writes elsewhere.
+`make_images.py <shots folder> [--readme]` reads its manifest (`images.txt`, or `readme-images.txt` with `--readme`):
+one line per picture, `<name>.jpg = <source> [crop=l,t,r,b] [blur=l,t,r,b[,radius]] [width=px]`, `a+b+c` for pictures
+side by side; a source missing from the shots folder is named and skipped. The manifest is the list of every picture's
+source, so a new picture is a line there and a `![Caption](images/<name>.jpg)` in a chapter.
+
+`build_guide.py` builds twice: the first pass finds the pages of each index term, the second prints the index. A
+picture a chapter names but `images/` lacks stops the build (each one listed, nothing written); an index term with no
+page is listed. `--out` writes elsewhere.
 
 ## Writing
 
 - Quote the app's labels exactly, in `[[double brackets]]`: they are drawn as chips. Rename a button in the app and
   rename it here.
-- Boxes: `> TIP:`, `> NOTE:`, `> CAUTION:`, `> WRITES:` (red: the feature writes into the BMS folder).
+- Boxes: `> TIP:`, `> NOTE:`, `> CAUTION:`, `> WRITES:` (brass: the feature writes into the BMS folder).
 - Cross-references: give a heading an anchor, `## The Map {#map}`, and write `{{ref:map}}` ("section 3.4", a link) or
-  `{{chap:writes}}` (the chapter number). `{{version}}` and `{{bms}}` are the versions from `AppVersion.kt`.
+  `{{chap:writes}}` (the chapter number; write "chapter {{chap:x}}" for a chapter, since `{{ref:}}` always says "section"). `{{version}}` and `{{bms}}` are the versions from `AppVersion.kt`.
 - Steps are numbered lists; pictures are `![Caption](images/name.jpg)` on a line of their own.
 - Keep it to what a pilot does and sees: no developer checks, build commands or internals.
 
