@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -132,9 +134,10 @@ private fun Fold(
             Modifier.weight(1f).clickable { open = !open; Repo.putInt("open_wx_$key", if (open) 1 else 0) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(if (open) "▾" else "▸", color = Hud.Amber, fontSize = 12.sp)
-            Spacer(Modifier.width(7.dp))
-            Text(title.uppercase(), color = Hud.Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
+            // a heading, not a link (sign-off S1/S6): the panel's legend in its dim ink, the chevron beside it
+            Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ChevronRight, null, tint = Hud.TextDim, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(title.uppercase(), color = Hud.TextDim, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend.copy(fontSize = 13.sp), maxLines = 1)
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f).height(1.dp).background(Hud.Outline.copy(alpha = 0.55f)))
         }
@@ -296,7 +299,7 @@ private fun CellsSummary(st: WxGenState, g: com.bmscompanion.app.data.weather.Wx
     }
     Text(
         "${cells.size} CELLS PICKED", Modifier.padding(start = 4.dp, top = 2.dp, bottom = 4.dp),
-        color = Hud.Amber, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+        color = Hud.Text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
     )
     FlowRow(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (t in TYPES_HIGH_FIRST) {
@@ -511,7 +514,7 @@ private fun OverridesPanel(st: WxGenState) {
                 Text(
                     "${picked.size} REGIONS PICKED: " + picked.joinToString(", ") { "${it + 1}" },
                     Modifier.weight(1f),
-                    color = Hud.Amber, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, maxLines = 2,
+                    color = Hud.Text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, maxLines = 2,
                 )
                 Box(Modifier.wxProbe("picked-done")) { EditorChip("Done") { st.regions = emptySet() } }
                 Spacer(Modifier.width(8.dp))
@@ -1034,7 +1037,7 @@ private fun InBms(map: String, hourlyMaps: Boolean) {
 @Composable
 private fun Step(n: String, text: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 1.5.dp)) {
-        Text(n, Modifier.width(16.dp), color = Hud.Amber, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold)
+        Text(n, Modifier.width(16.dp), color = Hud.TextDim, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold)
         Text(text, color = Hud.TextDim, fontSize = 11.5.sp, lineHeight = 15.sp)
     }
 }

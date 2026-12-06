@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.ui.command
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -137,11 +138,12 @@ internal fun OpenPanel(modifier: Modifier, inline: Boolean) {
                 list?.forEach { ot ->
                     val on = (chosen ?: list.firstOrNull()?.t?.appId) == ot.t.appId
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(if (on) Hud.Amber.copy(alpha = 0.15f) else Hud.Surface.copy(alpha = 0f))
+                        // the chosen theater: the thin brass bar at its left, no fill (S10)
+                        Modifier.fillMaxWidth().markBar(on)
                             .clickable { chosen = ot.t.appId }.padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(com.bmscompanion.app.data.TheaterLabels.of(ot.t.name), color = if (on) Hud.Amber else Hud.Text, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(com.bmscompanion.app.data.TheaterLabels.of(ot.t.name), color = if (on) Hud.Text else Hud.TextDim, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 1)
                         if (ot.current) Text("BMS's", color = Hud.TextFaint, fontSize = 10.5.sp)
                         Text("  ${ot.rows.size}", color = Hud.TextFaint, fontSize = 11.sp)
                     }

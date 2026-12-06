@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -147,11 +148,15 @@ object WeatherTabPage {
 @Composable
 fun MissionWeatherMapButton() {
     if (Hud.onPaper || com.bmscompanion.app.ui.Kneeboard.on) return
+    // the app's one link style (sign-off S1): dim, sentence case, "›", lit under the mouse; no box (it is not a key)
+    val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
     Text(
-        "MAP ›",
-        Modifier.quietKey().clickable { WeatherTabPage.openMission() }
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        color = Hud.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        "Weather map ›",
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp))
+            .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current) { WeatherTabPage.openMission() }
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        color = if (hovered) Hud.Text else Hud.TextDim, fontSize = 12.sp, maxLines = 1,
     )
 }
 

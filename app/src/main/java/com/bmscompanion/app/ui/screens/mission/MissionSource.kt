@@ -399,7 +399,10 @@ fun MissionSourceCard() {
         Spacer(Modifier.height(8.dp))
         if (linked) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                com.bmscompanion.app.ui.components.Lamp(modeInk(mode))
+                // the source's lamp (sign-off S4): green while there is a mission to read (a printed briefing, or a
+                // Populate in WDP mode), grey otherwise — never brass, which is selection
+                val ready = if (src?.wdp == true) src.populated != null else info?.briefing?.available == true
+                com.bmscompanion.app.ui.components.Lamp(Hud.Green, on = ready)
                 Spacer(Modifier.width(8.dp))
                 Text(sourceLine(info), color = Hud.Text, fontSize = 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

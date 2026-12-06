@@ -392,7 +392,8 @@ private fun supportRow(yours: Boolean): Modifier =
     if (Hud.onPaper) Modifier.fillMaxWidth().clip(hudRound(10)).background(if (yours) Hud.Amber.copy(alpha = 0.10f) else Hud.Surface2)
     else Modifier.fillMaxWidth().ruledRow(marked = yours)
 
-private fun roleColor(role: String) = (when (role) { "Tanker" -> Hud.Green; "AWACS" -> Hud.Cyan; "JSTARS" -> Hud.Magenta; else -> Hud.Amber }).let { if (Hud.onPaper) it else quietAccent(it) }
+// a role is a word, not a hue (sign-off S2): the panel's dim ink on screen; paper keeps its inks
+private fun roleColor(role: String) = if (Hud.onPaper) (when (role) { "Tanker" -> Hud.Green; "AWACS" -> Hud.Cyan; "JSTARS" -> Hud.Magenta; else -> Hud.Amber }) else Hud.TextDim
 
 @Composable
 private fun WideRow(a: SupportAsset) {

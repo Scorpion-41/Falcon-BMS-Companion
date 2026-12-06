@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -185,11 +186,11 @@ private fun ColumnScope.AtoTargetListBody() {
             modifier = Modifier.align(Alignment.CenterVertically),
         )
         Spacer(Modifier.weight(1f))
-        KeyChip("TOT has passed", AtoTargetList.PASSED, Color.White, "AtoTargets/KeyPassed")
-        KeyChip("Flight is airborne", AtoTargetList.AIRBORNE, Color(0xFF14202C), "AtoTargets/KeyAirborne")
+        KeyChip("TOT has passed", AtoTargetList.passed(), "AtoTargets/KeyPassed")
+        KeyChip("Flight is airborne", AtoTargetList.airborne(), "AtoTargets/KeyAirborne")
     }
     for ((i, n) in shown.notes.withIndex()) Text(
-        "⚠ $n", color = Hud.Amber, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        "⚠ $n", color = Hud.Caution, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.plannerProbe("AtoTargets/Note/$i").wdpTip("planner/AtoTargets/Note/$i", n, touch = true),
     )
 
@@ -223,13 +224,13 @@ private fun ColumnScope.AtoTargetListBody() {
     }
 }
 
-/** One of the two colours' key: WDP's red "TOT has passed" and steel-blue "Flight is airborne" labels. */
+/** One of the two colours' key: WDP's "TOT has passed" and "Flight is airborne", in the shades the rows wear. */
 @Composable
-private fun KeyChip(text: String, fill: Color, ink: Color, probe: String) {
+private fun KeyChip(text: String, fill: Color, probe: String) {
     Box(
-        Modifier.clip(RoundedCornerShape(4.dp)).background(fill).padding(horizontal = 8.dp, vertical = 3.dp).plannerProbe(probe),
+        Modifier.clip(RoundedCornerShape(3.dp)).background(fill).padding(horizontal = 8.dp, vertical = 3.dp).plannerProbe(probe),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = ink, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = Hud.Text, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 // ---------------------------------------------------------------- state
@@ -269,6 +270,13 @@ object AtoTargetList {
     /** WDP's `Color.Red` for a TOT that has passed, and its `LightSteelBlue` for an airborne flight's row. */
     val PASSED = Color(0xFFE0301E)
     val AIRBORNE = Color(0xFFB0C4DE)
+
+    /**
+     * The same two meanings on screen (sign-off S7): the panel's own red and blue at about a third over the row, the
+     * text in its usual ink — WDP's saturated red was the brightest thing in the app. Read at draw time (the skin).
+     */
+    fun passed(): Color = Hud.Red.copy(alpha = 0.35f)
+    fun airborne(): Color = Hud.Blue.copy(alpha = 0.35f)
 
     /**
      * Turns the Planner to the **ATO Targets** page: on save [ref] (its theater and file) when given, else on the save the
@@ -431,11 +439,8 @@ private fun AtoGrid(k: Int, rows: List<CampAtoTarget>, clock: Long, coords: Popu
                             val airborne = clock > r.takeoff
                             val passed = clock > r.tot
                             val picked = s.selected.getOrNull(k) == r.flightId
-                            val tint = when {
-                                picked -> Hud.Amber.copy(alpha = 0.22f)
-                                airborne -> AtoTargetList.AIRBORNE.copy(alpha = 0.22f)
-                                else -> Color.Transparent
-                            }
+                            // the row picked has the brass bar down its left edge (no tint: selection is never a fill)
+                            val tint = if (airborne) AtoTargetList.airborne() else Color.Transparent
                             Row(
                                 Modifier.fillMaxWidth().height(rowH)
                                     .pointerInput(r.flightId, k) { detectTapGestures { s.selected[k] = r.flightId } }
@@ -444,14 +449,14 @@ private fun AtoGrid(k: Int, rows: List<CampAtoTarget>, clock: Long, coords: Popu
                             ) {
                                 Row(
                                     Modifier.width(frozenW).fillMaxHeight().zIndex(1f).graphicsLayer { translationX = h.value.toFloat() }
-                                        .background(Hud.Surface).background(tint),
+                                        .background(Hud.Surface).background(tint).markBar(picked),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     for (c in cols.filter { it.frozen }) Cell(s.cell(c, r, ll[r]), width(c), fs, bold = c == AtoCol.TARGET)
                                 }
                                 Row(Modifier.fillMaxHeight().background(tint), verticalAlignment = Alignment.CenterVertically) {
                                     for (c in cols.filter { !it.frozen }) {
-                                        if (c == AtoCol.TOT && passed) Cell(s.cell(c, r, ll[r]), width(c), fs, fill = AtoTargetList.PASSED, ink = Color.White, bold = true)
+                                        if (c == AtoCol.TOT && passed) Cell(s.cell(c, r, ll[r]), width(c), fs, fill = AtoTargetList.passed(), ink = Hud.Text, bold = true)
                                         else Cell(s.cell(c, r, ll[r]), width(c), fs)
                                     }
                                 }
@@ -480,7 +485,7 @@ private fun Heading(k: Int, c: AtoCol, w: Dp, fs: androidx.compose.ui.unit.TextU
     ) {
         Text(
             c.head + if (on) (if (sort?.second == true) " ▲" else " ▼") else "",
-            color = if (on) Hud.Amber else Hud.TextDim, fontSize = fs, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+            color = if (on) Hud.Text else Hud.TextDim, fontSize = fs, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
             overflow = TextOverflow.Clip,
         )
     }

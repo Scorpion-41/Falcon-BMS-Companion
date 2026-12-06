@@ -170,13 +170,8 @@ fun TargetPicturesCard() {
     var adding by remember { mutableStateOf(false) }
     SectionCard("Target pictures", accent = Hostile, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.clip(RoundedCornerShape(6.dp)).clickable { adding = true }.padding(horizontal = 6.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.Add, "Add a target", tint = Hud.Cyan, modifier = Modifier.size(16.dp))
-                Text("Add", fontSize = 12.sp, color = Hud.Cyan, fontWeight = FontWeight.SemiBold)
-            }
+            // a key of the panel (sign-off S2): capitals, a hairline edge, no hue
+            SmallKey("Add", Icons.Default.Add) { adding = true }
         }
     }) {
         val s = set
@@ -194,18 +189,10 @@ fun TargetPicturesCard() {
                     )
                     Spacer(Modifier.width(8.dp))
                     // Reload: forget what was added and removed for this mission and ask for its targets again
-                    Row(
-                        Modifier.heightIn(min = 40.dp).clip(hudRound(8)).border(1.dp, Hud.Outline, hudRound(8))
-                            .clickable {
-                                added.clear(); TargetPics.saveAdded(missionKey, emptyList())
-                                removed.clear(); TargetPics.saveRemoved(missionKey, emptyList())
-                                reload++
-                            }.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Default.Refresh, null, tint = Hud.Cyan, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Reload", fontSize = 12.sp, color = Hud.Cyan, fontWeight = FontWeight.SemiBold)
+                    SmallKey("Reload", Icons.Default.Refresh) {
+                        added.clear(); TargetPics.saveAdded(missionKey, emptyList())
+                        removed.clear(); TargetPics.saveRemoved(missionKey, emptyList())
+                        reload++
                     }
                 }
                 s.error?.let { Text(it, fontSize = 12.sp, color = Hud.TextDim) }
@@ -411,5 +398,19 @@ fun ThreatModelPictures(names: List<String>) {
                 g.items.forEach { TargetItemView("", it, intel) }
             }
         }
+    }
+}
+
+/** The card's keys (sign-off S2): the panel's outlined key, legend in capitals, icon dim; 32 dp by mouse, 48 by finger. */
+@Composable
+private fun SmallKey(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    com.bmscompanion.app.ui.components.KeyOutlinedButton(
+        onClick = onClick,
+        modifier = if (com.bmscompanion.app.data.Platform.touchFirst) Modifier.heightIn(min = 48.dp) else Modifier.height(32.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+    ) {
+        Icon(icon, null, tint = Hud.TextDim, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(label.uppercase(), maxLines = 1, softWrap = false)
     }
 }

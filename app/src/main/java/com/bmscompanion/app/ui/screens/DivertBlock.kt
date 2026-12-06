@@ -340,7 +340,8 @@ private fun InfoRow(c: InfoCell, copied: Boolean, labelWidth: Dp, onCopy: (Strin
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            c.label, style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = c.color,
+            // one ink for every label on screen (sign-off S2: the hues said nothing the words do not); paper keeps its own
+            c.label, style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = if (Hud.onPaper) c.color else Hud.TextDim,
             maxLines = 1, softWrap = false, modifier = Modifier.width(labelWidth),
         )
         Text(

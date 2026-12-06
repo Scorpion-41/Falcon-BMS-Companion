@@ -699,7 +699,8 @@ private fun Legend(modifier: Modifier) {
             WxDisplay.TYPE -> FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (t in listOf(WxType.SUNNY, WxType.FAIR, WxType.POOR, WxType.INCLEMENT)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(typeSwatch(t)))
+                        // the app's one type palette (sign-off S6: WxRamps, as Brief › Weather), not WeatherGen's pure hues
+                        Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(WxRamps.typeColor(t)))
                         Spacer(Modifier.width(5.dp))
                         Text(t.label, color = Hud.Text, fontSize = 11.sp, maxLines = 1)
                     }

@@ -383,8 +383,8 @@ private fun PageStrip(doc: CmdDocument?) {
         CmdPage.entries.forEach { p ->
             val on = CommandSession.page == p
             // the selected page has the brass bar under its whole legend, as every selection of the app (review #34);
-            // with no file open the strip is faint and the bar a hairline's grey, so the page that will show is still marked
-            val bar = if (doc != null) Hud.Amber else Hud.OutlineStrong
+            // with no file open the strip is faint and the bar a dimmer brass, so the page that will show is still marked (S10)
+            val bar = if (doc != null) Hud.Amber else Hud.Amber.copy(alpha = 0.45f)
             Column(
                 Modifier.clickable(enabled = doc != null) { CommandSession.page = p }.padding(horizontal = 11.dp)
                     .drawBehind { if (on) drawRect(bar, androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) },

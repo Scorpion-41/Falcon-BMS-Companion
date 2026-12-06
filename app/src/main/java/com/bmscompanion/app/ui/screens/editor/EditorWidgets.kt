@@ -1,6 +1,8 @@
 package com.bmscompanion.app.ui.screens.editor
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,8 +121,12 @@ fun NumRow(
 /**
  * A small flat chip. The Editor's only button shape, so a row of them reads as one control.
  *
+ * Drawn as the panel's keys are (sign-off S6): no fill, a hairline edge; the one chosen has its legend lit and the thin
+ * brass bar along its foot. A [tint] says what the chip is of rather than whether it is chosen: [Hud.Red] inks a key
+ * that removes or resets, any other tint is shown as a small swatch before the legend (a weather type's colour).
+ *
  * [mixed] is the third state of a switch that several things are being edited through at once and they disagree on:
- * half lit, in italics, so it reads as neither on nor off. A press sets it for all of them.
+ * half lit, in italics, with a faint bar, so it reads as neither on nor off. A press sets it for all of them.
  */
 @Composable
 fun EditorChip(
@@ -131,57 +137,62 @@ fun EditorChip(
     mixed: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val ink = tint ?: Hud.Amber
-    Text(
-        text,
-        Modifier.clip(RoundedCornerShape(4.dp))
-            .background(
-                when {
-                    selected -> ink.copy(alpha = 0.22f)
-                    mixed -> ink.copy(alpha = 0.08f)
-                    else -> Hud.Surface
-                },
-            )
-            .border(
-                1.dp,
-                when {
-                    selected -> ink.copy(alpha = 0.9f)
-                    mixed -> ink.copy(alpha = 0.45f)
-                    else -> Hud.Outline.copy(alpha = 0.6f)
-                },
-                RoundedCornerShape(4.dp),
-            )
+    val danger = tint == Hud.Red
+    val swatch = tint?.takeIf { !danger }
+    val bar = Hud.Amber
+    val shape = RoundedCornerShape(3.dp)
+    Row(
+        Modifier.clip(shape)
+            .border(1.dp, if (selected) Hud.OutlineStrong else Hud.Outline, shape)
+            .drawBehind {
+                if (selected || mixed) {
+                    val h = 2.dp.toPx()
+                    drawRect(if (selected) bar else bar.copy(alpha = 0.4f), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
+                }
+            }
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 8.dp),
-        color = when {
-            !enabled -> Hud.TextFaint
-            selected -> ink
-            mixed -> ink.copy(alpha = 0.75f)
-            else -> Hud.TextDim
-        },
-        fontSize = 12.5.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        fontStyle = if (mixed && !selected) FontStyle.Italic else FontStyle.Normal,
-        maxLines = 1,
-    )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (swatch != null) {
+            Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(if (enabled) swatch else Hud.TextFaint))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text,
+            color = when {
+                !enabled -> Hud.TextFaint
+                danger -> Hud.Red
+                selected -> Hud.Text
+                mixed -> Hud.TextDim
+                else -> Hud.TextDim
+            },
+            fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontStyle = if (mixed && !selected) FontStyle.Italic else FontStyle.Normal,
+            maxLines = 1,
+        )
+    }
 }
 
-/** The one strong button a page gets: an action that changes Falcon BMS. */
+/**
+ * The one strong button a page gets: an action that changes Falcon BMS. The panel's primary key (sign-off S6): no fill,
+ * a brass edge and a brass legend in capitals ([danger]: the same in red).
+ */
 @Composable
 fun ActionButton(text: String, enabled: Boolean, danger: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = if (danger) Hud.Red else Hud.Amber
     Box(
-        modifier.clip(RoundedCornerShape(5.dp))
-            .background(if (enabled) ink else Hud.Surface2)
+        modifier.clip(RoundedCornerShape(3.dp))
+            .border(1.dp, if (enabled) ink.copy(alpha = 0.8f) else Hud.Outline, RoundedCornerShape(3.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text,
-            color = if (enabled) Hud.Bg else Hud.TextFaint,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+            text.uppercase(),
+            color = if (enabled) ink else Hud.TextFaint,
+            style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend.copy(fontSize = 13.sp),
             maxLines = 1,
         )
     }
