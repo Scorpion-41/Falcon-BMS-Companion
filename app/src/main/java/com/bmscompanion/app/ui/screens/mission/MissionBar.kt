@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -238,7 +239,7 @@ private fun StatusCluster(g: MissionGroup, state: LinkState, badge: String?, idl
         Tipped(tip, Modifier.clip(RoundedCornerShape(3.dp)).clickable(onClick = onSetup)) { LampWord(ink, lit, word) }
         if (showTag && online) {
             Spacer(Modifier.width(4.dp))
-            SourceTag(clickable = g == MissionGroup.BRIEF)
+            SourceTag(withPlanKey = g == MissionGroup.BRIEF)
         }
         ZuluClock(state)
         // a lookup from any Mission page (pilot review #15): the Search screen, the reference and the handbook
@@ -266,22 +267,51 @@ private fun LampWord(ink: androidx.compose.ui.graphics.Color, lit: Boolean, word
 
 /**
  * EZB or WDP, three letters in a hairline frame; the source line (and the install, with two or more) under the mouse.
- * A press opens Plan only where [clickable] (Brief); in Fly it informs only.
+ * A press — a finger has no hover — pins the same line under the tag on every page until the next tap or for six
+ * seconds; in Brief ([withPlanKey]) it also carries an OPEN PLAN key. The tag itself never switches pages, so a stray
+ * tap in Fly only shows the line (the independent QA, item a).
  */
 @Composable
-private fun SourceTag(clickable: Boolean) {
+private fun SourceTag(withPlanKey: Boolean) {
     val info by MissionLink.info.collectAsState()
     val src = info?.mission ?: return
     val shape = RoundedCornerShape(3.dp)
-    Tipped(sourceLine(info) + installSuffix(info), if (clickable) Modifier.clip(shape).clickable { MissionNav.openGroup(MissionGroup.PLAN, src.wdp) } else Modifier) {
-        Box(Modifier.height(36.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-            Text(
-                if (src.wdp) "WDP" else "EZB",
-                Modifier.border(1.dp, Hud.OutlineStrong, shape).padding(horizontal = 6.dp, vertical = 1.dp),
-                style = LocalExtra.current.legend.copy(fontSize = 12.5.sp),
-                color = if (src.wdp && src.populated == null) Hud.Caution else Hud.TextDim,
-                maxLines = 1, softWrap = false,
-            )
+    val line = sourceLine(info) + installSuffix(info)
+    var pinned by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(pinned) { if (pinned) { kotlinx.coroutines.delay(6000); pinned = false } }
+    Box {
+        Tipped(if (pinned) null else line, Modifier.clip(shape).clickable { pinned = !pinned }) {
+            Box(Modifier.height(36.dp).widthIn(min = 44.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    if (src.wdp) "WDP" else "EZB",
+                    Modifier.border(1.dp, Hud.OutlineStrong, shape).padding(horizontal = 6.dp, vertical = 1.dp),
+                    style = LocalExtra.current.legend.copy(fontSize = 12.5.sp),
+                    color = if (src.wdp && src.populated == null) Hud.Caution else Hud.TextDim,
+                    maxLines = 1, softWrap = false,
+                )
+            }
+        }
+        // focusable: a tap outside only closes it, and is not handed to the page under it
+        if (pinned) Popup(
+            popupPositionProvider = BelowAnchor, onDismissRequest = { pinned = false },
+            properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+        ) {
+            Column(
+                Modifier.widthIn(max = 420.dp).background(Hud.Surface2, RoundedCornerShape(3.dp))
+                    .border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)).clickable { pinned = false }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text("SOURCE", style = LocalExtra.current.overline, color = Hud.TextFaint)
+                Spacer(Modifier.height(2.dp))
+                Text(line, color = Hud.Text, fontSize = 13.sp, lineHeight = 17.sp)
+                if (withPlanKey) {
+                    Spacer(Modifier.height(8.dp))
+                    com.bmscompanion.app.ui.components.KeyOutlinedButton(
+                        onClick = { pinned = false; MissionNav.openGroup(MissionGroup.PLAN, src.wdp) },
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    ) { Text("OPEN PLAN", maxLines = 1) }
+                }
+            }
         }
     }
 }

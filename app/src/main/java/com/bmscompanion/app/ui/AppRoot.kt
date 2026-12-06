@@ -145,6 +145,12 @@ var railTop: (@Composable () -> Unit)? = null
 var railBottom: (@Composable () -> Unit)? = null
 
 /**
+ * The same window keys where there is no rail (a PC window narrower than 600 dp): set by the PC entry point, drawn at
+ * the end of the bottom bar. Null everywhere else.
+ */
+var barWindowKeys: (@Composable () -> Unit)? = null
+
+/**
  * The Command section (the campaign and TE editor), set by the PC entry point only. It reads and writes the BMS PC's
  * own files in-process, so Android and the browser never set it and never list the section.
  */
@@ -538,6 +544,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         tabs.forEach { t -> BarItem(t, currentKey == t.key, Modifier.weight(1f)) { onTab(t) } }
+                        barWindowKeys?.invoke()
                     }
                 }
             }

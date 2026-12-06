@@ -71,6 +71,11 @@ fun MissionScreen(nav: NavHostController) {
         (com.bmscompanion.app.ui.screens.wdp.WdpFocus.on && tab == MissionTab.PLANNER && info.wdpMode)
     // Back leaves the MFDs' full page before it leaves the section (this file is Android's alone)
     androidx.activity.compose.BackHandler(enabled = MfdFull.on) { MfdFull.on = false }
+    // Back walks the groups visited (Fly after Brief goes back to Brief), then leaves the section for Home
+    val group = MissionGroup.of(tab)
+    androidx.compose.runtime.LaunchedEffect(group) { MissionNav.noteGroup(group) }
+    DisposableEffect(Unit) { onDispose { MissionNav.clearTrail() } }
+    androidx.activity.compose.BackHandler(enabled = !MfdFull.on && MissionNav.canGoBack) { MissionNav.back(info.wdpMode) }
     Column(Modifier.fillMaxSize().background(Hud.Bg)) {
         // one bar above every page (MissionBar.kt): group, pages, lamps, source, clock, search
         if (!focused) MissionBar(

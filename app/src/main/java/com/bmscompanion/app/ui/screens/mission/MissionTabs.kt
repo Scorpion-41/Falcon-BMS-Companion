@@ -219,6 +219,31 @@ object MissionNav {
 
     /** Set by AppRoot: opens a route from the Mission section (the bar's search key, Files' Screenshots). */
     var openRoute: ((String) -> Unit)? = null
+
+    /**
+     * The groups visited since the section was entered, the one on show last (Android's Back, the independent QA d):
+     * Back goes to the group before, and from the first leaves the section (to Home, the start destination).
+     */
+    private val trail = androidx.compose.runtime.mutableStateListOf<MissionGroup>()
+
+    fun noteGroup(g: MissionGroup) {
+        if (trail.lastOrNull() == g) return
+        trail.remove(g)
+        trail.add(g)
+        while (trail.size > 6) trail.removeAt(0)
+    }
+
+    val canGoBack: Boolean get() = trail.size >= 2
+
+    /** Back to the group shown before this one, on the page last used there. */
+    fun back(wdp: Boolean) {
+        if (trail.size < 2) return
+        trail.removeAt(trail.lastIndex)
+        openGroup(trail[trail.lastIndex], wdp)
+    }
+
+    /** The section left: its Back trail starts afresh next time. */
+    fun clearTrail() = trail.clear()
 }
 
 /**
@@ -404,7 +429,13 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
         MissionTab.WEATHER -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env, make = false)
         MissionTab.WXMAKE -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env, make = true)
         MissionTab.COCKPIT -> CockpitPagesPane(env, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) })
-        MissionTab.PLANNER -> if (info.wdpMode) com.bmscompanion.app.ui.screens.wdp.WdpPane(env, onOpenTab = onTab) else PlannerLockedPane()
+        MissionTab.PLANNER -> if (info.wdpMode) {
+            // the Plan bar above says what the Mission section shows while online: row B need not say it again
+            val linkNow by MissionLink.state.collectAsState()
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.bmscompanion.app.ui.screens.wdp.LocalSourceShownAbove provides (linkNow is com.bmscompanion.app.data.mission.LinkState.Online && info != null),
+            ) { com.bmscompanion.app.ui.screens.wdp.WdpPane(env, onOpenTab = onTab) }
+        } else PlannerLockedPane()
         MissionTab.FILES -> MissionFilesPane(env)
     }
     }
