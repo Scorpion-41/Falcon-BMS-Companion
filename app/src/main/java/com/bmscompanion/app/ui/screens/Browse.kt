@@ -431,4 +431,4 @@ private suspend fun searchAll(q: String): List<Hit> {
         .let { list -> val best = list.groupBy { it.group }.mapValues { e -> e.value.maxOf { it.score } }; list.sortedWith(compareByDescending<Hit> { best[it.group] }.thenByDescending { it.score }) }
 }
 
-private fun groupOrder(g: String) = when (g) { "Aircraft" -> 9; "Threat guide" -> 8; "Airfields" -> 7; "Weapons & stores" -> 6; "HOTAS" -> 5; else -> 0 }
+private fun groupOrder(g: String) = when (g) { "Aircraft" -> 9; "Threats" -> 8; "Airfields" -> 7; "Stores" -> 6; "HOTAS" -> 5; else -> 0 }

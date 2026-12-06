@@ -474,7 +474,7 @@ private fun ThreatCard(
         }
         if (linked.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("Threat guide", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Text("Threats", style = LocalExtra.current.overline, color = Hud.TextFaint)
             Spacer(Modifier.height(4.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 linked.forEach { t ->

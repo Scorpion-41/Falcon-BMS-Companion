@@ -1243,7 +1243,7 @@ fun SelectionCard(env: MissionEnv, sel: MapSel, d: MapData, modifier: Modifier, 
         guide?.let { t ->
             Spacer(Modifier.height(8.dp))
             Text(
-                "Threat guide: ${t.name} ›",
+                "Threats: ${t.name} ›",
                 Modifier.quietKey().clickable { env.nav.go("m/threat/${android.net.Uri.encode(t.id)}") }.padding(horizontal = 10.dp, vertical = 6.dp),
                 color = quietAccent(Hostile), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
