@@ -10,8 +10,9 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.drawLayer
-import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.Mono
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -122,9 +124,8 @@ data class WorldNode(val id: String, val label: String, val lat: Double, val lon
  * coordinates, a scan band crossing the screen and faint scanlines. Muted inks of the panel (never bright).
  *
  * What it costs (the owner, 12-06: "make sure it's not a battery eater"): everything that does not move — the dots,
- * the grid, the links, the nodes, the names, the scanlines — is recorded once per size into two graphics layers and
- * replayed; a frame draws only the scan band, the pulses and the focus ring over them. The motion is slow, so it is
- * stepped at [FPS] frames a second rather than the screen's 60-120, and it stops while the banner is off the screen
+ * the grid, the links, the nodes, the names, the scanlines — is painted once per size into one image and copied; a frame draws only the scan band, the pulses and the focus ring over them, at the screen's own rate (a
+ * stepped rate stuttered on a 120 Hz tablet), and it stops while the banner is off the screen
  * (scrolled away), while the window is not the one in use (another app in front, a phone's screen off) and with
  * [animate] false (Perf.easy): then it is one still picture.
  */
@@ -139,8 +140,9 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
         // carry on from where it stopped: the time base is shifted so the phase does not jump
         val from = phase.floatValue
         val t0 = withFrameMillis { it } - (from * CYCLE_MS).toLong()
+        // every frame of the screen: a stepped rate (20 a second, tried first) made the band and the pulses jump a few
+        // pixels a step and read as a stutter on a 120 Hz tablet; a frame costs only one image copy and the moving marks
         while (true) {
-            delay(1000L / FPS)
             withFrameMillis { t -> phase.floatValue = ((t - t0) % CYCLE_MS).toFloat() / CYCLE_MS }
         }
     }
@@ -219,9 +221,11 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
             taken += Rect(at.x, at.y, at.x + lw, at.y + lh)
             at to l
         }
-        // the still picture, recorded once for this size: ground, grid, land, links, nodes, names, the focus's words
-        val still = obtainGraphicsLayer()
-        still.record {
+        // the still picture, painted once for this size into an image: ground, grid, land, links, nodes, names, the
+        // focus's words and the scanlines. An image, not a recorded layer: a recorded layer is replayed op by op, and
+        // its thousands of land dots took ~19 ms a frame on a 120 Hz tablet (every frame late); an image is one copy
+        val still = ImageBitmap(ceil(w).toInt(), ceil(h).toInt())
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(still), Size(still.width.toFloat(), still.height.toFloat())) {
             drawRect(Brush.verticalGradient(listOf(bg, Color(0xFF131813), bg)))
             drawPath(grid, gridInk.copy(alpha = 0.6f), style = Stroke(1f))
             drawPoints(dots, PointMode.Points, dotInk.copy(alpha = 0.55f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
@@ -243,10 +247,7 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
                     drawText(focusPos, topLeft = Offset(focusAt.x, focusAt.y + focusName.size.height))
                 }
             }
-        }
-        // the scanlines over everything, also recorded once
-        val lines = obtainGraphicsLayer()
-        lines.record {
+            // the scanlines over it all
             val pitch = 3.dp.toPx()
             var y = 0f
             while (y < h) { drawLine(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Offset(w, y), 1f); y += pitch }
@@ -259,7 +260,7 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
         val r5 = 5.dp.toPx(); val r18 = 1.8.dp.toPx(); val ringW = 1.2.dp.toPx()
         onDrawBehind {
             val t = phase.floatValue
-            drawLayer(still)
+            drawImage(still)
             // the scan band: a soft sweep, its leading edge a hairline
             val sx = (t * 1.25f) * (w + scanW) - scanW
             translate(left = sx) { drawRect(band, size = Size(scanW, h)) }
@@ -273,13 +274,11 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
                 val ring = (t * 3f) % 1f
                 drawCircle(linkInk.copy(alpha = 0.55f * (1f - ring)), (6f + 24f * ring) * density, hub, style = Stroke(ringW))
             }
-            drawLayer(lines)
         }
     })
 }
 
-/** The banner's step rate and the length of one sweep. */
-private const val FPS = 20
+/** The length of one sweep. */
 private const val CYCLE_MS = 9000L
 
 /** A box for the canvas modifier (Canvas itself wants a size modifier; the banner gives one). */

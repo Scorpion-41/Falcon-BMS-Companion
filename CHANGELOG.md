@@ -4,7 +4,7 @@
 
 **Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **Setup → Help → About → Download**, or the update icon at the top right, then **Install**; existing settings are kept. The user guide, `BMS-Companion-User-Guide-1.5.0.pdf`, is published beside them and has been rewritten for the new layout.
 
-The whole app has been redesigned: how it is organised, how it looks and how it is worded. **No feature was removed.** Every 1.4.5 feature has a place in the new layout, and the table at the end of these notes lists where each one went. The redesign was checked against 1.4.5 feature by feature, and with the same developer checks.
+The whole app has been redesigned: how it is organised, how it looks and how it is worded. Every feature (1.4.4's, and the new ones listed under 1.4.5 below) has a place in the new layout, and the table at the end of these notes lists where each one went. The redesign was checked against the previous build feature by feature, and with the same developer checks.
 
 Built for Falcon BMS 4.38.2.
 
@@ -66,9 +66,9 @@ Built for Falcon BMS 4.38.2.
 - **Briefing text in the Windows code page:** a briefing BMS writes in the Windows code page instead of UTF-8 was garbled ("T'osan-up"). It is now read correctly.
 - **The airfield page's Info box** lines up with the ground chart's edge.
 
-### Where every 1.4.5 feature went
+### Where every feature went
 
-| 1.4.5 | 1.5.0 |
+| Before | 1.5.0 |
 |---|---|
 | Mission → Dashboard, Map, Taxi, Radio, AWACS | Fly |
 | Mission → Briefing, Comms, Weather (the mission's), Files | Brief |
@@ -87,7 +87,7 @@ Built for Falcon BMS 4.38.2.
 
 ## 1.4.5 (BMS 4.38.2) — December 2026
 
-**Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **About → Download**, then **Install**; existing settings are kept. The user guide, `BMS-Companion-User-Guide-1.4.5.pdf`, is published beside them.
+**Not released on its own:** everything below ships in 1.5.0.
 
 Theaters the app does not ship can now be imported from the pilot's own Falcon BMS installation. Also in this release:
 Israel for ITO 1.08.2, airfield frequencies read live from `Stations+Ils.dat`, an **Opt-in features** card (with ICP

@@ -427,8 +427,7 @@ class GuideDoc(BaseDocTemplate):
             canv.drawString(MARGIN_L, yy, line); yy -= 15
         canv.setFont("Body", 9); canv.setFillColor(GREY)
         for k, line in enumerate([
-                "An unofficial fan project, not affiliated with Benchmark Sims. The Planner is a port of Weapon Delivery",
-                "Planner by Falcas. github.com/Scorpion-41/Falcon-BMS-Companion"]):
+                "An unofficial fan project, not affiliated with Benchmark Sims."]):
             canv.drawString(MARGIN_L, 26 * mm - k * 12, line)
         canv.restoreState()
 
