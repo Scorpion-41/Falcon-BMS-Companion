@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.DragData
@@ -381,16 +382,19 @@ private fun PageStrip(doc: CmdDocument?) {
     WrapRow(Modifier.fillMaxWidth().background(Hud.Surface.copy(alpha = 0.35f)).padding(horizontal = 8.dp), gap = 0.dp, lineGap = 0.dp) {
         CmdPage.entries.forEach { p ->
             val on = CommandSession.page == p
+            // the selected page has the brass bar under its whole legend, as every selection of the app (review #34);
+            // with no file open the strip is faint and the bar a hairline's grey, so the page that will show is still marked
+            val bar = if (doc != null) Hud.Amber else Hud.OutlineStrong
             Column(
-                Modifier.clickable(enabled = doc != null) { CommandSession.page = p }.padding(horizontal = 11.dp),
+                Modifier.clickable(enabled = doc != null) { CommandSession.page = p }.padding(horizontal = 11.dp)
+                    .drawBehind { if (on) drawRect(bar, androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    p.label, color = if (doc == null) Hud.TextFaint else if (on) Hud.Amber else Hud.TextDim,
+                    p.label, color = if (doc == null) Hud.TextFaint else if (on) Hud.Text else Hud.TextDim,
                     fontSize = 12.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, softWrap = false,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
                 )
-                Box(Modifier.width(28.dp).height(2.dp).background(if (on && doc != null) Hud.Amber else Hud.Bg.copy(alpha = 0f)))
             }
         }
     }
