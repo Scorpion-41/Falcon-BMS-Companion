@@ -32,10 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -147,12 +143,7 @@ fun HotasScreen(nav: NavHostController, ac: String) {
         BmsTopBar("HOTAS", file?.aircraft ?: "Real aircraft controls", onBack = { nav.popBackStack() })
         ChipRow(listOf("f16", "f15c"), aircraft, { if (it == "f16") "F-16C/D" else "F-15C" }, { if (it != null) aircraft = it }, allLabel = null)
         val f = file ?: run { LoadingBox(); return@Column }
-        TabRow(
-            selectedTabIndex = controlIdx, containerColor = Hud.Bg, contentColor = Hud.Amber,
-            indicator = { pos -> if (controlIdx < pos.size) TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[controlIdx]), color = Hud.Amber) },
-        ) {
-            f.controls.forEachIndexed { i, c -> Tab(controlIdx == i, { controlIdx = i }, text = { Text(c.name, maxLines = 1) }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim) }
-        }
+        com.bmscompanion.app.ui.components.SubTabs(f.controls.map { it.name }, controlIdx) { controlIdx = it }
         val control = f.controls.getOrNull(controlIdx) ?: return@Column
         val modes = remember(f) {
             f.controls.flatMap { c -> c.buttons.flatMap { b -> b.actions.flatMap { a -> a.byMode.map { it.mode.trim() } } } }

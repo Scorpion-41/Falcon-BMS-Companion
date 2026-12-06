@@ -169,15 +169,8 @@ fun MissionFilesPane(env: MissionEnv) {
             OpenFiles.paths.forEachIndexed { i, p ->
                 FileChip(p, i == OpenFiles.selected, onClick = { OpenFiles.select(i) }, onClose = { OpenFiles.close(i) })
             }
-            Row(
-                Modifier.quietKey()
-                    .clickable { scope.launch { pickFile(null) } }.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Default.FolderOpen, null, tint = Hud.TextDim, modifier = Modifier.size(15.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Open file…", color = Hud.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
+            // a key like every other of the page (sign-off M7): capitals, a hairline edge, its icon dim
+            SmallButton("Open file…", Icons.Default.FolderOpen, primary = false) { scope.launch { pickFile(null) } }
             // BMS's screenshots (the grid, the viewer, share and delete): a place among the PC's files since the overhaul,
             // where a pilot looks after the flight (it was a link on Brief's page strip)
             Row(
@@ -186,7 +179,7 @@ fun MissionFilesPane(env: MissionEnv) {
             ) {
                 Icon(Icons.Default.Image, null, tint = Hud.TextDim, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Screenshots ›", color = Hud.TextDim, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Screenshots ›", color = Hud.TextDim, fontSize = 13.sp)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
@@ -239,7 +232,8 @@ private fun FilesStart(onPick: (String?) -> Unit) {
             color = Hud.TextDim, fontSize = 13.sp, modifier = Modifier.widthIn(max = 520.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            SmallButton("Falcon BMS folder", Icons.Default.FolderOpen, primary = true) { onPick("@bms") }
+            // the places are plain keys, none brass (sign-off M7): no one of them is the page's primary action
+            SmallButton("Falcon BMS folder", Icons.Default.FolderOpen, primary = false) { onPick("@bms") }
             SmallButton("Documents", null, primary = false) { onPick("@documents") }
             SmallButton("Desktop", null, primary = false) { onPick("@desktop") }
             SmallButton("Downloads", null, primary = false) { onPick("@downloads") }
@@ -363,7 +357,8 @@ private fun TextFile(v: PcFileView) {
             } else if (query.length >= 2) Text("not found", color = Hud.TextFaint, fontSize = 12.sp)
             SmallButton("A−", null, primary = false) { TextPrefs.resize(TextPrefs.size - 1) }
             SmallButton("A+", null, primary = false) { TextPrefs.resize(TextPrefs.size + 1) }
-            SmallButton(if (TextPrefs.wrap) "Wrap" else "No wrap", null, primary = TextPrefs.wrap) { TextPrefs.wrapLines(!TextPrefs.wrap) }
+            // a setting, so a toggle (sign-off M7): the lamp says whether long lines wrap
+            com.bmscompanion.app.ui.components.LampToggle("Wrap", TextPrefs.wrap) { TextPrefs.wrapLines(!TextPrefs.wrap) }
             SmallButton("End", null, primary = false) { scope.launch { list.scrollToItem((lines.size - 1).coerceAtLeast(0)) } }
         }
         Spacer(Modifier.height(6.dp))

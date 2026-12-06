@@ -355,8 +355,7 @@ fun KneeboardViewSection(
                     .padding(vertical = 4.dp).plannerProbe("Kneeboards/ViewFold"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(width = 2.dp, height = 11.dp).background(com.bmscompanion.app.ui.components.quietAccent(Hud.Green)))
-                Spacer(Modifier.width(7.dp))
+                // a heading like every other (sign-off M3): the legend over its rule, no tick and no hue
                 Column(Modifier.weight(1f)) {
                     Text("COCKPIT PAGES", style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend, color = Hud.TextDim)
                     if (!open) Text(
@@ -389,19 +388,19 @@ fun KneeboardViewSection(
     }
 }
 
+/**
+ * The three views as option keys (sign-off M3): capitals, no box, the brass bar under the one shown — as every choice of
+ * a page in the app. The probes (`Kneeboards/ViewTab/<v>`) sit on the keys.
+ */
 @Composable
 private fun ViewChips(views: List<String>, view: String, onPick: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (v in views) {
-            val on = v == view
-            Text(
+            com.bmscompanion.app.ui.components.OptionKey(
                 when (v) { "html" -> "HTML Briefing"; "tables" -> "EZBoards tables"; else -> "In the cockpit" },
-                // a key (the overhaul): the one shown on the raised grey with a brass edge, the others a hairline
-                Modifier.clip(RoundedCornerShape(3.dp)).background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-                    .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
-                    .clickable { onPick(v) }.padding(horizontal = 14.dp, vertical = 7.dp).plannerProbe("Kneeboards/ViewTab/$v"),
-                color = if (on) Hud.Text else Hud.TextDim, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-            )
+                selected = v == view,
+                modifier = Modifier.plannerProbe("Kneeboards/ViewTab/$v"),
+            ) { onPick(v) }
         }
     }
 }

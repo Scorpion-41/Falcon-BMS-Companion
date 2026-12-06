@@ -251,21 +251,27 @@ fun PinnedSearchField(
 }
 
 /**
- * A text link (review #30): a brass legend with no frame, for a way to another page beside a search. [on] lights it
- * with the option key's brass bar (a view switched on). 36 dp tall by mouse, 48 by finger.
+ * A link to another page (sign-off S1): the one link style of the app — the label in sentence case and the panel's dim
+ * ink, ending in "›", lit to [Hud.Text] under the mouse; no frame, no brass (brass is selection and the one primary key).
+ * [on] lights it with the option key's brass bar (a view switched on). 36 dp tall by mouse, 48 by finger.
  */
 @Composable
 fun TextLink(label: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) {
     val brass = Hud.Amber
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
     Box(
         modifier.defaultMinSize(minHeight = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 36.dp)
             .clip(RoundedCornerShape(2.dp))
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .drawBehind { if (on) drawRect(brass, Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) }
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label.uppercase(), color = if (on) Hud.Text else brass, style = LocalExtra.current.legend.copy(fontSize = 13.sp), maxLines = 1, softWrap = false)
+        Text(
+            if (label.trimEnd().endsWith("›")) label else "$label ›",
+            color = if (on || hovered) Hud.Text else Hud.TextDim, fontSize = 13.sp, maxLines = 1, softWrap = false,
+        )
     }
 }
 
@@ -1222,3 +1228,19 @@ fun Modifier.markRow(on: Boolean, paperTint: androidx.compose.ui.graphics.Color 
  */
 fun quietAccent(accent: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color =
     androidx.compose.ui.graphics.lerp(accent, Hud.TextFaint, 0.55f)
+
+/**
+ * Sub-pages of a page (sign-off M7): a row of [OptionKey]s — the tier under the page keys, never above them: 13 sp
+ * condensed capitals, no hairline of its own, the brass bar under the one shown. One style for Airfields/Navaids/Radio,
+ * Arsenal's two lists, HOTAS's controls, Comms & Brevity and HARM & RWR. Scrolls sideways when it does not fit (a phone).
+ */
+@Composable
+fun SubTabs(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+    Row(
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        labels.forEachIndexed { i, l -> OptionKey(l, selected == i) { onPick(i) } }
+    }
+}

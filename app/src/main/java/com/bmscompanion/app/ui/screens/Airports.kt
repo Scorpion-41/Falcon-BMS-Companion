@@ -47,10 +47,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -250,15 +246,11 @@ internal fun AirfieldsPage(nav: NavHostController) {
     val open: (Int) -> Unit = { id -> if (wide) selected = id else nav.go(Routes.airport(theaterId, id)) }
 
     val header: @Composable () -> Unit = {
-        TabRow(
-            selectedTabIndex = tab, containerColor = Hud.Bg, contentColor = Hud.Amber,
+        // sub-pages under the Reference bar's page keys (sign-off M7): option keys, one tier lighter
+        com.bmscompanion.app.ui.components.SubTabs(
+            listOf("Airfields", "Navaids", "Radio"), tab,
             modifier = if (wide) Modifier.widthIn(max = 520.dp) else Modifier,
-            indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Hud.Amber) },
-        ) {
-            listOf("Airfields", "Navaids", "Radio").forEachIndexed { i, l ->
-                Tab(tab == i, { saved = i }, text = { Text(l, maxLines = 1) }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim)
-            }
-        }
+        ) { saved = it }
     }
 
     if (wide) {

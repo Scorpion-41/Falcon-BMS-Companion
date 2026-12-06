@@ -34,13 +34,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,6 +87,8 @@ import com.bmscompanion.app.ui.components.Stat
 import com.bmscompanion.app.ui.components.StatGrid
 import com.bmscompanion.app.ui.components.Tag
 import com.bmscompanion.app.ui.components.TagFlow
+import com.bmscompanion.app.ui.components.TwoPosition
+import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.components.Thumb
 import com.bmscompanion.app.ui.components.isWide
 import com.bmscompanion.app.ui.go
@@ -131,15 +126,7 @@ internal fun ArsenalPage(nav: NavHostController) {
         list = {
             Column(Modifier.fillMaxSize()) {
                 // the section's own bar names the page; the two lists are its sub-pages
-                TabRow(
-                    selectedTabIndex = tab,
-                    containerColor = Hud.Bg,
-                    contentColor = Hud.Amber,
-                    indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Hud.Amber) },
-                ) {
-                    Tab(tab == 0, { tab = 0 }, text = { Text("Aircraft") }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim)
-                    Tab(tab == 1, { tab = 1 }, text = { Text("Weapons & Stores") }, selectedContentColor = Hud.Text, unselectedContentColor = Hud.TextDim)
-                }
+                com.bmscompanion.app.ui.components.SubTabs(listOf("Aircraft", "Weapons & Stores"), tab) { tab = it }
                 if (tab == 0) AircraftList(selectedAc) { key -> if (wide) selectedAc = key else nav.go(Routes.aircraft(key)) }
                 else WeaponList(selectedWp) { key -> if (wide) selectedWp = key else nav.go(Routes.weapon(key)) }
             }
@@ -157,11 +144,13 @@ private fun TheaterFilter(selected: String?, onSelect: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val name = index?.theaters?.firstOrNull { it.id == selected }?.name ?: "All theaters"
     Box {
+        // the outlined picker of the Reference bar's theater (sign-off M4): a hairline box, no fill, no hue
         Row(
-            Modifier.clip(hudRound(10)).background(Hud.Surface2).clickable { open = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.heightIn(min = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 38.dp)
+                .quietKey().clickable { open = true }.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(name, style = MaterialTheme.typography.labelLarge, color = if (selected == null) Hud.TextDim else Hud.Cyan)
+            Text(name, style = MaterialTheme.typography.labelLarge, color = if (selected == null) Hud.TextDim else Hud.Text)
             Icon(Icons.Default.ArrowDropDown, null, tint = Hud.TextDim)
         }
         DropdownMenu(open, { open = false }) {
@@ -438,16 +427,8 @@ private fun LoadoutSection(nav: NavHostController, v: AircraftVariant, wmap: Map
     var mode by rememberSaveable { mutableIntStateOf(0) }
     var station by rememberSaveable { mutableIntStateOf(-1) }
     SectionCard("Stores & stations", trailing = {
-        SingleChoiceSegmentedButtonRow {
-            listOf("Stations", "Matrix").forEachIndexed { i, l ->
-                SegmentedButton(
-                    selected = mode == i, onClick = { mode = i },
-                    shape = SegmentedButtonDefaults.itemShape(i, 2),
-                    colors = SegmentedButtonDefaults.colors(activeContainerColor = Hud.Amber.copy(alpha = 0.2f), activeContentColor = Hud.Amber, inactiveContainerColor = Hud.Surface2, inactiveContentColor = Hud.TextDim),
-                    icon = {},
-                ) { Text(l, fontSize = 12.sp) }
-            }
-        }
+        // two ways to read the same stores (sign-off M4): the panel's two-position switch, not a pill
+        TwoPosition("Stations", "Matrix", second = mode == 1) { mode = if (it) 1 else 0 }
     }) {
         if (mode == 0) {
             val stations = v.stations.sortedBy { it.n }
@@ -456,12 +437,12 @@ private fun LoadoutSection(nav: NavHostController, v: AircraftVariant, wmap: Map
             Spacer(Modifier.height(10.dp))
             Text(
                 "Station ${current.n}" + (current.label.takeIf { it.isNotBlank() }?.let { " · ${it.uppercase(Locale.US)}" } ?: "") + (current.list?.let { "  ($it)" } ?: ""),
-                style = MaterialTheme.typography.titleSmall, color = Hud.Amber,
+                style = MaterialTheme.typography.titleSmall, color = Hud.Text,
             )
             Spacer(Modifier.height(6.dp))
             val byCat = current.weapons.mapNotNull { sw -> wmap[sw.key]?.let { it to sw } }.groupBy { it.first.category }
             Labels.weaponCategory.keys.filter { it in byCat }.forEach { c ->
-                Text((Labels.weaponCategory[c] ?: c).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.Green, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                Text((Labels.weaponCategory[c] ?: c).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.TextDim, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                 byCat[c]!!.forEach { (w, sw) ->
                     Row(
                         Modifier.fillMaxWidth().clip(hudRound(8)).clickable { nav.go(Routes.weapon(w.key)) }.padding(vertical = 7.dp, horizontal = 4.dp),
@@ -486,13 +467,16 @@ private fun StationStrip(stations: List<Pair<Int, String>>, current: Int, onPick
     FlowRow(Modifier.fillMaxWidth().arsenalProbe("stations"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         stations.forEach { (n, label) ->
             val sel = n == current
+            // a key (sign-off M4): a hairline frame and no fill; the station shown has the brass bar along its foot
             Column(
-                Modifier.clip(hudRound(10))
-                    .background(if (sel) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-                    .border(1.dp, if (sel) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(10))
+                Modifier.heightIn(min = if (com.bmscompanion.app.data.Platform.touchFirst) 48.dp else 40.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
+                    .markBar(sel, foot = true)
                     .clickable { onPick(n) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 Text("$n", style = LocalExtra.current.mono, color = if (sel) Hud.Text else Hud.TextDim, fontWeight = FontWeight.Bold)
                 Text(label.take(10), fontSize = 9.sp, color = Hud.TextDim, maxLines = 1)
@@ -514,13 +498,13 @@ private fun WeaponMatrix(nav: NavHostController, v: AircraftVariant, wmap: Map<S
         Column {
             Row {
                 Spacer(Modifier.width(nameW))
-                stations.forEach { s -> Text("${s.n}", Modifier.width(cell), textAlign = TextAlign.Center, style = LocalExtra.current.mono, color = Hud.Amber) }
+                stations.forEach { s -> Text("${s.n}", Modifier.width(cell), textAlign = TextAlign.Center, style = LocalExtra.current.mono, color = Hud.TextDim) }
             }
             var lastCat = ""
             rows.forEach { w ->
                 if (w.category != lastCat) {
                     lastCat = w.category
-                    Text((Labels.weaponCategory[w.category] ?: w.category).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.Green, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                    Text((Labels.weaponCategory[w.category] ?: w.category).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.TextDim, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
                 }
                 Row(Modifier.clickable { nav.go(Routes.weapon(w.key)) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(w.name, Modifier.width(nameW), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
