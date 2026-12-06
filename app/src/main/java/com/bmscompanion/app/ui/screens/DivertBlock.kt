@@ -189,7 +189,8 @@ private fun CompactBox(title: String, accent: Color, modifier: Modifier, content
     }
     // flat, as every section heading on screen (the review, #5 and #30): the legend in the dim ink over a hairline,
     // no panel, no tick, no hue; the rows under it ruled
-    Column(modifier.padding(vertical = 4.dp)) {
+    // 2 dp in, so the legend and the rules line up with the ground chart's edge above
+    Column(modifier.padding(horizontal = 2.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title.uppercase(), style = LocalExtra.current.legend,
