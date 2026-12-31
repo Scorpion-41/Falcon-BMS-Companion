@@ -318,8 +318,7 @@ private fun CreditsCard(open: ((String) -> Unit)?) {
         )
         Credit(
             "EZBoards, by \"Logic\"",
-            "The kneeboard generator BMS Companion relied on up to 1.5.0. The app makes the briefing pages itself now; " +
-                "EZBoards showed for years what belongs on them, and our thanks go to its author.",
+            "The kneeboard generator BMS Companion relied on up to 1.5.0.",
             "https://forum.falcon-bms.com/", open,
         )
         Credit(

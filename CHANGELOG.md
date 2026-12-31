@@ -12,19 +12,18 @@ Built for Falcon BMS 4.38.2.
 
 - **The portable zip, one last time by hand.** The updater in 1.5.0 always runs the Windows installer. If you use the zip, download the 1.5.1 zip and unzip it over your copy; from then on updates install in that folder. An installed copy in a folder of your own choice goes to the default folder this one time, and later updates keep the folder.
 - **Page 1 of the cockpit kneeboard is written at every PRINT** in BMS briefing mode, on the F-15C pages 1 and 2, unless the switch is off. A switch that was off stays off. The page can also be moved.
-- **Pages EZBoards wrote on other page numbers stay** until something replaces them. **Put BMS's page back** in the Kneeboard printer restores BMS's own. A set of your own EZBoards pages keeps working: run EZBoards yourself, and move the briefing pages or switch them off.
-- **Updating a theater:** 1.5.0 keeps the theater's map file open while it runs. Exit it before updating or removing a theater. 1.5.1 no longer does this.
+- **Pages EZBoards wrote on other page numbers stay** until something replaces them. **Put BMS's page back** in the Kneeboard printer restores BMS's own. If you still run EZBoards yourself, for pages of your own, give the app's briefing pages a page number EZBoards does not use, or switch them off; otherwise the two write over each other.
 
 ### Briefing pages without EZBoards
+
+These pages and their five designs belong to **BMS briefing mode**. In Planner mode (WDP) nothing is made at PRINT: there you print the Planner's own pages with **Upd Kneeboard**, as before.
 
 - **Two pages, made by the PC program at PRINT.** The left knee has the times, the package, your flight and the comm ladder. The right knee has the steerpoints with the minimum fuel at each, Bingo and Joker, target steerpoints, weather, support and the briefed threats. The F-16 gets both on page 1; the F-15C, which has one kneeboard, on pages 1 and 2. EZBoards and the .NET 8 runtime are no longer needed.
 - **Five designs:** Classic, Line-up card, By airfield, Route line and Plain, on light or dark paper. Plan → Kneeboards → **Briefing pages** shows your own two pages in each design, and **PREVIEW** opens one large. The section folds to one line once it is set. The choice is kept on the PC and can be made from any device.
 - **Dark paper on night missions:** chosen by the mission's date, times and place. The switch is on to begin with.
-- **UHF and VHF are marked** on every frequency and channel, in every design.
 - **The page number is yours.** When the pages move, the old page gets BMS's own picture back.
 - **Kept up to date:** the pages are made again when the DTC or the fuel plan changes what they say, but never while you are in 3D, and never over a page another tool has written since.
 - **All twenty shipped theaters,** each in the folder its jets read.
-- **New names for the two modes:** EZBoards mode is now **BMS briefing mode**, and WDP mode is now **Planner mode**. They work as before.
 
 ### Looks and text size
 
@@ -36,7 +35,7 @@ Built for Falcon BMS 4.38.2.
 
 ### The PC program
 
-- **Updates install where the program is.** A portable copy is updated in its own folder, and the old version comes back if the update cannot be completed. An installed copy keeps its folder. Where the folder cannot be written, the update is downloaded and the steps are shown. Reported by **TheTurbs** (GitHub issue #17).
+- **Updates install where the program is.** Up to 1.5.0 every update ran the Windows installer, so a portable copy stayed old and a second copy appeared in Program Files. A portable copy is now updated in its own folder, and the old version comes back if the update cannot be completed. An installed copy keeps its folder. Where the folder cannot be written, the update is downloaded and the steps are shown. Reported by **TheTurbs** (GitHub issue #17).
 - **Exit** is on the rail, on the server page and in Setup. Closing the window still keeps the program in the tray. Exit asks first when devices are connected or Falcon BMS is running.
 - **ACMI Recording in the BMS Launcher** is shown on the setup checklist and the Live traffic card, because live traffic needs a recording. Reported by **TheTurbs** (GitHub issue #16).
 
@@ -49,9 +48,10 @@ Built for Falcon BMS 4.38.2.
 
 ### Fly, Hangar and Reference
 
-- **ON SPOT** on the Dashboard: the number of the parking spot the jet stands on. It opens the Taxi page.
+- **Mission map:** the panel at the right (your jet's figures and the steerpoints) folds into the corner like the layers at the left, and starts folded. Folded, the figures are a small strip on the map.
+- **ON SPOT** on the Dashboard: in 3D, while the jet is parked, a line under the page numbers gives the number of its parking spot. It opens the Taxi page.
 - **Invert view axis** in the Hangar sets which way a drag turns the aircraft. It is on to begin with and kept per device.
-- **Magnetic declination** on the airfield page is BMS's own figure for the field. It always read 0°.
+- **Magnetic variation** at the top of an airfield's page in Reference is now BMS's own figure for that field. It showed 0° for every field.
 
 ### Command
 
@@ -71,7 +71,6 @@ Built for Falcon BMS 4.38.2.
 
 - **Hellas for HTO 1.0.5,** with LHTO and Hellas WCP: Corfu's runways 16/34, HARMs on stations 4 and 6 of the HAF Block 52+ and 52M, 320 Squadron (was 321), ground levels and parking.
 - **Falklands for 4.38.2:** 18 TACAN channels, 23 airport codes, 6 aircraft, new stores and pictures, and Ark Royal's angled deck.
-- **Balkans HF1** needs no change to the app's data.
 - **Weights and drag** in the built-in list were out of date for the Balkans, Hellas, Hellas WCP and Israel, and missing for MidEast.
 
 ### Fixes

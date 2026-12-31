@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
@@ -356,22 +357,38 @@ fun MissionMapPane(env: MissionEnv, state: MapState, sel: MapSel?, onSel: (MapSe
     // map on a phone. Everything else keeps its selection card (the side column, or the phone's card).
     val field = (sel as? MapSel.Field)?.let { f -> env.set?.airports?.firstOrNull { it.id == f.id } }
     if (isWide()) {
+        // the flight's details at the right (the ownship box, the picture, the steerpoints): folded to a handle in the
+        // map's top right corner until opened, as the layers bar at the left (each device's own, m_side_open). Folded,
+        // the map has the whole page: the flight's figures are the phone's strip and a tapped point's card floats
+        var sideOpen by remember { mutableStateOf(runCatching { Repo.getInt("m_side_open", 0) == 1 }.getOrDefault(false)) }
+        val toggleSide = { sideOpen = !sideOpen; runCatching { Repo.putInt("m_side_open", if (sideOpen) 1 else 0) }; Unit }
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                LiveMap(env, d, state, sel, onSel, Modifier.fillMaxSize(), flightStrip = false)
+                LiveMap(env, d, state, sel, onSel, Modifier.fillMaxSize(), flightStrip = !sideOpen)
+                if (!sideOpen) {
+                    BarHandle(Icons.Default.Route, "Flight details", "Show the flight's details", Modifier.align(Alignment.TopEnd).padding(end = 6.dp, top = 8.dp), right = true, onOpen = toggleSide)
+                    if (sel != null && field == null) SelectionCard(
+                        env, sel, d, Modifier.align(Alignment.BottomEnd).padding(start = 10.dp, end = 72.dp, bottom = 10.dp).widthIn(max = 400.dp).fillMaxWidth(),
+                    ) { onSel(null) }
+                }
                 if (field != null) MissionFieldCard(
                     env, field, d,
                     Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 72.dp, top = 56.dp, bottom = 10.dp).widthIn(max = 470.dp).fillMaxWidth().fieldCardProbe(),
                     onPick = onSel,
                 ) { onSel(null) }
             }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.Outline.copy(alpha = 0.5f)))
-            Column(Modifier.width(400.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (sel != null && field == null) SelectionCard(env, sel, d, Modifier.fillMaxWidth()) { onSel(null) }
-                if (MapLayers.ownInfo) FlightTiles(d.live, d.bull, compact = true)
-                // the Map tab drops the card while hostile contacts are off (the Dashboard's keeps its note)
-                if (rememberHostilesOn()) PictureCard(d.ctcs, d.ownPos, d.ownHdg, d.bull, onPick = { onSel(MapSel.Ctc(it.id)) })
-                SteerpointList(d.stpts, d.ownPos, d.bull, selected = (sel as? MapSel.Stp)?.n) { s -> onSel(MapSel.Stp(s.n)); state.flyTo(s.x!!, s.y!!, maxOf(state.scale, 4f)); MapLayers.follow = false }
+            if (sideOpen) {
+                Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.Outline.copy(alpha = 0.5f)))
+                Column(Modifier.width(400.dp).fillMaxHeight()) {
+                    BarHeader(Icons.Default.Route, "Flight details", "Hide the flight's details", right = true, onFold = toggleSide)
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (sel != null && field == null) SelectionCard(env, sel, d, Modifier.fillMaxWidth()) { onSel(null) }
+                        if (MapLayers.ownInfo) FlightTiles(d.live, d.bull, compact = true)
+                        // the Map tab drops the card while hostile contacts are off (the Dashboard's keeps its note)
+                        if (rememberHostilesOn()) PictureCard(d.ctcs, d.ownPos, d.ownHdg, d.bull, onPick = { onSel(MapSel.Ctc(it.id)) })
+                        SteerpointList(d.stpts, d.ownPos, d.bull, selected = (sel as? MapSel.Stp)?.n) { s -> onSel(MapSel.Stp(s.n)); state.flyTo(s.x!!, s.y!!, maxOf(state.scale, 4f)); MapLayers.follow = false }
+                    }
+                }
             }
         }
     } else {
@@ -773,33 +790,44 @@ private fun MapSideBar(open: Boolean, modifier: Modifier, onToggle: () -> Unit, 
     val bg = if (Hud.onPaper) Hud.Surface else Hud.Bg
     val edge = Hud.Outline.copy(alpha = if (Hud.onPaper) 1f else 0.7f)
     if (!open) {
-        // the handle: a slim tab on the edge
-        com.bmscompanion.app.ui.theme.Steady { Column(
-            modifier.padding(start = 6.dp, top = 8.dp).background(bg, BAR_SHAPE).barButton(false) { onToggle() }.padding(horizontal = 6.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(Icons.Default.Layers, "Map layers", tint = Hud.TextDim, modifier = Modifier.size(18.dp))
-            Icon(Icons.Default.ChevronRight, "Show the map's layers", tint = Hud.Text, modifier = Modifier.size(18.dp))
-        } }
+        BarHandle(Icons.Default.Layers, "Map layers", "Show the map's layers", modifier.padding(start = 6.dp, top = 8.dp), right = false, onOpen = onToggle)
         return
     }
     Column(
         modifier.fillMaxHeight().width(MAP_BAR_W).background(bg)
             .drawBehind { drawLine(edge, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), 1f) },
     ) {
-        Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Layers, null, tint = Hud.TextDim, modifier = Modifier.size(16.dp))
-            Text(
-                "MAP LAYERS", color = Hud.Text, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend.copy(fontSize = 13.sp),
-                modifier = Modifier.padding(start = 8.dp).weight(1f),
-            )
-            com.bmscompanion.app.ui.theme.Steady { Box(Modifier.padding(end = 6.dp).size(if (com.bmscompanion.app.data.Platform.touchFirst) 34.dp else 26.dp).barButton(false) { onToggle() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.ChevronLeft, "Hide the map's layers", tint = Hud.Text, modifier = Modifier.size(18.dp))
-            } }
-        }
-        HorizontalDivider(color = edge)
+        BarHeader(Icons.Default.Layers, "Map layers", "Hide the map's layers", right = false, onFold = onToggle)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 8.dp), content = content)
     }
+}
+
+/** A folded side of the map ([MapSideBar] at the left, the flight's details at the right): a slim tab in its top corner. */
+@Composable
+private fun BarHandle(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, says: String, modifier: Modifier, right: Boolean, onOpen: () -> Unit) {
+    com.bmscompanion.app.ui.theme.Steady { Column(
+        modifier.background(if (Hud.onPaper) Hud.Surface else Hud.Bg, BAR_SHAPE).barButton(false) { onOpen() }.padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, name, tint = Hud.TextDim, modifier = Modifier.size(18.dp))
+        Icon(if (right) Icons.Default.ChevronLeft else Icons.Default.ChevronRight, says, tint = Hud.Text, modifier = Modifier.size(18.dp))
+    } }
+}
+
+/** The title line of an open side of the map, with the arrow that folds it. */
+@Composable
+private fun BarHeader(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, says: String, right: Boolean, onFold: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = Hud.TextDim, modifier = Modifier.size(16.dp))
+        Text(
+            title.uppercase(), color = Hud.Text, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend.copy(fontSize = 13.sp),
+            modifier = Modifier.padding(start = 8.dp).weight(1f),
+        )
+        com.bmscompanion.app.ui.theme.Steady { Box(Modifier.padding(end = 6.dp).size(if (com.bmscompanion.app.data.Platform.touchFirst) 34.dp else 26.dp).barButton(false) { onFold() }, contentAlignment = Alignment.Center) {
+            Icon(if (right) Icons.Default.ChevronRight else Icons.Default.ChevronLeft, says, tint = Hud.Text, modifier = Modifier.size(18.dp))
+        } }
+    }
+    HorizontalDivider(color = Hud.Outline.copy(alpha = if (Hud.onPaper) 1f else 0.7f))
 }
 
 /** A section's title in the bar. */

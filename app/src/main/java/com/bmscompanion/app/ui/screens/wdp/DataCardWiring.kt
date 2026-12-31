@@ -376,7 +376,11 @@ class DataCardWiring : WdpWiring, WdpControlContent {
             if (clock != null && dep != null && clock > dep && (f.currentWp ?: 0) > 0) m["lblTOFuel"] = "----"
         }
         m["lblHdgHead"] = if (magneticHeadings) "HDG M" else "HDG T"
-        if (magneticHeadings) magneticLegs(m)
+        if (magneticHeadings && !magneticLegs(m)) {
+            // no variation (yet): the figures are still true, and the title says so rather than claim otherwise
+            m["lblHdgHead"] = "HDG T"
+            m["lblHdgHead.tip"] = "Magnetic is chosen, but BMS's variation map cannot be read from the PC, so the headings are true."
+        }
         // what the app does not know
         for (n in blankedBoxes()) m[n] = ""
         // a support row with no planned window says where the briefing puts it, as the Briefing page's notes do
@@ -431,21 +435,26 @@ class DataCardWiring : WdpWiring, WdpControlContent {
     /**
      * The heading column turned magnetic, "084M": the column's title is part of WDP's picture, so the letter goes on
      * the figure. The variation is BMS's own map's at the steerpoint the leg starts from; a leg whose variation the PC
-     * cannot give keeps the true figure without the letter.
+     * cannot give keeps the true figure without the letter. False when there were legs and none could be turned.
      */
-    private fun magneticLegs(m: MutableMap<String, String>) {
+    private fun magneticLegs(m: MutableMap<String, String>): Boolean {
         val p = plan
-        val wps = p.flightTable?.getOrNull(p.selFlightNr)?.waypoints ?: return
-        val theater = mission.ref?.theater ?: mission.theater?.id ?: return
+        val wps = p.flightTable?.getOrNull(p.selFlightNr)?.waypoints ?: return true
+        val theater = mission.ref?.theater ?: mission.theater?.id ?: return false
+        var legs = 0
+        var turned = 0
         for (r in 2..24) {
             val t = m["lblHdg$r"]?.trim()?.toIntOrNull() ?: continue
             val from = wps.getOrNull(r - 2) ?: continue
+            legs++
             val v = com.bmscompanion.app.ui.screens.mission.MagVar.gridOf(
                 theater, (from.gridY + 0.5) * DataCardPlan.KM_TO_FT, (from.gridX + 0.5) * DataCardPlan.KM_TO_FT,
             ) ?: continue
+            turned++
             m["lblHdg$r"] = magneticHeading(t, v)
             m["lblHdg$r.tip"] = "Magnetic heading of the leg from steerpoint ${r - 1} to $r. True: ${t.toString().padStart(3, '0')}°."
         }
+        return legs == 0 || turned > 0
     }
 
     /** The four support rows and the track each shows: WDP's first and second tanker, its AWACS and JSTARS. */

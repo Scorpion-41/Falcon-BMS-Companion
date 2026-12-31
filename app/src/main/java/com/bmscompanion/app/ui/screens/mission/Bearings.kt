@@ -43,6 +43,9 @@ object MagVar {
     /** by theater name: the PC's variation map, or null where it has none (404) */
     private val grids = mutableStateMapOf<String, CampMagVar?>()
     private val asked = HashSet<String>()
+    /** moves when a theater whose map could not be read may be asked for again, so what shows a bearing asks */
+    private var again by androidx.compose.runtime.mutableIntStateOf(0)
+    private const val RETRY_MS = 4000L
 
     /** For the checks: a variation map to use for [theater] instead of asking the PC. */
     fun put(theater: String, grid: CampMagVar?) { grids[theater] = grid; asked += theater }
@@ -81,9 +84,13 @@ object MagVar {
 
     /** The same for a named theater (the Planner's may be another than the Mission section's). */
     fun gridOf(t: String, north: Double, east: Double): Double? {
+        @Suppress("UNUSED_VARIABLE") val tries = again
         if (t !in grids && asked.add(t)) scope.launch {
             val a = runCatching { MissionLink.campaignMagVar(t) }.getOrNull()
-            if (a != null && a.reached) grids[t] = a.value?.takeIf { a.ok } else asked.remove(t)
+            // only a theater without a map (404) stays without one: a PC still starting refuses for a moment, and one
+            // such answer used to leave every bearing and the card's HDG M true until the program was started again
+            if (a != null && (a.ok || a.status == 404)) grids[t] = a.value?.takeIf { a.ok }
+            else { kotlinx.coroutines.delay(RETRY_MS); asked.remove(t); again++ }
         }
         return grids[t]?.at(north, east)
     }

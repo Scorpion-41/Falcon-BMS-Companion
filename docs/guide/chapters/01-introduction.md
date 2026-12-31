@@ -19,14 +19,13 @@ The PC program reads the sim locally and sends plain data, never screen captures
 
 BMS Companion now makes the cockpit kneeboard's briefing pages itself, and every device has a look and a text size of its own.
 
-- **Briefing pages without EZBoards.** At every PRINT the PC program makes two pages for the knee: the package and comms, and the steerpoints with fuel, weather and threats. Five designs, light or dark paper, on the page you choose ({{ref:briefpages}}). EZBoards and the .NET runtime are no longer needed.
-- **New names for the two modes.** EZBoards mode is now **BMS briefing mode**, and WDP mode is now **Planner mode** ({{ref:modes}}). They work as before.
+- **Briefing pages without EZBoards.** At every PRINT the PC program makes two pages for the knee: the package and comms, and the steerpoints with fuel, weather and threats. Five designs, light or dark paper, on the page you choose ({{ref:briefpages}}), in BMS briefing mode. EZBoards and the .NET runtime are no longer needed.
 - **Looks and text size.** Setup → Display offers Dark, Olive, Sand, Light or Follow system, and text from 90 to 150 % ({{ref:display}}). Headings, labels and values are easier to tell apart, and lists and tables shade every second row.
 - **Updates install where the program is,** for the installed and the portable copy ({{ref:updates}}), and the program has an **Exit** ({{ref:pcprogram}}).
 - **Planner:** DataCard headings true or magnetic, and stores, weights and drag read from your own Falcon BMS (chapter {{chap:planner}}).
 - **Command:** MissionData in plain words, team priorities with names, PAKs, squadrons off the map and brigades in bulk (chapter {{chap:command}}).
-- **Fly:** the Dashboard names the parking spot you stand on ({{ref:dashboard}}).
-- **Theater data** for HTO 1.0.5, Balkans HF1 and the Falklands for Falcon BMS 4.38.2.
+- **Fly:** the Dashboard names the parking spot you stand on ({{ref:dashboard}}), and the Mission map's right panel folds away ({{ref:map}}).
+- **Theater data** for HTO 1.0.5 and the Falklands for Falcon BMS 4.38.2.
 
 The changelog on the project's GitHub page has the full list.
 

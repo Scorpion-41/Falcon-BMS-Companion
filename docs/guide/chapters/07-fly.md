@@ -93,6 +93,10 @@ The map's layers and options are a bar down its left edge, headed [[MAP LAYERS]]
 | TRAFFIC | [[Friendlies]], [[Hostiles]] (two separate switches; Hostiles only while hostile contacts are shown) |
 | YOUR JET | [[Follow]], [[Show my jet]], [[Jet look]] (size, shape and colour), [[Ownship box]], and **Bearings** ([[MAG]] / [[TRUE]]) |
 
+### The flight details
+
+On a tablet or the PC, a panel at the right shows your jet's figures, the hostile picture (while hostile contacts are shown) and the steerpoints with bearing and range. It starts folded: press the handle in the map's top right corner to open it, and the arrow in its title to fold it again. While it is folded, your jet's main figures are a small strip on the map, and the card of whatever you tap floats at the bottom.
+
 ### Map styles and zoom
 
 - **Relief** (shaded terrain from BMS's height map), **Satellite** (the sim's own photoreal textures), **Dark** (muted, for a busy picture), **Chart** (light, like paper) and **Topographic** (contours labelled in feet, their interval following the zoom). All styles line up exactly.

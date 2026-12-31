@@ -129,7 +129,7 @@ internal object AirfieldCardRender {
                 var sel by mutableStateOf<MapSel?>(null)
                 val st = MapState().apply { initialized = true }
                 val wide = wDp >= 840
-                val mapW = (if (wide) wDp - 401 else wDp) * dens
+                val mapW = wDp * dens   // the flight details at the right are folded until opened (m_side_open)
                 val center = Offset(mapW / 2f, h / 2f)
                 val scene = edt {
                     ImageComposeScene(w, h, Density(dens)) {
