@@ -2,17 +2,12 @@
 
 ## 1.5.1 (BMS 4.38.2) — December 2026
 
-**Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **Setup → Help → About → Download**, or the update icon at the top right, then **Install**; existing settings are kept. The user guide, `BMS-Companion-User-Guide-1.5.1.pdf`, is published beside them.
+## Note: 
+**_Portable zip_** needs to be updated by hand one last time:  the updater in 1.5.0 always runs the Windows installer instead of zip when updating from the app, so download the 1.5.1 zip and unzip it over your copy. Later updates install in that folder by themselves.
 
-BMS Companion now makes the cockpit kneeboard's briefing pages itself, in five designs, so EZBoards is no longer needed. Also in this release: light and textured looks, a text size for the whole app, updates that install where the program is, clearer Command pages, and the current Hellas, Balkans and Falklands theaters.
+## The app now makes its own kneeboards
 
-Built for Falcon BMS 4.38.2.
-
-### Read before updating
-
-- **The portable zip, one last time by hand.** The updater in 1.5.0 always runs the Windows installer. If you use the zip, download the 1.5.1 zip and unzip it over your copy; from then on updates install in that folder. An installed copy in a folder of your own choice goes to the default folder this one time, and later updates keep the folder.
-- **Page 1 of the cockpit kneeboard is written at every PRINT** in BMS briefing mode, on the F-15C pages 1 and 2, unless the switch is off. A switch that was off stays off. The page can also be moved.
-- **Pages EZBoards wrote on other page numbers stay** until something replaces them. **Put BMS's page back** in the Kneeboard printer restores BMS's own. If you still run EZBoards yourself, for pages of your own, give the app's briefing pages a page number EZBoards does not use, or switch them off; otherwise the two write over each other.
+This app started as a simple HARM code lookup with a button to run **EZBoards** in the background, which I used for years, but EZBoards sends the pages of some theaters to a folder the jet never looks in, so the app now makes its own kneeboards, in the right place and with five layouts to choose from.
 
 ### Briefing pages without EZBoards
 
