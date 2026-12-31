@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.ui.command.tables
 
+import com.bmscompanion.app.ui.theme.hudGround
 import com.bmscompanion.desktop.ui.command.teamLead
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -116,7 +117,7 @@ object ObjectivesTable : CmdTable {
         Strip {
             BasicTextField(
                 query, { query = it }, singleLine = true, textStyle = TextStyle(color = Hud.Text, fontSize = 12.sp), cursorBrush = SolidColor(Hud.Amber),
-                modifier = Modifier.width(150.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Bg).border(1.dp, Hud.Outline, RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
+                modifier = Modifier.width(150.dp).clip(RoundedCornerShape(3.dp)).hudGround().border(1.dp, Hud.Outline, RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
                 decorationBox = { inner -> Box { if (query.isEmpty()) Text("Find name, CampId, type", color = Hud.TextFaint, fontSize = 11.5.sp); inner() } },
             )
             EdMenu(group?.ordinal ?: -1, listOf(-1 to "Every kind") + ObjGroup.entries.map { it.ordinal to it.label }, modifier = Modifier.width(170.dp)) { group = ObjGroup.entries.getOrNull(it) }

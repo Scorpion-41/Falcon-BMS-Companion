@@ -1,6 +1,6 @@
 // Renders the theater maps in several styles with tile levels (LOD), all on the campaign grid of each theater:
 //   relief    shaded relief with elevation tints (NewTerrain/HeightMaps/HeightMap.raw, 32768² heights in feet)
-//   satellite the sim's photoreal color map (NewTerrain/Photoreal/GlobalColorMap.dds, decoded with EZBoards' texconv)
+//   satellite the sim's photoreal color map (NewTerrain/Photoreal/GlobalColorMap.dds, decoded with the texconv BMS ships in its Tools folder)
 //   dark      muted land/sea with faint relief, for AWACS work and busy overlays
 //   chart     light, paper-like land and water, like an aviation chart
 // Output (per map id, e.g. "korea"):
@@ -184,8 +184,9 @@ function toMapFrame(src, size, n) {
   return out;
 }
 
+/** Microsoft's DirectXTex texconv.exe: the copy BMS ships in its Tools folder, or `TEXCONV=<path>`. */
 function texconvPath() {
-  const p = path.join(BMS, 'Tools/EZBoards/bin/texconv.exe');
+  const p = process.env.TEXCONV || path.join(BMS, 'Tools/Textureconverter/texconv.exe');
   if (!fs.existsSync(p)) throw new Error('texconv.exe not found in ' + p);
   return p;
 }

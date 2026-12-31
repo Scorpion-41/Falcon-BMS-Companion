@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -115,7 +116,7 @@ object MissionWeatherRender {
                 val said = f?.let { (CampaignFiles.flight(CampaignFiles.context(), t.name, save.name, it.id.toString()) as? CampaignFiles.Answer.Refused)?.sentence }
                 appendLine("note no flight of ${save.name} read through CampaignFiles (${f?.id ?: "no flight in the save"}: ${said ?: archive?.error ?: "?"}): no take-off, target or landing")
             }
-            val (w, files) = MissionWeatherRoute.of(MissionMode.EZBOARDS, t, save, flight, f?.id?.toString(), archive)
+            val (w, files) = MissionWeatherRoute.of(MissionMode.BRIEFING, t, save, flight, f?.id?.toString(), archive)
             check(w.ok, "answer ok (${w.why ?: "no reason"})")
             check(w.model == 3, "model is Map Model (${w.model})")
             check(w.mapUpdates, "map updates on")
@@ -358,7 +359,7 @@ object MissionWeatherRender {
         MissionWxLook.wind(wind); MissionWxLook.level(level); MissionWxLook.isobars(isobars); MissionWxLook.smooth(smooth)
     }
 
-    /** The briefing's weather block as WDP mode's Populate would make it from the save (the page's "briefing says"). */
+    /** The briefing's weather block as Planner mode's Populate would make it from the save (the page's "briefing says"). */
     private fun briefingOf(save: File, flight: CampFlight?, t: Theaters.Theater, archive: CampaignArchive.Save?, id: String?): Briefing? =
         flight?.let { fl -> SaveWeather.read(save, fl, t.appId, archive, id).table?.let { Briefing(weather = it) } }
 
@@ -380,7 +381,7 @@ object MissionWeatherRender {
     private fun picture(out: File, name: String, wDp: Int, hDp: Int, density: Float, content: @androidx.compose.runtime.Composable () -> Unit): String {
         val scene = ImageComposeScene((wDp * density).toInt(), (hDp * density).toInt(), Density(density)) {
             CompositionLocalProvider(LocalConfiguration provides Configuration(wDp, hDp)) {
-                Box(Modifier.fillMaxSize().background(Hud.Bg)) { content() }
+                Box(Modifier.fillMaxSize().hudGround()) { content() }
             }
         }
         return try {

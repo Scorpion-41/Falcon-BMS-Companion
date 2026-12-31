@@ -39,11 +39,11 @@ import javax.imageio.ImageWriteParam
  *
  * **The F-15C's pages** (1.4.2, `?ac=f15` on every route, [KbFileSend.aircraft]): `1403.dds`-`1418.dds` in the same
  * folder, the same 2048-pixel layout, but its pilot model has a kneeboard on the right leg only, so only the right half
- * of each file is the page (EZBoards writes it at x = 1024; its claims are `SET KNEEBOARD[F15_<n>]`) and the left half is
+ * of each file is the page (it starts at x = 1024) and the left half is
  * never written. BMS ships its own copies in `Docs\07 Kneeboard Templates\F-15C\DDS_Backup` (Korea) and the Balkans'
  * `Docs\04 3d Kneeboards Backup\02 F-15C`.
  *
- * **How a file is written** (the user's rule: these pages are made again at will by EZBoards, BMS's PRINT or this
+ * **How a file is written** (the user's rule: these pages are made again at will, at every PRINT or by this
  * Print, so they are written in place, with no backup):
  * - from the file's own bytes, keeping its format, size, mip count and 128-byte header; only the header's unused field
  *   at offset 32 changes, to a tag saying who printed which half ([Dds.print]); the half not printed keeps its blocks;
@@ -53,7 +53,7 @@ import javax.imageio.ImageWriteParam
  * - anything but DXT1, DXT5 or 32-bit BGRA, square and a power of two, is refused, never guessed at.
  *
  * **The page's shape.** A device lays each half page out at [PAGE_W]×[PAGE_H] (2:3, [PAGE_ASPECT]) and the PC stretches
- * it by 4/3 vertically into the texture's 1:2 half, as WDP and EZBoards do: the pad shows the half at about 2:3.
+ * it by 4/3 vertically into the texture's 1:2 half, as WDP does: the pad shows the half at about 2:3.
  * A **Picture** half is not drawn on a device: the device sends the file's path and the PC stretches the file's own
  * pixels over the half ([pictureHalf], [PictureFile]), as WDP resizes the file itself, so nothing is lost on the way.
  *
@@ -61,8 +61,8 @@ import javax.imageio.ImageWriteParam
  * `Docs\07 Kneeboard Templates\F-16\DDS_Backup`, the Balkans' and Hellas's own backup folders), where a file of the
  * same name and size is there; the same source rebuilds a page file that is empty or cut short.
  *
- * Owners are worked out from the file alone: our tag (and which half), EZBoards' `IMAGEMAGICK` tag, the bytes of BMS's
- * shipped copy, html_brief's uncompressed 32-bit layout, WDP's DevIL signature, else another tool.
+ * Owners are worked out from the file alone: our tag (and which half), the bytes of BMS's shipped copy,
+ * html_brief's uncompressed 32-bit layout, WDP's DevIL signature, else another tool.
  */
 object KneeboardPrint {
     /** The routes this object answers. */
@@ -126,7 +126,7 @@ object KneeboardPrint {
             BridgeLog.info("Falcon BMS reports its 3D data folder as \"$it\" (kneeboard pages are taken from the theater definition: ${at?.folderLabel ?: "none"})")
         }
         val state = if (at == null) KbPrintState(error = NO_BMS, aircraft = ac)
-        else state(at, Bridge.settings.value.EzBoardsDir, snap.flying)
+        else state(at, snap.flying, Bridge.settings.value.PagesOnPrint, Bridge.settings.value.BriefPage)
         val body = json.encodeToString(KbPrintState.serializer(), state)
         return ApiResponse.json(body, if (state.error != null) 409 else 200)
     }
@@ -239,8 +239,9 @@ object KneeboardPrint {
     // ================================================================ where the pages are
 
     /**
-     * The kneeboard page folder of one theater. [dir] is `<3ddatadir>\KoreaObj`, [hiRes] its `_HiRes` twin folder when
-     * there is one, [shipped] the folder where Falcon BMS ships its own copies of those pages, [error] why there is no
+     * The kneeboard page folder of one theater. [dir] is the folder the jet's pilot model reads them from
+     * ([Theaters.TheaterSet.kneeboardDir]; [sharedWith] names the theater whose it is when it is not the theater's own),
+     * [hiRes] its `_HiRes` twin folder when there is one, [shipped] the folder where Falcon BMS ships its own copies of those pages, [error] why there is no
      * folder.
      */
     class Place(
@@ -252,6 +253,7 @@ object KneeboardPrint {
         val error: String?,
         /** whose pages ([KbAircraft]): the F-16's `7982-7997.dds`, or the F-15C's `1403-1418.dds` (right halves only) */
         val ac: String = KbAircraft.F16,
+        val sharedWith: String? = null,
     ) {
         /** page [n]'s file name for this aircraft ("7983.dds", "1404.dds") */
         fun name(n: Int): String = KbAircraft.fileOf(ac, n)
@@ -274,25 +276,32 @@ object KneeboardPrint {
             else "Theater \"${theaterName.trim()}\" is not in this install's theater list."
             return Place(root, null, null, null, null, why, ac)
         }
-        val dir = set.kneeboardDir(t)
+        val dir = set.kneeboardDir(t, ac)
             ?: return Place(root, t, null, null, null,
                 "${t.name} has no kneeboard folder (${t.threeDDataDir ?: "its 3D data folder"}\\KoreaObj was not found).", ac)
-        return Place(root, t, dir, set.kneeboardHiResDir(t), shippedFolder(set, t, ac), null, ac)
+        return Place(root, t, dir, set.kneeboardHiResDir(t, ac), shippedFolder(set, dir, ac), null, ac, sharedWith(set, t, dir))
+    }
+
+    /** The theater whose pages [dir] are, when they are not [t]'s own: the one defined in the same part of `Data`. */
+    private fun sharedWith(set: Theaters.TheaterSet, t: Theaters.Theater, dir: File): String? {
+        fun part(path: String) = path.replace('/', '\\').trimStart('\\').substringBefore('\\').lowercase()
+        val of = part(relative(set.data, dir))
+        if (part(relative(set.data, t.tdf)) == of) return null
+        return set.all.firstOrNull { part(relative(set.data, it.tdf)) == of }?.name
     }
 
     private val shippedCache = HashMap<String, Pair<Long, File?>>()
 
     /**
-     * Where Falcon BMS ships its own copies of [t]'s pages: under `Docs` of the add-on its 3D data folder belongs to
+     * Where Falcon BMS ships its own copies of the pages in [dir]: under `Docs` of the add-on that folder belongs to
      * (`Data\Add-On Hellas\Docs\03 3d Kneeboard Backup`, `Data\Add-On Balkans\Docs\04 3d Kneeboards Backup\01 F-16`), or
      * the install's own `Docs` for the base theater's (`Docs\07 Kneeboard Templates\F-16\DDS_Backup`): a folder whose
      * path names a kneeboard, not an F-15's, holding `7982.dds`. Three levels down at most; null when there is none.
      * For the F-15C ([ac]) the folder whose path names a kneeboard **and** the F-15, holding `1403.dds` (`Docs\07
      * Kneeboard Templates\F-15C\DDS_Backup`, the Balkans' `Docs\04 3d Kneeboards Backup\02 F-15C`).
      */
-    private fun shippedFolder(set: Theaters.TheaterSet, t: Theaters.Theater, ac: String = KbAircraft.F16): File? {
-        val rel = t.threeDDataDir ?: return null
-        val first = rel.replace('/', '\\').split('\\').firstOrNull { it.isNotBlank() } ?: return null
+    private fun shippedFolder(set: Theaters.TheaterSet, dir: File, ac: String = KbAircraft.F16): File? {
+        val first = relative(set.data, dir).split('\\').firstOrNull { it.isNotBlank() } ?: return null
         val docs = (if (first.startsWith("add-on", ignoreCase = true)) Theaters.resolveDir(set.data, "$first\\Docs")
         else Theaters.resolveDir(set.root, "Docs")) ?: return null
         val f15 = KbAircraft.rightOnly(ac)
@@ -324,7 +333,7 @@ object KneeboardPrint {
 
     /**
      * [f] relative to [root], or its name alone when it is not inside [root]. Inside means a folder boundary after the
-     * root: `D:\Falcon BMS 4.38 Tools\EZBoards` is not inside `D:\Falcon BMS 4.38` although its path starts with it.
+     * root: `D:\Falcon BMS 4.38 Tools\Maps` is not inside `D:\Falcon BMS 4.38` although its path starts with it.
      */
     internal fun relative(root: File, f: File): String {
         val r = Theaters.canonical(root)
@@ -337,37 +346,11 @@ object KneeboardPrint {
     // ================================================================ state
 
     /**
-     * The halves EZBoards writes at every PRINT: its `SET KNEEBOARD[F16_<n><L|R>]=…` lines ("1L", "1R"), read only. For
-     * the F-15C ([ac]) its `SET KNEEBOARD[F15_<n>]=…` lines, each the right half of page n ("1R": EZBoards writes the
-     * F-15's page at x = 1024).
+     * What the Print window shows: the folder, the sixteen files and who made each half. [onPrint]: the briefing pages
+     * are made at every PRINT ([PageMaker]) on page [page], so those halves are marked.
      */
-    fun ezClaims(dir: File?, ac: String = KbAircraft.F16): Set<String> {
-        val f = dir?.let { File(it, "CONFIG_USER.BAT") }?.takeIf { it.isFile } ?: return emptySet()
-        val f15 = KbAircraft.rightOnly(ac)
-        val line = if (f15) Regex("""^\s*SET\s+"?KNEEBOARD\[F15_(\d{1,2})()]\s*=\s*(.*?)"?\s*$""", RegexOption.IGNORE_CASE)
-        else Regex("""^\s*SET\s+"?KNEEBOARD\[F16_(\d{1,2})([LR])]\s*=\s*(.*?)"?\s*$""", RegexOption.IGNORE_CASE)
-        val out = LinkedHashSet<String>()
-        runCatching {
-            f.readLines(Charsets.ISO_8859_1).forEach { raw ->
-                val t = raw.trim()
-                if (t.startsWith("REM", ignoreCase = true) || t.startsWith("::")) return@forEach
-                val m = line.find(t) ?: return@forEach
-                val n = m.groupValues[1].toInt()
-                val side = if (f15) "R" else m.groupValues[2].uppercase()
-                if (n in 1..PAGES && m.groupValues[3].isNotBlank()) out += "$n$side"
-            }
-        }
-        return out
-    }
-
-    /** What the Print window shows: the folder, the sixteen files and who made each half. [ezDir] is EZBoards' folder. */
-    fun state(at: Place, ezDir: String?, in3d: Boolean): KbPrintState {
-        val ez = ezDir?.takeIf { EzBoardsRunner.isValidDir(it) }?.let(::File)
-        val claims = ezClaims(ez, at.ac)
-        val ezConfig = ez?.let { File(it, "CONFIG_USER.BAT") }?.takeIf { it.isFile }?.let { f ->
-            val rel = relative(at.root, f)
-            if (rel != f.name) rel else "${ez.name}\\${f.name}"
-        }
+    fun state(at: Place, in3d: Boolean, onPrint: Boolean = true, page: Int = 1): KbPrintState {
+        val claims = if (onPrint) PageMaker.claims(at.ac, page) else emptySet()
         val pages = (1..PAGES).map { n -> slot(at, n, claims) }
         val since = runCatching { missionSince() }.getOrNull()
         return KbPrintState(
@@ -380,10 +363,11 @@ object KneeboardPrint {
             bmsIn3d = in3d,
             pages = pages,
             shipped = at.shipped != null && (1..PAGES).any { at.shippedPage(it) != null },
-            ezConfig = ezConfig,
             error = at.error,
             mode = MissionSource.mode(),
             aircraft = at.ac,
+            sharedWith = at.sharedWith,
+            noShipped = if (at.shipped == null && at.error == null) noShipped(at) else null,
         )
     }
 
@@ -398,8 +382,8 @@ object KneeboardPrint {
     /**
      * When the mission now planned began, on this PC's clock (the page files' times are): what the Kneeboards page's
      * In the cockpit view marks a page by — written at or after it, this mission's; before it, an earlier mission's.
-     * EZBoards mode: the first PRINT of the flight printed now (EZBoards writes at that PRINT, Upd Kneeboard after it).
-     * WDP mode: the earliest of the Planner's first open of its flight ([ModeSwitchReset.openedFlight]), the Populate of
+     * BMS briefing mode: the first PRINT of the flight printed now (the briefing pages are made at that PRINT, Upd Kneeboard's after it).
+     * Planner mode: the earliest of the Planner's first open of its flight ([ModeSwitchReset.openedFlight]), the Populate of
      * that flight and a PRINT of that same flight. Null when no mission is known. Never throws.
      */
     fun missionSince(): Since? {
@@ -452,7 +436,7 @@ object KneeboardPrint {
     }
 
     private fun slotOf(at: Place, n: Int, f: File?, claims: Set<String>): KbSlot {
-        val base = KbSlot(n = n, file = at.name(n), ezLeft = "${n}L" in claims, ezRight = "${n}R" in claims)
+        val base = KbSlot(n = n, file = at.name(n), printLeft = "${n}L" in claims, printRight = "${n}R" in claims)
         if (f == null || !f.isFile) return base.copy(left = KbOwner.MISSING, right = KbOwner.MISSING, missing = true)
         val head = ByteArray(Dds.HEADER)
         val length = f.length()
@@ -475,7 +459,7 @@ object KneeboardPrint {
     class Owners(val left: String, val right: String, val leftKind: String? = null, val rightKind: String? = null)
 
     private val CODES = mapOf(
-        KbOwner.BMS to 'b', KbOwner.EZBOARDS to 'e', KbOwner.HTMLBRIEF to 'h', KbOwner.WDP to 'w',
+        KbOwner.BMS to 'b', KbOwner.HTMLBRIEF to 'h', KbOwner.WDP to 'w',
         KbOwner.COMPANION to 'c', KbOwner.OTHER to 'o',
     )
     private val OWNERS = CODES.entries.associate { (k, v) -> v to k }
@@ -494,6 +478,8 @@ object KneeboardPrint {
         KbKind.NOTES, KbKind.NOTES_2,
         // 1.4.2: the weather map, the radio presets, a chart page from the chart viewer
         KbKind.WEATHER_MAP, KbKind.RADIO, KbKind.CHART,
+        // 1.5.1: the briefing pages
+        KbKind.PACKAGE, KbKind.ROUTE_SHEET,
     )
 
     private val TAG_RE = Regex("""^$TAG(\S*)(?: L([a-z])([0-9a-z-]))?(?: R([a-z])([0-9a-z-]))?""")
@@ -530,13 +516,12 @@ object KneeboardPrint {
     fun owners(file: File?, info: Dds.Info, shipped: File?): Owners {
         if (file == null || !file.isFile) return Owners(KbOwner.MISSING, KbOwner.MISSING)
         TAG_RE.find(info.tag)?.let { m ->
-            fun owner(c: String) = c.firstOrNull()?.let { OWNERS[it] } ?: KbOwner.COMPANION
+            fun owner(c: String) = c.firstOrNull()?.let { OWNERS[it] ?: KbOwner.OTHER } ?: KbOwner.COMPANION
             fun kind(c: String) = c.firstOrNull()?.takeIf { it != '-' }?.digitToIntOrNull(36)?.let { KINDS.getOrNull(it) }
             val (_, lo, lk, ro, rk) = m.destructured
             return Owners(owner(lo), owner(ro), kind(lk).takeIf { lo == "c" }, kind(rk).takeIf { ro == "c" })
         }
         val whole = when {
-            info.tag.startsWith("IMAGEMAGICK", ignoreCase = true) -> KbOwner.EZBOARDS
             shipped != null && shipped.length() == file.length() && sha(shipped)?.let { it == sha(file) } == true -> KbOwner.BMS
             info.kind == Dds.Kind.BGRA && info.flags == 0x100F && info.pitch == info.width * 4 && info.tag.isEmpty() -> KbOwner.HTMLBRIEF
             info.kind == Dds.Kind.DXT1 && info.flags == 0xA1007 && info.levels == 1 && info.depth == 0 && info.caps == 0x1000 && info.tag.isEmpty() -> KbOwner.WDP

@@ -59,6 +59,16 @@ object CommandIds {
         (doc.units.filter { it.kind == kind && it.owner == owner && (type == null || kind != UnitKind.BATTALION || it.type == type) }
             .maxOfOrNull { it.nameId } ?: 0) + 1
 
+    /**
+     * The callsign words a flight may fly: Strings 2000 + id for the ids the pilots' part keeps a usage byte for
+     * (169 in Korea and the theaters made from it, 160 in the others — BMS indexes that table with the id), those
+     * without a word left out.
+     */
+    fun callsignWords(doc: CommandSave): List<Pair<Int, String>> =
+        (0 until minOf(doc.plt?.callsigns?.size ?: 160, 256)).mapNotNull { id ->
+            doc.string(com.bmscompanion.desktop.bridge.CampaignArchive.CALLSIGN_STRINGS + id)?.trim()?.takeIf { it.isNotEmpty() }?.let { id to it }
+        }
+
     /** The lowest callsign number (1-9) no flight with callsign word [callsignId] uses, or null when all are taken. */
     fun callsignNumber(doc: CommandSave, callsignId: Int, except: CmdFlight? = null): Int? {
         val used = doc.flights.filter { it !== except && it.callsignId == callsignId }.map { it.callsignNum }.toSet()

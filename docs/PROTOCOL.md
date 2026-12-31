@@ -2,7 +2,7 @@
 
 Plain HTTP/1.1 + JSON on the local network, served by **BMS Companion for Windows** on the BMS PC (default port **47474**). All JSON is camelCase, and null fields are omitted. Clients must ignore unknown fields: changes are **additive**, and `api` is bumped only for breaking changes.
 
-- Server source: `desktop/src/main/kotlin/com/bmscompanion/desktop/bridge/` (`Bridge.kt` routes, `SharedMemory.kt`, `BmsFiles.kt` briefing/DTC parsers, `TacviewClient.kt`, `EzBoards.kt`, `Screenshots.kt`) and `PcServer.kt` (HTTP server, browser version, forwarding).
+- Server source: `desktop/src/main/kotlin/com/bmscompanion/desktop/bridge/` (`Bridge.kt` routes, `SharedMemory.kt`, `BmsFiles.kt` briefing/DTC parsers, `TacviewClient.kt`, `PageMaker.kt` the kneeboard pages, `Screenshots.kt`) and `PcServer.kt` (HTTP server, browser version, forwarding).
 - Models: `app/src/main/java/com/bmscompanion/app/data/mission/MissionModels.kt`. The server serializes these same classes, so the Android app, the PC app and the browser version always agree.
 - Clients: the Android app on the LAN; BMS Companion for Windows on another PC ("On another PC", a client); browsers (the browser version calls the same API on the PC that served it). On the BMS PC itself, the app window reads the data in-process, without the network.
 - Earlier versions (1.2) used a separate `BMSCompanionBridge.exe` with the same API on the same port. Clients work with both.
@@ -28,15 +28,18 @@ The app sends the UDP datagram `BMSC_DISCOVER` to the broadcast address(es) on p
 | GET | `/api/info` | 2 s (heartbeat) | `BridgeInfo` |
 | GET | `/api/live` | 4 Hz | `Live` |
 | GET | `/api/contacts` | 1 Hz (2 Hz while the AWACS page is open) | `Contacts` — **no hostile contact** (aircraft, helicopter, ship, ground unit, air defence, ejected crew, a contact of no known side) and only the own side's weapon `events` unless the pilot turned hostiles on (`info.tacview.hostiles`, `BridgeSettings.ShowHostiles`, **off by default**, 1.3.8; `HostileContacts`); with it on, a hostile air defence still only where it is a site the mission knows (the same system within 2 nm, `KnownSams`) |
-| GET | `/api/mission` | when `info.briefing.modified`, `info.briefing.dtcModified`, `info.briefing.planModified`, `info.briefing.routeModified`, `info.ezBoards.lastRun.time` or (1.3.8) `info.mission.mode`, `info.mission.populated.at`, `info.mission.populated.changed` changes | `{version, briefingModified, briefing, dtc, board, tracks, route?, plan?, mode, populated?}` (see *Mission* and *Mission source*) — the data of the mode the Mission section is in |
-| GET | `/api/mission?source=bms` | in WDP mode, when those BMS files change (the Planner plans from them) | the same shape, always Falcon BMS's own files (EZBoards mode's data), whatever the mode (1.3.8) |
+| GET | `/api/mission` | when `info.briefing.modified`, `info.briefing.dtcModified`, `info.briefing.planModified`, `info.briefing.routeModified`, or (1.3.8) `info.mission.mode`, `info.mission.populated.at`, `info.mission.populated.changed` changes | `{version, briefingModified, briefing, dtc, tracks, route?, plan?, mode, populated?}` (see *Mission* and *Mission source*) — the data of the mode the Mission section is in |
+| GET | `/api/mission?source=bms` | in Planner mode, when those BMS files change (the Planner plans from them) | the same shape, always Falcon BMS's own files (BMS briefing mode's data), whatever the mode (1.3.8) |
 | GET | `/api/mission/source` | – (`info.mission` carries the same on every poll) | `MissionSourceInfo` (1.3.8, see *Mission source*) |
-| POST | `/api/mission/source?mode=ezboards\|wdp[&for=<LedgerMission JSON>]` | on user tap (the EZBoards \| WDP switch) | `MissionSourceInfo` with `reset` (what the switch reset by itself, 1.3.8); HTTP 400 for another word. Asks nothing; clears every leftover of the Planner's in the cartridge, the other mode's cockpit pages from an earlier flight and a snapshot of another flight (see *Switching*); the app shows none of it |
+| POST | `/api/mission/source?mode=ezboards\|wdp[&for=<LedgerMission JSON>]` | on user tap (the SOURCE switch) | `MissionSourceInfo` with `reset` (what the switch reset by itself, 1.3.8); HTTP 400 for another word. Asks nothing; clears every leftover of the Planner's in the cartridge, the other mode's cockpit pages from an earlier flight and a snapshot of another flight (see *Switching*); the app shows none of it |
 | POST | `/api/mission/source/undo?at=<reset.at>` | – (kept for compatibility; the app no longer offers it) | `MissionSourceInfo`, its `reset` with `undone`/`undoMessage`: the cartridge keys that switch cleared written back where each still holds the empty value (1.3.8); 400 without `at`, 409 when that switch is not the last |
-| POST | `/api/mission/populate` | on user tap (Populate from Planner, WDP mode) | body: `PopulateSend` → `MissionSourceInfo`; refusals in words (400/409, see *Mission source*) |
-| POST | `/api/mission/opened?for=<LedgerMission JSON>[&clean=1]` | when the Planner opens a flight (Open mission… / Pick a flight) | `MissionSourceInfo`; in WDP mode another flight than the last one opened is a **new mission**: the PC clears what the Planner saved for any other flight and discards a snapshot of another flight by itself, the summary in `reset` (`kind` `mission`); nothing in EZBoards mode; 400 without `for` (1.3.8, see *Mission source*). `clean=1` (1.3.9, either mode: another flight than the Planner had): **Start each opened mission with clean lines, PPTs and Open 1/2 steerpoints** (see *The cartridge ledger*) |
-| POST | `/api/ezboards/generate` | on user tap (blocks until EZBoards exits, max 90 s) | `EzRun` (HTTP 409 when it failed, and — without running anything — in WDP mode, `message` saying why) |
-| GET | `/api/ezboards/status` | – | `EzStatus` |
+| POST | `/api/mission/populate` | on user tap (Populate from Planner, Planner mode) | body: `PopulateSend` → `MissionSourceInfo`; refusals in words (400/409, see *Mission source*) |
+| POST | `/api/mission/opened?for=<LedgerMission JSON>[&clean=1]` | when the Planner opens a flight (Open mission… / Pick a flight) | `MissionSourceInfo`; in Planner mode another flight than the last one opened is a **new mission**: the PC clears what the Planner saved for any other flight and discards a snapshot of another flight by itself, the summary in `reset` (`kind` `mission`); nothing in BMS briefing mode; 400 without `for` (1.3.8, see *Mission source*). `clean=1` (1.3.9, either mode: another flight than the Planner had): **Start each opened mission with clean lines, PPTs and Open 1/2 steerpoints** (see *The cartridge ledger*) |
+| POST | `/api/pages/generate` | on user tap (**MAKE THE PAGES NOW**; answers when they are written, about a second) | `PagesRun` (HTTP 409 when it failed, and — without writing anything — in Planner mode, `message` saying why) |
+| GET | `/api/pages/status` | – (`info.ezBoards` carries the same) | `PagesStatus` (1.5.1, see *The briefing pages*) |
+| POST | `/api/pages/auto?on=1\|0` | the switch **Make the pages when you press PRINT**, from any device | `PagesStatus` |
+| POST | `/api/pages/look?design=&dark=1\|0&nightAuto=1\|0&page=1-16` | how the pages look and which page they are, any of the four at a time | `PagesStatus`; 400 for a design or page there is not |
+| GET | `/api/pages/preview?design=&side=L\|R\|B&dark=1\|0&w=` | the pictures the designs are chosen by (`B`: both pages side by side, for the large preview) | PNG, each page `w` 120-1024 px wide (`B`: a clear gap of `w`/32 between them): the briefing printed now, or a sample one before the first PRINT |
 | GET | `/api/media` | when `info.media.count` or `info.media.latest` changes, while Media is open | `{dir, available, shots[{name, time, size, w?, h?}]}` newest first |
 | GET | `/api/media/thumb?name=` | per visible thumbnail | JPEG, 360 px on the long side (cached) |
 | GET | `/api/media/view?name=&max=` | viewer | JPEG downscaled to `max` px (320–4096, default 2400) |
@@ -53,7 +56,7 @@ The app sends the UDP datagram `BMSC_DISCOVER` to the broadcast address(es) on p
 | GET | `/api/cartridge[?callsign=]` | when the Planner opens, on Open Callsign.ini, when BMS rewrites the file | `CartridgeState` |
 | POST | `/api/cartridge/save[?callsign=&te=<theater>\|<file>&for=<LedgerMission JSON>]` (all optional) | on user tap (Save to DTC) | body: `CartridgeEdit[]` → `CartridgeState` (with `mission` when `te` names a save — a TE, a training or a campaign; see *Planner integration*). Written at once, as WDP writes it: there is no backup call before it (`/api/cartridge/backup` of the 1.3.8 test builds is gone). `for` (1.3.8) names the mission the save is for, kept in the cartridge ledger |
 | POST | `/api/cartridge/leftovers?do=clear\|keep[&callsign=&for=<LedgerMission JSON>]` | never by a 1.3.8 device (kept for the first 1.3.8 test builds; the clearing is automatic now) | `CartridgeState` — what the Planner saved for another flight than `for` (default: the mission the Mission section shows) and is still in the cartridge, cleared or kept for `for` (1.3.8, *The cartridge ledger*) |
-| GET | `/api/attack` | every 2 s, by a VR board's map and the kneeboard layout | `AttackOverlay` — follows the Mission section's mode: in WDP mode the attack of the snapshot Populate from Planner took (`plan.attack`), in EZBoards mode (1.3.8) the cartridge's own, its `[NAV OFFSETS]` laid out on BMS's route (`AttackDrawing.fromCartridge`, what the Mission map draws there too); `cues` empty when there is none; `theater` the id of the theater it was planned in (empty if unknown), and a map of another theater does not draw it |
+| GET | `/api/attack` | every 2 s, by a VR board's map and the kneeboard layout | `AttackOverlay` — follows the Mission section's mode: in Planner mode the attack of the snapshot Populate from Planner took (`plan.attack`), in BMS briefing mode (1.3.8) the cartridge's own, its `[NAV OFFSETS]` laid out on BMS's route (`AttackDrawing.fromCartridge`, what the Mission map draws there too); `cues` empty when there is none; `theater` the id of the theater it was planned in (empty if unknown), and a map of another theater does not draw it |
 | POST | `/api/attack` | before 1.3.8: when a Planner attack page's figures settled. Kept so an older client is not refused; since the two modes (1.3.8) what it posts is no longer drawn | body: `AttackOverlay` → the same (HTTP 400 when it is not one); kept in memory only, like the Taxi page's choice |
 | GET | `/api/campaign/files[?all=1]` | when the Planner's Open mission window opens | `CampFiles` (see *Planner integration*) |
 | GET | `/api/campaign/ato?theater=&file=` | when a save is picked | `CampAto` |
@@ -65,6 +68,7 @@ The app sends the UDP datagram `BMSC_DISCOVER` to the broadcast address(es) on p
 | GET | `/api/campaign/mapintel?theater=&file=&flight=[&team=]` | when the Planner's Map page opens or the save changes (1.3.8) | `CampMapIntel` (see *Map intel*) |
 | GET | `/api/campaign/magvar?theater=` | when the Map page opens a theater (1.3.8) | `CampMagVar` |
 | GET | `/api/campaign/stations?theater=<ids>&set=` | when an airport set is first loaded, then at most every 30 s while it is (1.4.5) | `CampStations` (see *Airfield radios from the PC*) |
+| GET | `/api/stores?theater=<id>` | once per theater, when a page that lists or weighs stores first needs it (1.5.1) | `LiveStoresAnswer` (see *Stores from the PC's Falcon BMS*) |
 | GET | `/api/plan` | before the two modes (1.3.8): when the Planner opened | `PlanOverlay` (`id` 0 when there is none) — still answered, no longer merged into `/api/mission` |
 | POST | `/api/plan` | before the two modes: on user tap (Send to Mission, now gone) | body: `PlanSend` → `PlanOverlay` |
 | POST | `/api/plan/files[?from=]` | before the two modes: Send to Mission → files on the PC | no body → `PlanOverlay` |
@@ -100,8 +104,8 @@ When the PC is a **client** of another BMS PC, `/api/...` calls it receives are 
   "tacview": { "enabled": true, "connected": true, "state": "connected", "objects": 214, "hostiles": false, "realTime": true },
   "briefing": { "available": true, "modified": 1789382313458, "generated": "9/13/2026 22:42:04", "dtcModified": 1789382000000,
                 "planModified": 1789382400000, "routeModified": 1789382318000 },
-  "ezBoards": { "configured": true, "path": "…\\Tools\\EZBoards", "autoOnPrint": false, "running": false, "lastRun": { … },
-                "suspended": false },
+  "ezBoards": { "configured": true, "autoOnPrint": true, "running": false, "lastRun": { … }, "suspended": false,
+                "design": "classic", "dark": false, "nightAuto": true, "page": 1, "night": false, "nightWhy": "Day mission: …" },
   "media": { "available": true, "count": 45, "latest": 1789482603481 },
   "mission": { "mode": "wdp", "switched": 1790671813047,
                "populated": { "at": 1790671813371, "from": "PC", "theater": "Korea KTO", "save": "Auto Save.cam",
@@ -113,6 +117,8 @@ When the PC is a **client** of another BMS PC, `/api/...` calls it receives are 
                "line": "Planner · populated 22:51 · Auto Save.cam · Cyborg6" }
 }
 ```
+`tacview.launcherAcmi` (1.5.1, additive): the BMS Launcher's ACMI Recording switch, true or false; null when no Launcher
+settings file is found.
 `tacview.realTime` (the overhaul, additive): whether BMS's cfg sets `g_bTacviewRealTime 1` (User.cfg over Falcon BMS.cfg,
 the last line winning), for the map's no-live-traffic notice; absent when the PC cannot tell.
 `media` summarises the screenshot folder (`User\Pictures`, `g_sPicturesDirectory`, the folder BMS reports in shared memory, or the `PicturesDirOverride` setting).
@@ -125,15 +131,15 @@ both are 0 when there is none, and both are part of the key a client refetches `
 so a client that knows nothing of the modes still follows them. `briefing` itself always describes the briefing BMS
 printed, whatever the mode.
 
-`mission` (1.3.8, additive) is `MissionSourceInfo`: which mode the Mission section is in, since when, WDP mode's
+`mission` (1.3.8, additive) is `MissionSourceInfo`: which mode the Mission section is in, since when, Planner mode's
 snapshot as it was taken (kept across a switch and a restart; `changed` worked out at every call), and the line the
-page shows under the switch, worded on the PC. `ezBoards.suspended` (1.3.8) is true in WDP mode: GENERATE NOW is
-refused (409, `EzRun.message` = `MissionMode.EZ_SUSPENDED`: "WDP mode: EZBoards is paused so it cannot overwrite the
-Planner's pages. Make the cockpit boards with Planner → Upd Kneeboard.") and `autoOnPrint` is not acted on, while
-`autoOnPrint` itself keeps the pilot's setting. `kneeboard.runSuspended` (1.3.8, additive) is true in WDP mode too:
-`POST /api/kneeboard/open` (Run HTML Briefing) is refused with 409, because html_brief's export writes cockpit pages
+page shows under the switch, worded on the PC. `ezBoards` is `PagesStatus`, the briefing pages of the cockpit kneeboard
+(the field keeps the name it had when another tool made them, so devices of 1.5.0 read it). `ezBoards.suspended` (1.3.8)
+is true in Planner mode: `/api/pages/generate` is refused (409, `PagesRun.message` = `MissionMode.PAGES_SUSPENDED`) and
+`autoOnPrint` is not acted on, while it keeps the pilot's setting. `kneeboard.runSuspended` (1.3.8, additive) is true
+in Planner mode too: `POST /api/kneeboard/open` (Run HTML Briefing) is refused with 409, because html_brief's export writes cockpit pages
 1-3 over the Planner's; its exported pages are still served. A PC older than 1.3.8 leaves all three out, which reads
-as EZBoards mode with nothing suspended. See *Mission source*.
+as BMS briefing mode with nothing suspended. See *Mission source*.
 
 ### Live (shared memory)
 `flying` (hsiBits Flying, or pilot status "flying"), `theater`, `aircraft`, `x`, `y`, `altFt`, `hdgTrue`, `hdgMag`, `kias`, `mach`, `gsKts`, `vviFpm`, `gLoad`, `aoa`, `radarAltFt`,
@@ -225,8 +231,8 @@ to DTC wrote to every key, and the mission it was for. All additive:
 - `CartridgeState.ledger`: the ledger, from `GET /api/cartridge` and every save (absent while empty).
 - `MissionData.leftovers` (`GET /api/mission`): **always absent since the automatic clearing** (below); the first 1.3.8
   test builds sent `CartridgeLeftovers {callsign, items[], from?, at, now?, sentence}`
-  for the mission served — the printed briefing's flight for BMS's files (EZBoards mode and `?source=bms`, so the two
-  stay byte for byte the same), the populated flight in WDP mode; absent when there are none. Each `Leftover {section,
+  for the mission served — the printed briefing's flight for BMS's files (BMS briefing mode and `?source=bms`, so the two
+  stay byte for byte the same), the populated flight in Planner mode; absent when there are none. Each `Leftover {section,
   key, value, kind, slot, line?, x, y, at, from?}`: `kind` `steerpoint` (`target_n`, STPT `slot`), `weapon`, `ppt` (slot
   56-70), `line` (`lineSTPT_n`, `line` 1-4) or `nav` (`[NAV OFFSETS]`); `x`/`y` its position. `version` gains
   `-L<count>.<latest write>` while there are any.
@@ -238,8 +244,8 @@ to DTC wrote to every key, and the mission it was for. All additive:
   `clear` writes only those keys back to BMS's empty values (an offset aim point removed), temporary file and atomic
   move, and drops them from the ledger; `keep` gives them to `for` in the ledger and leaves the cartridge alone. The
   answer's `message` says what was done; refused like every cartridge write during a developer check (DevGuard).
-- A switch of mode, and a **new mission** (a PRINT of another flight in EZBoards mode; another flight opened —
-  `POST /api/mission/opened` — or populated in WDP mode), clear the Planner's leftovers by themselves (a switch: all of
+- A switch of mode, and a **new mission** (a PRINT of another flight in BMS briefing mode; another flight opened —
+  `POST /api/mission/opened` — or populated in Planner mode), clear the Planner's leftovers by themselves (a switch: all of
   them; a new mission: every other flight's) and every `[NAV OFFSETS]` key that places something, whoever wrote it
   (at a new mission all but the new flight's own), silently (*Mission
   source*, "What a switch resets"): `CartridgeLedger.cleared` keeps what was cleared for its Undo, and `Leftover.file`
@@ -339,8 +345,8 @@ Added in 1.3.8, all additive:
 - **The weather the mission flies** (1.4.0, read only; the Weather tab's Mission weather page,
   `desktop/.../bridge/MissionWeatherRoute.kt`). `GET /api/weather/mission` → `MissionWeather`
   `{ok, why?, mode, theater, appTheater?, save, flight?, twxFile?, twxModified, model, condition, clock?, mapUpdates,
-  twx?, frames[], start, places[], notes[]}`: the save BMS flies (EZBoards mode the newest save of the theater, the
-  printed flight in it when it holds it; WDP mode the populated save and flight), its `.twx` read as
+  twx?, frames[], start, places[], notes[]}`: the save BMS flies (BMS briefing mode the newest save of the theater, the
+  printed flight in it when it holds it; Planner mode the populated save and flight), its `.twx` read as
   `/api/files/weather?save=&clock=` reads it (`twx` is `PcTwx`, which adds in 1.4.0 `probabilities` (0-1, sunny first),
   `changes[]` `{ms, type}` (the Deterministic schedule, types 1-4), `intervalMin`, `intervalMax`). `model` 1
   Probabilistic, 2 Deterministic (no frames: one type over the whole theater), 3 Map Model: `frames[]` `{id, file,
@@ -359,8 +365,8 @@ Added in 1.3.8, all additive:
   (the fog layer's height, array 29) only from a version 8 map, `cloudSize` the cumulus size (array 25, 0-5; both
   added after 1.4.1, empty from an older PC); a frame that is not one of the last answer's is 404.
   Added after 1.4.1 (Upd Kneeboard's Weather map page): both routes take `theater=&save=&flight=` (a flight the Planner
-  has open, populated or not; `flight` "num/creator" as `/api/campaign/flight` takes it) and `printed=1` (WDP mode with
-  nothing populated: the printed briefing's save, as EZBoards mode reads it); `map` resolves `frame` against the answer to
+  has open, populated or not; `flight` "num/creator" as `/api/campaign/flight` takes it) and `printed=1` (Planner mode with
+  nothing populated: the printed briefing's save, as BMS briefing mode reads it); `map` resolves `frame` against the answer to
   the same query. Without them both answer as before.
 
 - `rwr[]`: `{sym, brg (true°), lethality (0..1), launch, lock, selected, new}`. `sym` is the BMS `RWRsymbol` id (see `Tools/RwrEmulator/Source/ScopeRenderer.cs`). The scope radius follows `clamp(lethality, 0.25, 0.8)`, like the BMS RWR emulator.
@@ -379,10 +385,9 @@ Added in 1.3.8, all additive:
 ### Mission
 - `briefing`: parsed `briefing.txt` (`overview`, `situation`, `roster`, `package`, `threats`, `steerpoints`, `comms`, `ordnance`, `weather`, `support`, `roe`, `emergency`, `alternate`). It also always includes `sections[]` with the **raw tab-separated rows** of every section, as a fallback if a BMS update changes a layout.
 - `dtc`: parsed `<callsign>.ini`: `steerpoints` (`target_N` → STPT N+1, `isTarget` when action = -1), `weaponTargets`, `ppts` (N = 56+idx), `lines`, `uhf`/`vhf` presets, `iff`.
-- `board`: `{time, format, tables[{title, header[], rows[{kind, cells[]}]}]}` parsed from EZBoards' `xbrief.exe --format pcstw` HTML. `kind` is the xbrief row class (`ownflight`, `ownroster`, `odd`, `even`).
 - `tracks`: `SupportTrack[]`, what the campaign planned for the tankers and the AWACS. `yours`: the tanker or AWACS the
   sim names for your flight in 3D; before 3D (1.3.8) the package's own, from the save that provably holds the printed
-  flight (the one `ground` is read from), as WDP mode's snapshot has them. Since 1.4.0 only those of the flight's own
+  flight (the one `ground` is read from), as Planner mode's snapshot has them. Since 1.4.0 only those of the flight's own
   side: its team, or one the team controlling it is allied or friendly toward in the save's team table (the enemy's
   tankers and AWACS are left out; `SupportSide`).
 
@@ -399,15 +404,15 @@ Added in 1.3.8, all additive (an older client ignores them; an older PC's answer
   by callsign, package number and flight number, the save holds that flight, and the briefing's steerpoint table is
   its waypoints row for row (the word BMS prints and the arrival time, to the second). Its `steerpoints` are the
   waypoints at their cells' middles (n = waypoint number, the save's action), `file` is empty and it has no PPTs,
-  lines or weapon targets; a device marks those points as the save's, as WDP mode marks the populated flight's. The
+  lines or weapon targets; a device marks those points as the save's, as Planner mode marks the populated flight's. The
   same route is what lets `tracks` believe the save before 3D, so both modes show the same steerpoints and tracks.
 - `plan`: `PlanOverlay`. Up to the two modes, what the pilot last sent with the Planner's **Send to Mission**. Since
-  them (still 1.3.8) it is absent in EZBoards mode — nothing is laid over a printed briefing — and in WDP mode it is the
+  them (still 1.3.8) it is absent in BMS briefing mode — nothing is laid over a printed briefing — and in Planner mode it is the
   Planner's flight of the snapshot (`source` `populated`, see *Mission source*). Each device merges it into its own
   views (`PlanMerge`), and merges nothing while `state` is `parked`.
 - `version` is what a client compares to know it has this data: `<briefing time>-<cartridge time>-<board time>`, with
-  `-<routeModified>` when BMS's route is believed or the save's flight plan stands in for it, in EZBoards mode; `wdp-<populated.at>` (`wdp-none` before the first
-  Populate) in WDP mode.
+  `-<routeModified>` when BMS's route is believed or the save's flight plan stands in for it, in BMS briefing mode; `wdp-<populated.at>` (`wdp-none` before the first
+  Populate) in Planner mode.
 - `leftovers`: always absent since 1.3.8's automatic clearing (see *The cartridge ledger*).
 - `ground` (1.3.8): the mission's threat picture, which every map rings by default (`MissionGround
   {theater, save, flight, callsign?, airDefences: CampSite[], ships: CampSite[], rings: {system: feet}, bullseyeX?,
@@ -417,15 +422,15 @@ Added in 1.3.8, all additive (an older client ignores them; an older PC's answer
   sites the printed briefing's Threat Analysis names ("SA-19 (2K22)missile launchers 2 nm west of Buk-myeon",
   `threatsFrom` "briefing"), each the save's battalion of that system that BMS words exactly so (nearest city or town,
   whole cells), else the one nearest the point the words describe within 5 nm, else that point
-  (`BriefedThreats`); without a printed briefing of the flight (WDP mode: a save's briefing has no threat section) the
+  (`BriefedThreats`); without a printed briefing of the flight (Planner mode: a save's briefing has no threat section) the
   spotted sites whose ring comes within 3 nm of the route (`"route"`, `MissionPicture.alongRoute`). `ships`: the spotted
   task forces near the route. Each system's ring by the Planner's rule (the theater's `Ppt.ini`, else the threat
-  reference). EZBoards mode: placed in the save BMS is flying; when it **provably holds the printed flight** (BMS's
+  reference). BMS briefing mode: placed in the save BMS is flying; when it **provably holds the printed flight** (BMS's
   mission file believed for it, or a flight with the briefing's callsign, package and flight number) also `save`,
   `flight`, the bullseye and the ships, else only the briefing's sites (`save`/`flight` empty); `version` then gains
-  `-g<hash>`. WDP mode: taken with the snapshot at Populate. Absent when there is nothing to draw.
+  `-g<hash>`. Planner mode: taken with the snapshot at Populate. Absent when there is nothing to draw.
 - `mode` (`"ezboards"` or `"wdp"`) says which mode this is the data of; absent from an older PC, which reads as
-  `"ezboards"`. `populated` (WDP mode) is the snapshot's `Populated`; in WDP mode before the first Populate it is absent
+  `"ezboards"`. `populated` (Planner mode) is the snapshot's `Populated`; in Planner mode before the first Populate it is absent
   and so is everything else but `version` and `mode` — every view shows "Not populated yet".
 - `briefing.origin`: absent for BMS's printed `briefing.txt`; `"printed"` for that same printed briefing carried in WDP
   mode's snapshot because it is the populated flight's (later in 1.3.8, *Populate from Planner*); `"save"` for a
@@ -440,7 +445,7 @@ Added in 1.3.8, all additive (an older client ignores them; an older PC's answer
   with the Station/Target Area and Time on Station/Target rows. A sentence with a token the save cannot fill is left
   out rather than printed half-made. It has no weather text, comm ladder, threat analysis, support list, pilot names
   or TACANs — only a printed briefing has those (the save's own weather is its `.twx`, read through
-  `/api/files/weather`, and in WDP mode Populate puts it in the snapshot's briefing).
+  `/api/files/weather`, and in Planner mode Populate puts it in the snapshot's briefing).
 - `dtc` gains, from the cartridge's own sections (all optional): `open[]` (STPT 81-99, the second target bank —
   they **also** stay in `steerpoints`, so an older reader is unchanged), `navOffsets` (`[NAV OFFSETS]`), `comm`
   (`[COMMS]`), `laserSt`, `laserTgp`, `laserLst` (`[Laser]`), `bingoLbs`, `alowFt`, `mslFloorFt` (`[ICP]`) and
@@ -476,26 +481,51 @@ its value **as text** (codes keep their leading zeros), in file order. These fil
 reads them. `available` is false when the PC has no BMS install; a file that could not be read is named in `error`
 and the others still come back. Added in 1.3.8 (additive; older PCs answer 404 and the page keeps its own values).
 
-### EzRun
-`{time, ok, durationMs, message, log[] (last 40 lines, ANSI and progress bars stripped), auto}`
-Success = exit code 0 **and** a `SUCCESS.` line from `EZBOARDS.BAT`.
+### The briefing pages (`/api/pages/…`, 1.5.1)
+Two pages of the cockpit kneeboard the PC draws from the printed briefing and the cartridge, **Package & comms** and
+**Steerpoints & weather** (`PageMaker.kt`, drawn by the shared `BriefSheets`/`BriefDesigns`), and writes into the folder
+the jet's pilot model reads: the F-16's page `page`, left and right knee, and the F-15C's pages `page` and the next
+(its one knee) where the theater has them. In BMS briefing mode only. They are made:
+- at every PRINT while `autoOnPrint` is on, the first PRINT of a new install included;
+- again by themselves when a cartridge saved after the PRINT or the pilot's fuel plan (the shared `fuel_plan` of
+  `/api/sync`, whichever device set it) changes what they say, or when the mission's day or night becomes known — never
+  while BMS is in 3D, and never over a page another tool wrote since;
+- again after `/api/pages/look` changed something, once pages were made for this briefing: another design or paper only
+  where they still stand (not over a page written since by something else), a page number always, once it has rested
+  three seconds, so a number only stepped over is never written;
+- with `/api/pages/generate`, whatever the switch says.
 
-## Mission source: EZBoards mode and WDP mode (1.3.8)
+Moved to another page, the old one gets BMS's shipped picture back the next time pages are made in that theater's folder
+(`BridgeSettings.BriefPagesAt`), where the theater ships one. A page file in use or read-only is tried three more
+times, five seconds apart, and the reason is in `lastRun`. Makings take turns: a PRINT during another making waits and is
+not lost.
+```
+PagesStatus  {configured, autoOnPrint, running, lastRun?: PagesRun, suspended, design, dark, nightAuto, page, night?, nightWhy?}
+PagesRun     {time, ok, durationMs, message, log[], auto}
+```
+`configured`: Falcon BMS was found. `design`: `classic`, `lineup`, `airfield`, `route` or `plain` (`BriefDesign`; empty
+from a PC older than 1.5.1, which has none to choose). `dark` is the pilot's own choice of paper, `nightAuto` dark paper
+by itself when the mission is flown at night, `night` whether it is (absent when neither the briefing nor the save tells)
+and `nightWhy` the sentence for it (`MissionNight.kt`, `NightFlight`). `lastRun.time` is the PC's clock: a run from
+before `briefing.modified` says nothing of the briefing printed now.
+**A device of 1.5.0** still works: `/api/ezboards/generate`, `/status` and `/auto` answer as `/api/pages/…` do.
+
+## Mission source: BMS briefing mode and Planner mode (1.3.8)
 
 The Mission section — Dashboard, Map, Taxi, Briefing, Comms, Kneeboards, AWACS and the VR boards — is filled from one
 of two sources, never a mix. The choice lives on the PC (`bridge-settings.json`: `MissionSource`, `MissionSourceSince`;
-brought forward once to EZBoards mode for everyone who had the program before, settings layout 2), so every device
+brought forward once to BMS briefing mode for everyone who had the program before, settings layout 2), so every device
 shows the same one; the words the pages use are `MissionMode` in `MissionModels.kt`.
 
-- **EZBoards mode** (`ezboards`, the default): "BMS briefing — filled when you press PRINT in BMS". `/api/mission` is
-  the printed `briefing.txt`, the pilot's cartridge, EZBoards' board, the planned tracks and BMS's believed route, read
-  again whenever BMS writes them — exactly as before 1.3.8, except that nothing is laid over it (`plan` absent). EZBoards
-  runs on PRINT when `autoOnPrint` is on, and GENERATE NOW works. The Planner is not used in this mode.
-- **WDP mode** (`wdp`): "Planner — filled from a save file and your cartridge". Nothing comes in by itself:
-  **Populate from Planner** takes a snapshot, and `/api/mission` serves it until the next Populate. EZBoards is
-  suspended (`info.ezBoards.suspended`): GENERATE NOW answers 409 with `EzRun.message` "WDP mode: EZBoards is paused
-  so it cannot overwrite the Planner's pages. Make the cockpit boards with Planner → Upd Kneeboard." and nothing runs
-  on PRINT, while `AutoEzBoardsOnPrint` keeps whatever the pilot set. Run HTML Briefing (`POST /api/kneeboard/open`)
+- **BMS briefing mode** (`ezboards` on the wire, the word every version has used; `briefing` is read too; the default):
+  "BMS briefing — filled when you press PRINT in BMS". `/api/mission` is
+  the printed `briefing.txt`, the pilot's cartridge, the planned tracks and BMS's believed route, read
+  again whenever BMS writes them; nothing is laid over it (`plan` absent). The briefing pages are made at PRINT when
+  `autoOnPrint` is on. The Planner is not used in this mode.
+- **Planner mode** (`wdp`): "Planner — filled from a save file and your cartridge". Nothing comes in by itself:
+  **Populate from Planner** takes a snapshot, and `/api/mission` serves it until the next Populate. The briefing pages are
+  suspended (`info.ezBoards.suspended`): `/api/pages/generate` answers 409 and nothing is made at PRINT, while
+  `PagesOnPrint` keeps whatever the pilot set. Run HTML Briefing (`POST /api/kneeboard/open`)
   answers 409 too (`info.kneeboard.runSuspended`): its export writes pages 1-3 over the Planner's. Everything else —
   the VR boards, `/api/kneeboard/page`, live data — is the same in both modes. `/api/mission?source=bms` still gives BMS's own files, which the Planner plans from.
 
@@ -503,8 +533,8 @@ shows the same one; the words the pages use are `MissionMode` in `MissionModels.
 nothing. Another word is refused with 400. `info.briefing.planModified` moves, so every client refetches the mission.
 
 **What a switch resets (1.3.8).** Before the mode changes the PC clears **every leftover** of the Planner's, silently
-(docs/DATA-STORES.md, "What a switch resets"). The current flight is, switching to EZBoards mode, the printed
-briefing's; switching to WDP mode, `for` (the flight the switching device's Planner has open: a `LedgerMission`, as
+(docs/DATA-STORES.md, "What a switch resets"). The current flight is, switching to BMS briefing mode, the printed
+briefing's; switching to Planner mode, `for` (the flight the switching device's Planner has open: a `LedgerMission`, as
 `/api/cartridge/save` takes it), else the printed briefing's. It began at the earlier of its PRINT (when the briefing is
 the same flight) and its `opened` — which only the cockpit pages are judged by.
 - the cartridge and the TEs' own mission files: every key the ledger says the Planner wrote (*The cartridge ledger*:
@@ -515,11 +545,11 @@ the same flight) and its `opened` — which only the cockpit pages are judged by
   **delivery data**: every `[NAV OFFSETS]` key that places something (Modesel other than none, VIP/VIPPUP/VRP/VRPPUP
   not all zeros, any OA1-n/OA2-n) is cleared whoever wrote it, ledger or not (an earlier build or WDP wrote them; BMS's
   own DTC window never edits them), in the cartridge and in the current flight's TE `.ini`;
-- the cockpit kneeboard pages of the theater BMS is on: to EZBoards mode, each half whose owner is BMS Companion's tag
-  (Upd Kneeboard); to WDP mode, each half EZBoards or html_brief made — given BMS's shipped page back (the whole file
+- the cockpit kneeboard pages of the theater BMS is on: to BMS briefing mode, each half whose owner is BMS Companion's tag
+  (Upd Kneeboard; not the briefing pages made at PRINT); to Planner mode, each half of the briefing pages or html_brief — given BMS's shipped page back (the whole file
   byte for byte when the other half is BMS's too, else that half drawn from it), only where the theater ships one;
   never a page file created, each kept in its format; a page made since the current flight began is kept;
-- WDP mode's snapshot: kept on a switch to EZBoards mode; on a switch to WDP mode, discarded when it is not the current
+- Planner mode's snapshot: kept on a switch to BMS briefing mode; on a switch to Planner mode, discarded when it is not the current
   flight's (moved to `wdp-mission.discarded.json` beside it), so the section says "not populated yet"; kept when no
   flight is current.
 
@@ -530,12 +560,12 @@ SwitchReset  {at, to, now?: LedgerMission, keys: Leftover[] (each with file: "" 
               undoMessage?, kind: switch|mission}
 ```
 **A new mission** (1.3.8, `kind` `mission`; absent = `switch`) clears the cartridge and the TEs' files by itself: in
-EZBoards mode when BMS prints another flight than the last one printed (and once when the PC program starts), in WDP
+BMS briefing mode when BMS prints another flight than the last one printed (and once when the PC program starts), in WDP
 mode when a device's Planner opens another flight (`POST /api/mission/opened?for=`) or populates one. It clears every
 key the Planner saved for **any other flight** than the new one, whenever (a key saved with no flight known is kept),
 still holding the Planner's value, and all the delivery data (`[NAV OFFSETS]`, as at a switch) except what the
 ledger says the Planner saved for the new flight itself. So a Populate never lays out an earlier mission's VIP/VRP
-attack (it runs this before reading the cartridge), and what an older Planner posted to `/api/attack` is forgotten. It never touches the cockpit pages; in WDP mode it discards a snapshot of another
+attack (it runs this before reading the cartridge), and what an older Planner posted to `/api/attack` is forgotten. It never touches the cockpit pages; in Planner mode it discards a snapshot of another
 flight. Its summary is served and undone exactly as a switch's, only when something was done.
 No device shows the summary (the pilot asked for no notice: the reset happens silently); it is served, and `undo`
 offers `POST /api/mission/source/undo?at=` for the keys (pages are not undone: they are BMS's own originals), for
@@ -555,7 +585,7 @@ The PC builds the snapshot from:
 - **BMS's printed briefing, when it is that flight's** (added later in 1.3.8; `briefingFrom` `"printed"`,
   `briefingPrinted` its file time): the flight `/api/campaign/flight` marks `briefed` (the printed briefing's callsign,
   package number and flight number are its own in that save), the printed briefing's callsign the flight's, the save's
-  theater the one BMS is set to. The snapshot's briefing is then the printed `briefing.txt` exactly as EZBoards mode
+  theater the one BMS is set to. The snapshot's briefing is then the printed `briefing.txt` exactly as BMS briefing mode
   serves it, with `origin` `"printed"` — the same flight shows the same mission in both modes. Otherwise
   (`briefingFrom` `"save"`) it is the save's own `Briefing`, as before. An older snapshot has no `briefingFrom`;
 - the pilot's cartridge **as saved** on disk — `callsign`'s, or the pilot BMS has selected — parsed as `MissionData.dtc`
@@ -592,15 +622,15 @@ The PC builds the snapshot from:
   from the cartridge as saved; or, when none is sent, the one the cartridge's `[NAV OFFSETS]` lay out on the route.
 
 It is served as `MissionData` with `mode` `"wdp"`, `version` `"wdp-<at>"`, `briefing` the printed one (`origin`
-`"printed"`) or the save's (`origin` `"save"`) as above, `briefingModified` 0, `dtc` the cartridge, `board` absent,
-`tracks`, `route` as above, `ground` (with a printed briefing, the sites its Threat Analysis names, as EZBoards mode
+`"printed"`) or the save's (`origin` `"save"`) as above, `briefingModified` 0, `dtc` the cartridge,
+`tracks`, `route` as above, `ground` (with a printed briefing, the sites its Threat Analysis names, as BMS briefing mode
 places them), `populated`, and `plan` a `PlanOverlay` with `source` `populated`, `state` `applied`, the `flight` (whose
 `briefing` is the same as `MissionData.briefing`), `ref`, `seat` and `attack`, and an **empty** `dtc` (the cartridge is
 `MissionData.dtc`, so nothing is marked as the plan's). `PlanMerge` takes a `"printed"` briefing exactly as it takes
-the printed briefing in EZBoards mode, a `"save"` one as the mission with nothing printed under it; no banner either
+the printed briefing in BMS briefing mode, a `"save"` one as the mission with nothing printed under it; no banner either
 way, the page's source line says where it came from.
 
-Refusals (`{"error": "<sentence>"}`): 409 in EZBoards mode ("Populate from Planner works in WDP mode: …"), 409 with no
+Refusals (`{"error": "<sentence>"}`): 409 in BMS briefing mode ("Populate from Planner works in Planner mode: …"), 409 with no
 flight in the body ("Open your flight in the Planner first (Open mission…, then pick the flight), then press Populate
 from Planner."), 400 for a seat outside 0-3, a theater BMS does not have or a body that is not a `PopulateSend`, the
 campaign-file refusals of `/api/campaign/flight` with their own status, 409 when the save is gone or the cartridge
@@ -617,7 +647,7 @@ the app no longer shows it (the pilot asked not to be told), and the PC never ta
 ## Planner integration (1.3.8)
 
 The Planner (Mission → Planner, the port of Weapon Delivery Planner) works from the printed briefing and the pilot's
-cartridge by default, or from one flight of a campaign, TE or training save the pilot opens. It is used in WDP mode
+cartridge by default, or from one flight of a campaign, TE or training save the pilot opens. It is used in Planner mode
 (*Mission source*): what it plans reaches the rest of the app only when the pilot presses **Populate from Planner**,
 and reaches the cockpit through **Save to DTC** (the cartridge) and **Upd Kneeboard** (BMS's 3D kneeboard pages).
 Every route here needs the BMS PC; on a phone or in a
@@ -631,10 +661,10 @@ cannot take (an unknown theater, a file name that is not in that theater's listi
 three `MissionLink` copies hand it back as `PcAnswer {value?, error?, status}` (`status` 0 when the PC could not be
 reached). When a developer check is running (`bmsc.devcheck`, or `BMSC_DEV_GUARD=1`), every route that writes into a
 BMS folder — `/api/cartridge/*`, `/api/weather/*`, `/api/cfg/*`, `/api/rtt/enable`, `/api/kbprint/file`,
-`/api/kbprint/shipped`, `/api/ezboards/generate`, `/api/media/delete`, `/api/acmi/clear`, `/api/radio/cleanup/now`
+`/api/kbprint/shipped`, `/api/pages/generate`, `/api/media/delete`, `/api/acmi/clear`, `/api/radio/cleanup/now`
 (BMS's logs folder), and `/api/files/write` for the folder it names — answers **409**
 `{"error": "developer run: writes go to a copy only (…)"}` unless that folder is a copy (no `Falcon BMS.exe` in it or
-above it, not the registry's BMS folder, not inside it or containing it). EZBoards' refusal adds `"ok": false,
+above it, not the registry's BMS folder, not inside it or containing it). The pages' refusal adds `"ok": false,
 "message"`, media delete's `"deleted": 0`, ACMI clear's `"deleted": 0, "bytes": 0`. Writes into the PC program's own
 settings folder are not affected.
 
@@ -883,6 +913,16 @@ has no radios and no ILS; its TACAN is its own line's, else the nearest TACAN na
 navaid with its own line's TACAN now); a runway end takes the ILS of the header with its RunwayNumber and course (a
 carrier's deck, whose runways share courses: the header of that course with an ILS) and keeps the bundled figure when none matches. Names and positions stay bundled.
 
+### Stores from the PC's Falcon BMS (`/api/stores`, 1.5.1)
+`GET /api/stores?theater=<app theater id>` → `LiveStoresAnswer {theaterId, theater, aircraft[], weapons[], figures{key:
+[lb, drag, strength]}, racks?}`: what the pilot's own class tables say the theater's jets carry, read as the extractor
+reads them (`ExCatalog`, and the port of `wdpracks.mjs`), read only. **Only what differs from the bundled data** is sent —
+an install as BMS ships it answers with next to nothing —, so a device lays it over its own lists (`LiveStores.tables`)
+and the Loadout window, the Performance page, the Hangar and the Briefing's drag figures take a store the pilot added.
+Asked once per theater; the PC keeps its answer while the tables' dates stand (about 3 s the first time). 404 with a
+sentence for a theater the PC does not have. A device without a PC, or with an older one, keeps the bundled lists and
+says so ("Built-in list (no link to the BMS PC)").
+
 ### Send to Mission (`/api/plan`)
 Replaced within 1.3.8 by the two modes (*Mission source*): the Planner has no Send to Mission button any more, and
 `/api/mission` never carries this plan. The routes below still answer as they did, so an older client is not refused,
@@ -952,6 +992,11 @@ the same as the pilot's own; only when the save's own `SaveFile` agrees with the
 refused — a campaign start (which the Planner never opens), a copy renamed since BMS saved it, a read-only file. The
 cartridge part follows the cartridge's own rules above whatever happens to the mission file.
 
+`mission.also` (1.5.1, additive; the same shape) is the mission file of the newest **other** campaign save that holds the
+same flight — callsign, package and flight number, on the same route cell for cell — written with the same edits: BMS's
+LOAD reads the file of the save the pilot has loaded, and nothing outside BMS says whether that is the named save or its
+`Auto Save.cam`. Null when there is no such save, and always for a TE.
+
 The sentences, word for word: a refusal ends "Only your cartridge was saved." ("No save was named." when
 `te` has no `|`); when the cartridge itself was not saved, "Not written, because your cartridge was not saved either.".
 `written` is also false, with no refusal, for "… has no mission file of its own (<ini>), so BMS flies it on your
@@ -962,26 +1007,31 @@ also refused when a save of another kind with the same name was saved after it (
 share `Auto Save.ini`).
 
 ### Upd Kneeboard (`/api/kbprint`)
-Falcon BMS shows the F-16's 3D-cockpit kneeboard from sixteen texture files, `7982.dds`-`7997.dds`, in the `KoreaObj`
-folder of the theater definition's `3ddatadir` (the theater BMS is set to; several theaters share one folder). The
+Falcon BMS shows the F-16's 3D-cockpit kneeboard from sixteen texture files, `7982.dds`-`7997.dds`, in the folder the
+jet's pilot model names (since 1.5.1: `Models\4387\Materials.mtl`, the F-15C's `4394`, looked for in the theater
+definition's `3ddatadir`, its `objectdir`, then the base theater's objects; `<3ddatadir>\KoreaObj` when no model can be
+read). It is not always the theater's own: Israel's F-16 and both jets of the Korea 2012 theaters and OFM KTO read
+Korea's pages. The
 left half of each file is the left knee's page *n*, the right half the right knee's page *n*. BMS reads them on
-entering the cockpit. EZBoards, html_brief and WDP write the same files.
+entering the cockpit. The briefing pages made at PRINT, html_brief and WDP write the same files.
 
 - `GET /api/kbprint/state` → `KbPrintState`: the folder, the sixteen files, and who made each half now (worked out
-  from the file alone). The halves EZBoards writes at every PRINT are read, read-only, from its `CONFIG_USER.BAT`
-  `SET KNEEBOARD[F16_<n><L|R>]=` lines. `mode` (1.3.8, additive) is the Mission section's mode on the PC, `ezboards`
-  or `wdp`: in WDP mode EZBoards does not run at PRINT, so the window's Mission set takes pages 1 and 2 whatever it
-  claims (in EZBoards mode, the first pair it does not claim).
+  from the file alone). `mode` (1.3.8, additive) is the Mission section's mode on the PC, `ezboards` (BMS briefing mode)
+  or `wdp` (Planner mode). A slot's `ezLeft`/`ezRight` mark the halves the briefing pages take at every PRINT (page 1,
+  or the page the pilot chose; none in Planner mode or with the PRINT switch off): the window leaves them alone.
+  1.5.1, additive: `sharedWith`, the theater whose folder this is when the pilot model names another theater's (printing
+  changes that theater's pages too); `noShipped`, why there is no page of BMS's own to put back while `shipped` is
+  false.
   For the Kneeboards page's **In the cockpit** view (1.4.1, additive): `since` (ms, the PC's clock, as the files'
-  times are; 0 = no mission known) is when the mission now planned began — EZBoards mode: the first PRINT of the flight
-  printed now (a PRINT of the same flight again keeps it); WDP mode: the earliest of the Planner's first open of its
-  flight (`POST /api/mission/opened`, or the switch into WDP mode), the Populate of that flight and a PRINT of that same
+  times are; 0 = no mission known) is when the mission now planned began — BMS briefing mode: the first PRINT of the flight
+  printed now (a PRINT of the same flight again keeps it); Planner mode: the earliest of the Planner's first open of its
+  flight (`POST /api/mission/opened`, or the switch into Planner mode), the Populate of that flight and a PRINT of that same
   flight — with `sinceFrom` (`printed` / `opened` / `populated`) and `mission`, the flight's name; a page file written at
   or after `since` is this mission's, one before it an earlier mission's (judged per file: one half printed now makes
   the whole file this mission's). Each page's `hiRes` (additive) is the same page's `KoreaObj_HiRes` twin as it is
   (its own owners, format and time), present only when the twin exists: BMS shows the twin in the cockpit, so the view
   reads it (`KbCockpit.shown`). Asked every 4 s while the view or the Dashboard's Kneeboards card is on screen, and at
-  once when `/api/info` says EZBoards ran, html_brief exported, BMS printed or the Planner populated; it costs a few
+  once when `/api/info` says the briefing pages were made, html_brief exported, BMS printed or the Planner populated; it costs a few
   header reads.
 - `GET /api/kbprint/thumb?n=<1-16>&side=L|R&w=<px>[&twin=1][&t=<file time>]` → `image/jpeg`: what that half holds now,
   `w` up to 1024 (the half's full width in a 2048-pixel file; the In the cockpit viewer asks for 1024, the page cards
@@ -1001,7 +1051,7 @@ entering the cockpit. EZBoards, html_brief and WDP write the same files.
   ships in its Docs folder, where a file of the same name and size is there (`KbPrintState.shipped`); the same source
   rebuilds a page file that is empty or cut short. Anything else is refused.
 
-The files are written **in place with no backup**: the pages are made again at will by EZBoards, BMS's PRINT or this
+The files are written **in place with no backup**: the pages are made again at will at PRINT or by this
 Print. Each is written to `<n>.dds.bmsc-new` beside it and then moved over it atomically, so a half-written texture
 never reaches BMS. The file keeps its own format, size, mip count and 128-byte header (DXT1, DXT5 or 32-bit BGRA);
 only the header's reserved field at offset 32 changes, to `BMSCOMPANION<version>`. Anything else (a DX10 header, BC7,
@@ -1011,7 +1061,7 @@ have one page only). Nothing throws: each file comes back `written`, `unchanged`
 printed on a half. The F-16's pages by default; the F-15C's right halves with `ac=f15` (1.4.2, below).
 
 ```
-KbPrintState  {folder?, theater?, twin, bmsIn3d, pages[KbSlot], shipped, ezConfig?, error?, mode?, aircraft}
+KbPrintState  {folder?, theater?, twin, bmsIn3d, pages[KbSlot], shipped, error?, mode?, aircraft, sharedWith?, noShipped?}
 KbSlot        {n, file, format, mips, size, left, right, ezLeft, ezRight, modified, missing}
 KbHalf        {kind, label, png, picture}                           png: base64 of a 1024×1536 PNG; picture: a path on the PC
 KbFileSend    {n, left?: KbHalf, right?: KbHalf, aircraft}         a null half is left as it is; aircraft f16|f15
@@ -1019,34 +1069,33 @@ KbFileResult  {file, status: written|unchanged|refused, reason?, leftRefused?, r
 ```
 `folder` is relative to the BMS folder; `twin` is true when a `KoreaObj_HiRes` twin exists, which is written as well
 in its own size. `size` is the file's width in pixels (the files are square). `left`/`right` are one of `bms`,
-`ezboards`, `htmlbrief`, `wdp`, `companion`, `other`, `missing`. `kind` is one of `leave`, `blank`, `test`,
+`htmlbrief`, `wdp`, `companion`, `other`, `missing`. `kind` is one of `leave`, `blank`, `test`,
 `datacard-l`, `datacard-r`, `coordination-l`, `coordination-r`, `briefing`, `weather`, `targets-l`, `targets-r`,
 `routemap`, `attack`, `departure`, `arrival`, `alternate`, `picture` (1.3.8: a picture file on the PC, Browse picture…,
 stretched over the half as WDP does and drawn by the PC from the file; the device shows a preview read through
 `/api/files/picture`), then (1.4.0) `schedule`, `routemap-dark`, `targetpics`, then (1.4.1) `notes` and `notes-2`
 (Noteboard 1 and 2, *The Noteboard* below), then (1.4.2) `wxmap` (the weather map), `radio` (the radio presets: the
 cartridge's UHF/VHF presets, the tuned-after-load ones banded, its TACAN/ILS and the briefing's comm ladder, as
-Mission → Comms shows them) and `chart` (one page of a bundled instrument chart, put on a half by the chart viewer's
-**Add to kneeboard** and drawn fitted to the half by the device; the plan keeps the page's asset path per half).
+Mission → Comms shows them), `chart` (one page of a bundled instrument chart, put on a half by the chart viewer's
+**Add to kneeboard** and drawn fitted to the half by the device; the plan keeps the page's asset path per half), then (1.5.1) `package` and
+`stpts` (the two briefing pages, *The briefing pages* above, which the window offers too, in the design and on the paper
+chosen).
 The header tag names each half's kind by its place in that list as one base-36 digit (`picture` is `g`, `notes` `k`,
-`notes-2` `l`, `wxmap` `m`, `radio` `n`, `chart` `o`).
+`notes-2` `l`, `wxmap` `m`, `radio` `n`, `chart` `o`, `package` `p`, `stpts` `q`).
 
 **The F-15C's pages** (1.4.2, additive): every route takes `ac=f15` (state, thumb, shipped as a query parameter;
 `KbFileSend.aircraft` = `f15` for the file), absent = the F-16 as before. The F-15C's kneeboard is `1403.dds`-`1418.dds`
 in the same `KoreaObj` folder and layout, but its pilot model has a kneeboard on the right leg only: page *n* is the
-**right half** of its file (EZBoards writes it at x = 1024, claiming it with `SET KNEEBOARD[F15_<n>]=`, read as
-`ezRight`); the left half is never written (a `left` sent is ignored) and the state reports each slot's `left` as its
+**right half** of its file; the left half is never written (a `left` sent is ignored) and the state reports each slot's `left` as its
 `right`. `KbPrintState.aircraft` (`f16` default) says whose pages an answer holds — a device asking for `f15` treats an
 answer without it as a PC that writes the F-16's pages only. BMS's shipped copies: `Docs\07 Kneeboard Templates\F-15C\
 DDS_Backup` (Korea) and the Balkans' `Docs\04 3d Kneeboards Backup\02 F-15C`. Same rules as the F-16's (format kept, a
 missing file never created, temp file and atomic move, nothing throws).
 
-**Where the window opens** (1.4.1): from the Planner's toolbar in WDP mode, and from **Mission → Kneeboards → Upd
-Kneeboard** in either mode. In EZBoards mode that button waits until EZBoards has made its pages for the briefing
-printed now (`EzStatus.lastRun` started at or after `BriefingStatus.modified` and `ok`; at once when EZBoards is not
-`configured`, nothing to wait for), and the window's default plan there (Noteboard 1 beside the Target pictures — the
-Briefing page where `/api/targets/mission` has no target with a model — then the route map beside the departure chart)
-and its Mission set both leave EZBoards the halves it claims (page 1 also when EZBoards is not set up). Outside the Planner the device fills the Planner's pages from `/api/mission?source=bms` as
+**Where the window opens** (1.4.1): from the Planner's toolbar in Planner mode, and from **Mission → Kneeboards → Upd
+Kneeboard** in either mode. In BMS briefing mode the window's default plan is Noteboard 1 beside the Target pictures
+(left as it is where `/api/targets/mission` has no target with a model), then the route map beside the departure chart,
+on the first two pages the briefing pages do not take; it offers none of the Planner's own pages there. Outside the Planner the device fills the Planner's pages from `/api/mission?source=bms` as
 the Planner would; nothing new is asked of the PC.
 
 ### The Noteboard (`/api/notes`, 1.4.1)
@@ -1057,7 +1106,7 @@ show the same, in `%APPDATA%\BMS Companion\notes.json` (never in the BMS folder;
 the last 12 missions).
 
 - `GET /api/notes` → `NotesState`: `key` names the mission now — the theater, the flight's callsign and its package, of
-  the printed briefing in EZBoards mode and of the populated flight in WDP mode (`""` with neither), so a PRINT of the
+  the printed briefing in BMS briefing mode and of the populated flight in Planner mode (`""` with neither), so a PRINT of the
   same flight again keeps its notes; `mission` the same in words; `doc` the notes kept for it, else the newest notes
   kept with `keep` (then `carried` is true and `doc.key` is the mission now), else null (the device lays out its
   default boards: laser codes from the cartridge's `[Laser]` LaserTGP/LaserLST, and a block of notes).
@@ -1265,14 +1314,13 @@ guards as above; only `txt log ini cfg md csv json xml lst tdf b` (text), `html 
 
 | Method | Path | Body |
 |---|---|---|
-| POST | `/api/ezboards/auto?on=1\|0` | turns EZBoards on PRINT on or off from any device → `EzStatus` (in WDP mode it stays suspended whatever it is set to) |
 | POST | `/api/contacts/hostiles?on=1\|0` | **Show hostile contacts (live)** on or off from any device's Setup page (1.3.8) → `TacviewStatus`, whose `hostiles` (also `info.tacview.hostiles`, additive; absent from an older PC = off) says which it is. Kept on the PC (`BridgeSettings.ShowHostiles`, off by default, set off once by settings layout 3), so every device and VR board follows it; while off `/api/contacts` carries no hostile contact (see the table above), and each device strips the same again and says so on its map, Picture card, AWACS page and Picture board |
 | POST | `/api/optins?vrPen=1\|0&icpKeys=1\|0` | The PC-wide **opt-in features** (1.4.5; Setup → Opt-in features), either or both → `PcOptIns`, also `info.optIns` (additive; absent = both off). `vrPen`: the pen button on the VR boards (OpenKneeboard's doodles; a board also sets the cursor back to pressing as it starts). `icpKeys`: the ICP keypad below. Kept in `bridge-settings.json` (`VrBoardPen`, `IcpKeysOn`) |
 | GET / POST | `/api/planner/settings[?openedLeftovers=ask\|clean\|keep][?cleanOpened=1\|0]` | the Planner's settings the PC keeps because it acts on them (1.3.9) → `PlannerPcSettings {cleanOpened, openedLeftovers}`. **1.4.1**: `openedLeftovers` is the pilot's choice — `ask` (not chosen: the Planner asks once at the next Open mission… of another campaign flight, Clear them / Keep them, and posts the answer; a new install and settings layout 5), `clean`, `keep` (`BridgeSettings.OpenedLeftovers`); `cleanOpened=1\|0` sets clean/keep; `cleanOpened` answers true only for `clean`; an older PC sends no `openedLeftovers` (empty) and never asks. Before 1.4.1: **Start each opened mission with clean lines, PPTs and Open 1/2 steerpoints** (`BridgeSettings.CleanOpenedMission`, on by default, set on once by settings layout 4; acted on at `POST /api/mission/opened?clean=1`), shown and set in the Planner's Settings window on every device; an older PC answers 404 and the window greys the switch. See *The cartridge ledger* |
-| GET / POST | `/api/taxi` | what the Taxi page is showing (`TaxiSelection {airportId, runway, outbound, spot?, at, radio?}`), so a VR board can follow it. `radio` (1.3.8, additive, GET only): the last controller's call to the pilot's own flight from BMS's debug log (`RadioTaxi`, see *The radio*), served only when the PC heard it after the last POST; the live taxi board applies it over the selection. A POSTed `radio` is ignored. `runway` is the runway taxied to, or for the way in (`outbound` false) the runway landed on; `spot` is BMS Ground's number in the network drawn for that trip — the runway's own, or for the way in the reciprocal end's taxi-in network (`routeShown` in `TaxiRouting.kt`); POST sets it (400 for anything else). In memory only, and **per mission**: a GET answers an empty selection once the mission it was made for is no longer the one `/api/mission` serves (a new PRINT in EZBoards mode, a Populate or a switch of mode — `MissionData.missionKey`), so the last mission's runway and spot never stand for the next |
+| GET / POST | `/api/taxi` | what the Taxi page is showing (`TaxiSelection {airportId, runway, outbound, spot?, at, radio?}`), so a VR board can follow it. `radio` (1.3.8, additive, GET only): the last controller's call to the pilot's own flight from BMS's debug log (`RadioTaxi`, see *The radio*), served only when the PC heard it after the last POST; the live taxi board applies it over the selection. A POSTed `radio` is ignored. `runway` is the runway taxied to, or for the way in (`outbound` false) the runway landed on; `spot` is BMS Ground's number in the network drawn for that trip — the runway's own, or for the way in the reciprocal end's taxi-in network (`routeShown` in `TaxiRouting.kt`); POST sets it (400 for anything else). In memory only, and **per mission**: a GET answers an empty selection once the mission it was made for is no longer the one `/api/mission` serves (a new PRINT in BMS briefing mode, a Populate or a switch of mode — `MissionData.missionKey`), so the last mission's runway and spot never stand for the next |
 | GET / POST | `/api/boards` | the VR boards' configuration (`BoardConfig`), set by the PC's VR boards page and kept in `bridge-settings.json` as `Boards` |
 | GET | `/api/kneeboard/page?i=<n>&max=<px>` | page `n` of the kneeboard UOAF's HTML Briefing tool exported, as `image/jpeg` (`max` 320-3000, default 1400); 404 when there is none |
-| POST | `/api/kneeboard/open` | opens the HTML Briefing tool's own window on the BMS PC → `{message}`. **In WDP mode** (1.3.8) nothing is started: HTTP 409 `{error, message}`, both the sentence `MissionMode.HTML_BRIEF_SUSPENDED` (its export writes cockpit pages 1-3 over the Planner's Upd Kneeboard pages); `/api/kneeboard/page` still serves what it exported. `BridgeInfo.kneeboard.runSuspended` says which it is |
+| POST | `/api/kneeboard/open` | opens the HTML Briefing tool's own window on the BMS PC → `{message}`. **In Planner mode** (1.3.8) nothing is started: HTTP 409 `{error, message}`, both the sentence `MissionMode.HTML_BRIEF_SUSPENDED` (its export writes cockpit pages 1-3 over the Planner's Upd Kneeboard pages); `/api/kneeboard/page` still serves what it exported. `BridgeInfo.kneeboard.runSuspended` says which it is |
 | GET | `/api/mfd/keys` | what each of the forty OSBs is bound to in the pilot's key file → `{inFront, blocked, fromKeyFile, keys[{side, n, key}], rockers[{side, which, up, callback, key}]}`; `blocked` (1.3.8, additive): why no press can reach BMS (BMS elevated, the PC program not), else ""; `rockers` (1.3.8, additive): the sixteen rocker halves (`which` gain/sym/con/brt), `callback` the BMS callback (`SimCBEOSB_BRTDOWN_L`, `SimCBEOSB_GAINUP_R` — per display since BMS 4.38.2, `SimRadarGainUp` before; empty for SYM/CON, which BMS has none for), `key` empty when it is not bound (`MfdRockerKey`) |
 | POST | `/api/acmi/clear` | moves the ACMI recordings (never `.vhs`) to the BMS PC's Recycle Bin → `{deleted, bytes}` |
 | GET | `/api/maptile?map=<id>&style=<style>&z=<0-12>&r=<row>&c=<col>` | one 512 px map tile (1.4.0) as `image/jpeg`, for the levels past the ones the apps bundle (z5 and deeper; topographic z4 and deeper): `map` a map id (`korea`, `balkans`, `hellas`, `israel`, `falklands`), `style` `relief`/`satellite`/`dark`/`chart`/`topo`, tile `r`,`c` of the 2^z × 2^z grid counted from the north-west. Drawn on the PC from Falcon BMS's own terrain (`MapTiles.kt`: the height map for every style but satellite, BMS's photoreal textures — `GlobalColorMap`, `4K`, `16K`, `Hires/Day` — for satellite), read only; kept in the PC's memory (64 MB, least recently used dropped) and sent with `Cache-Control: max-age=86400` (the only API answer a browser may cache). 404 `{error}` with the reason when the theater's terrain is not on this PC or a file cannot be read; the map then shows the deepest bundled level enlarged |
@@ -1315,9 +1363,9 @@ any other folder takes them from the newest key.
 
 **A switch** is a change of folder like any other: the briefing, cartridge and mission file are read again, and what the
 PC held of the last install is dropped (map tiles drawn from its terrain, target pictures, the mission's ground picture
-and weather, the radio log's calls, WDP mode's snapshot when its save is not in the new folder). The EZBoards,
-html_brief, screenshots and DataCards folders that were inside the last install go back to their defaults, so the next
-PRINT never runs the other install's EZBoards. A device seeing another `bms.baseDir` puts its Planner back on the
+and weather, the radio log's calls, Planner mode's snapshot when its save is not in the new folder). The
+html_brief, screenshots and DataCards folders that were inside the last install go back to their defaults, and the next
+PRINT makes its pages in the new install's folders. A device seeing another `bms.baseDir` puts its Planner back on the
 printed briefing, starts its mission view afresh and drops the DTC page's unsaved edits and the DataCard's entries
 without a question (they were made on the other install's cartridge), reading the new install's cartridge
 (`BmsInstallSeen` → `WdpSession.dropForInstall`). The cartridge ledger follows the folder by itself (it lives in the
@@ -1379,12 +1427,12 @@ Pictures of the mission's targets drawn on the PC from Falcon BMS's own 3-D mode
 Nothing is shipped: a picture is drawn the first time it is asked for and kept in the PC's memory (12 MB) and in
 `%LOCALAPPDATA%\BMS Companion\Target pictures` (50 MB at most, the least recently used deleted first). A key is a
 class-table number of the theater's `Falcon4_CT.xml` (`ct16` = the SA-6 launcher in Korea); `theater` is a theater's
-name as BMS names it (absent or empty: the mission's — WDP mode's populated one, else the one BMS's mission file is in,
+name as BMS names it (absent or empty: the mission's — Planner mode's populated one, else the one BMS's mission file is in,
 else BMS's current one).
 
 | Method | Path | Answer |
 |---|---|---|
-| GET | `/api/targets/mission` | `TargetSet {theater, mission, groups[{title, kind, note?, items[{key, name, role?, count?, category?}]}], error?}`: the flight's own targets (`kind` "target": each waypoint's target and each seat's designated one in the save that holds the flight — a unit's vehicles, an objective's buildings, the one building a waypoint names — **only those an enemy team holds** (hostile or at war in the stances of the flight's team or of the team controlling it; an objective's owner from the save's `.obd`), never a take-off or landing waypoint's; `TargetPictures.flightTargetsOf`), then the mission's threats (`MissionData.ground`'s air defences and the printed Threat Analysis rows, each system once as its battalion from `Falcon4_UCD.xml`: launcher, fire-control radar, other radars, other air defences, support, trucks last; `note` the briefing's place words), then the spotted ships ("ship"). `mission` is the mission it is of (`MissionData.missionKey`). Asking starts drawing the front-right and rear-left plain pictures in the background. **The Planner's flight** (1.4.1, additive; Upd Kneeboard's Target pictures, `KneeboardTargets.query`): `?theater=<theater name>&save=<save file>&flight=<num/creator>` answers that save's flight whether or not it was populated — its targets, the threat picture Populate would make for it (`MissionGrounds.forFlight`, with the printed briefing's Threat Analysis when the print is this flight's) and its ships, `mission` = `plan-<theater>\|<save>\|<flight>\|<save's file time>` — unless WDP mode's snapshot is that same flight (then the snapshot's answer, `wdp-<at>`); `?printed=1` answers the printed briefing's flight (EZBoards mode's answer, `ez-<time>`, unless the snapshot was populated from that print). Without either, the Mission section's mode decides; in WDP mode before a Populate that is `error` "Populate from Planner first." |
+| GET | `/api/targets/mission` | `TargetSet {theater, mission, groups[{title, kind, note?, items[{key, name, role?, count?, category?}]}], error?}`: the flight's own targets (`kind` "target": each waypoint's target and each seat's designated one in the save that holds the flight — a unit's vehicles, an objective's buildings, the one building a waypoint names — **only those an enemy team holds** (hostile or at war in the stances of the flight's team or of the team controlling it; an objective's owner from the save's `.obd`), never a take-off or landing waypoint's; `TargetPictures.flightTargetsOf`), then the mission's threats (`MissionData.ground`'s air defences and the printed Threat Analysis rows, each system once as its battalion from `Falcon4_UCD.xml`: launcher, fire-control radar, other radars, other air defences, support, trucks last; `note` the briefing's place words), then the spotted ships ("ship"). `mission` is the mission it is of (`MissionData.missionKey`). Asking starts drawing the front-right and rear-left plain pictures in the background. **The Planner's flight** (1.4.1, additive; Upd Kneeboard's Target pictures, `KneeboardTargets.query`): `?theater=<theater name>&save=<save file>&flight=<num/creator>` answers that save's flight whether or not it was populated — its targets, the threat picture Populate would make for it (`MissionGrounds.forFlight`, with the printed briefing's Threat Analysis when the print is this flight's) and its ships, `mission` = `plan-<theater>\|<save>\|<flight>\|<save's file time>` — unless Planner mode's snapshot is that same flight (then the snapshot's answer, `wdp-<at>`); `?printed=1` answers the printed briefing's flight (BMS briefing mode's answer, `ez-<time>`, unless the snapshot was populated from that print). Without either, the Mission section's mode decides; in Planner mode before a Populate that is `error` "Populate from Planner first." |
 | GET | `/api/targets/system?name=<names>` | `TargetGroup`: one system's battalion; `name` may hold several names separated by `\|` (the threat guide's TacRef name, its name, its aliases), tried in order: the exact vehicle name, then its system ("SA-6"), then any other telling word of it ("MIM-104 Patriot" → "Patriot"). `items` empty and `note` the reason when none is found |
 | GET | `/api/targets/catalog[?theater=]` | `TargetCatalog {theater, categories[{name, items[]}], error?}`: every land and sea vehicle and every building of the theater with a model, each name once, by category (SAM launchers, Radars, Air-defence support, Anti-aircraft guns, Tanks, APCs and IFVs, Artillery and rockets, Surface-to-surface missiles, Trucks, Infantry, Other vehicles, Ships, Buildings and structures) |
 | GET | `/api/targets/picture?key=ct<n>&view=fr\|rl&look=plain\|intel&w=<px>[&theater=]` | `image/jpeg`, `w` × `w·5/8` (`w` 160-1600, default 640): the model from the front right or the rear left, 30° from above, orthographic; `plain` a grey model on a sand ground with its shadow and a scale bar, `intel` a black-and-white targeting-pod picture (contrast, blur, noise, reticle, the name). 400 for a key that is not `ct<n>`, 404 for a class with no model in this install, 422 when the model cannot be read, 503 when Falcon BMS's folder is unknown — each with `{error}` |
@@ -1452,14 +1500,14 @@ With browser access off, `/` shows a short status page instead.
 
 ## Security
 
-Everything is meant for a trusted home LAN. The server provides read-only data; the actions it exposes to devices are running the configured `EZBOARDS.BAT` (no arguments from the client), moving chosen screenshots to the Recycle Bin, and the writes into the BMS folder below. Each is off until the pilot switches it on where the ground rules ask for it, never writes a file in place without a temporary file and an atomic move, and answers a refusal in words:
+Everything is meant for a trusted home LAN. The server provides read-only data; the actions it exposes to devices are making the briefing pages (no text from the client), moving chosen screenshots to the Recycle Bin, and the writes into the BMS folder below. Each is off until the pilot switches it on where the ground rules ask for it, never writes a file in place without a temporary file and an atomic move, and answers a refusal in words:
 - Falcon BMS's own config files, through `/api/cfg`, once the pilot has taken the backup: `User/Config` and nothing else, keys limited to `[A-Za-z0-9_]`, values to a single line, the original kept in `User/Config/BackUp`.
 - Weather maps, through `/api/weather`, once that theater's originals have been copied aside into its `Campaign/BMS Companion Backup/`.
 - The pilot's cartridge, through `/api/cartridge/save`, written at once as WDP writes it (only the edited keys, no backup); with `te=`, also that save's own mission file (a TE's, a training's or a campaign's; in a campaign's never a zeroed route point) in its campaign folder, in place with no backup, and never a campaign start.
-- The F-16's 3D kneeboard pages, through `/api/kbprint`, in place with no backup (they are made again by EZBoards, BMS's PRINT or this Print); a page file that does not exist is never created.
+- The F-16's 3D kneeboard pages, through `/api/kbprint`, in place with no backup (they are made again at PRINT or by this Print); a page file that does not exist is never created.
 - The Planner's own files, through `/api/files/write`, where the pilot saved them in the Planner's file window: only the types WDP's Save dialogs write (`.ini`, `.ppi`, `.bdc`, the DTC's backup files, `.txt`, `.jpg`, `.png`), never a program, a script, a `.cfg` or a weather map; a file already there only after the pilot said Replace. The folders WDP makes for them (`DataCards\<mission>\<package>\<callsign>`, `Files\<part>`, `SavedMaps`), through `/api/files/mkdir`. A Callsign.ini the pilot opened from outside `User\Config` with Open Callsign.ini File is that page's cartridge, and Save to DTC writes it there the same way.
 
-Campaign files are only ever read (`/api/campaign`), and WDP mode's snapshot (`/api/mission/populate`) — like the plan
+Campaign files are only ever read (`/api/campaign`), and Planner mode's snapshot (`/api/mission/populate`) — like the plan
 an older client sends to `/api/plan` — is kept in the PC's own settings folder, never in the BMS folder. Switching mode
 writes nothing into Falcon BMS. File names from a client are plain names checked against a listing the PC made, except on `/api/files`, the Planner's file window: there a client sends a path, which must be on one of the PC's own drives (never a network share, which would make the PC log on to a machine the client named); any folder may be **listed** (hidden and system items left out), and only the Planner's file types are read or written, so anyone on the network can read those types of file anywhere on the PC's drives. BMS Companion's own settings can still only be changed in the PC program itself. The firewall rules it offers are limited to the local subnet. There is no login: anyone on the same network can open the app or the API.
 

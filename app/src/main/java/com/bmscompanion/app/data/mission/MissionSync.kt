@@ -304,6 +304,8 @@ object MissionPrefs {
         "setup_page",
         // the overhaul: Fly's text size (read at arm's length on this screen) and this device's recent searches
         "fly_text_pct", "search_recent",
+        // dark or light (Setup's Appearance): a tablet in daylight and the PC at night are the usual pair
+        "app_look", "ui_scale_pct",
     )
     val EXCLUDED_PREFIXES: List<String> = listOf(
         "pc_", "dash_", "mission_last_", "planner_sync_aside.", "mission_sync", "bullseye_", "cl:", "open_wp_", "cmd_", "open_cmd_", "@",

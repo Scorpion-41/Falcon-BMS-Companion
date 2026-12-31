@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -9,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.filled.Tune
@@ -63,7 +66,7 @@ import com.bmscompanion.app.ui.theme.Hud
  * reach the PC had to open the very section that was empty because of it to find out why. As a section of its own
  * it sits in the rail beside the others, visible from anywhere, including from a page that has nothing to show.
  *
- * Four pages since the overhaul ([SetupPage]): Connection, Falcon BMS, Preferences, Help, and on the PC a fifth, VR
+ * Its pages ([SetupPage]): Connection, Falcon BMS, Display, Preferences, Help, and on the PC a sixth, VR
  * boards (the OpenKneeboard addresses: set up once, so they left Plan › Kneeboards). The cards on each are
  * whatever the platform's `MissionSetupPane` puts there: the PC's has the BMS folder, the checklist and the server
  * settings, a tablet's has finding the PC and the guides. It opens on Connection while this device is not linked,
@@ -71,6 +74,11 @@ import com.bmscompanion.app.ui.theme.Hud
  */
 @Composable
 fun SetupScreen(nav: NavHostController) {
+    // the link is polled while Setup shows: its lamps and the PC's settings are read from it (opened first, nothing else asks)
+    DisposableEffect(Unit) {
+        MissionLink.acquire()
+        onDispose { MissionLink.release() }
+    }
     // the version shown here and in the About page is AppVersion's; a device linked to a PC of another version says so
     val info by MissionLink.info.collectAsState()
     val link by MissionLink.state.collectAsState()
@@ -81,7 +89,7 @@ fun SetupScreen(nav: NavHostController) {
     val page = SetupNav.page.let { if (it == SetupPage.VR && vr == null) SetupPage.CONNECTION else it }
     // Android's Back: a Setup page other than the first goes to the first, and from there leaves Setup (no-op elsewhere)
     androidx.activity.compose.BackHandler(enabled = page != SetupPage.CONNECTION) { SetupNav.select(SetupPage.CONNECTION) }
-    Column(Modifier.fillMaxSize().background(Hud.Bg)) {
+    Column(Modifier.fillMaxSize().hudGround()) {
         // no subtitle (the review, 2.5): the version is About's; only a PC of another version is worth a line
         BmsTopBar("Setup", pc?.let { "The PC runs BMS Companion $it" })
         val phone = !isMedium()
@@ -143,6 +151,8 @@ enum class SetupPage(val label: String, val icon: ImageVector, val short: String
     CONNECTION("Connection", Icons.Default.Wifi, "Link"),
     BMS("Falcon BMS", Icons.Default.Memory, "BMS"),
     VR("VR boards", Icons.Default.ViewInAr, "VR"),
+    /** the look and the text size (1.5.1): a page of their own, or they are missed among the preferences */
+    DISPLAY("Display", Icons.Default.Contrast, "Display"),
     PREFS("Preferences", Icons.Default.Tune, "Prefs"),
     HELP("Help", Icons.Default.QuestionMark, "Help"),
 }

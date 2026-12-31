@@ -51,6 +51,7 @@ import com.bmscompanion.app.ui.components.RwrBadge
 import com.bmscompanion.app.ui.components.RwrMark
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlinx.coroutines.delay
 
@@ -173,8 +174,8 @@ fun GalleyScreen(nav: NavHostController) {
                             val on = d == dish
                             Text(
                                 "${d.name} · ${d.seconds / 60}:${"%02d".format(d.seconds % 60)}",
-                                Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Hud.Amber.copy(alpha = 0.18f) else Hud.Surface2)
-                                    .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.6f) else Hud.Outline, RoundedCornerShape(8.dp))
+                                Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Hud.tint(Hud.Amber, 0.18f) else Hud.Surface2)
+                                    .border(1.dp, if (on) Hud.Amber.ink(0.6f) else Hud.Outline, RoundedCornerShape(8.dp))
                                     .clickable { dish = d; running = false; done = false; left = d.seconds }
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 color = if (on) Hud.Amber else Hud.Text, fontSize = 13.sp,
@@ -200,7 +201,7 @@ fun GalleyScreen(nav: NavHostController) {
 private fun GalleyKey(label: String, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
         modifier.height(44.dp).clip(RoundedCornerShape(10.dp)).background(if (primary) Hud.Green.copy(alpha = 0.2f) else Hud.Surface2)
-            .border(1.dp, if (primary) Hud.Green.copy(alpha = 0.6f) else Hud.Outline, RoundedCornerShape(10.dp)).clickable(onClick = onClick),
+            .border(1.dp, if (primary) Hud.Green.ink(0.6f) else Hud.Outline, RoundedCornerShape(10.dp)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = if (primary) Hud.Green else Hud.Text, fontWeight = FontWeight.SemiBold) }
 }

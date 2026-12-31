@@ -42,6 +42,7 @@ import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.mission.CampRef
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -387,7 +388,7 @@ internal fun ColumnScope.PlannerSettingsWindow(onClose: () -> Unit) {
 @Composable
 private fun Heading(text: String) {
     Text(
-        text.uppercase(), color = Hud.TextFaint, fontSize = fingerSp(10f), fontWeight = FontWeight.Bold,
+        text.uppercase(), color = Hud.Head, fontSize = fingerSp(11f), fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 6.dp, start = 2.dp),
     )
 }
@@ -439,7 +440,7 @@ private fun Toggle(name: String, what: String, on: Boolean, probe: String, enabl
         Box(
             // a panel switch: a hairline slot, the lever brass when on (no filled track)
             Modifier.size(width = 38.dp, height = 22.dp).clip(RoundedCornerShape(3.dp))
-                .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
+                .border(1.dp, if (on) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
                 .padding(3.dp),
             contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
         ) {

@@ -1,5 +1,95 @@
 # Changelog
 
+## 1.5.1 (BMS 4.38.2) — December 2026
+
+**Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **Setup → Help → About → Download**, or the update icon at the top right, then **Install**; existing settings are kept. The user guide, `BMS-Companion-User-Guide-1.5.1.pdf`, is published beside them.
+
+BMS Companion now makes the cockpit kneeboard's briefing pages itself, in five designs, so EZBoards is no longer needed. Also in this release: light and textured looks, a text size for the whole app, updates that install where the program is, clearer Command pages, and the current Hellas, Balkans and Falklands theaters.
+
+Built for Falcon BMS 4.38.2.
+
+### Read before updating
+
+- **The portable zip, one last time by hand.** The updater in 1.5.0 always runs the Windows installer. If you use the zip, download the 1.5.1 zip and unzip it over your copy; from then on updates install in that folder. An installed copy in a folder of your own choice goes to the default folder this one time, and later updates keep the folder.
+- **Page 1 of the cockpit kneeboard is written at every PRINT** in BMS briefing mode, on the F-15C pages 1 and 2, unless the switch is off. A switch that was off stays off. The page can also be moved.
+- **Pages EZBoards wrote on other page numbers stay** until something replaces them. **Put BMS's page back** in the Kneeboard printer restores BMS's own. A set of your own EZBoards pages keeps working: run EZBoards yourself, and move the briefing pages or switch them off.
+- **Updating a theater:** 1.5.0 keeps the theater's map file open while it runs. Exit it before updating or removing a theater. 1.5.1 no longer does this.
+
+### Briefing pages without EZBoards
+
+- **Two pages, made by the PC program at PRINT.** The left knee has the times, the package, your flight and the comm ladder. The right knee has the steerpoints with the minimum fuel at each, Bingo and Joker, target steerpoints, weather, support and the briefed threats. The F-16 gets both on page 1; the F-15C, which has one kneeboard, on pages 1 and 2. EZBoards and the .NET 8 runtime are no longer needed.
+- **Five designs:** Classic, Line-up card, By airfield, Route line and Plain, on light or dark paper. Plan → Kneeboards → **Briefing pages** shows your own two pages in each design, and **PREVIEW** opens one large. The section folds to one line once it is set. The choice is kept on the PC and can be made from any device.
+- **Dark paper on night missions:** chosen by the mission's date, times and place. The switch is on to begin with.
+- **UHF and VHF are marked** on every frequency and channel, in every design.
+- **The page number is yours.** When the pages move, the old page gets BMS's own picture back.
+- **Kept up to date:** the pages are made again when the DTC or the fuel plan changes what they say, but never while you are in 3D, and never over a page another tool has written since.
+- **All twenty shipped theaters,** each in the folder its jets read.
+- **New names for the two modes:** EZBoards mode is now **BMS briefing mode**, and WDP mode is now **Planner mode**. They work as before.
+
+### Looks and text size
+
+- **Setup → Display** is a new page with the app's look and its text size. Both are kept per device.
+- **Looks:** Dark (the default), **Olive**, **Sand**, **Light**, or Follow system. Olive and Sand have a light fabric texture. Ground charts and the Planner's pages follow the look. Map styles, cockpit displays, target pictures, VR boards and printed pages keep their own colours.
+- **Headings, labels and values are easier to tell apart** in every look and on every platform. Section headings stand on a quiet band, labels are plain and slightly muted, and values are bold with their units smaller beside them. Every list of values and every table shades every second row slightly, so a value is read against its own label.
+- **Planner tooltips** are readable in every look. On the PC, a tooltip near the bottom of the window no longer covers the button it describes.
+- **Text size:** 90, 100, 110, 125 or 150 % on every platform, on the PC also with Ctrl +, Ctrl − and Ctrl 0. Keys that show only a symbol keep their size.
+
+### The PC program
+
+- **Updates install where the program is.** A portable copy is updated in its own folder, and the old version comes back if the update cannot be completed. An installed copy keeps its folder. Where the folder cannot be written, the update is downloaded and the steps are shown. Reported by **TheTurbs** (GitHub issue #17).
+- **Exit** is on the rail, on the server page and in Setup. Closing the window still keeps the program in the tray. Exit asks first when devices are connected or Falcon BMS is running.
+- **ACMI Recording in the BMS Launcher** is shown on the setup checklist and the Live traffic card, because live traffic needs a recording. Reported by **TheTurbs** (GitHub issue #16).
+
+### Planner and kneeboards
+
+- **DataCard headings, true or magnetic:** press the heading column's title, **HDG T** or **HDG M**. The printed card follows. A saved card always holds the true headings. Magnetic needs the PC.
+- **Stores, weights and drag from your own Falcon BMS:** the Loadout window, the Performance page, the Hangar and the Briefing's drag figures read the PC's own files, so a theater update counts at once. Without the PC the built-in list is used, and the page says which of the two it is.
+- **Target pictures → Put on kneeboard** opens the Kneeboard printer with the pictures on the next free page.
+- **The printer names the folder** it writes to, and the theater it is shared with.
+
+### Fly, Hangar and Reference
+
+- **ON SPOT** on the Dashboard: the number of the parking spot the jet stands on. It opens the Taxi page.
+- **Invert view axis** in the Hangar sets which way a drag turns the aircraft. It is on to begin with and kept per device.
+- **Magnetic declination** on the airfield page is BMS's own figure for the field. It always read 0°.
+
+### Command
+
+- **Open window:** All, Campaign, TE, Training or Quick save. Requested by **karpiyon** (GitHub issue #18).
+- **View in 3D** on a flight's loadout. Requested by **karpiyon** (GitHub issue #14).
+- **Any free callsign** of the theater can be given to a flight.
+- **Squadrons off the map:** a base choice of its own when a squadron is added, for units that enter from the edge of the theater.
+- **The missions a squadron takes:** a bar per role, which can lower the aircraft's own rating but not raise it.
+- **MissionData in plain words:** one mission per row, with the team chosen at the top. The full table is still there.
+- **Team priorities** have names and bars, and **Reset** returns them to the campaign's start.
+- **PAKs:** the areas round a campaign's primary objectives, as a list, on the map and as a page, with each team's priority. `<theater>.pak` can be filled from the open campaign and restored.
+- **Brigades in bulk:** one order for many brigades, and loose battalions gathered into brigades.
+- **A store with none in stock** can be loaded, with a warning. Requested by **karpiyon** (GitHub issue #20).
+- **Reserve** is no longer offered to air-defence battalions: Falcon BMS turns it into Air Defense. Reported by **karpiyon** (GitHub issue #19).
+
+### Theater data
+
+- **Hellas for HTO 1.0.5,** with LHTO and Hellas WCP: Corfu's runways 16/34, HARMs on stations 4 and 6 of the HAF Block 52+ and 52M, 320 Squadron (was 321), ground levels and parking.
+- **Falklands for 4.38.2:** 18 TACAN channels, 23 airport codes, 6 aircraft, new stores and pictures, and Ark Royal's angled deck.
+- **Balkans HF1** needs no change to the app's data.
+- **Weights and drag** in the built-in list were out of date for the Balkans, Hellas, Hellas WCP and Israel, and missing for MidEast.
+
+### Fixes
+
+- **Kneeboard pages did not show in the cockpit** in some theaters, because they were written to a folder the jet does not read. The folder is now read from each jet's own model. The F-16 in Israel, and both jets in the six Korea 2012 theaters and OFM KTO, use Korea's pages, so a page printed there also shows in Korea.
+- **LOAD in BMS could miss lines and PPTs** when the flight was in two saves. Save to DTC now writes both saves and names them.
+- **Pilot name and callsign** could end in letters of an older name.
+- **Flights shifted in time** (Command) that are already in the air are now at their planned altitude, position and state.
+- **Speeds under 30 kt** can be set for ships and ground units (Command).
+- **Imported theaters:** US Southwest and theaters like it got Korea's airbases. Import the theater again.
+- **VR boards** no longer zoom on a double tap, and say how their pages turn. Reported by **TheTurbs** (GitHub issue #16).
+- **Dark kneeboard pages** are no longer framed in white in the page viewer and on the VR board.
+- **The weather maker** opens on the theater BMS is set to while BMS is closed too.
+- **Delete old debug logs:** the switch and its buttons react at once.
+- **Android's Back** closes an open Planner window. It used to leave the Planner.
+- **Setup's status** could show an error when Setup was the first page opened.
+- **Map style names** in the Planner's map options were cut to two letters, and the Map's steerpoint text ran into the bullseye figure.
+
 ## 1.5.0 (BMS 4.38.2) — December 2026
 
 **Files:** `BMS-Companion-PC.msi` (or the portable `.zip`) for the PC that runs Falcon BMS, `BMS-Companion.apk` for Android. Update from **Setup → Help → About → Download**, or the update icon at the top right, then **Install**; existing settings are kept. The user guide, `BMS-Companion-User-Guide-1.5.0.pdf`, is published beside them and has been rewritten for the new layout.

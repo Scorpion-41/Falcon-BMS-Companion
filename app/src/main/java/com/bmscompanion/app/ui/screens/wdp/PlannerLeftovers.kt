@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
  * The PC keeps a ledger of every key Save to DTC wrote and for which mission ([com.bmscompanion.app.data.mission.CartridgeLedger]);
  * every save says which mission it is for ([missionNow]: a save's flight, else the printed briefing's). Since 1.3.8
  * nothing is asked and nothing is drawn as "left from …": **Open mission… / Pick a flight** tells the PC which flight
- * was opened ([planned] → `POST /api/mission/opened`), and in WDP mode another flight is a new mission, for which the
+ * was opened ([planned] → `POST /api/mission/opened`), and in Planner mode another flight is a new mission, for which the
  * PC clears by itself what the Planner saved for an earlier flight (every device shows a short note with Undo).
  */
 object PlannerLeftovers {
@@ -57,7 +57,7 @@ object PlannerLeftovers {
     }
 
     /**
-     * After Open mission… or Pick a flight ([PlannerMissionState.plan]): the PC is told which flight was opened. In WDP
+     * After Open mission… or Pick a flight ([PlannerMissionState.plan]): the PC is told which flight was opened. In Planner
      * mode another flight than the last one is a new mission, and the PC clears by itself what the Planner saved for an
      * earlier flight; the DTC page then reads the cartridge again (asking first over edits not saved). [clean]: another
      * flight than the one planned before — with **Start each opened mission with clean lines, PPTs and Open 1/2 steerpoints** on, the PC

@@ -19,7 +19,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -293,16 +292,13 @@ internal fun WdpTipHost() {
                     y = y.coerceIn(margin, (c.maxHeight - margin - p.height).coerceAtLeast(margin))
                     layout(c.maxWidth, c.maxHeight) { p.place(x, y) }
                 }
-                .clip(shape).background(TIP_BG).border(1.dp, Hud.Outline, shape)
+                .clip(shape).background(Hud.TipGround).border(1.dp, Hud.TipEdge, shape)
                 .padding(horizontal = 10.dp, vertical = 7.dp),
         ) {
             Text(
                 s.text,
-                style = TextStyle(color = Hud.Text, fontSize = if (finger) 14.sp else 12.5.sp, lineHeight = if (finger) 19.sp else 17.sp),
+                style = TextStyle(color = Hud.TipInk, fontSize = if (finger) 14.sp else 12.5.sp, lineHeight = if (finger) 19.sp else 17.sp),
             )
         }
     }
 }
-
-/** The tip's ground: darker than any of the Planner's surfaces, so it reads over a grey WDP page and a dark one. */
-private val TIP_BG = Color(0xF2161A20)

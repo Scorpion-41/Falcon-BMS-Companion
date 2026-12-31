@@ -63,7 +63,7 @@ object ContractTest {
         val before = Bridge.settings.value
         val wasRunning = Bridge.running
         try {
-            Bridge.update { it.copy(BmsDirOverride = fixture.path, AutoEzBoardsOnPrint = false) }
+            Bridge.update { it.copy(BmsDirOverride = fixture.path, PagesOnPrint = false) }
             Bridge.startForCheck()
             appendLine()
             appendLine("== 2. routes (BMS folder: ${Bridge.install.baseDir})")
@@ -136,7 +136,7 @@ object ContractTest {
                 Triple("POST", "/api/cartridge/save", editBody),
                 Triple("POST", "/api/weather/backup", ""), Triple("POST", "/api/weather/restore", ""),
                 Triple("POST", "/api/cfg/backup", ""), Triple("POST", "/api/cfg/set", "1"), Triple("POST", "/api/rtt/enable", ""),
-                Triple("POST", "/api/ezboards/generate", ""), Triple("POST", "/api/media/delete", "[\"x.png\"]"),
+                Triple("POST", "/api/pages/generate", ""), Triple("POST", "/api/media/delete", "[\"x.png\"]"),
                 Triple("POST", "/api/acmi/clear", ""), Triple("POST", "/api/kbprint/file", "{}"), Triple("POST", "/api/kbprint/shipped", ""),
             )
             for ((method, path, body) in writes) {

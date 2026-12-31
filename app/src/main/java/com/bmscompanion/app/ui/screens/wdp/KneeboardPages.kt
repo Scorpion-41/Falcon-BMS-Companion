@@ -123,8 +123,8 @@ object KneeboardPages {
      * app's data once, then kept, so the first capture is not taken while the grid is still on its way.
      */
     suspend fun preload(kind: String) {
-        // EZBoards mode: the Mission section's own mission and fields, read before any page draws from them (1.4.1)
-        if (KneeboardEzSource.active) KneeboardEzSource.prepare()
+        // BMS briefing mode: the Mission section's own mission and fields, read before any page draws from them (1.4.1)
+        if (KneeboardBriefingSource.active) KneeboardBriefingSource.prepare()
         // the other page kinds load their own data (maps, airfields, forms): asked directly, not left to warm()
         if (kind in KneeboardExtraPages.ids) { KneeboardExtraPages.preload(kind); return }
         if (kind in KneeboardMorePages.ids) { KneeboardMorePages.preload(kind); return }

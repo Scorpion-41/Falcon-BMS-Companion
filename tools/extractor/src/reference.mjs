@@ -33,13 +33,18 @@ const ENTRY_PICTURE_SLIPS = { 'MR.2 Nimrod': 'f35c', 'MLRS Family of Munition': 
 // An aircraft or store whose class-table row BMS links to another type's entry: neither the picture nor the link.
 const LINKED_TO_ANOTHER_TYPE = {
   'J-15': 'SU37', 'MiG-17PF': 'MIG19PM', 'Su-30MKK': 'J16', 'GR.9': 'AV8B', 'AV-8B+': 'gr9', 'Su-xx RPod': 'FRECON',
+  // the Falklands 4.38.2 renamed its rows and left the links: Chile's (FACh) F-16A on the Dutch jet's entry
+  'F-16A-20 FAC': 'F16AMRNLAF',
 };
 // Linked to its type's entry, whose photo shows another air arm's jet (the THK F-16 on BMS's "F-16C Block 40", the
 // ROKAF F-4E, the U.S. Navy aggressor F-5E …): the link stays, the picture does not.
 const PICTURED_IN_ANOTHER_NATION = {
   'F-16CM-40': 'F16C40', 'F-15A IAF': 'F15A', 'F-4E IAF': 'F4E', 'F-4E USAF': 'F4E', 'F-4E EAF': 'F4D', 'RF-4C': 'RF4C',
   'F-5E FAC': 'F5E', 'F-5E RJAF': 'F5E', 'F-5E ROKAF': 'F5E', 'Mirage F1EJ': 'MF1CT',
+  'F-16A-20 USAF': 'f16a20fac', 'F-16AM FAA': 'F16AMRDAF',
 };
+// An aircraft whose own entry BMS links to another row (the Falklands 4.38.2's S.2C has the S.2B's): its entry's picture.
+const ENTRY_OF_ITS_NAME = { 'S.2B Buccaneer': 's2b' };
 const slipped = (table, name, pic) => !!pic && table[name]?.toLowerCase() === pic.toLowerCase();
 
 /*
@@ -67,6 +72,7 @@ const NATION_PICTURES = [
   { pic: 'F16AMRNLAF', nation: 'Netherlands', type: F16 },
   { pic: 'F16AMRNoAF', nation: 'Norway', type: F16 },
   { pic: 'F16AMBE', nation: 'Belgium', type: F16 },
+  { pic: 'f16a20fac', nation: 'Chile', type: /\bF-16A-20/ },
   { pic: 'F15CIAF', nation: 'Israel', type: /\bF-15/ },
   { pic: 'F15A', nation: 'USA', type: /\bF-15/, prefer: /F-15A/ },
   { pic: 'F15C', nation: 'USA', type: /\bF-15/, prefer: /F-15C/ },
@@ -81,6 +87,7 @@ const NATION_WORDS = {
   HAF: 'Greece', PXII: 'Greece', PXIII: 'Greece', PXIV: 'Greece', THK: 'Turkey', TUAF: 'Turkey', IAF: 'Israel', IDF: 'Israel',
   ROKAF: 'Korea', ROK: 'Korea', JASDF: 'Japan', EAF: 'Egypt', RJAF: 'Jordan', USAF: 'USA', USN: 'USA', USMC: 'USA',
   RAF: 'UK', RN: 'UK', RDAF: 'Denmark', RNLAF: 'Netherlands', RNOAF: 'Norway', BAC: 'Belgium', BAF: 'Belgium', SYAF: 'Syria',
+  FAC: 'Chile',
 };
 export function nationOf(name) {
   const found = new Set((name.match(/[A-Za-z]+/g) || []).map((w) => NATION_WORDS[w.toUpperCase()]).filter(Boolean));
@@ -203,7 +210,7 @@ export function buildReference(theaters) {
   const sameNation = [];
   for (const a of acList) {
     if (a.pic) continue;
-    const pic = samenationPicture(a.name);
+    const pic = samenationPicture(a.name) ?? ENTRY_OF_ITS_NAME[a.name];
     if (pic && pics.jobs.has(pic.toLowerCase())) { a.pic = pic; sameNation.push(a.name); }
   }
   acList.sort((a, b) => a.familyTitle.localeCompare(b.familyTitle) || a.name.localeCompare(b.name, 'en', { numeric: true }));

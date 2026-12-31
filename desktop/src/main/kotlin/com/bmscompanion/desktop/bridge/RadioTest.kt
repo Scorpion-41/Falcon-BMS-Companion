@@ -3,6 +3,8 @@ package com.bmscompanion.desktop.bridge
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.airfield.Airfield
 import com.bmscompanion.app.data.airfield.routeShown
+import com.bmscompanion.app.data.mission.LinkMode
+import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.data.mission.RadioCalls
 import com.bmscompanion.app.data.mission.RadioCategory
 import com.bmscompanion.app.data.mission.RadioContext
@@ -26,6 +28,7 @@ import java.io.File
  *    36 picks spot 04 in the taxi-in network (runway 18's); a call to a wingman or another flight picks nothing.
  * 7. Deleting old logs, on a scratch folder inside the copy: keeps the newest N sessions, never the newest, never the
  *    log being read, never crash dumps, screenshots or other files; the packet `.csv` files go with their session.
+ * 8. The clean-up card: each choice is on the device with its own count as soon as the PC has answered.
  */
 object RadioTest {
     fun run(copy: File): String = buildString {
@@ -199,6 +202,32 @@ object RadioTest {
             check(DevGuard.on && refusal?.startsWith(DevGuard.REFUSAL) == true, "the real install's logs folder would be refused in a developer run ($refusal)")
         }
         scratch.deleteRecursively()
+
+        // ---- 8. the card: a choice shows at once, with the files it would take, not at the next poll or plan
+        appendLine(); appendLine("8. The clean-up card answers at once (the settings' BMS folder)")
+        Bridge.start()
+        Bridge.install.refresh(Bridge.settings.value.BmsDirOverride)
+        val mine = Bridge.install.baseDir
+        if (mine == null || !File(mine).canonicalPath.equals(copy.canonicalPath, true)) appendLine("     not run: BmsDirOverride is not this copy")
+        else {
+            val before = Bridge.settings.value
+            val sessions = (1..4).map { File(logs, "2026-08-0${it}_100000_xlog.txt").apply { writeText("x"); setLastModified(old) } }
+            // a device linked to this program: nothing polls here, so only the answers can change what it holds
+            @Suppress("UNCHECKED_CAST")
+            fun link(field: String, value: Any?) {
+                (MissionLink::class.java.getDeclaredField(field).apply { isAccessible = true }.get(MissionLink) as kotlinx.coroutines.flow.MutableStateFlow<Any?>).value = value
+            }
+            link("_mode", LinkMode.LOCAL)
+            link("_info", Bridge.info())
+            val seen = listOf("?on=1&keep=2&days=0", "?on=1&keep=1&days=0", "?on=0&keep=3&days=0").map { q ->
+                runBlocking { MissionLink.radioCleanup(q) }
+                MissionLink.info.value?.radio?.cleanup.let { Triple(it?.on, it?.keep, it?.files) }
+            }
+            check(seen.map { it.first to it.second } == listOf(true to 2, true to 1, false to 3) && (seen[1].third ?: 0) > (seen[0].third ?: 0), "three choices in a row, each shown with its own count: $seen")
+            sessions.forEach { it.delete() }
+            Bridge.update(reapply = false) { before }
+        }
+        Bridge.stop()
 
         val fails = lines().count { it.startsWith("FAIL") }
         appendLine(); appendLine(if (fails == 0) "All radio checks passed." else "$fails radio check(s) failed.")

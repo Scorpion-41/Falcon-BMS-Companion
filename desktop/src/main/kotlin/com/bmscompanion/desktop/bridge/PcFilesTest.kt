@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -300,7 +301,7 @@ object PcFilesTest {
         Platform.touchFirst = touch
         val scene = ImageComposeScene((wDp * density).toInt(), (hDp * density).toInt(), Density(density)) {
             CompositionLocalProvider(LocalConfiguration provides Configuration(wDp, hDp)) {
-                BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { PcFileWindowHost() } }
+                BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { PcFileWindowHost() } }
             }
         }
         try {

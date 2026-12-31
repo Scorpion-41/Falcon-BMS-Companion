@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.BandedRows
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import com.bmscompanion.app.ui.theme.hudRound
@@ -82,6 +84,7 @@ import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.components.isWide
 import com.bmscompanion.app.ui.components.rememberChartState
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlin.math.roundToInt
 
@@ -89,13 +92,26 @@ import kotlin.math.roundToInt
 object TaxiPrefs {
     private const val NIGHT_KEY = "taxi_chart_night"
     // these follow another device's change too (MissionSync, PrefWatch); the stacked page's sheet share is this device's
-    private var night by com.bmscompanion.app.data.mission.prefState(NIGHT_KEY) { Repo.getInt(NIGHT_KEY, 1) }
+    // One choice for the dark look (night until chosen, as it always was) and one for the light looks (day until
+    // chosen): a "night" kept from before the light look existed left the diagrams dark on a light page.
+    private const val NIGHT_LIGHT_KEY = "taxi_chart_night_light"
+    private var night by com.bmscompanion.app.data.mission.prefState(NIGHT_KEY) { Repo.getInt(NIGHT_KEY, -1) }
+    private var nightOnLight by com.bmscompanion.app.data.mission.prefState(NIGHT_LIGHT_KEY) { Repo.getInt(NIGHT_LIGHT_KEY, 0) }
 
     var darkChart: Boolean
-        get() = night != 0
-        set(v) { night = if (v) 1 else 0; Repo.putInt(NIGHT_KEY, night) }
+        get() = if (com.bmscompanion.app.ui.theme.HudSkin.light) nightOnLight == 1 else night != 0
+        set(v) {
+            val n = if (v) 1 else 0
+            if (com.bmscompanion.app.ui.theme.HudSkin.light) { nightOnLight = n; Repo.putInt(NIGHT_LIGHT_KEY, n) }
+            else { night = n; Repo.putInt(NIGHT_KEY, n) }
+        }
 
-    val inks: ChartInks get() = if (darkChart) ChartInks.night else ChartInks.day
+    /** The diagram's paper goes with the look: a pale sheet on Light, parchment on Sand (and a day chart on Olive), field green on Olive. */
+    val inks: ChartInks get() {
+        val skin = com.bmscompanion.app.ui.theme.HudSkin
+        val olive = skin.olive && !skin.light
+        return if (darkChart) { if (olive) ChartInks.olive else ChartInks.night } else if (olive || skin.sand) ChartInks.sand else ChartInks.day
+    }
 
     private const val TURN_KEY = "taxi_chart_turn"
     private const val TURN_TALL_KEY = "taxi_chart_turn_tall"
@@ -544,7 +560,7 @@ fun TaxiPill(text: String, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .clip(hudRound(8))
             .background(if (Hud.onPaper) (if (selected) Hud.Cyan.copy(alpha = 0.18f) else Hud.Surface) else if (selected) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-            .border(1.dp, if (Hud.onPaper) (if (selected) Hud.Cyan.copy(alpha = 0.7f) else Hud.Outline.copy(alpha = 0.6f)) else if (selected) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(8))
+            .border(1.dp, if (Hud.onPaper) (if (selected) Hud.Cyan.ink(0.7f) else Hud.Outline.copy(alpha = 0.6f)) else if (selected) Hud.Amber.ink(0.7f) else Hud.OutlineStrong, hudRound(8))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         color = if (Hud.onPaper) (if (selected) Hud.Cyan else Hud.Text) else if (selected) Hud.Text else Hud.TextDim,
@@ -600,7 +616,7 @@ private fun PhoneChartKeys(modifier: Modifier, inks: ChartInks, state: com.bmsco
             buttonFace(inks, more, "More: turn, zoom, night chart, my jet", { more = !more }) {
                 iconFace(inks, androidx.compose.material.icons.Icons.Default.MoreHoriz, more)
             }
-            DropdownMenu(more, onDismissRequest = { more = false }, modifier = Modifier.background(Hud.Surface)) {
+            DropdownMenu(more, onDismissRequest = { more = false }, modifier = Modifier.hudPlate()) {
                 val fit = TaxiPrefs.turn == TaxiPrefs.TURN_FIT
                 @Composable
                 fun item(text: String, check: Boolean? = null, act: () -> Unit) = DropdownMenuItem(
@@ -691,7 +707,7 @@ private object ChartKeys {
 private val brassKey: androidx.compose.ui.graphics.Color get() = Hud.Amber
 
 @Composable
-private fun buttonFace(inks: ChartInks, on: Boolean, describe: String, action: () -> Unit, face: @Composable () -> Unit) = Box(
+private fun buttonFace(inks: ChartInks, on: Boolean, describe: String, action: () -> Unit, face: @Composable () -> Unit) = com.bmscompanion.app.ui.theme.Steady { Box(
     // lit = a brass bar along the key's foot over the same ground, never a solid fill (the overhaul's rule)
     Modifier.size(ChartKeys.key).clip(hudRound(8))
         .background(inks.ground.copy(alpha = 0.88f))
@@ -700,7 +716,7 @@ private fun buttonFace(inks: ChartInks, on: Boolean, describe: String, action: (
         .clickable(onClick = action)
         .semantics { contentDescription = describe },
     contentAlignment = Alignment.Center,
-) { face() }
+) { face() } }
 
 @Composable
 private fun iconFace(inks: ChartInks, v: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean) =
@@ -844,16 +860,18 @@ private fun ClearanceCard(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            clearance.steps.forEachIndexed { i, step ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onStep(stepRange(clearance, i)) }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Text("${i + 1}", Modifier.width(20.dp), color = Hud.TextFaint, style = LocalExtra.current.monoSmall)
-                    Text(step.text, Modifier.weight(1f), color = Hud.Text, fontSize = 13.sp)
-                    step.ft?.let {
-                        Spacer(Modifier.width(8.dp))
-                        Text("${it.roundToInt()} ft", color = Hud.TextDim, style = LocalExtra.current.monoSmall)
+            BandedRows {
+                clearance.steps.forEachIndexed { i, step ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onStep(stepRange(clearance, i)) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Text("${i + 1}", Modifier.width(20.dp), color = Hud.TextFaint, style = LocalExtra.current.monoSmall)
+                        Text(step.text, Modifier.weight(1f), color = Hud.Text, fontSize = 13.sp)
+                        step.ft?.let {
+                            Spacer(Modifier.width(8.dp))
+                            Text("${it.roundToInt()} ft", color = Hud.TextDim, style = LocalExtra.current.monoSmall)
+                        }
                     }
                 }
             }
@@ -904,7 +922,7 @@ private fun SpotCard(route: AfRoute?, spot: AfSpot?, liveSpot: Int?, outbound: B
                     // on BMS's own parking charts, so the list reads the way the chart beside it does.
                     val shape = RoundedCornerShape(if (p.small) 50 else 4)
                     val edge = when {
-                        mine -> if (Hud.onPaper) Hud.Cyan.copy(alpha = 0.8f) else Hud.Amber.copy(alpha = 0.9f)
+                        mine -> if (Hud.onPaper) Hud.Cyan.ink(0.8f) else Hud.Amber.ink(0.9f)
                         p.alert -> alertInk.copy(alpha = 0.85f)
                         else -> Hud.Outline.copy(alpha = 0.5f)
                     }

@@ -509,10 +509,8 @@ object ExAirports {
     }
 
     private class End(val h: Header, var des: String, val hdgTrue: Double, val ils: String?, val pattern: ExPattern?)
-    private class Obj(val campId: Double, val name: String, val ocd: Double, val x: Double, val y: Double)
     private class OcdType(val type: Double, val name: String?, val runways: Double)
 
-    private val CAMP_OBJ = Regex("<CampObj CampId=\"(\\d+)\">([\\s\\S]*?)</CampObj>")
     private val ICAO_IN = Regex("\\(([A-Z0-9]{4})\\)")
     private val ICAO_TAIL = Regex("${Js.S}*\\([A-Z0-9]{4}\\)${Js.S}*\\z")
     private val ICAO_ANY = Regex("\\([A-Z0-9]{4}\\)")
@@ -523,7 +521,7 @@ object ExAirports {
     /**
      * `buildAirports(th)`: the theater's airports, navaids, radio map and places, and the runway geometry the ground
      * charts take ([ExAirportsResult.geo]). Never throws: what cannot be read is logged and left out (a theater without
-     * CampObjData.XML has none — the extractor stops there).
+     * CampObjData.XML and without a readable start has none).
      */
     fun build(th: ExTheater, log: com.bmscompanion.desktop.importer.ImportLog = th.bms.log): ExAirportsResult {
         return try { buildInner(th) } catch (e: Exception) { log.fail("airports: ${th.id}", e); ExAirportsResult.EMPTY }
@@ -532,16 +530,11 @@ object ExAirports {
     private fun buildInner(th: ExTheater): ExAirportsResult {
         val bms = th.bms
         val db = ExDb.load(th)
-        // parseRecords keys on Num; CampObjData uses CampId attribute instead.
-        val campText = bms.readText(bms.findFileCI(th.campaignDir, "CampObjData.XML"))
-        if (campText == null) { bms.log.fail("airports: ${th.id} has no CampObjData.XML in its campaign folder"); return ExAirportsResult.EMPTY }
-        val objs = LinkedHashMap<Double, Obj>()
-        for (m in CAMP_OBJ.findAll(campText)) {
-            val body = m.groupValues[2]
-            fun g(t: String): String? = Regex("<$t>([^<]*)</$t>").find(body)?.groupValues?.get(1)
-            val id = Js.number(m.groupValues[1])
-            objs[id] = Obj(id, Js.trim(g("CampName") ?: ""), Js.number(g("OcdIndex")), Js.number(g("PositionX")), Js.number(g("PositionY")))
-        }
+        // BMS's own list of the theater's objectives, or its campaign start's where that list is another theater's
+        val found = ExCampObjects.of(th, db)
+        val objs = found.objs
+        if (objs.isEmpty()) { bms.log.fail("airports: ${th.id} has no CampObjData.XML and no campaign start in its campaign folder"); return ExAirportsResult.EMPTY }
+        if (found.instead) bms.log.warn("objectives from ${found.source}, not CampObjData.XML: ${found.note}") else bms.log.info("objectives from ${found.source}: ${found.note}")
         val stations = parseStations(bms, bms.findFileCI(th.campaignDir, "Stations+Ils.dat"))
         val atcByCamp = loadAtcDir(th)
         // BMS's own terrain, for the fields whose ATC file gives no elevation (ExElevation)

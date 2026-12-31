@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.bandHead
+import com.bmscompanion.app.ui.components.BandedRows
 import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
@@ -62,16 +64,18 @@ import kotlin.math.roundToInt
  * device ([FuelPrefs]).
  */
 object FuelPrefs {
-    private const val KEY = "fuel_plan"
+    const val KEY = "fuel_plan"
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
 
     // and another device's change of them is taken (MissionSync, PrefWatch)
     var settings by com.bmscompanion.app.data.mission.prefState(KEY) { load() }
         private set
 
-    private fun load(): FuelPlan.Settings = runCatching {
-        Repo.getString(KEY)?.let { json.decodeFromString(FuelPlan.Settings.serializer(), it) }
-    }.getOrNull() ?: FuelPlan.Settings()
+    private fun load(): FuelPlan.Settings = parse(runCatching { Repo.getString(KEY) }.getOrNull())
+
+    /** The settings as they are kept; the method's own figures for none or an unreadable text. */
+    fun parse(text: String?): FuelPlan.Settings =
+        runCatching { text?.let { json.decodeFromString(FuelPlan.Settings.serializer(), it) } }.getOrNull() ?: FuelPlan.Settings()
 
     fun set(s: FuelPlan.Settings) {
         settings = s
@@ -120,7 +124,7 @@ suspend fun fuelLoad(b: Briefing?, callsign: String?, theater: String? = THIS_MI
 /** [fuelLoad]: the Mission section's theater */
 private const val THIS_MISSION = "@mission"
 
-/** The app's id of the theater the Mission section shows (WDP mode: the populated mission's; else BMS's). */
+/** The app's id of the theater the Mission section shows (Planner mode: the populated mission's; else BMS's). */
 suspend fun missionTheaterId(): String? {
     val info = MissionLink.info.value
     val name = MissionLink.mission.value?.populated?.theater?.takeIf { info.wdpMode && it.isNotBlank() } ?: info?.bms?.theater
@@ -219,7 +223,7 @@ fun FuelPlanCard(merged: MergedMission, env: MissionEnv, compact: Boolean = fals
 }
 
 /**
- * The Planner has the Mission section's flight open (WDP mode, the populated flight: the save and flight it planned,
+ * The Planner has the Mission section's flight open (Planner mode, the populated flight: the save and flight it planned,
  * or the printed briefing when the snapshot carries it) and its DataCard page made, so the card may take this plan's
  * Bingo and Joker.
  */
@@ -366,14 +370,14 @@ private fun FuelTable(plan: FuelPlan.Result, compact: Boolean, next: Int? = null
     val mono = LocalExtra.current.monoSmall.copy(fontSize = if (compact) 11.sp else 12.sp)
     val head = TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = Hud.TextFaint, letterSpacing = 0.4.sp)
     val cols = listOf(0.45f, 1.7f, 0.8f, 0.95f, 0.95f, 1.0f)
-    Column(Modifier.fillMaxWidth()) {
+    BandedRows(minRow = 24.dp) {
         // every row starts 8 dp in, so the Bingo row's brass bar has a gutter of its own and never touches its number
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp).padding(vertical = 3.dp)) {
+        Row(Modifier.bandHead().fillMaxWidth().padding(start = 8.dp).padding(vertical = 3.dp)) {
             listOf("#", "WHAT", "TO GO nm", "MIN lb", "EXP lb", "MARGIN").forEachIndexed { i, t ->
                 Text(t, Modifier.weight(cols[i]).padding(horizontal = 2.dp), style = head, maxLines = 1, textAlign = if (i >= 2) TextAlign.End else TextAlign.Start)
             }
         }
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.6f)))
+        androidx.compose.foundation.layout.Box(Modifier.bandHead().fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.6f)))
         plan.rows.forEachIndexed { k, r ->
             val bingo = r.n == plan.bingoAt
             val margin = r.marginLb
@@ -393,7 +397,7 @@ private fun FuelTable(plan: FuelPlan.Result, compact: Boolean, next: Int? = null
             // a tap puts Bingo at that steerpoint (the landing excepted); the chosen one tapped again goes back to the farthest
             val canBingo = !Hud.onPaper && k < plan.rows.size - 1
             Row(
-                Modifier.fillMaxWidth().background(if (bingo && Hud.onPaper) Hud.Amber.copy(alpha = 0.10f) else if (k % 2 == 1) Hud.Text.copy(alpha = 0.035f) else Color.Transparent)
+                Modifier.fillMaxWidth().background(if (bingo && Hud.onPaper) Hud.Amber.copy(alpha = 0.10f) else if (Hud.onPaper && k % 2 == 1) Hud.Text.copy(alpha = 0.035f) else Color.Transparent)
                     .markBar(bingo && !Hud.onPaper)
                     .then(if (canBingo) Modifier.clickable {
                         val s = FuelPrefs.settings
@@ -479,7 +483,7 @@ private fun FuelSettingsFold(s: FuelPlan.Settings) {
                 }
             }
         }
-        Column {
+        BandedRows {
             if (two) fields.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { pair.forEach { f -> Column(Modifier.weight(1f)) { f() } }; if (pair.size == 1) Spacer(Modifier.weight(1f)) }
             } else fields.forEach { it() }

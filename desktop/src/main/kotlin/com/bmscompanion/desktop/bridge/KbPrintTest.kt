@@ -28,10 +28,10 @@ import javax.imageio.ImageIO
  * Upd Kneeboard ([KneeboardPrint], [Dds]) against a **copy** of a BMS folder, file by file (R3-KNEEBOARD §9,
  * without the backup, README and enable steps, which the user's rule removed: the pages are written in place).
  *
- * 1. Where the pages are, per theater (LHTO → Hellas, EF2000 → Balkans, the Korean add-ons → KTO, OFM KTO one page),
+ * 1. Where the pages are, per theater (LHTO → Hellas, EF2000 → Balkans, the Korean add-ons and OFM KTO → KTO),
  *    and where BMS ships its own copies (KTO, Hellas, Balkans).
- * 2. Who made each page now: BMS, EZBoards, html_brief, WDP (DevIL), this program (per half, from its tag); EZBoards'
- *    claimed halves from its `CONFIG_USER.BAT`.
+ * 2. Who made each page now: BMS, html_brief, WDP (DevIL), this program (per half, from its tag), another tool; the
+ *    halves the briefing pages take at PRINT.
  * 3-6. A print (the test page on 1L+1R, a DataCard-like page on 2L, the test page on 16R): same size, header (but the
  *    tag), format and mips; the printed half ≥ 32 dB; the other half's bytes kept on every block-aligned level; mips
  *    ≥ 35 dB; no other file changed, no stray file; BMS's texconv reads the files (±2); under 2 s a file; printing
@@ -84,8 +84,8 @@ object KbPrintTest {
     }
 
     /**
-     * 12 (1.4.2). The F-15C's pages, `1403-1418.dds` in the same folder, right halves only: the names, the state, EZBoards'
-     * `KNEEBOARD[F15_<n>]` claims as right halves, a print of both halves that writes the right one alone (the left
+     * 12 (1.4.2). The F-15C's pages, `1403-1418.dds` in the same folder, right halves only: the names, the state, the
+     * halves made at PRINT, a print of both halves that writes the right one alone (the left
      * half's pixels unchanged), and BMS's shipped F-15C copy put back. Skipped when the copy has no `1403.dds`.
      */
     private fun f15(root: File, line: (String) -> Unit, report: (Boolean, String, String) -> Unit) {
@@ -98,15 +98,12 @@ object KbPrintTest {
         if (t == null) { line("SKIP no theater of the copy has 1403.dds"); return }
         val at = KneeboardPrint.place(root, t.name, ac)
         check(at.name(1) == "1403.dds" && at.name(16) == "1418.dds", "the F-15C's page names are 1403-1418.dds", "${at.name(1)} … ${at.name(16)}")
-        val st = KneeboardPrint.state(at, null, false)
+        val st = KneeboardPrint.state(at, false)
         check(st.aircraft == ac && st.pages.firstOrNull()?.file == "1403.dds", "the state is the F-15C's", "${st.aircraft} ${st.pages.firstOrNull()?.file}")
         check(st.pages.filter { !it.missing }.all { it.left == it.right }, "each F-15C slot reports its left half as its right one")
-        val ez = File(root.parentFile, root.name + "-kbprint-ez15").apply { deleteRecursively(); mkdirs() }
-        File(ez, "CONFIG_USER.BAT").writeText("SET KNEEBOARD[F15_1]=page_1\r\nSET KNEEBOARD[F15_4]=page_4\r\nREM SET KNEEBOARD[F15_5]=x\r\nSET KNEEBOARD[F16_3L]=x\r\n")
-        val c15 = KneeboardPrint.ezClaims(ez, ac)
-        val c16 = KneeboardPrint.ezClaims(ez)
-        check(c15 == setOf("1R", "4R") && c16 == setOf("3L"), "EZBoards' F15_<n> lines are the right halves; its F16 lines stay the F-16's", "f15 $c15, f16 $c16")
-        runCatching { ez.deleteRecursively() }
+        val c15 = st.pages.filter { it.printLeft || it.printRight }.map { "${it.n}${if (it.printLeft) "L" else ""}${if (it.printRight) "R" else ""}" }
+        val c16 = KneeboardPrint.state(KneeboardPrint.place(root, t.name), false).pages.filter { it.printLeft || it.printRight }.map { "${it.n}${if (it.printLeft) "L" else ""}${if (it.printRight) "R" else ""}" }
+        check(c15 == listOf("1R", "2R") && c16 == listOf("1LR"), "the halves made at PRINT: pages 1 and 2 of the F-15C (its right leg), page 1 of the F-16", "f15 $c15, f16 $c16")
         val n = (1..16).firstOrNull { at.page(it)?.isFile == true && Dds.header(at.page(it)!!.readBytes()).unwritable == null }
         if (n == null) { line("SKIP no F-15C page this program writes"); return }
         val file = at.page(n)!!
@@ -268,7 +265,7 @@ object KbPrintTest {
         check(folder("Korea KTO") != null && koreans.all { folder(it) == folder("Korea KTO") }, "Korea TvT, KTO 80s, LKTO + and - use Korea KTO's pages",
             koreans.joinToString { "$it=${folder(it)}" })
         val ofm = KneeboardPrint.place(root, "OFM KTO")
-        check((1..16).count { ofm.page(it)?.isFile == true } == 1, "OFM KTO has one page (7982 only)")
+        if (ofm.error == null) check(folder("OFM KTO") == folder("Korea KTO"), "OFM KTO: its pilot model names Korea's pages, so those are written", "${folder("OFM KTO")}")
         val kto = KneeboardPrint.place(root, "Korea KTO")
         val hellas = KneeboardPrint.place(root, "Hellas")
         val balkans = KneeboardPrint.place(root, "Balkans")
@@ -279,7 +276,6 @@ object KbPrintTest {
         if (File(root, "Data\\Add-On Balkans\\Docs").isDirectory)
             check(balkans.shipped?.path?.lowercase()?.endsWith("04 3d kneeboards backup\\01 f-16") == true, "Balkans: BMS's own copies in Add-On Balkans\\Docs\\04 3d Kneeboards Backup\\01 F-16", "${balkans.shipped?.name}")
         else line("  (no Add-On Balkans\\Docs in this copy)")
-        check(ofm.shipped == null, "OFM KTO: no shipped copies")
         check(KneeboardPrint.place(root, "No Such Theater").error?.contains("No Such Theater") == true, "an unknown theater name is an error, not a guess",
             KneeboardPrint.place(root, "No Such Theater").error ?: "")
         check(KneeboardPrint.place(root, null).theater?.name == set.all.firstOrNull()?.name, "no theater name: the base theater")
@@ -289,21 +285,26 @@ object KbPrintTest {
         // ---------------------------------------------------------------- 2. owners
         line("== 2. Who made each page now")
         fun owners(p: KneeboardPrint.Place): List<String> {
-            val s = KneeboardPrint.state(p, null, false)
+            val s = KneeboardPrint.state(p, false)
             return s.pages.map { if (it.left == it.right) it.left else "${it.left}/${it.right}" }
         }
-        val ktoOwners = owners(kto)
-        line("  Korea KTO: " + ktoOwners.mapIndexed { i, o -> "${i + 1}=$o" }.joinToString(" "))
-        check(ktoOwners[0] == KbOwner.EZBOARDS && ktoOwners[1] == KbOwner.HTMLBRIEF && ktoOwners[2] == KbOwner.HTMLBRIEF && ktoOwners.drop(3).all { it == KbOwner.BMS },
-            "Korea KTO: page 1 EZBoards (IMAGEMAGICK), 2-3 html_brief (Pillow BGRA), 4-16 BMS's own (equal to DDS_Backup)")
-        val hellasOwners = owners(hellas)
-        line("  Hellas:    " + hellasOwners.mapIndexed { i, o -> "${i + 1}=$o" }.joinToString(" "))
-        check(hellasOwners[0] == KbOwner.EZBOARDS && hellasOwners.drop(1).all { it == KbOwner.BMS }, "Hellas: page 1 EZBoards, 2-16 BMS's own (DXT1, one level)")
-        val balkansOwners = owners(balkans)
-        line("  Balkans:   " + balkansOwners.mapIndexed { i, o -> "${i + 1}=$o" }.joinToString(" "))
-        check(balkansOwners.all { it == KbOwner.BMS }, "Balkans: all BMS's own (DXT1, 12 levels, depth 0)")
-        val ofmOwners = owners(ofm)
-        check(ofmOwners[0] == KbOwner.BMS && ofmOwners.drop(1).all { it == KbOwner.MISSING }, "OFM KTO: page 1 BMS's layout, 2-16 missing", ofmOwners.take(3).joinToString())
+        // whatever was printed on the copy last: a page is BMS's where its bytes are the shipped copy's, a tagged one its tool's
+        for ((name, p) in listOf("Korea KTO" to kto, "Hellas" to hellas, "Balkans" to balkans)) {
+            if (p.error != null || p.shipped == null) continue
+            val o = owners(p)
+            line("  $name: " + o.mapIndexed { i, w -> "${i + 1}=$w" }.joinToString(" "))
+            val wrong = (1..16).filter { n ->
+                val f = p.page(n)?.takeIf { it.isFile }
+                val tag = f?.let { Dds.header(it.readBytes()).tag }.orEmpty()
+                when {
+                    f == null -> o[n - 1] != KbOwner.MISSING
+                    tag.startsWith("BMSCOMPANION") -> KbOwner.COMPANION !in o[n - 1]
+                    p.shippedPage(n)?.let { sha(it) == sha(f) } == true -> o[n - 1] != KbOwner.BMS
+                    else -> KbOwner.COMPANION in o[n - 1]
+                }
+            }
+            check(wrong.isEmpty(), "$name: every page's owner is the file's own (tag, BMS's shipped bytes, layout)", wrong.joinToString { "page $it: ${o[it - 1]}" })
+        }
 
         val ownerDir = File(pictures, "owners").also { it.mkdirs() }
         run {
@@ -311,7 +312,10 @@ object KbPrintTest {
             val sample = File(ownerDir, "7982.dds")
             if (devil != null) devil.copyTo(sample, overwrite = true)
             else {
-                val b = kto.page(1)!!.readBytes()
+                // one level of DXT1, whatever layout the copy's page 1 has now
+                val was = kto.page(1)!!.readBytes()
+                val b = Dds.header(was).let { h -> was.copyOf(128 + h.width * h.height / 2) }
+                "DXT1".forEachIndexed { i, c -> b[84 + i] = c.code.toByte() }
                 fun put(o: Int, v: Int) { b[o] = v.toByte(); b[o + 1] = (v shr 8).toByte(); b[o + 2] = (v shr 16).toByte(); b[o + 3] = (v shr 24).toByte() }
                 put(8, 0xA1007); put(24, 0); put(28, 1); put(108, 0x1000)
                 for (i in 32 until 76) b[i] = 0
@@ -321,10 +325,10 @@ object KbPrintTest {
             check(o.left == KbOwner.WDP && o.right == KbOwner.WDP, "WDP's DevIL page is told as WDP's (${if (devil != null) "WDP's own output" else "synthetic header"})", o.left)
             // this program's own tag names each half, and what was printed there
             val tagged = Dds.print(kto.page(4)!!.readBytes(), Dds.header(kto.page(4)!!.readBytes()), arrayOf(null, null),
-                KneeboardPrint.tag(KneeboardPrint.Owners(KbOwner.COMPANION, KbOwner.EZBOARDS, KbKind.DATACARD_LEFT, null)))
+                KneeboardPrint.tag(KneeboardPrint.Owners(KbOwner.COMPANION, KbOwner.HTMLBRIEF, KbKind.DATACARD_LEFT, null)))
             val tf = File(ownerDir, "7985.dds").also { it.writeBytes(tagged) }
             val t = KneeboardPrint.owners(tf, Dds.header(tagged), null)
-            check(t.left == KbOwner.COMPANION && t.right == KbOwner.EZBOARDS && t.leftKind == KbKind.DATACARD_LEFT && t.rightKind == null,
+            check(t.left == KbOwner.COMPANION && t.right == KbOwner.HTMLBRIEF && t.leftKind == KbKind.DATACARD_LEFT && t.rightKind == null,
                 "our tag says who made each half and what was printed", "'${Dds.header(tagged).tag}' -> ${t.left}(${t.leftKind})/${t.right}")
             check(Dds.header(tagged).tag.length <= Dds.TAG_LENGTH, "the tag fits the header's reserved field", "${Dds.header(tagged).tag.length} of ${Dds.TAG_LENGTH}")
             // a kind past the sixteenth (Picture, 1.3.8) is one base-36 digit, and the first sixteen read as they did
@@ -341,32 +345,14 @@ object KbPrintTest {
             check(KneeboardPrint.owners(File(ownerDir, "7999.dds"), Dds.header(ByteArray(0), 0), null).left == KbOwner.MISSING, "no file: missing")
         }
         run {
-            // EZBoards' claimed halves: from its CONFIG_USER.BAT, REM'd and empty lines ignored (a harmless EZBOARDS.BAT, so it counts as set up)
-            val ez = File(pictures, "ezclaims").also { it.mkdirs() }
-            File(ez, "EZBOARDS.BAT").writeText("@EXIT /B 1\r\n")
-            File(ez, "CONFIG_USER.BAT").writeText(
-                listOf(
-                    "REM /// in-game kneeboards", "SET KNEEBOARD[F16_1L]=page_1", "SET KNEEBOARD[F16_1R]=page_2", "SET KNEEBOARD[F15_1]=page_1",
-                    "SET KNEEBOARD[F15_2]=page_2", "REM SET KNEEBOARD[F16_5L]=page_1", ":: SET KNEEBOARD[F16_6R]=page_1", "SET KNEEBOARD[F16_7L]=",
-                    "set kneeboard[f16_9r]=page_2",
-                ).joinToString("\r\n")
-            )
-            val claims = KneeboardPrint.ezClaims(ez)
-            check(claims == setOf("1L", "1R", "9R"), "EZBoards' claims from CONFIG_USER.BAT (F-16 lines only; REM, :: and empty ones ignored)", claims.joinToString())
-            val s = KneeboardPrint.state(kto, ez.path, false)
-            check(s.pages[0].ezLeft && s.pages[0].ezRight && s.pages[8].ezRight && !s.pages[8].ezLeft && s.pages.count { it.ezLeft || it.ezRight } == 2,
-                "the state marks those halves", "ezConfig ${s.ezConfig}")
-            check(s.ezConfig == "ezclaims\\CONFIG_USER.BAT", "the config is named without an absolute path", "${s.ezConfig}")
-            val stripped = File(root, "Tools\\EZBoards")
-            if (EzBoardsRunner.isValidDir(stripped.path)) {
-                val s2 = KneeboardPrint.state(kto, stripped.path, true)
-                check(s2.ezConfig == "Tools\\EZBoards\\CONFIG_USER.BAT" && s2.pages.none { it.ezLeft || it.ezRight } && s2.bmsIn3d,
-                    "the copy's stripped EZBoards: named, claims nothing", "${s2.ezConfig}")
-            }
-            val s3 = KneeboardPrint.state(kto, File(pictures, "no-ezboards").path, false)
-            check(s3.ezConfig == null, "no EZBoards: no config named")
+            // the halves PRINT fills: page 1, or the page the pilot chose; none while nothing is made at PRINT
+            fun marked(st: KbPrintState) = st.pages.filter { it.printLeft || it.printRight }.map { "${it.n}${if (it.printLeft) "L" else ""}${if (it.printRight) "R" else ""}" }
+            val s = KneeboardPrint.state(kto, false)
+            check(marked(s) == listOf("1LR"), "the state marks page 1, both knees, as made at PRINT", marked(s).joinToString())
+            check(marked(KneeboardPrint.state(kto, false, page = 4)) == listOf("4LR"), "and page 4 when the pilot chose page 4")
+            check(marked(KneeboardPrint.state(kto, true, onPrint = false)).isEmpty(), "and none when nothing is made at PRINT")
             val slot = s.pages[0]
-            check(slot.format == "DXT1" && slot.mips == 1 && slot.size == 2048 && slot.problem == null && s.pages[1].format == "BGRA" && s.pages[15].format == "DXT5" && s.pages[15].mips == 12,
+            check(listOf(0, 1, 15).all { i -> val h = Dds.header(kto.page(i + 1)!!.readBytes()); s.pages[i].let { it.size == h.width && it.mips == h.levels && it.problem == null && it.format in setOf("DXT1", "DXT5", "BGRA") } },
                 "the state gives each file's format, levels and size", "${slot.format}/${slot.mips}/${slot.size}, ${s.pages[1].format}, ${s.pages[15].format}/${s.pages[15].mips}")
             check(s.shipped && !s.twin && s.folder == kto.folderLabel && s.theater == "Korea KTO" && s.error == null, "the state's folder, theater, shipped copies, no twin",
                 "${s.folder}, ${s.theater}, shipped=${s.shipped}")
@@ -376,6 +362,7 @@ object KbPrintTest {
         // ---------------------------------------------------------------- 3-4. a print
         line("== 3. Before: every file of the copy hashed")
         val before = snapshot(root)
+        val wasOwners = KneeboardPrint.state(kto, false).pages
         line("  ${before.size} files")
         line("")
         line("== 4. Print: the test page on 1L and 1R, a DataCard-like page on 2L, the test page on 16R")
@@ -463,10 +450,10 @@ object KbPrintTest {
         val changed = afterOne.keys.filter { before[it] != afterOne[it] }.sorted()
         val want = jobs.map { "${kto.folderLabel!!.lowercase()}\\${KneeboardPrint.pageName(it.n)}" }.sorted()
         check(changed == want && afterOne.keys == before.keys, "only those three files changed, and no file appeared or went", diff(before, afterOne))
-        val st = KneeboardPrint.state(kto, null, false)
+        val st = KneeboardPrint.state(kto, false)
         fun o(n: Int) = st.pages[n - 1].let { "${it.left}(${it.leftKind ?: "-"})/${it.right}(${it.rightKind ?: "-"})" }
-        check(o(1) == "companion(test)/companion(test)" && o(2) == "companion(datacard-l)/htmlbrief(-)" && o(16) == "bms(-)/companion(test)",
-            "the owners now: page 1 ours both halves, 2 ours left and html_brief's right, 16 BMS's left and ours right", "${o(1)}, ${o(2)}, ${o(16)}")
+        check(o(1) == "companion(test)/companion(test)" && o(2) == "companion(datacard-l)/${wasOwners[1].right}(${wasOwners[1].rightKind ?: "-"})" && o(16) == "${wasOwners[15].left}(${wasOwners[15].leftKind ?: "-"})/companion(test)",
+            "the owners now: page 1 ours both halves, 2 ours left and its right as it was, 16 its left as it was and ours right", "${o(1)}, ${o(2)}, ${o(16)}")
         line("")
 
         // ---------------------------------------------------------------- 5. texconv
@@ -536,7 +523,7 @@ object KbPrintTest {
             val levels = (0 until i16.levels).filter { copyable(i16, it) }
             val kept = levels.count { DdsTest.halfBytes(afterPrint[16]!!, i16, it, 1).contentEquals(DdsTest.halfBytes(n16, i16, it, 1)) }
             check(p16.result.status == KbFileResult.WRITTEN && kept == levels.size, "the test page on 16L: the right half printed before is kept on levels 0-${levels.last()}", "$kept of ${levels.size}")
-            val t16 = KneeboardPrint.state(kto, null, false).pages[15]
+            val t16 = KneeboardPrint.state(kto, false).pages[15]
             check(t16.left == KbOwner.COMPANION && t16.right == KbOwner.COMPANION && t16.leftKind == KbKind.TEST, "and both halves are now ours")
         }
         line("")
@@ -556,7 +543,7 @@ object KbPrintTest {
             try {
                 twinFile.writeBytes(Dds.newFile(Dds.Kind.DXT1, 4096, 1, 0xFF6080A0.toInt()))
                 val k2 = KneeboardPrint.place(root, "Korea KTO")
-                check(KneeboardPrint.state(k2, null, false).twin, "the state says there is a twin")
+                check(KneeboardPrint.state(k2, false).twin, "the state says there is a twin")
                 val was = twinFile.readBytes()
                 val img = test("9L")
                 val p = KneeboardPrint.printPage(k2, 9, arrayOf(img, null), arrayOf(KbKind.TEST, null))
@@ -571,7 +558,7 @@ object KbPrintTest {
             } finally {
                 if (made) hi.deleteRecursively() else twinFile.delete()
             }
-            check(!KneeboardPrint.state(KneeboardPrint.place(root, "Korea KTO"), null, false).twin, "twin removed again")
+            check(!KneeboardPrint.state(KneeboardPrint.place(root, "Korea KTO"), false).twin, "twin removed again")
         }
         line("")
 
@@ -623,14 +610,12 @@ object KbPrintTest {
             try {
                 val r = KneeboardPrint.printPage(KneeboardPrint.place(root, "Korea KTO"), 14, arrayOf(test("14L"), null), arrayOf(KbKind.TEST, null)).result
                 check(r.status == KbFileResult.REFUSED && r.reason.orEmpty().contains("never creates") && !f.exists(), "a missing page: refused, never created", r.reason ?: "")
-                check(KneeboardPrint.state(kto, null, false).pages[13].missing, "the state says it is missing")
+                check(KneeboardPrint.state(kto, false).pages[13].missing, "the state says it is missing")
                 val rs = KneeboardPrint.putShipped(kto, listOf(14))
                 check(rs.single().status == KbFileResult.REFUSED && !f.exists(), "putting BMS's page back does not create it either", rs.single().reason ?: "")
             } finally {
                 f.writeBytes(keep)
             }
-            val ro = KneeboardPrint.printPage(ofm, 5, arrayOf(test("5L"), null), arrayOf(KbKind.TEST, null)).result
-            check(ro.status == KbFileResult.REFUSED && ro.reason.orEmpty().contains("never creates"), "OFM KTO page 5 (not there): refused", ro.reason ?: "")
         }
         run {
             val f = kto.page(13)!!
@@ -639,7 +624,7 @@ object KbPrintTest {
                 { f.writeBytes(keep.copyOf().also { System.arraycopy("DX10".toByteArray(), 0, it, 84, 4) }) },
                 { f.writeBytes(keep) })
             f.writeBytes(keep.copyOf().also { System.arraycopy("DX10".toByteArray(), 0, it, 84, 4) })
-            val s = KneeboardPrint.state(kto, null, false).pages[12]
+            val s = KneeboardPrint.state(kto, false).pages[12]
             check(s.format == "DX10" && s.problem != null, "the state names the format and the problem", "${s.format}: ${s.problem}")
             f.writeBytes(keep)
         }
@@ -647,7 +632,7 @@ object KbPrintTest {
             val f = kto.page(12)!!
             val keep = f.readBytes()
             refused(12, "a file cut short", { it.contains("cut short") }, { f.writeBytes(keep.copyOf(3_000_000)) }, { }, verifyUndo = false)
-            val s = KneeboardPrint.state(kto, null, false).pages[11]
+            val s = KneeboardPrint.state(kto, false).pages[11]
             check(s.problem?.contains("cut short") == true, "the state says it is cut short", s.problem ?: "")
             val r = KneeboardPrint.putShipped(kto, listOf(12)).single()
             check(r.status == KbFileResult.WRITTEN && sha(f) == sha(kto.shippedPage(12)!!), "BMS's shipped copy rebuilds it", "${r.status} ${r.reason ?: ""}")
@@ -667,19 +652,17 @@ object KbPrintTest {
         check(rs.none { it.status == KbFileResult.REFUSED }, "Korea KTO: nothing refused", rs.filter { it.status == KbFileResult.REFUSED }.joinToString { "${it.file}: ${it.reason}" })
         val equal = (1..16).count { n -> kto.page(n)!!.isFile && sha(kto.page(n)!!) == sha(kto.shippedPage(n)!!) }
         check(equal == 16, "every page is SHA-equal to BMS's DDS_Backup copy", "$equal of 16")
-        check(KneeboardPrint.state(kto, null, false).pages.all { it.left == KbOwner.BMS && it.right == KbOwner.BMS }, "and every page is BMS's again")
+        check(KneeboardPrint.state(kto, false).pages.all { it.left == KbOwner.BMS && it.right == KbOwner.BMS }, "and every page is BMS's again")
         val rs2 = KneeboardPrint.putShipped(kto, (1..16).toList())
         check(rs2.all { it.status == KbFileResult.UNCHANGED }, "again: every page unchanged")
         if (hellas.shipped != null) {
             val h = KneeboardPrint.putShipped(hellas, listOf(1)).single()
-            check(h.status == KbFileResult.WRITTEN && sha(hellas.page(1)!!) == sha(hellas.shippedPage(1)!!), "Hellas page 1 (EZBoards') back to BMS's own", "${h.status} ${h.reason ?: ""}")
+            check(h.status != KbFileResult.REFUSED && sha(hellas.page(1)!!) == sha(hellas.shippedPage(1)!!), "Hellas page 1 back to BMS's own", "${h.status} ${h.reason ?: ""}")
         }
         if (balkans.shipped != null) {
             val b = KneeboardPrint.putShipped(balkans, (1..16).toList())
-            check(b.all { it.status == KbFileResult.UNCHANGED }, "Balkans: already BMS's own, all unchanged", b.map { it.status }.distinct().joinToString())
+            check(b.none { it.status == KbFileResult.REFUSED } && (1..16).all { n -> sha(balkans.page(n)!!) == sha(balkans.shippedPage(n)!!) }, "Balkans: every page BMS's own again", b.map { it.status }.distinct().joinToString())
         }
-        val o1 = KneeboardPrint.putShipped(ofm, listOf(1)).single()
-        check(o1.status == KbFileResult.REFUSED && o1.reason.orEmpty().contains("ships no copy"), "OFM KTO: no shipped copies, refused", o1.reason ?: "")
         line("")
 
         // ---------------------------------------------------------------- 11. the picture
@@ -712,7 +695,7 @@ object KbPrintTest {
         val before = Bridge.settings.value
         val wasRunning = Bridge.running
         try {
-            Bridge.update { it.copy(BmsDirOverride = root.path, AutoEzBoardsOnPrint = false) }
+            Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = false) }
             Bridge.startForCheck()
             check(Bridge.install.baseDir?.let { Theaters.canonical(File(it)) } == Theaters.canonical(root), "the bridge reads the copy", "")
             line("  guard on: ${DevGuard.on}; the copy is ${DevGuard.why(root) ?: "a copy (writes allowed)"}")
@@ -726,7 +709,7 @@ object KbPrintTest {
             val state = runCatching { client.decodeFromString(KbPrintState.serializer(), text(s)) }.getOrNull()
             check(s.status == 200 && state != null && state.pages.size == 16 && state.theater == here.theater?.name && state.folder == here.folderLabel,
                 "GET /api/kbprint/state: 200, sixteen pages, the current theater's folder", "${s.status} ${state?.theater} ${state?.folder}")
-            check(state?.ezConfig == "Tools\\EZBoards\\CONFIG_USER.BAT", "the settings' EZBoards config is named", "${state?.ezConfig}")
+            check(state?.pages?.none { it.printLeft || it.printRight } == true, "nothing is marked as made at PRINT while that is off")
 
             val t = call("GET", "/api/kbprint/thumb", mapOf("n" to "4", "side" to "L", "w" to "256"))
             val img = if (t.status == 200) runCatching { ImageIO.read(ByteArrayInputStream(t.body)) }.getOrNull() else null

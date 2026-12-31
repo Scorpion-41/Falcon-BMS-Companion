@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.components
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.SystemUpdate
 import com.bmscompanion.app.data.update.Updates
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 
 /**
  * Says a newer version is out, and which one.
@@ -37,7 +39,7 @@ fun UpdateBadge(onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boo
     Row(
         modifier
             .clip(RoundedCornerShape(3.dp))
-            .border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
+            .border(1.dp, Hud.Amber.ink(0.8f), RoundedCornerShape(3.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -63,7 +65,7 @@ fun UpdateIcon(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val version = state.latest?.version ?: return
     val words = "BMS Companion $version is out: open About to update"
     androidx.compose.foundation.layout.Box(
-        modifier.size(34.dp).clip(CircleShape).background(Hud.Surface)
+        modifier.size(34.dp).clip(CircleShape).hudPlate()
             .border(1.5.dp, Hud.Amber, CircleShape)
             .clickable(onClickLabel = words, onClick = onClick),
         contentAlignment = Alignment.Center,

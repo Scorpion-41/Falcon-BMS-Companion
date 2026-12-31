@@ -1,10 +1,12 @@
 package com.bmscompanion.desktop.bridge.command
 
+import kotlin.math.hypot
+
 /**
  * The unit editor's operations on many units at once, each one undoable step: resupply every squadron, full
  * rosters, spotting reset, a team's units to another team, every squadron or battalion of a team from one class to
- * another, air-defence battalions on every objective of a kind, and NoPlan on a team's air-defence or artillery
- * battalions.
+ * another, air-defence battalions on every objective of a kind, a team's air-defence or artillery battalions held where
+ * they are, its brigades' orders, its loose battalions put in brigades, and every flight placed by the clock.
  */
 object UnitBulk {
     /** Every squadron's stores as its class's template has them. */
@@ -110,6 +112,132 @@ object UnitBulk {
         if (list.isEmpty()) return Edits.failing("Set by HQ", "uni", "there are no $what${if (owner >= 0) " of that team" else ""}")
         return GroundOps.setFlag(doc, list, GroundOps.U_NOT_BY_HQ, hold, "${if (hold) "Held" else "Back to their HQ"}: ${list.size} $what")
     }
+
+    /** Every flight put where its route has it at the campaign's time, or on the ground when it is not off yet. */
+    fun placeFlights(doc: CommandSave): CommandEdit = UnitEdit.mutate("Place every flight by the clock", doc) {
+        if (doc.flights.isEmpty()) UnitEdit.refuse("the file has no flights")
+        doc.flights.forEach { touch(it); FlightState.settle(doc, it) }
+    }
+
+    // ---------------------------------------------------------------- brigades
+
+    /** The orders a team's brigades can be given in one go. */
+    val BRIGADE_ORDERS = listOf(2, 6, 1, 0)
+
+    private val CITY_TYPES = setOf(8, 28)
+    /** `SecondaryObjPriority` of every theater's Falcon4.aii */
+    private const val SECONDARY_PRIORITY = 15
+
+    /**
+     * The objectives BMS's ground tasking takes for [orders] (GroundTaskingManagerClass::GetAddBits): a linked one;
+     * Secure and Defend a city or town of the team's own on the front or second line (Defend: the third too); Reserve
+     * one behind the lines; Capture an enemy's on the lines.
+     */
+    fun objectivesFor(doc: CommandSave, owner: Int, orders: Int): List<CmdObjective> {
+        val (front, second, third) = ObjectiveBulk.lines(doc)
+        val near = front + second
+        fun city(o: CmdObjective) = UnitClasses.of(doc).clsOfType(o.type)?.type in CITY_TYPES && o.priority > SECONDARY_PRIORITY
+        return doc.objectives.filter { o ->
+            val own = doc.ownerNow(o) == owner
+            o.links.isNotEmpty() && when (orders) {
+                2 -> own && city(o) && o in near
+                6 -> own && city(o) && (o in near || o in third)
+                1 -> !own && o in front && atWar(doc, owner, doc.ownerNow(o))
+                else -> own && city(o) && o !in near && o !in third
+            }
+        }
+    }
+
+    private fun atWar(doc: CommandSave, a: Int, b: Int): Boolean = (doc.teams.getOrNull(a)?.team?.stance?.getOrNull(b) ?: 0) >= 5
+
+    class BrigadePlan(val give: List<Pair<CmdBrigade, CmdObjective>>, val without: Int)
+
+    /**
+     * What [orderBrigades] would give: each brigade of team [owner] the objective it is sent to now when [keep] (and
+     * its owner fits the orders), else the nearest that suits them — an objective a brigade of the plan has already
+     * counts as [SPREAD] cells farther, so they spread out.
+     */
+    fun planBrigades(doc: CommandSave, owner: Int, orders: Int, keep: Boolean): BrigadePlan {
+        val fit = objectivesFor(doc, owner, orders)
+        val sent = HashMap<VuId, Int>()
+        var without = 0
+        val give = ArrayList<Pair<CmdBrigade, CmdObjective>>()
+        for (b in doc.brigades.filter { it.owner == owner && it.unitFlags and GroundOps.U_INACTIVE == 0 }) {
+            val now = doc.objective(b.aobj)?.takeIf { keep && (doc.ownerNow(it) == owner) == (orders != 1) }
+            val o = now ?: fit.minByOrNull { val (x, y) = GroundOps.objCell(it); hypot((x - b.x).toDouble(), (y - b.y).toDouble()) + SPREAD * (sent[it.id] ?: 0) }
+            if (o == null) { without++; continue }
+            sent.merge(o.id, 1, Int::plus)
+            give += b to o
+        }
+        return BrigadePlan(give, without)
+    }
+    private const val SPREAD = 15
+
+    fun orderBrigades(doc: CommandSave, plan: BrigadePlan, orders: Int, battalionsToo: Boolean): CommandEdit {
+        val label = "${GroundOps.ORDERS[orders]} for ${plan.give.size} brigade${if (plan.give.size == 1) "" else "s"}"
+        if (plan.give.isEmpty()) return Edits.failing(label, "uni", "no brigade of that team has an objective for those orders")
+        return Edits.group(label, plan.give.map { (b, o) -> GroundOps.giveOrders(doc, b, orders, o, battalionsToo) })
+    }
+
+    /** The battalions that fight on the ground: airmobile, armour, cavalry, infantry, marines, mechanised, reconnaissance. */
+    private val COMBAT = setOf(2, 3, 4, 7, 8, 9, 15)
+    const val BRIGADE_SIZE = 5
+
+    /** [join]: battalions for brigades that have room; [fresh]: groups for brigades of their own; [left] battalions with none near. */
+    class LoosePlan(val join: List<Pair<CmdBattalion, CmdBrigade>>, val fresh: List<List<CmdBattalion>>, val left: Int)
+
+    /**
+     * Where the loose combat battalions of team [owner] would go: the nearest brigade of the team within [reach] cells
+     * that has room; with [make], those left are grouped (two to five within [reach] of the first) for new brigades.
+     * Air defence, artillery, engineers and supply stay on their own, as do inactive battalions and those held from
+     * their HQ.
+     */
+    fun planLoose(doc: CommandSave, owner: Int, reach: Int, make: Boolean): LoosePlan {
+        fun d(a: CmdUnit, b: CmdUnit) = hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble())
+        val room = doc.brigades.filter { it.owner == owner && it.unitFlags and GroundOps.U_INACTIVE == 0 && GroundOps.subOf(doc, it) in COMBAT }
+            .associateWithTo(LinkedHashMap()) { BRIGADE_SIZE - it.elements.size }
+        val loose = doc.battalions.filter {
+            it.owner == owner && it.parentId.isNone && it.cargoId.isNone && it.unitFlags and GroundOps.U_INACTIVE == 0 && GroundOps.setByHq(it) && GroundOps.subOf(doc, it) in COMBAT
+        }
+        val join = ArrayList<Pair<CmdBattalion, CmdBrigade>>()
+        val rest = ArrayList<CmdBattalion>()
+        for (b in loose) {
+            val br = room.filterValues { it > 0 }.keys.filter { d(it, b) <= reach }.minByOrNull { d(it, b) }
+            if (br == null) rest += b else { join += b to br; room[br] = room.getValue(br) - 1 }
+        }
+        val fresh = ArrayList<List<CmdBattalion>>()
+        var left = 0
+        while (rest.isNotEmpty()) {
+            val first = rest.removeAt(0)
+            val with = if (make) rest.filter { d(first, it) <= reach }.sortedBy { d(first, it) }.take(BRIGADE_SIZE - 1) else emptyList()
+            if (with.isEmpty()) left++ else { fresh += listOf(first) + with; rest.removeAll(with.toSet()) }
+        }
+        return LoosePlan(join, fresh, left)
+    }
+
+    /**
+     * The plan carried out. A new brigade is of its first battalion's kind (else mechanised or whatever combat brigade
+     * the theater has), stands where that battalion does and takes its orders, objective and division.
+     */
+    fun gatherLoose(doc: CommandSave, plan: LoosePlan): CommandEdit {
+        val n = plan.join.size + plan.fresh.sumOf { it.size }
+        val label = "$n loose battalion${if (n == 1) "" else "s"} into brigades"
+        if (n == 0) return Edits.failing(label, "uni", "no loose battalion of that team has a brigade or others of its side near it")
+        return UnitEdit.mutate(label, doc) {
+            for ((b, br) in plan.join) GroundOps.join(this, b, br)
+            if (plan.fresh.isNotEmpty()) {
+                val cls = UnitClasses.of(doc)
+                val types = cls.typesOf(UnitKind.BRIGADE).filter { it.sub in COMBAT }
+                for (group in plan.fresh) {
+                    val lead = group[0]
+                    val type = types.firstOrNull { it.sub == GroundOps.subOf(doc, lead) } ?: types.firstOrNull() ?: UnitEdit.refuse("the theater has no class for a combat brigade")
+                    val br = UnitLife.newBrigade(this, type.type, lead.owner, lead.x, lead.y)
+                    br.orders = lead.orders; br.aobj = lead.aobj; br.destX = lead.destX; br.destY = lead.destY; br.division = lead.division
+                    group.forEach { GroundOps.join(this, it, br) }
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -201,6 +329,14 @@ object UnitChecks {
                     val hps = cls.hardpoints(f.type)
                     f.loadouts.forEach { l -> for (k in 0 until 16) { val id = l.weapons[k]; if (id > 0 && l.counts[k] > 0) { val m = hps[k].max(id); if (m == 0) { l.weapons[k] = 0; l.counts[k] = 0 } else if (l.counts[k] > m) l.counts[k] = m } } }
                 }
+            }
+            if (FlightState.misplaced(doc, f)) out += tag("Routes", false) + Issue(Severity.WARNING, f.id, "${name(f)} is under way at the campaign's time, but BMS would read it as standing on the ground there.", "Place it by the clock") { d -> AirOps.placeByClock(d, f) }
+            // a flight under way has its stores already: only one still to be loaded
+            val short = if (FlightState.phase(doc, f) == FlightState.Phase.PARKED) AirOps.outOfStock(doc, f) else emptyMap()
+            if (short.isNotEmpty()) out += tag("Loadouts", false) + Issue(Severity.WARNING, f.id,
+                "${name(f)} carries ${short.entries.joinToString { (id, n) -> "$n × ${cls.weaponName(id)}" }}; its squadron has none in stock.", "Add them to the squadron's stores") { d ->
+                val sq = d.squadronOf(f)!!
+                Edits.group("Stores for ${name(f)}", short.map { (id, n) -> GroundOps.setStore(d, sq, id, n.coerceAtMost(255)) })
             }
             val back = (1 until f.waypoints.size).firstOrNull { f.waypoints[it].arrive in 1 until f.waypoints[it - 1].depart }
             if (back != null) out += tag("Routes", false) + Issue(Severity.WARNING, f.id, "${name(f)} arrives at waypoint ${back + 1} before it leaves waypoint $back.", "Time the route again from waypoint $back") { d ->

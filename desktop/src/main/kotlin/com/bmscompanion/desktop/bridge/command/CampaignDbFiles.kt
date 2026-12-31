@@ -385,10 +385,24 @@ object CampaignDbFiles {
     /** Which XML file: the row elements (with their key attribute) and, for MissionData, the team around them. */
     internal enum class XmlSpec { MISSION_DATA, CAMP_OBJ }
 
+    /** The team number MissionData files give the block that stands for every team. */
+    const val DEFAULT_TEAM = "-1"
+
+    /** The rows of [team]'s block in a MissionData table. */
+    fun teamRows(rows: List<Row>, team: String): List<Row> = rows.filter { it.cells.firstOrNull() == team }
+
+    /**
+     * [team]'s own block, new: every mission of the Default block as [rows] has it now (Falcon BMS replaces the team's
+     * whole table with its block, so it must hold them all), after the last block of the file.
+     */
+    fun copyDefaultTo(rows: List<Row>, team: String): List<Row> =
+        if (teamRows(rows, team).isNotEmpty()) rows else rows + teamRows(rows, DEFAULT_TEAM).map { Row(-1, listOf(team) + it.cells.drop(1)) }
+
     /**
      * An XML file whose rows are elements of leaf elements: every leaf is a column (in the order the file first has
      * them), edited in place in the text, so the declaration, the byte-order mark, the indentation and every element
-     * the page does not change stay exactly as they were. Rows are neither added nor deleted.
+     * the page does not change stay exactly as they were. Rows are neither added nor deleted one by one; a MissionData
+     * file takes and loses a team's block whole (a new one is the Default block's own text with the row's values).
      */
     private class XmlLayout(val text: String, val spec: XmlSpec) : Layout {
         /** a value's place in the text */
@@ -399,6 +413,9 @@ object CampaignDbFiles {
         override val columns: List<Column>
         override val rows: List<Row>
         private val keyCols: Int
+        /** a team's block: its place in the text (whole lines) and its rows */
+        private class Block(val team: String, val start: Int, val end: Int, val rows: IntRange)
+        private val blocks = ArrayList<Block>()
 
         init {
             val leafRx = Regex("<([A-Za-z_][\\w.-]*)>([^<]*)</\\1>")
@@ -409,6 +426,7 @@ object CampaignDbFiles {
                     for (tm in teamRx.findAll(text)) {
                         val tEnd = text.indexOf("</Team>", tm.range.last).let { if (it < 0) text.length else it }
                         val body = tm.range.last + 1
+                        val firstRow = found.size
                         val elRx = Regex("<([A-Za-z_][\\w.-]*)>\\s*<")
                         var p = body
                         while (p < tEnd) {
@@ -422,6 +440,10 @@ object CampaignDbFiles {
                             found += listOf(tm.groupValues[1], tag) to leaves
                             p = close + tag.length + 3
                         }
+                        val lineStart = text.lastIndexOf('\n', tm.range.first) + 1
+                        val from = if (text.substring(lineStart, tm.range.first).isBlank()) lineStart else tm.range.first
+                        val to = (tEnd + "</Team>".length).coerceAtMost(text.length).let { e -> e + Regex("[ \\t]*\\r?\\n").matchAt(text, e)?.value.orEmpty().length }
+                        blocks += Block(tm.groupValues[1], from, to, firstRow until found.size)
                     }
                 }
                 XmlSpec.CAMP_OBJ -> {
@@ -449,21 +471,43 @@ object CampaignDbFiles {
             if (found.isEmpty()) problems += "No ${if (spec == XmlSpec.MISSION_DATA) "<Team>" else "<CampObj>"} records were found."
         }
 
+        /** The values of [r] that differ from [old], as replacements in the text. */
+        private fun changes(r: Row, old: Row): List<Pair<Span, String>> = (keyCols until columns.size).mapNotNull { c ->
+            val v = r.cells.getOrElse(c) { "" }
+            if (v == old.cells[c]) null
+            else (spans[old.key][c - keyCols] ?: error("${columns[c].name} is not in row ${old.key + 1} of the file, so it cannot be set")) to rawUtf8(xmlEscape(v.trim()))
+        }
+
+        private fun replaced(from: String, at: Int, edits: List<Pair<Span, String>>): StringBuilder {
+            val sb = StringBuilder(from)
+            edits.sortedByDescending { it.first.start }.forEach { (s, v) -> sb.replace(s.start - at, s.end - at, v) }
+            return sb
+        }
+
         override fun write(rows: List<Row>): String {
-            require(rows.size == this.rows.size && rows.indices.all { rows[it].key == it }) { "rows cannot be added to, deleted from or moved in this file" }
+            val kept = rows.filter { it.key >= 0 }
+            val added = rows.filter { it.key < 0 }
+            val keys = kept.map { it.key }
+            require(keys == keys.sorted() && rows.take(kept.size).all { it.key >= 0 }) { "rows cannot be moved in this file" }
+            val gone = this.rows.indices.toSet() - keys.toSet()
+            val lost = blocks.filter { b -> !b.rows.isEmpty() && b.rows.all { it in gone } }
+            require((gone - lost.flatMap { it.rows }.toSet()).isEmpty() && lost.none { it.team == DEFAULT_TEAM }) { "rows cannot be deleted from this file" }
             val edits = ArrayList<Pair<Span, String>>()
-            rows.forEachIndexed { i, r ->
-                val old = this.rows[i]
-                for (c in keyCols until columns.size) {
-                    val v = r.cells.getOrElse(c) { "" }
-                    if (v == old.cells[c]) continue
-                    val span = spans[i][c - keyCols] ?: error("${columns[c].name} is not in row ${i + 1} of the file, so it cannot be set")
-                    edits += span to rawUtf8(xmlEscape(v.trim()))
-                }
+            kept.forEach { edits += changes(it, this.rows[it.key]) }
+            lost.forEach { edits += Span(it.start, it.end) to "" }
+            if (added.isNotEmpty()) {
+                val model = blocks.firstOrNull { it.team == DEFAULT_TEAM && spec == XmlSpec.MISSION_DATA } ?: error("rows cannot be added to this file")
+                val like = model.rows.map { this.rows[it] }
+                val text = added.groupBy { it.cells[0] }.map { (team, mine) ->
+                    require(kept.none { it.cells[0] == team } && team.toIntOrNull() in 0..7) { "team $team already has its block" }
+                    require(mine.map { it.cells[1] } == like.map { it.cells[1] }) { "a team's block must hold every mission of the Default block" }
+                    replaced(this.text.substring(model.start, model.end), model.start, mine.indices.flatMap { changes(mine[it], like[it]) })
+                        .replaceFirst(Regex("Num=\"$DEFAULT_TEAM\""), "Num=\"$team\"")
+                }.joinToString("")
+                val at = blocks.maxOf { it.end }
+                edits += Span(at, at) to text
             }
-            val sb = StringBuilder(text)
-            edits.sortedByDescending { it.first.start }.forEach { (s, v) -> sb.replace(s.start, s.end, v) }
-            return sb.toString()
+            return replaced(this.text, 0, edits).toString()
         }
     }
 

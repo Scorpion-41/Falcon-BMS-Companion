@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.ui.command
 
+import com.bmscompanion.app.ui.components.rowBand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,7 +79,7 @@ object CommandBuiltIns {
             Text(r.kind.label.uppercase(), color = Hud.TextFaint, fontSize = 10.sp, letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 8.dp))
             Rule()
             lines.drop(1).forEach { FactRow("", it) }
-            when (r.kind) {
+            Facts { when (r.kind) {
                 CmdKind.OBJECTIVE -> world.objective(r.id)?.let { o ->
                     FactRow("Id", o.ref.id, mono = true)
                     FactRow("CampId", "${o.campId}", mono = true)
@@ -97,10 +98,10 @@ object CommandBuiltIns {
                     FactRow("Class", u.cls)
                     FactRow("Owner", world.team(u.owner)?.name ?: "${u.owner}", lead = world.teamLead(u.owner))
                     FactRow("Position", "N ${u.north.roundToInt()}  E ${u.east.roundToInt()} ft", mono = true)
-                    if (u.route.isNotEmpty()) FactRow("Waypoints", "${u.route.size} (flying to ${u.currentWp + 1})")
+                    if (u.route.isNotEmpty()) FactRow("Waypoints", "${u.route.size}${if (u.currentWp > 0) " (flying to ${u.currentWp})" else ""}")
                     FactRow("Unit flags", "0x" + u.unitFlags.toString(16), mono = true)
                 }
-            }
+            } }
             SmallNote(if (ctx.doc.editing == null) "Read only: the editor of this kind is not in this build yet." else "This kind has no inspector of its own yet.")
         }
     }
@@ -230,8 +231,8 @@ private fun TeamsView(ctx: CmdContext) {
             world.teams.filter { it.inUse }.forEach { Text(it.name.take(10).uppercase(), color = Hud.TextFaint, fontSize = 10.sp, modifier = Modifier.width(80.dp)) }
         }
         Rule()
-        world.teams.filter { it.inUse }.forEach { tm ->
-            Row(Modifier.fillMaxWidth().height(24.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        world.teams.filter { it.inUse }.forEachIndexed { row, tm ->
+            Row(Modifier.fillMaxWidth().rowBand(row).height(24.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 TeamFlagLead(tm.name, tm.colour)
                 Text(tm.name, color = Hud.Text, fontSize = 12.sp, modifier = Modifier.width(161.dp))
                 Text("${world.units.count { it.owner == tm.n }}", color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.width(70.dp))
@@ -242,7 +243,6 @@ private fun TeamsView(ctx: CmdContext) {
                     Text(s?.let { stance.getOrNull(it) } ?: "—", color = if (s == 4 || s == 5) Hud.Red else Hud.TextDim, fontSize = 12.sp, modifier = Modifier.width(80.dp))
                 }
             }
-            Rule(0.15f)
         }
         if (recs == null) SmallNote("The file's team part could not be read: no stances.")
         SmallNote("Read only until the editor of teams is in this build.")
@@ -257,7 +257,7 @@ private fun CampaignView(ctx: CmdContext) {
         Text("Campaign", color = Hud.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         if (h == null) { SmallNote("The campaign header could not be read."); return@Column }
-        Column(Modifier.width(520.dp)) {
+        Facts(Modifier.width(520.dp)) {
             FactRow("Name", h.uiName.text.trim().takeIf { it.isNotEmpty() && it != "???" } ?: "—")
             FactRow("Theater", h.theaterName.text)
             FactRow("Start file", h.scenario.text)

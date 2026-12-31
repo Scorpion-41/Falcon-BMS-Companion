@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.Platform
 import com.bmscompanion.app.data.hangar.HangarFormat
 import com.bmscompanion.app.ui.theme.Hud
@@ -62,11 +63,17 @@ class HangarCamera {
     var panX by mutableFloatStateOf(0f)
     var panY by mutableFloatStateOf(0f)
 
+    /** The drag turns the view rather than the aircraft: on until the pilot turns it off, the device's own (`hangar_invert_axis`). */
+    var invert by mutableStateOf(Repo.getInt(INVERT, 1) == 1)
+        private set
+
+    fun chooseInvert(on: Boolean) { invert = on; Repo.putInt(INVERT, if (on) 1 else 0) }
+
     fun reset() { yaw = DEFAULT_YAW; pitch = DEFAULT_PITCH; zoom = 1f; panX = 0f; panY = 0f }
 
     /** Turns the view by a drag of [dx], [dy] pixels in a view [span] pixels across (a drag across it turns 200°). */
     fun rotate(dx: Float, dy: Float, span: Float) {
-        val k = 3.5f / span.coerceAtLeast(1f)
+        val k = (if (invert) -3.5f else 3.5f) / span.coerceAtLeast(1f)
         yaw = ((yaw + dx * k) % TWO_PI + TWO_PI) % TWO_PI
         pitch = (pitch + dy * k).coerceIn(-MAX_PITCH, MAX_PITCH)
     }
@@ -88,6 +95,7 @@ class HangarCamera {
         const val MIN_ZOOM = 0.35f
         const val MAX_ZOOM = 25f
         private const val MAX_PITCH = 1.5f
+        private const val INVERT = "hangar_invert_axis"
         private val TWO_PI = (2 * PI).toFloat()
     }
 }

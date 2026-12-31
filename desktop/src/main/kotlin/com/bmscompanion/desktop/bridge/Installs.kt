@@ -21,7 +21,7 @@ import java.io.File
  *
  * **A switch** is a change of folder like any other ([Bridge.update] → [BmsInstall.refresh]), and [switched] drops what
  * the program held of the previous install that is not keyed by its folder (the map tiles drawn from its terrain, the
- * target pictures, the mission's ground picture and weather, the radio log's calls, WDP mode's snapshot of one of its
+ * target pictures, the mission's ground picture and weather, the radio log's calls, Planner mode's snapshot of one of its
  * saves). Nothing is adapted to an older Falcon BMS: what does not work with another version's folder fails as it does
  * with a wrong folder, in a sentence.
  *
@@ -235,16 +235,14 @@ object Installs {
     }
 
     /**
-     * [s] with the folders that were inside the install read until now ([oldBase]) set back to their defaults: EZBoards
-     * (`Tools\EZBoards`, filled in again from the new install when the settings are applied), html_brief, the
-     * screenshots, the Planner's DataCards. Otherwise a switch would run the last install's EZBoards on the next PRINT
-     * and write its cockpit pages. A folder outside it (EZBoards kept elsewhere) is the pilot's and stays.
+     * [s] with the folders that were inside the install read until now ([oldBase]) set back to their defaults: html_brief,
+     * the screenshots, the Planner's DataCards. Otherwise a switch would go on reading the last install's. A folder
+     * outside it (html_brief kept elsewhere) is the pilot's and stays.
      */
     internal fun followFolders(s: BridgeSettings, oldBase: String?): BridgeSettings {
         val base = oldBase?.takeIf { it.isNotBlank() }?.let(::key) ?: return s
         fun inOld(p: String?) = p != null && p.isNotBlank() && key(p).let { it == base || it.startsWith("$base\\") }
         return s.copy(
-            EzBoardsDir = s.EzBoardsDir.takeUnless(::inOld),
             KneeboardExporterDir = s.KneeboardExporterDir.takeUnless(::inOld),
             PicturesDirOverride = s.PicturesDirOverride.takeUnless(::inOld),
             PlannerDataCardDir = s.PlannerDataCardDir.takeUnless(::inOld),
@@ -286,9 +284,17 @@ object Installs {
     private fun versionOf(key: String): Pair<Int, Int> =
         Regex("(\\d+)\\.(\\d+)").find(key)?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() } ?: (0 to 0)
 
-    private fun regString(v: Any?): String? = when (v) {
-        is ByteArray -> String(v, Charsets.US_ASCII).trimEnd(' ', '\u0000')
-        is String -> v.trimEnd(' ', '\u0000')
+    /**
+     * A registry text as BMS reads it: up to the first NUL. BMS writes a shorter callsign over a longer one and leaves
+     * the old letters behind the NUL (a pilot's "Daz" read "Daz\u0000t"), so trimming the end alone is not enough. The
+     * bytes are in Windows' own ANSI code page, as the names of the pilot's files are.
+     */
+    internal fun regString(v: Any?): String? = when (v) {
+        is ByteArray -> String(v, ansi)
+        is String -> v
         else -> null
-    }
+    }?.substringBefore('\u0000')?.trimEnd()
+
+    private val ansi: java.nio.charset.Charset =
+        runCatching { java.nio.charset.Charset.forName(System.getProperty("native.encoding")) }.getOrDefault(Charsets.ISO_8859_1)
 }

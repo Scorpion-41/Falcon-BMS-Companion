@@ -114,7 +114,7 @@ fun MissionFieldCard(
                     // with a theater the Info box below lists the runways (BMS's own lengths and widths); this line is
                     // only for a card without one
                     if (th == null && a.runways.isNotEmpty()) Row(Modifier.padding(top = 3.dp)) {
-                        Text("RWY", style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = Hud.TextDim, modifier = Modifier.width(40.dp).padding(top = 2.dp))
+                        Text("RWY", style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = Hud.Label, modifier = Modifier.width(40.dp).padding(top = 2.dp))
                         // one item a runway, so a runway never breaks across two lines
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             a.runways.forEach { r ->
@@ -129,7 +129,7 @@ fun MissionFieldCard(
                     // so each is a tap away from here
                     val onField = d.stpts.filter { it.hasPos && it.onRoute && rangeNm(a.x, a.y, it.x!!, it.y!!) < FIELD_STPT_NM }
                     if (onField.isNotEmpty()) Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("STPT", style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = Hud.TextDim, modifier = Modifier.width(40.dp))
+                        Text("STPT", style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = Hud.Label, modifier = Modifier.width(40.dp))
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             onField.take(4).forEach { s ->
                                 Text(
@@ -173,7 +173,7 @@ internal fun Modifier.fieldCardProbe(): Modifier =
 @Composable
 private fun FactPair(label: String, value: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = Hud.TextDim, maxLines = 1)
+        Text(label, style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = Hud.Label, maxLines = 1)
         Spacer(Modifier.width(5.dp))
         Text(value, style = LocalExtra.current.mono.copy(fontSize = 13.sp), fontWeight = FontWeight.Bold, color = color, maxLines = 1)
     }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -136,14 +137,14 @@ object TargetPics {
 
 /** A red ✕ with a finger-sized target (40 dp) that removes one entry of the card at once. */
 @Composable
-private fun RemoveButton(what: String, onRemove: () -> Unit) {
+private fun RemoveButton(what: String, onRemove: () -> Unit) { com.bmscompanion.app.ui.theme.Steady {
     Box(
         Modifier.size(40.dp).clip(hudRound(8)).clickable(onClick = onRemove),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Default.Close, "Remove $what", tint = Hostile, modifier = Modifier.size(22.dp))
     }
-}
+} }
 
 
 /**
@@ -168,6 +169,8 @@ fun TargetPicturesCard() {
     val added = remember(missionKey, synced) { mutableStateListOf<TargetItem>().also { it.addAll(TargetPics.added(missionKey)) } }
     val removed = remember(missionKey, synced) { mutableStateListOf<String>().also { it.addAll(TargetPics.removed(missionKey)) } }
     var adding by remember { mutableStateOf(false) }
+    val link by MissionLink.state.collectAsState()
+    val linked = link is com.bmscompanion.app.data.mission.LinkState.Online
     SectionCard("Target pictures", accent = Hostile, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // a key of the panel (sign-off S2): capitals, a hairline edge, no hue
@@ -182,12 +185,14 @@ fun TargetPicturesCard() {
                 Text("Finding the mission's targets…", fontSize = 12.sp, color = Hud.TextDim)
             }
             else -> {
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Drawn from Falcon BMS's own 3-D models: what the targeting pod will show.", fontSize = 11.sp, color = Hud.TextFaint,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
+                Text("Drawn from Falcon BMS's own 3-D models: what the targeting pod will show.", fontSize = 11.sp, color = Hud.TextFaint)
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // onto a cockpit page: the kneeboard printer with its target picker, over the Kneeboards page
+                    SmallKey("Put on kneeboard", Icons.Default.PostAdd, enabled = linked) {
+                        com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.targetsWanted = true
+                        MissionTabRequest.open(MissionTab.BOARDS)
+                        com.bmscompanion.app.ui.screens.wdp.PlannerWindows.show(com.bmscompanion.app.ui.screens.wdp.PlannerWindow.PRINT)
+                    }
                     // Reload: forget what was added and removed for this mission and ask for its targets again
                     SmallKey("Reload", Icons.Default.Refresh) {
                         added.clear(); TargetPics.saveAdded(missionKey, emptyList())
@@ -195,6 +200,7 @@ fun TargetPicturesCard() {
                         reload++
                     }
                 }
+                if (!linked) Text("Put on kneeboard: needs the link to the BMS PC.", fontSize = 11.sp, color = Hud.TextFaint, modifier = Modifier.padding(bottom = 4.dp))
                 s.error?.let { Text(it, fontSize = 12.sp, color = Hud.TextDim) }
                 val shown = s.groups.filter { TargetPics.groupId(it) !in removed }
                 if (s.error == null && shown.isEmpty() && added.isEmpty()) Text(
@@ -403,9 +409,10 @@ fun ThreatModelPictures(names: List<String>) {
 
 /** The card's keys (sign-off S2): the panel's outlined key, legend in capitals, icon dim; 32 dp by mouse, 48 by finger. */
 @Composable
-private fun SmallKey(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun SmallKey(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
     com.bmscompanion.app.ui.components.KeyOutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = if (com.bmscompanion.app.data.Platform.touchFirst) Modifier.heightIn(min = 48.dp) else Modifier.height(32.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp),
     ) {

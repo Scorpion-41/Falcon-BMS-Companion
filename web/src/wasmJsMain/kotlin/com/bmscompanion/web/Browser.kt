@@ -228,6 +228,14 @@ external fun storageKeys(prefix: String): String
 @JsFun("() => { try { if (window.__bmscShownHooked) return true; window.__bmscShownHooked = true; window.__bmscShown = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.__bmscShown++; }); window.addEventListener('focus', () => { window.__bmscShown++; }); return true; } catch (e) { return false; } }")
 external fun hookTabShown(): Boolean
 
+/** The page behind the canvas and the browser's own bar, for the dark (""), the olive, the light or the sand look; a board's page is left alone. */
+@JsFun("(look) => { try { const h = document.documentElement; if (h.classList.contains('board')) return; h.classList.toggle('light', look === 'light' || look === 'sand'); h.classList.toggle('olive', look === 'olive'); h.classList.toggle('sand', look === 'sand'); const m = document.querySelector('meta[name=\"theme-color\"]'); if (m) m.setAttribute('content', look === 'sand' ? '#d9caae' : look === 'olive' ? '#2f3826' : look === 'light' ? '#e6e8e1' : '#0a0f14'); } catch (e) { } }")
+external fun setPageLook(look: String)
+
+/** Whether the browser's system asks for a light look. */
+@JsFun("() => { try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches); } catch (e) { return false; } }")
+external fun systemPrefersLight(): Boolean
+
 /** How many times the tab was shown again ([hookTabShown]). */
 @JsFun("() => { const n = window.__bmscShown; return (typeof n === 'number') ? n : 0; }")
 external fun tabShownCount(): Int

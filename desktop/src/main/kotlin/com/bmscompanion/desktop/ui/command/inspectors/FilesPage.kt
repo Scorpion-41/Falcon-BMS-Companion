@@ -34,6 +34,7 @@ import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.desktop.bridge.command.CampaignDbFiles
 import com.bmscompanion.desktop.bridge.command.CommandBackup
 import com.bmscompanion.desktop.bridge.command.CommandSave
+import com.bmscompanion.desktop.bridge.command.MissionDataFields
 import com.bmscompanion.desktop.bridge.command.ObjectiveOps
 import com.bmscompanion.desktop.ui.command.CmdContext
 import com.bmscompanion.desktop.ui.command.CmdGrid
@@ -43,6 +44,7 @@ import com.bmscompanion.desktop.ui.command.CommandSession
 import com.bmscompanion.desktop.ui.command.DeskButton
 import com.bmscompanion.desktop.ui.command.FactRow
 import com.bmscompanion.desktop.ui.command.GridCol
+import com.bmscompanion.desktop.ui.command.MiniChip
 import com.bmscompanion.desktop.ui.command.SmallNote
 import com.bmscompanion.desktop.ui.command.Strip
 import com.bmscompanion.desktop.ui.command.VRule
@@ -61,10 +63,10 @@ object FilesPage : CmdPageView {
     override val page = CmdPage.FILES
 
     /** A row on the page: a stable id (for the table and the selection) and the row. */
-    private class PRow(val uid: Int, val row: CampaignDbFiles.Row)
+    internal class PRow(val uid: Int, val row: CampaignDbFiles.Row)
 
     /** One file being edited: the table as read, its rows as the page has them, the undo stack. */
-    private class Session(val table: CampaignDbFiles.Table) {
+    internal class Session(val table: CampaignDbFiles.Table) {
         var rows by mutableStateOf(table.rows.mapIndexed { i, r -> PRow(i, r) })
         val undo = ArrayList<List<PRow>>()
         val redo = ArrayList<List<PRow>>()
@@ -79,6 +81,11 @@ object FilesPage : CmdPageView {
         }
 
         fun change(new: List<PRow>) { undo += rows; redo.clear(); rows = new }
+        /** [new] in place of the rows, the rows that stay keeping their ids. */
+        fun replaceRows(new: List<CampaignDbFiles.Row>) {
+            val ids = rows.associateBy { it.row }
+            change(new.map { r -> ids[r] ?: PRow(nextUid++, r) })
+        }
         fun set(uid: Int, col: Int, value: String) {
             val i = rows.indexOfFirst { it.uid == uid }
             if (i < 0 || rows[i].row.cells.getOrElse(col) { "" } == value) return
@@ -101,11 +108,23 @@ object FilesPage : CmdPageView {
     private var open by mutableStateOf<String?>(null)
     private var listVersion by mutableIntStateOf(0)
 
+    /** A MissionData file shown as its readable table (else every value, as the other files), kept in the prefs. */
+    private var readable by mutableStateOf(Repo.getInt("cmd_mission_readable", 1) == 1)
+
     /** For the renders: open the file named [name] of [dir] with its row [row] chosen. */
     fun pickForCheck(dir: File, name: String, row: Int) {
         val e = CampaignDbFiles.list(dir).firstOrNull { it.file.name.equals(name, ignoreCase = true) } ?: return
         open = e.file.absolutePath
         session(e).picked = row
+    }
+
+    /** For the renders: gives [team] its own copy of Default's values in the file open, one of them changed. */
+    fun teamForCheck(team: String) {
+        val s = sessions[open ?: return] ?: return
+        val rows = CampaignDbFiles.copyDefaultTo(s.rows.map { it.row }, team).toMutableList()
+        val i = rows.indexOfFirst { it.cells.first() == team } + 3
+        val col = s.table.columns.indexOfFirst { it.name.equals("MinPlanes", true) || it.name.equals("Str", true) }.takeIf { it > 1 } ?: 4
+        rows.getOrNull(i)?.let { rows[i] = it.with(col, "7"); s.replaceRows(rows) }
     }
 
     private fun session(e: CampaignDbFiles.Entry): Session =
@@ -122,12 +141,15 @@ object FilesPage : CmdPageView {
             if (entries.isEmpty()) { EdNote("${dir.name} holds none of the campaign database files.", Hud.TextDim); return@Column }
             val current = entries.firstOrNull { it.file.absolutePath == open } ?: entries.first()
             val s = session(current)
+            val plain = readable && current.kind == CampaignDbFiles.Kind.MISSION_DATA && s.table.problems.isEmpty()
             Row(Modifier.fillMaxSize()) {
                 FileList(entries, current, dir)
                 Box1px()
-                Column(Modifier.weight(1f).fillMaxHeight()) { FileTable(ctx, current, s, dir) }
-                Box1px()
-                Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState())) { RowInspector(ctx, current, s) }
+                Column(Modifier.weight(1f).fillMaxHeight()) { FileTable(ctx, current, s, plain) }
+                if (!plain) {
+                    Box1px()
+                    Column(Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState())) { RowInspector(ctx, current, s) }
+                }
             }
         }
     }
@@ -171,7 +193,7 @@ object FilesPage : CmdPageView {
     private fun objectiveFor(core: CommandSave, campId: String) = campId.trim().toIntOrNull()?.let { id -> core.objectives.firstOrNull { it.campId == id } }
 
     @Composable
-    private fun FileTable(ctx: CmdContext, e: CampaignDbFiles.Entry, s: Session, dir: File) {
+    private fun FileTable(ctx: CmdContext, e: CampaignDbFiles.Entry, s: Session, plain: Boolean) {
         val t = s.table
         Strip {
             Text(e.file.name, color = Hud.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
@@ -194,8 +216,10 @@ object FilesPage : CmdPageView {
             DeskButton("Read again", tip = if (n > 0) "Throws away the page's changes to this file" else "Reads the file from disk again") {
                 sessions[e.file.absolutePath] = Session(CampaignDbFiles.read(e.kind, e.file)); listVersion++
             }
-            DeskButton("Add row", enabled = t.canAddRows && t.problems.isEmpty(), tip = "A copy of the chosen row, below it") { s.addAfter(s.picked) }
-            DeskButton("Delete row", enabled = t.canAddRows && s.picked >= 0, danger = true) { s.delete(s.picked) }
+            if (t.canAddRows) {
+                DeskButton("Add row", enabled = t.problems.isEmpty(), tip = "A copy of the chosen row, below it") { s.addAfter(s.picked) }
+                DeskButton("Delete row", enabled = s.picked >= 0, danger = true) { s.delete(s.picked) }
+            }
             DeskButton("Restore BMS's original", enabled = e.backedUp, danger = true, tip = if (e.backedUp) "Puts back the copy kept in ${CommandBackup.FOLDER}\\${CommandBackup.SUB}" else "Nothing to restore: this file was never written here") {
                 EdDialogs.ask = EdAsk(
                     "Restore BMS's original?",
@@ -210,6 +234,17 @@ object FilesPage : CmdPageView {
         }
         Rule(0.4f)
         t.problems.forEach { EdNote(it, Hud.Red) }
+        if (e.kind == CampaignDbFiles.Kind.MISSION_DATA && t.problems.isEmpty()) {
+            Strip {
+                fun view(on: Boolean) { readable = on; Repo.putInt("cmd_mission_readable", if (on) 1 else 0) }
+                MiniChip("In plain words", readable) { view(true) }
+                MiniChip("Every value of the file", !readable) { view(false) }
+                VRule()
+                Text(MissionDataFields.readBy(e.file.name), color = Hud.TextDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
+            Rule(0.3f)
+        }
+        if (plain) { MissionDataView.Table(ctx, s); return }
         val core = ctx.core
         val cols = ArrayList<GridCol<PRow>>()
         var frozen = 1
@@ -289,7 +324,7 @@ object FilesPage : CmdPageView {
                 val on = (0 until 32).filter { flags and (1L shl it) != 0L }
                 EdNote(if (on.isEmpty()) "No bit set." else "Set: " + on.joinToString { "bit $it" }, Hud.TextDim)
                 EdButtons {
-                    for (b in 0 until 32) com.bmscompanion.desktop.ui.command.MiniChip("$b", selected = flags and (1L shl b) != 0L) {
+                    for (b in 0 until 32) MiniChip("$b", selected = flags and (1L shl b) != 0L) {
                         s.set(r.uid, fi, (flags xor (1L shl b)).toString())
                     }
                 }

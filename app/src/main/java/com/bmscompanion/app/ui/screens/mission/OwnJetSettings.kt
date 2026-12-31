@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ import com.bmscompanion.app.ui.components.HudChip
 import com.bmscompanion.app.ui.components.OwnJetLook
 import com.bmscompanion.app.ui.components.drawOwnJet
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlin.math.roundToInt
 
 /**
@@ -69,7 +71,7 @@ fun OwnJetSettings(modifier: Modifier = Modifier) {
                     valueRange = OwnJetLook.MIN_DP.toFloat()..OwnJetLook.MAX_DP.toFloat(),
                     modifier = Modifier.fillMaxWidth().height(30.dp).semantics { contentDescription = "Jet size" },
                     colors = SliderDefaults.colors(
-                        thumbColor = Hud.Amber, activeTrackColor = Hud.Amber.copy(alpha = 0.65f),
+                        thumbColor = Hud.Amber, activeTrackColor = Hud.Amber.ink(0.65f),
                         inactiveTrackColor = Hud.Outline.copy(alpha = 0.7f),
                     ),
                 )
@@ -99,7 +101,7 @@ fun OwnJetChip() {
     var open by remember { mutableStateOf(false) }
     Box {
         HudChip("Jet ${OwnJetLook.labels[OwnJetLook.preset]} ›", open) { open = !open }
-        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface)) {
+        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.hudPlate()) {
             OwnJetSettings(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).width(300.dp))
         }
     }

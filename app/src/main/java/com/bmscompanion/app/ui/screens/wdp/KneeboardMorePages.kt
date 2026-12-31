@@ -56,7 +56,7 @@ import kotlinx.serialization.Serializable
  * Two more Upd Kneeboard pages (1.4.2), in both modes, each one knee's half page in [KneeboardPages]' 450 x 675 units:
  * - **Radio presets** ([KbKind.RADIO]): what Mission → Comms shows — the cartridge's UHF and VHF presets (the preset
  *   each radio is tuned to after a DTC load in the band), the TACAN and ILS the cartridge sets, and the briefing's comm
- *   ladder — from the mission the Mission section shows (the populated one in WDP mode), else BMS's own files.
+ *   ladder — from the mission the Mission section shows (the populated one in Planner mode), else BMS's own files.
  * - **Chart** ([KbKind.CHART]): one page of a bundled instrument chart, put on a half by the chart viewer's **Add to
  *   kneeboard** ([ChartToKneeboard]); the half's chart is [KneeboardPrintSession.charts]. Drawn fitted to the half, a
  *   landscape page turned a quarter when that makes it markedly larger.
@@ -65,6 +65,9 @@ object KneeboardMorePages {
     val kinds: List<KbPageKind> = listOf(
         KbPageKind(KbKind.RADIO, "Radio presets (as Brief › Comms shows them)", "Radio presets") { RadioPresetsPage(it) },
         KbPageKind(KbKind.CHART, "Chart page (Add to kneeboard on a chart)", "Chart") { ChartPage(it) },
+        // 1.5.1: the app's own briefing pages, the ones the PC makes at PRINT
+        KbPageKind(KbKind.PACKAGE, "Package & comms (package, your flight, comm ladder)", "Package & comms") { BriefSheetPage(KbKind.PACKAGE) },
+        KbPageKind(KbKind.ROUTE_SHEET, "Steerpoints & weather (minimum fuel, targets)", "Steerpoints") { BriefSheetPage(KbKind.ROUTE_SHEET) },
     )
 
     val ids: Set<String> get() = kinds.map { it.id }.toSet()
@@ -88,7 +91,7 @@ object KneeboardMorePages {
 
     /**
      * The mission the Radio presets page reads, as the Comms page does: the Mission section's ([MissionLink.mission]: the
-     * populated snapshot in WDP mode), else BMS's own files when that one has no comm data yet (WDP mode before Populate).
+     * populated snapshot in Planner mode), else BMS's own files when that one has no comm data yet (Planner mode before Populate).
      */
     internal fun radioMission(): MissionData? {
         fun has(d: MissionData?) = d != null && (d.briefing?.comms?.isNotEmpty() == true || d.dtc?.uhf?.isNotEmpty() == true || d.dtc?.vhf?.isNotEmpty() == true)

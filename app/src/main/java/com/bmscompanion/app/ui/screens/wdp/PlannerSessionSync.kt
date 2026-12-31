@@ -256,7 +256,7 @@ object NavSource : MissionSyncClient.Source {
         val w = PlannerWindow.entries.firstOrNull { it.name == lines.getOrNull(1) }
         if (w == null) { if (PlannerWindows.open != null && PlannerWindows.open != PlannerWindow.GUIDE) PlannerWindows.close() }
         else PlannerWindows.show(w, lines.getOrNull(2)?.ifEmpty { null })
-        com.bmscompanion.app.ui.screens.mission.MissionSyncNav.goMission = true
+        com.bmscompanion.app.ui.screens.mission.MissionSyncNav.goMission()
         return MissionSyncClient.Adopt.TAKEN
     }
 }

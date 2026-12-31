@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.bandRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,14 +31,14 @@ import java.util.Locale
 
 // What the Mission section marks as the plan's (R3-IMPORT §3.5): one mark for what came from a plan, one for what the
 // jet does not have yet, and the Plan card (the cartridge's settings). Since 1.3.8 nothing is laid over a printed
-// briefing any more — Send to Mission and its banner are gone, and WDP mode's snapshot marks nothing as the plan's — so
+// briefing any more — Send to Mission and its banner are gone, and Planner mode's snapshot marks nothing as the plan's — so
 // the marks only appear where a PC still serves a plan; the Plan card shows the cartridge's settings as "DTC settings".
 
 /**
  * The Planner's own colour: WDP's pull-up magenta, which the attack is already drawn in on the map. Everything the
  * plan put on a page is marked in it.
  */
-val PlanInk: Color get() = if (Hud.onLightMap || Hud.paperInks) Color(0xFFB0209A) else Color(0xFFFF5CE1)
+val PlanInk: Color get() = if (Hud.lightGround || Hud.paperInks) Color(0xFFB0209A) else Color(0xFFFF5CE1)
 
 /** The mission every Mission view draws: the briefing with BMS's route and the sent plan merged in (PlanMerge). */
 @Composable
@@ -104,10 +105,10 @@ fun PlanCard(merged: MergedMission) {
     val any = rows.any { it.source == PlanItemSource.PLAN }
     SectionCard(if (any) "Plan" else "DTC settings", accent = if (any) PlanInk else Hud.Cyan, trailing = { if (any) PlanTags(true, rows.any { it.notInJet }) }) {
         rows.forEach { s ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.label, Modifier.width(118.dp), fontSize = 13.sp, color = Hud.TextDim)
+            Row(Modifier.bandRow().fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(s.label, Modifier.width(118.dp), fontSize = 13.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight())
                 Column(Modifier.weight(1f)) {
-                    Text(s.value, fontSize = 13.sp, color = Hud.Text)
+                    Text(com.bmscompanion.app.ui.components.figures(s.value), fontSize = 13.sp, color = Hud.Text, fontWeight = com.bmscompanion.app.ui.components.valueWeight())
                     s.was?.let { Text("cartridge: $it", fontSize = 11.sp, color = Hud.TextFaint) }
                 }
                 PlanTags(s.source == PlanItemSource.PLAN, s.notInJet, compact = true)

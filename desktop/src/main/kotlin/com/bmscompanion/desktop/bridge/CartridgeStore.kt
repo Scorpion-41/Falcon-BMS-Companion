@@ -778,6 +778,10 @@ class CartridgeStore(
      * copy of the cartridge's empty steerpoints zeroed (D46), so a `target_n` edit that would take away a point the
      * file places is left out of it (only the cartridge gets it), and its `target_n` keys stay out of the ledger, so
      * a mode switch or a new mission never clears a route point there either.
+     *
+     * **The newest other campaign save holding the same flight gets them too** (1.5.1, [ModeSwitchReset.otherSave],
+     * [MissionIniResult.also]), by the same rules: LOAD reads the file of the save BMS has loaded, and nothing outside
+     * BMS says whether that is `Auto Save` or the pilot's own.
      */
     fun saveTe(callsign: String?, planned: List<CartridgeEdit>, te: CampRef, for_: LedgerMission? = null): CartridgeState {
         // the heights filled once, so the cartridge, the mission file and the ledger hold the same text
@@ -791,10 +795,30 @@ class CartridgeStore(
         if (mission.written) BridgeLog.info("Save to DTC: ${mission.file} written too (${te.file.trim()}, ${te.theater.trim()})")
         else BridgeLog.info("Save to DTC: ${mission.file} not written: ${mission.reason}")
         // the mission file in the ledger too (a campaign's without its route keys: see above), for the record
-        if (mission.written && stpt.isNotEmpty()) saved.callsign?.let { cs ->
-            note(cs) { Leftovers.record(it, cs, stpt, for_, System.currentTimeMillis(), file = mission.file) }
+        fun recorded(file: String) { if (stpt.isNotEmpty()) saved.callsign?.let { cs -> note(cs) { Leftovers.record(it, cs, stpt, for_, System.currentTimeMillis(), file = file) } } }
+        if (mission.written) recorded(mission.file)
+        // the same flight in another save (Auto Save beside the pilot's own): BMS may have that one loaded, and its LOAD
+        // reads that one's file, so it holds the same lines and PPTs (ModeSwitchReset.otherSave)
+        val other = if (saved.error != null || for_ == null) null else attempt({ null }) {
+            val set = Theaters.of(install) ?: return@attempt null
+            val t = set.byName(te.theater) ?: return@attempt null
+            val file = set.saves(t).firstOrNull { it.name.equals(te.file.trim(), ignoreCase = true) } ?: return@attempt null
+            ModeSwitchReset.otherSave(set, t, file, for_)
         }
-        return saved.copy(mission = mission, ledger = ledger(saved.callsign).takeIf { it.writes.isNotEmpty() })
+        val also = other?.let { o ->
+            stpt = emptyList()
+            // with what earlier saves for this flight put in the cartridge: that save may be newer than they are
+            val now = edits.map { diskId(it.section, it.key) }.toSet()
+            val earlier = ledger(saved.callsign).writes
+                .filter { it.file.isEmpty() && it.mission?.sameFlight(for_!!) == true && diskId(it.section, it.key) !in now }
+                .map { CartridgeEdit(it.section, it.key, it.value) }
+            attempt({ MissionIniResult(teIniName(o.name), false, "${teIniName(o.name)} was not written: $it") }) { writeTe(edits + earlier, CampRef(te.theater, o.name)) { stpt = it } }
+                .also { r ->
+                    if (r.written) { recorded(r.file); BridgeLog.info("Save to DTC: ${r.file} written too (${o.name} holds the same flight)") }
+                    else BridgeLog.info("Save to DTC: ${r.file} (${o.name} holds the same flight) not written: ${r.reason}")
+                }
+        }
+        return saved.copy(mission = mission.copy(also = also), ledger = ledger(saved.callsign).takeIf { it.writes.isNotEmpty() })
     }
 
     /** [ledgered] hears the edits written into the file that belong in the ledger (a campaign's without `target_n`). */

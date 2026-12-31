@@ -22,7 +22,7 @@ Every release has three files. Falcon BMS runs on a Windows PC, so the BMS PC al
 | VR with OpenKneeboard | `BMS-Companion-PC.msi` | nothing | One Web Dashboard tab per board ({{ref:vr}}). |
 | Reference only, no PC | none | `BMS-Companion.apk` | Nothing: the reference, the Handbook and every ground chart work offline. |
 
-The MSI and the zip contain the same program. The MSI installs it with Start menu and desktop shortcuts and updates in place; the zip is portable: unzip it anywhere and run `BMS Companion.exe`. Pick one.
+The MSI and the zip contain the same program. The MSI installs it with Start menu and desktop shortcuts; the zip is portable: unzip it anywhere and run `BMS Companion.exe`. Pick one. Either is updated from inside the app, in its own folder ({{ref:updates}}).
 
 ## What else you may need
 
@@ -34,8 +34,6 @@ BMS Companion itself needs nothing installed: the Windows package brings its own
 | Windows 10 or 11, 64-bit | the PC program |
 | Edge or Chrome 119+, Firefox 120+, Safari 18.2+ | the browser version (it needs WebAssembly GC) |
 | Android 8 or newer | the Android app |
-| EZBoards (optional, by Logic, from the Falcon BMS forum) | generating the cockpit kneeboards at PRINT in EZBoards mode |
-| .NET 8 runtime (optional) | EZBoards |
 | OpenKneeboard (optional) | the VR kneeboards |
 | Microsoft Edge WebView2 runtime (optional) | OpenKneeboard's web tabs; Windows 11 has it |
 | HTML Briefing (optional, UOAF's tool) | showing the kneeboard pages it exports |
@@ -63,14 +61,14 @@ The server page is one light page for a PC that serves your devices. The full ap
 | [[WHAT THIS PC NEEDS]] | The other programs some features use, while one is missing ([[GET IT]] opens its page). |
 | [[CONNECT YOUR DEVICES]] | The browser address with a QR code, what Android devices and laptops need, the Browser access switch, the firewall key, connected devices. |
 | [[FALCON BMS INSTALLS]] | Every Falcon BMS install on this PC; one click switches which one is read ({{ref:installs}}). |
-| [[SETUP CHECKLIST]] | Live checks with a fix key for each step: BMS found, network, briefing export, DTC, live data, live traffic, EZBoards and the .NET 8 runtime. |
-| [[FALCON BMS SETTINGS]] | EZBoards folder and generation on PRINT, the Tacview stream (host, port, password), the BMS folder and screenshots folder, network port, [[EDIT FALCON BMS USER.CFG]], ACMI recordings. |
+| [[SETUP CHECKLIST]] | Live checks with a fix key for each step: BMS found, network, briefing export, DTC, live data, live traffic, and whether the BMS Launcher has ACMI Recording switched on. |
+| [[FALCON BMS SETTINGS]] | The Tacview stream (host, port, password), the BMS folder and screenshots folder, network port, [[EDIT FALCON BMS USER.CFG]], ACMI recordings. |
 | [[IS FALCON BMS ON ANOTHER PC?]] | [[USE THIS PC AS A CLIENT]] turns this PC into a client of another BMS PC. |
 | [[ACTIVITY]] | Devices seen in the last two minutes, and the recent log. |
 | [[GRAPHICS]] | The renderer and [[Go easy on this machine]], for older graphics hardware ({{ref:graphics}}). |
-| [[START-UP AND CLOSING]] | Keep running in the tray when the window closes, Start with Windows, Start minimized ({{ref:pcprogram}}). |
+| [[START-UP AND CLOSING]] | Keep running in the tray when the window closes, Start with Windows, Start minimized, and [[EXIT]] ({{ref:pcprogram}}). |
 
-Its last key, [[HIDE TO TRAY]] (or [[CLOSE]]), puts the window away. The same settings are in the full app's **Setup** section ({{ref:setup}}).
+Its last keys are [[HIDE TO TRAY]] (or [[CLOSE]]), which puts the window away, and [[EXIT]], which ends the program. The same settings are in the full app's **Setup** section ({{ref:setup}}).
 
 ## Configuring Falcon BMS {#bmsconfig}
 
@@ -79,10 +77,10 @@ Four settings in Falcon BMS feed the live mission pages. The setup checklist (se
 ### The printed briefing
 
 1. In the BMS Launcher, open **Config → General → Briefing / Debriefing**.
-2. Tick **Briefing Output to File** (it enables the PRINT button) and untick **HTML Briefings** (BMS Companion and EZBoards read the text file). **Append New Briefings** is optional.
+2. Tick **Briefing Output to File** (it enables the PRINT button) and untick **HTML Briefings** (BMS Companion reads the text file). **Append New Briefings** is optional.
 3. For every mission: finish planning in BMS, open the Briefing screen and press **PRINT**. The app updates within about a second.
 
-> CAUTION: Leave HTML Briefings unticked. Turning it on costs you the text briefing that EZBoards and BMS Companion both read. UOAF's HTML Briefing tool does not need it.
+> CAUTION: Leave HTML Briefings unticked. Turning it on costs you the text briefing that BMS Companion reads. UOAF's HTML Briefing tool does not need it.
 
 ### The cartridge (DTC)
 
@@ -99,10 +97,10 @@ set g_bTacviewRealTime 1
 set g_bTacviewAcmi 1
 ```
 
-2. In 3D, start ACMI recording with the recording key (by default **F**). The stream runs only while ACMI recording is on, and each recording stays in `User\Acmi` ({{ref:acmi}}).
+2. In 3D, start ACMI recording with the recording key (by default **F**), or switch **ACMI Recording** on in the BMS Launcher and it starts by itself. The stream runs only while ACMI recording is on, and each recording stays in `User\Acmi` ({{ref:acmi}}).
 3. In multiplayer the host decides whether the stream is allowed.
 
-On a phone, a tablet or a browser, Setup → [[FALCON BMS]] → [[LIVE TRAFFIC]] shows the cfg line and the stream with a lamp each.
+On a phone, a tablet or a browser, Setup → [[FALCON BMS]] → [[LIVE TRAFFIC]] shows the cfg line, the Launcher's ACMI Recording switch and the stream with a lamp each. The switch's lamp is grey when it is off, not red: the recording key works too.
 
 > NOTE: Enemy contacts from this feed are hidden by default: see [[Show hostile contacts (live)]] under Optional features ({{ref:optins}}).
 
@@ -149,9 +147,9 @@ The rail down the left (a bottom bar on a phone) holds the sections, in this ord
 | **Plan**, **Brief**, **Fly** | the Mission section, bracketed under **MISSION** (chapter {{chap:mission}}) |
 | **Command** | the campaign editor, on the BMS PC's own window only (chapter {{chap:command}}) |
 | **Reference** | airfields, the theater map, threats, the arsenal and the Handbook (chapter {{chap:reference}}) |
-| **Setup** | connection, Falcon BMS, VR boards, preferences and help ({{ref:setup}}) |
+| **Setup** | connection, Falcon BMS, VR boards, display, preferences and help ({{ref:setup}}) |
 
-On the PC, the rail's top holds full screen and the pin that keeps the window on top, and its foot the server page key. **Rail shortcuts** of your choice sit under the sections (Setup → [[PREFERENCES]] → [[PAGES AND SHORTCUTS]]).
+On the PC, the rail's top holds full screen and the pin that keeps the window on top, and its foot the server page key and [[EXIT]]. **Rail shortcuts** of your choice sit under the sections (Setup → [[PREFERENCES]] → [[PAGES AND SHORTCUTS]]).
 
 ## The Home page {#home}
 
@@ -168,6 +166,7 @@ Home is the first entry of the navigation rail and the page the app opens on.
 | [[GET STARTED]] | three steps, shown only until the device is linked (below) |
 | [[REFERENCE]] | Airfields, Threats, Arsenal, HARM & RWR, Encyclopedia and Favorites; [[OPEN ›]] opens the Reference section (chapter {{chap:reference}}) |
 | [[HANDBOOK]] | F-16 HOTAS, F-15C HOTAS, Checklists, Comms & Brevity, Bullseye Trainer and Tools; [[OPEN ›]] opens Reference → Handbook ({{ref:handbook}}) |
+| Display | the look and text size in use, shown until you have opened Setup → Display once; a tap opens it ({{ref:display}}) |
 | About BMS Companion | the version and author; a tap opens the About page with the update ({{ref:updates}}) |
 
 **Get started.** On a device's first start, a compact strip under the search lists the three steps, each with a lamp, and under them the next step's note and its key:
@@ -181,7 +180,7 @@ It goes away for good once the device has been linked, or when you press its ✕
 
 ## The Setup section {#setup}
 
-Setup is a section of its own on every device. It holds what sets the program up rather than what belongs to a mission, on five pages: [[CONNECTION]], [[FALCON BMS]], [[VR BOARDS]] (on the PC only), [[PREFERENCES]] and [[HELP]] (on a narrow screen LINK, BMS, VR, PREFS and HELP). Each card's heading says whose its settings are: **This device** (kept on the device you are holding) or **Every device** (kept on the PC for all of them, so it needs the link to change).
+Setup is a section of its own on every device. It holds what sets the program up rather than what belongs to a mission, on six pages: [[CONNECTION]], [[FALCON BMS]], [[VR BOARDS]] (on the PC only), [[DISPLAY]], [[PREFERENCES]] and [[HELP]] (shorter names on a narrow screen). Each card's heading says whose its settings are: **This device** (kept on the device you are holding) or **Every device** (kept on the PC for all of them, so it needs the link to change).
 
 ![The Setup section](images/setup.jpg)
 
@@ -190,6 +189,7 @@ Setup is a section of its own on every device. It holds what sets the program up
 | [[CONNECTION]] | Phone, tablet or browser: [[CONNECTION TO THE BMS PC]] ([[FIND BMS PC]], the address, [[CONNECT]], [[FORGET]]) and [[WHAT THE PC SEES]] (Falcon BMS, theater, briefing, DTC file, live traffic). On the PC: [[WHERE DOES FALCON BMS RUN?]] ([[On this PC]] or [[On another PC (this PC is a client)]], and [[SWITCH TO SERVER MODE]]), [[STATUS]], [[CONNECT TO THE BMS PC]] for a client, and [[CONNECT YOUR DEVICES]] (Browser access, [[TURN ON BROWSER ACCESS]], [[ALLOW THROUGH WINDOWS FIREWALL]]). |
 | [[FALCON BMS]] | [[BMS CONFIG]] (only with the Config section turned on: [[OPEN BMS CONFIG ›]], {{ref:config}}), [[FALCON BMS INSTALLS]] ({{ref:installs}}), [[THEATERS]] ({{ref:theaters}}), on the PC [[SETUP CHECKLIST]] and [[FALCON BMS SETTINGS]], elsewhere [[LIVE TRAFFIC]], then [[COCKPIT DISPLAYS (MFDS)]] ({{ref:mfd}}) and [[RADIO LOG & AUTOMATIC TAXI]] ({{ref:radio}}). |
 | [[VR BOARDS]] | the VR boards for OpenKneeboard ({{ref:vr}}). PC only. |
+| [[DISPLAY]] | the app's look and its text size ({{ref:display}}). |
 | [[PREFERENCES]] | [[MISSION SOURCE]] ({{ref:modes}}), [[PAGES AND SHORTCUTS]], [[OPTIONAL FEATURES]] (below); on the PC also [[GRAPHICS]] and [[START-UP AND CLOSING]]. |
 | [[HELP]] | [[ABOUT AND UPDATES]] ({{ref:updates}}) and the step-by-step guides for every kind of device. |
 
@@ -197,6 +197,30 @@ Setup is a section of its own on every device. It holds what sets the program up
 
 - [[Show the Files page]]: Brief → Files ({{ref:files}}), shown by default.
 - [[Shortcuts on the rail]]: small buttons under the rail's sections, none until you tick them: Field (the Taxi page at the mission's field), Map, Dash, Brief, Comms, Radio, Wx (Brief → Weather), Boards (Plan → Kneeboards), Wind (the wind triangle), Pages (Brief → Cockpit pages), Checks (the checklists), Threats, Search, and AWACS while that page is shown.
+
+### Display: the look and the text size {#display}
+
+Setup → [[DISPLAY]] holds both. They belong to the device you are holding.
+
+![Setup → Display](images/setup-display.jpg)
+
+**Appearance.** Press a tile; the app changes at once.
+
+| Look | What it is |
+|---|---|
+| [[DARK]] | the default |
+| [[OLIVE]] | a softer dark, in military green, with a light canvas texture |
+| [[SAND]] | a softer light, in tan, with a light linen texture |
+| [[LIGHT]] | dark text on a pale ground |
+| [[FOLLOW SYSTEM]] | Light or Dark, as Windows, Android or the browser is set |
+
+Ground charts and the Planner's pages follow the look. Map styles, the cockpit displays (MFDs, DED, RWR), target pictures, the VR boards and the printed kneeboards keep their own colours. A ground chart's own day or night choice is kept for each look.
+
+![The same page in Dark, Olive, Sand and Light](images/looks.jpg)
+
+**Text size.** 90, 100, 110, 125 or 150 %, for all text and for the keys that carry a word. Keys that show only a symbol, such as the map's zoom keys, keep their size. On the PC, Ctrl + and Ctrl − change it on any page and Ctrl 0 goes back to 100 %. The Planner's WDP pages always fit the window, so they do not grow. A small screen does not offer the sizes it has no room for.
+
+> NOTE: A larger text size leaves less room, so a page may take the layout of a narrower screen.
 
 ### Optional features {#optins}
 
@@ -221,5 +245,3 @@ Every switch for something the app does not do until asked is on one card, Setup
 | 42674 | TCP, on the BMS PC itself | BMS's Tacview real-time server, read by BMS Companion |
 
 The port can be changed in [[FALCON BMS SETTINGS]]; the devices must then use the same one. The program never moves to another port by itself, because every address pasted into OpenKneeboard depends on it: after an update it keeps retrying the configured port for a minute.
-
-> TIP: Only one copy of the program runs. Opening it again (Start menu, desktop icon) brings the running window forward, also when it is hidden in the tray. The tray icon's menu has Open BMS Companion, Server page, Full app, Browser access and Exit.

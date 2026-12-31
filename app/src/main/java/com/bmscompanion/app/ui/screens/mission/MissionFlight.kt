@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.BandedRows
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -150,12 +151,14 @@ private fun <T> List<T>.chunkedInto(n: Int): List<List<T>> = if (n <= 1) listOf(
 
 @Composable
 private fun CompactFlightTable(rows: List<FlightRow>) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))) {
+    // paper keeps its tinted box; on screen the app's one row shade, no box (the owner, 12-31)
+    val paper = Hud.onPaper
+    val body = @Composable {
         rows.chunked(2).forEachIndexed { i, pair ->
-            Row(Modifier.fillMaxWidth().background(if (i % 2 == 0) Hud.Surface2 else Color.Transparent).padding(horizontal = 8.dp, vertical = 5.dp)) {
+            Row(Modifier.fillMaxWidth().background(if (paper && i % 2 == 0) Hud.Surface2 else Color.Transparent).padding(horizontal = if (paper) 8.dp else 4.dp, vertical = 5.dp)) {
                 pair.forEach { r ->
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.label.uppercase(Locale.US), fontSize = 10.sp, color = Hud.TextDim, maxLines = 1, modifier = Modifier.weight(1f))
+                        Text(r.label.uppercase(Locale.US), fontSize = 10.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), maxLines = 1, modifier = Modifier.weight(1f))
                         Text(r.value, style = LocalExtra.current.monoSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold), color = r.color, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
                     }
                 }
@@ -163,25 +166,30 @@ private fun CompactFlightTable(rows: List<FlightRow>) {
             }
         }
     }
+    if (paper) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))) { body() }
+    else BandedRows { body() }
 }
 
 /** Instrument-style table: label left, value right-aligned, unit in a narrow column. */
 @Composable
 private fun FlightTable(title: String, rows: List<FlightRow>) {
     Column {
-        Text(title, style = LocalExtra.current.overline, color = Hud.TextFaint, modifier = Modifier.padding(bottom = 4.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))) {
+        Text(title, style = LocalExtra.current.overline, color = Hud.LabelFaint, modifier = Modifier.padding(bottom = 4.dp))
+        val paper = Hud.onPaper
+        val body = @Composable {
             rows.forEachIndexed { i, r ->
                 Row(
-                    Modifier.fillMaxWidth().background(if (i % 2 == 0) Hud.Surface2 else Color.Transparent).padding(horizontal = 10.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().background(if (paper && i % 2 == 0) Hud.Surface2 else Color.Transparent).padding(horizontal = if (paper) 10.dp else 4.dp, vertical = if (paper) 6.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(r.label, fontSize = 13.sp, color = Hud.TextDim, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(r.label, fontSize = 13.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), modifier = Modifier.weight(1f), maxLines = 1)
                     Text(r.value, style = LocalExtra.current.mono.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = r.color, maxLines = 1)
                     Text(r.unit ?: "", fontSize = 11.sp, color = Hud.TextFaint, maxLines = 1, modifier = Modifier.padding(start = 6.dp).widthIn(min = 38.dp))
                 }
             }
         }
+        if (paper) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(1.dp, Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))) { body() }
+        else BandedRows { body() }
     }
 }
 
@@ -248,7 +256,7 @@ fun RwrList(l: Live) {
         Text("Scope clean", color = Hud.Green, style = LocalExtra.current.monoSmall, modifier = Modifier.padding(top = 8.dp))
         return
     }
-    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val rows = @Composable {
         l.rwr.sortedByDescending { it.lethality }.take(8).forEach { e ->
             val rel = ((e.brg - l.hdgTrue) % 360 + 360) % 360
             val clock = ((rel + 15) / 30).toInt().let { if (it == 0) 12 else it }
@@ -261,13 +269,15 @@ fun RwrList(l: Live) {
             }
         }
     }
+    if (Hud.onPaper) Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { rows() }
+    else BandedRows(Modifier.padding(top = 8.dp), minRow = 24.dp) { rows() }
 }
 
 @Composable
 fun DedPanel(l: Live) {
     val lines = l.ded.takeIf { it.any { s -> s.isNotBlank() } }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF030A04)).border(1.dp, Hud.Green.copy(alpha = 0.3f), RoundedCornerShape(8.dp)).padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF030A04)).border(1.dp, com.bmscompanion.app.ui.theme.Glass.Green.copy(alpha = 0.3f), RoundedCornerShape(8.dp)).padding(10.dp),
     ) {
         (lines ?: listOf("", "   DED NOT AVAILABLE", "")).forEachIndexed { i, s ->
             Text(dedLine(s, if (lines != null) l.dedInvert.getOrNull(i) else null), fontFamily = Mono, fontSize = 15.sp, color = DedInk, maxLines = 1, softWrap = false)
@@ -275,7 +285,7 @@ fun DedPanel(l: Live) {
         // the Pilot Fault List, only while it shows something (BMS leaves it blank with no fault)
         val pfl = l.pfl.takeIf { it.any { s -> s.isNotBlank() } }
         if (pfl != null) {
-            Text("PFL", fontSize = 10.sp, color = Hud.TextFaint, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            Text("PFL", fontSize = 10.sp, color = com.bmscompanion.app.ui.theme.Glass.TextFaint, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
             pfl.forEachIndexed { i, s ->
                 Text(dedLine(s, l.pflInvert.getOrNull(i)), fontFamily = Mono, fontSize = 15.sp, color = DedInk, maxLines = 1, softWrap = false)
             }

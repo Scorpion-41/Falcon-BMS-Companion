@@ -231,7 +231,7 @@ class TossWiring : WdpWiring, WdpControlContent {
         }
         out["lblTGT_elv"] = {
             @Suppress("UNUSED_VARIABLE") val v = version
-            ElevMark(typed = plan.elev.isTyped(AttackGeometry.TGT))
+            ElevMark(typed = plan.elev.isTyped(AttackGeometry.TGT), onPanel = true)
         }
         out["pnlDEDData"] = {
             @Suppress("UNUSED_VARIABLE") val v = version

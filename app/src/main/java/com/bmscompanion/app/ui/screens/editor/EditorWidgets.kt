@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlin.math.roundToInt
 
 /**
@@ -82,7 +83,7 @@ fun NumRow(
         Modifier.fillMaxWidth().height(ROW).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.width(122.dp), color = Hud.TextDim, fontSize = 13.sp, maxLines = 1)
+        Text(label, Modifier.width(122.dp), color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), fontSize = 13.sp, maxLines = 1)
         Spacer(Modifier.width(GAP))
         Slider(
             value = value.coerceIn(min, max).toFloat(),
@@ -91,7 +92,7 @@ fun NumRow(
             enabled = enabled,
             modifier = Modifier.weight(1f).height(26.dp),
             colors = SliderDefaults.colors(
-                thumbColor = if (mixed) Hud.Amber.copy(alpha = 0.45f) else Hud.Amber,
+                thumbColor = if (mixed) Hud.Amber.ink(0.45f) else Hud.Amber,
                 activeTrackColor = Hud.Amber.copy(alpha = if (mixed) 0.25f else 0.65f),
                 inactiveTrackColor = Hud.Outline.copy(alpha = 0.7f),
             ),

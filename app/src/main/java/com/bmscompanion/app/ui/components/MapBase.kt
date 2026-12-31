@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.components
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.foundation.background
@@ -925,7 +926,7 @@ fun MapLookButton() {
     var open by remember { mutableStateOf(false) }
     Box {
         HudChip("Map: ${MapLook.styleName(MapLook.style)} ▾", open) { open = !open }
-        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface).widthIn(min = 230.dp)) { MapLookMenuItems() }
+        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.hudPlate().widthIn(min = 230.dp)) { MapLookMenuItems() }
     }
 }
 
@@ -989,7 +990,7 @@ fun MapLabelSizeChips(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MenuHeader(text: String) = Text(text, Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp), fontSize = 10.sp, color = Hud.TextFaint, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+private fun MenuHeader(text: String) = Text(text, Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp), fontSize = 10.sp, color = Hud.LabelFaint, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
 
 @Composable
 private fun MenuRow(onClick: () -> Unit, content: @Composable () -> Unit) {

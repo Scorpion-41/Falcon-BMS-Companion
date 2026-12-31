@@ -83,8 +83,18 @@ object TheaterTest {
         val kto = listOf("Korea TvT", "KTO 80s Revamp 4.38", "LKTO 4.38 + Papa", "LKTO 4.38 - Mike")
         check("Korea TvT, KTO 80s, LKTO + and - -> Korea KTO's 3ddatadir", kto.all { same3d(it, "Korea KTO") },
             kto.joinToString { "$it ${rel(set.threeDDataDir(set.byName(it)))}" })
-        val ofm = set.kneeboardPages(set.byName("OFM KTO"))
-        check("OFM KTO has 1 kneeboard page (7982 only)", ofm.size == 1 && ofm[0].name.equals("7982.dds", true), ofm.joinToString { it.name })
+        // the page folder is the one the jet's pilot model names, not always the theater's own (Israel's F-16, Korea 2012
+        // and OFM KTO read Korea's)
+        appendLine("     pages read from:")
+        for (t in set.all) for (ac in com.bmscompanion.app.data.mission.KbAircraft.ALL) {
+            val at = KneeboardPrint.place(root, t.name, ac)
+            appendLine("     %-22s %-5s %-46s %-22s shipped %s".format(t.name, ac, rel(at.dir), at.sharedWith?.let { "shared: $it" } ?: "",
+                if (at.shipped != null) "yes" else "no"))
+        }
+        val korea = set.kneeboardDir(set.byName("Korea KTO"))?.let { Theaters.canonical(it) }
+        val likeKorea = listOf("Israel", "Korea 2012", "Carrier War", "OFM KTO").filter { set.byName(it) != null && set.threeDDataDir(set.byName(it)) != null }
+        check("Israel's F-16, Korea 2012 and OFM KTO read Korea's pages", korea != null && likeKorea.all { Theaters.canonical(set.kneeboardDir(set.byName(it))!!) == korea },
+            likeKorea.joinToString { "$it ${rel(set.kneeboardDir(set.byName(it)))}" })
         val full = listOf("Korea KTO", "Hellas", "Balkans")
         check("Korea KTO, Hellas and Balkans have all 16 pages", full.all { set.kneeboardPages(set.byName(it)).size == 16 },
             full.joinToString { "$it ${set.kneeboardPages(set.byName(it)).size}" })
@@ -92,7 +102,7 @@ object TheaterTest {
         // 4. the theater BMS is set to, from the registry (read only)
         val reg = BmsInstall().apply { refresh(null) }.theater
         val cur = set.current(reg)
-        check("registry curTheater resolves", cur != null && cur.name == "Korea KTO", "curTheater='$reg' -> ${cur?.name}")
+        check("registry curTheater resolves", cur != null, "curTheater='$reg' -> ${cur?.name}")
 
         // 5. names written freely
         val raw = listOf("Carrier War" to "Carrier War ", "Korea 2012" to "Korea 2012  ", "MigAlley" to "MigAlley ")

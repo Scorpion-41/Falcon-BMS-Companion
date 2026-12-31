@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.data.Platform
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.launch
@@ -574,7 +577,7 @@ fun WdpSheetHost(modifier: Modifier = Modifier) {
             Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)
                 .then(if (maxWidth < 600.dp) Modifier.fillMaxWidth() else Modifier.width(minOf(if (phone) 640.dp else 560.dp, maxWidth * 0.86f)))
                 .heightIn(max = maxHeight * if (phone) 0.96f else 0.88f)
-                .clip(shape).background(Hud.Surface).border(1.dp, Hud.Outline, shape)
+                .clip(shape).hudPlate().border(1.dp, Hud.Outline, shape)
                 // a press on the sheet is the sheet's, never the scrim's
                 .pointerInput(Unit) { detectTapGestures { } }
                 .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { WdpTouch.close(); true } else false }
@@ -641,7 +644,7 @@ private fun BigInput(
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp, max = if (multiline) 220.dp else 56.dp)
-            .clip(shape).background(Hud.Bg).border(1.5.dp, Hud.Amber.copy(alpha = 0.7f), shape)
+            .clip(shape).hudGround().border(1.5.dp, Hud.Amber.ink(0.7f), shape)
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
                 if (!multiline && e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) { onDone(); true } else false
@@ -668,7 +671,7 @@ private fun SheetButtons(onOk: () -> Unit, okLabel: String = "OK", cancel: Boole
 private fun SheetButton(label: String, primary: Boolean, probe: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(3.dp)
     Box(
-        modifier.height(52.dp).clip(shape).border(1.dp, if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, shape)
+        modifier.height(52.dp).clip(shape).border(1.dp, if (primary) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, shape)
             .plannerPress { onClick() }.plannerProbe(probe),
         contentAlignment = Alignment.Center,
     ) {
@@ -725,7 +728,7 @@ private fun PickSheet(s: WdpSheet.Pick) {
     }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = items.indexOf(sel).coerceAtLeast(0).let { (it - 2).coerceAtLeast(0) })
     LazyColumn(
-        Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Bg),
+        Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(10.dp)).hudGround(),
         state = list,
     ) {
         itemsIndexed(items) { i, item ->
@@ -780,7 +783,7 @@ private fun RowsSheet(s: WdpSheet.Rows) {
     if (cols.isNotEmpty()) Text(cols.joinToString("  ·  "), color = Hud.TextDim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     if (rows.isEmpty()) Text("Nothing in this list yet.", color = Hud.TextDim, fontSize = 15.sp)
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (sel - 2).coerceAtLeast(0))
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(10.dp)).background(Hud.Bg), state = list) {
+    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(10.dp)).hudGround(), state = list) {
         itemsIndexed(rows) { i, cells ->
             val on = i == sel
             Row(

@@ -338,12 +338,14 @@ class WeatherStore(
     }
 
     /**
-     * The theater BMS says it is flying: the theater definition's own name (trimmed, without case), else — for a
-     * folder named the old way — matched on words, because the names are written freely.
+     * The theater BMS says it is flying — while it is closed, the one it is set to —: the theater definition's own name
+     * (trimmed, without case), else — for a folder named the old way — matched on words, because the names are written
+     * freely.
      */
     private fun currentTheaterId(places: List<Place>): String? {
         if (dataOverride != null) return null
-        val theater = runCatching { SharedMemoryReader.read().live.theater }.getOrNull()?.trim() ?: return null
+        val theater = (runCatching { SharedMemoryReader.read().live.theater }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: install.theater?.trim()) ?: return null
         if (theater.isEmpty()) return null
         places.firstOrNull { it.name.equals(theater, true) || it.id == Theaters.slug(theater) }?.let { return it.id }
         val want = theater.lowercase().split(' ', '-', '_', '.').filter { it.length > 3 }

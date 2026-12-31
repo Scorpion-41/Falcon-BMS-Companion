@@ -138,6 +138,17 @@ data class ChartInks(
             wingman = Color(0xFF2E9E5B), friendly = Color(0xFF2D6FB5), hostile = Color(0xFFC0392B), neutral = Color(0xFF7A7F84),
         )
 
+        /** The same diagram on unbleached paper, for the Sand look: a white sheet there was the brightest thing on the page. */
+        val sand = day.copy(
+            ground = Color(0xFFEADFC9), pavement = Color(0xFFC1B49B), pavementEdge = Color(0xFFA3957A), apron = Color(0xFFD0C4AB),
+            runway = Color(0xFF453F37), runwayMark = Color(0xFFF6EFDF), ink = Color(0xFF221B12), dim = Color(0xFF5E5139),
+            centreline = Color(0xFFB4830E), route = Color(0xFF155F94), accent = Color(0xFF1E4C54),
+            building = Color(0xFF8A8576), hangar = Color(0xFF94795A), shelter = Color(0xFF80936E),
+        )
+
+        /** The night chart on field green, for the Olive look. */
+        val olive get() = OLIVE
+
         /** Night: the same chart with the glare taken out, to sit beside the app's dark pages. */
         val night = ChartInks(
             ground = Color(0xFF0E1215), pavement = Color(0xFF333B41), pavementEdge = Color(0xFF454F56), centreline = Color(0xFFD8C24A),
@@ -153,6 +164,12 @@ data class ChartInks(
             signFill = Color(0xFFCBA61F), signInk = Color(0xFF14140E),
             accent = Color(0xFF74B4E2),
             wingman = Color(0xFF4ECF98), friendly = Color(0xFF6FA8DC), hostile = Color(0xFFE06055), neutral = Color(0xFF9AA3A9),
+        )
+
+        private val OLIVE = night.copy(
+            ground = Color(0xFF262E1F), pavement = Color(0xFF4B5441), pavementEdge = Color(0xFF66705A), apron = Color(0xFF3B4432),
+            runway = Color(0xFF14180F), runwayMark = Color(0xFFDAD9C4), ink = Color(0xFFEFEBD9), dim = Color(0xFFB4B69D),
+            building = Color(0xFF6D7563), hangar = Color(0xFF85704F), shelter = Color(0xFF748A60), alert = Color(0xFFDB9489),
         )
     }
 }

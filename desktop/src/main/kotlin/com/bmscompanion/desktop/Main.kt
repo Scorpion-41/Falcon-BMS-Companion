@@ -1,5 +1,8 @@
 package com.bmscompanion.desktop
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
+import com.bmscompanion.app.ui.theme.TextSize
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +20,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.ui.draw.drawBehind
@@ -31,6 +35,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -80,9 +85,12 @@ import com.bmscompanion.app.ui.AppRoot
 import com.bmscompanion.app.ui.theme.BmsTheme
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.desktop.bridge.SelfTest
+import com.bmscompanion.desktop.ui.ExitDialog
 import com.bmscompanion.desktop.ui.ServerScreen
+import com.bmscompanion.desktop.ui.exitCosts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
 import kotlin.system.exitProcess
 
 /**
@@ -93,8 +101,7 @@ import kotlin.system.exitProcess
  * running is left alone), `--minimized` (the window starts minimized on the taskbar; so does Windows' own `start /min`
  * or a shortcut set to Run: Minimized), `--show` (shown, whatever Start minimized says), `--tray` (no window, only the
  * tray icon; what Start with Windows registered before 1.4.1); `--route <route>` (or env BMSC_ROUTE) opens a route in
- * the app, shown. See [AutoStart.launch]. Developer checks: `--selftest out.txt`, `--dumpstrings out.txt`, `--eztest
- * <EZBoards copy> out.txt`.
+ * the app, shown. See [AutoStart.launch]. Developer checks: `--selftest out.txt`, `--dumpstrings out.txt` (`SelfTest`).
  */
 fun main(args: Array<String>) {
     Repo.init()
@@ -113,6 +120,10 @@ fun main(args: Array<String>) {
     com.bmscompanion.app.ui.screens.wdp.WdpType.platform = com.bmscompanion.desktop.bridge.crispType()
     // the screen's faces (Barlow, from the app's assets on the classpath); before the checks, so the renders show them
     loadHudFonts()
+    // dark, light or as Windows is set (Setup's Appearance), before the first window; a check draws dark (SelfTest)
+    com.bmscompanion.app.ui.theme.AppLook.systemChanged(DarkTitleBar.systemLight())
+    com.bmscompanion.app.ui.theme.AppLook.load()
+    com.bmscompanion.app.ui.theme.TextSize.load()
     PcLog.install() // there is no console here: a failure that reaches nobody goes to the log in the settings folder
     if (SelfTest.run(args)) exitProcess(0)
     val startRoute = args.indexOf("--route").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } ?: System.getenv("BMSC_ROUTE")
@@ -121,7 +132,9 @@ fun main(args: Array<String>) {
     val trayStart = launch.show == AutoStart.Show.TRAY
     // one copy per user: a second start shows the running one (one asked to stay out of the way — a start with
     // Windows, --minimized, start /min — leaves it alone)
-    if (!SingleInstance.acquire(quiet = launch.quiet) { ShowRequests.value++ }) exitProcess(0)
+    if (!SingleInstance.acquire(quiet = launch.quiet) { ShowRequests.value++ }) { PcUpdate.alive(); exitProcess(0) }
+    // what the last update came to; one that was cut short is undone first, by the helper, which starts the program again
+    com.bmscompanion.app.data.update.Updates.sayLast(PcUpdate.atStart { exitProcess(0) })
     AutoStart.startMinimizedOnce(launch.show == AutoStart.Show.MINIMIZED)
     // Start with Windows: the Run value points at this copy (the portable zip can be moved)
     AutoStart.refreshAtStart()
@@ -152,6 +165,7 @@ fun main(args: Array<String>) {
 
     application {
         var windowOpen by remember { mutableStateOf(!trayStart) }
+        LaunchedEffect(Unit) { PcUpdate.alive() }
         val showRequest by ShowRequests.collectAsState()
         LaunchedEffect(showRequest) { if (showRequest > 0) windowOpen = true }
         val tray = rememberTrayState()
@@ -160,6 +174,8 @@ fun main(args: Array<String>) {
             com.bmscompanion.app.data.mission.MissionLink.mode.collect { com.bmscompanion.app.ui.commandShown.value = it == com.bmscompanion.app.data.mission.LinkMode.LOCAL }
         }
         var trayNoticeShown by remember { mutableStateOf(false) }
+
+        PcInstaller.exit = ::exitApplication
 
         fun closeWindow() {
             if (PcConfig.closeToTray) {
@@ -293,7 +309,9 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
             LaunchedEffect(Unit) {
                 windowRef = window
                 window.minimumSize = java.awt.Dimension(560, 600)
-                if (!fullscreen) DarkTitleBar.apply(window)
+                if (!fullscreen) DarkTitleBar.apply(window, !com.bmscompanion.app.ui.theme.HudSkin.light)
+                // what shows before the first frame and while the window is resized
+                if (com.bmscompanion.app.ui.theme.HudSkin.light || com.bmscompanion.app.ui.theme.HudSkin.olive) window.background = java.awt.Color(com.bmscompanion.app.ui.theme.AppLook.ground)
                 if (!visibleNow) {
                     // AWT shows an iconified frame SW_SHOWMINNOACTIVE when it may not ask for the focus
                     window.isAutoRequestFocus = false
@@ -301,6 +319,23 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
                     kotlinx.coroutines.delay(1500)
                     // from now on a second start or the tray brings it to the front as before
                     window.isAutoRequestFocus = true
+                }
+            }
+            // the look changed while the window shows (Setup's Appearance): its title bar follows at once
+            LaunchedEffect(Unit) {
+                var first = true
+                androidx.compose.runtime.snapshotFlow { com.bmscompanion.app.ui.theme.HudSkin.light to com.bmscompanion.app.ui.theme.AppLook.ground }.collect { (light, ground) ->
+                    if (first) { first = false; return@collect }
+                    if (!fullscreen) DarkTitleBar.apply(window, !light, redraw = true)
+                    window.background = java.awt.Color(ground)
+                }
+            }
+            // Follow system: Windows' own app mode, looked at now and then while that is the choice
+            val lookMode = com.bmscompanion.app.ui.theme.AppLook.mode
+            LaunchedEffect(lookMode) {
+                while (lookMode == com.bmscompanion.app.ui.theme.LookMode.SYSTEM) {
+                    com.bmscompanion.app.ui.theme.AppLook.systemChanged(DarkTitleBar.systemLight())
+                    kotlinx.coroutines.delay(5_000)
                 }
             }
             LaunchedEffect(showRequest) {
@@ -325,8 +360,13 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
                 }
             }
             var pendingRoute by remember { mutableStateOf<String?>(null) }
+            var exitCosts by remember { mutableStateOf<String?>(null) }
+            val scope = rememberCoroutineScope()
             val actions = remember(fullscreen) {
-                PcActions(switchToServer = { PcConfig.switchTo(PcMode.SERVER) }, toggleFullscreen = ::toggleFullscreen, isFullscreen = { fullscreen })
+                PcActions(
+                    switchToServer = { PcConfig.switchTo(PcMode.SERVER) }, toggleFullscreen = ::toggleFullscreen, isFullscreen = { fullscreen },
+                    exit = { scope.launch { exitCosts().let { if (it == null) exitApplication() else exitCosts = it } } },
+                )
             }
             CompositionLocalProvider(
                 LocalLifecycleOwner provides owner,
@@ -347,6 +387,7 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
                         )
                         PcMode.APP -> AppMode(startRoute, nav, pendingRoute) { pendingRoute = null }
                     }
+                    exitCosts?.let { ExitDialog(it, onExit = ::exitApplication, onCancel = { exitCosts = null }) }
                 }
             }
         }
@@ -401,29 +442,32 @@ private val railFullScreen: @Composable () -> Unit = {
     }
 }
 
-private val railServerPage: @Composable () -> Unit = {
+internal val railServerPage: @Composable () -> Unit = {
     val actions = LocalPcActions.current
-    com.bmscompanion.desktop.ui.command.Tip("Server page: the light page that keeps serving your devices") {
+    com.bmscompanion.desktop.ui.command.Tip("Server page: the light page that keeps serving your devices", beside = true) {
         RailButton(Icons.Default.Dns, "Server page", actions.switchToServer)
+    }
+    com.bmscompanion.desktop.ui.command.Tip("Exit: stops BMS Companion and its server. Your devices lose this PC.", beside = true) {
+        RailButton(Icons.Default.PowerSettingsNew, "Exit", actions.exit)
     }
 }
 
 /**
  * The rail's window keys where the window is too narrow for a rail (under 600 dp, the window's least is 560): one ⋮ key
- * of a finger's size at the end of the bottom bar, opening full screen, keep on top and the server page as a menu.
+ * of a finger's size at the end of the bottom bar, opening full screen, keep on top, the server page and Exit as a menu.
  */
 private val barWindowKeys: @Composable () -> Unit = {
     val actions = LocalPcActions.current
     var open by remember { mutableStateOf(false) }
     Box {
-        com.bmscompanion.desktop.ui.command.Tip("Window: full screen, keep on top, server page") {
+        com.bmscompanion.desktop.ui.command.Tip("Window: full screen, keep on top, server page, exit") {
             Box(
                 // slim: the PC is worked with a mouse, and the seven section keys beside it need their legends
                 Modifier.width(30.dp).height(48.dp).clip(RoundedCornerShape(3.dp)).clickable { open = !open },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.MoreVert, "Window", tint = if (open) Hud.Text else Hud.TextDim, modifier = Modifier.size(22.dp)) }
         }
-        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface)) {
+        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.hudPlate()) {
             val full = actions.isFullscreen()
             androidx.compose.material3.DropdownMenuItem(
                 text = { Text(if (full) "Leave full screen (F11)" else "Full screen (F11)") },
@@ -441,6 +485,11 @@ private val barWindowKeys: @Composable () -> Unit = {
                 leadingIcon = { Icon(Icons.Default.Dns, null, tint = Hud.TextDim) },
                 onClick = { open = false; actions.switchToServer() },
             )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Exit") },
+                leadingIcon = { Icon(Icons.Default.PowerSettingsNew, null, tint = Hud.TextDim) },
+                onClick = { open = false; actions.exit() },
+            )
         }
     }
 }
@@ -449,7 +498,7 @@ private val barWindowKeys: @Composable () -> Unit = {
 @Composable
 private fun RailIconKey(icon: ImageVector, tip: String, lit: Boolean, onClick: () -> Unit) {
     val bar = Hud.Amber
-    com.bmscompanion.desktop.ui.command.Tip(tip) {
+    com.bmscompanion.desktop.ui.command.Tip(tip, beside = true) {
         Box(
             Modifier.size(32.dp).clip(RoundedCornerShape(3.dp))
                 .then(if (lit) Modifier.drawBehind { drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), size = size.copy(height = 2.dp.toPx())) } else Modifier)
@@ -480,7 +529,7 @@ private fun RailButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 private fun Scaled(content: @Composable () -> Unit) {
     val base = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(base.density * UiScale.factor, base.fontScale)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Hud.Bg)) {
+        BoxWithConstraints(Modifier.fillMaxSize().hudGround()) {
             CompositionLocalProvider(LocalConfiguration provides Configuration(maxWidth.value.toInt(), maxHeight.value.toInt())) {
                 BmsTheme { content() }
             }
@@ -499,23 +548,22 @@ object WindowControls {
     }
 }
 
-/** UI zoom for high-resolution or distant screens: Ctrl + / Ctrl - / Ctrl 0, remembered. */
+/**
+ * The size of the window's text and buttons, for high-resolution or distant screens: Setup → Display → Text size
+ * ([TextSize], shared with the other platforms) or Ctrl + / Ctrl - / Ctrl 0, remembered on this PC (`pc_ui_scale`).
+ */
 object UiScale {
-    private const val MIN = 70
-    private const val MAX = 200
-    private var percent by mutableIntStateOf(Repo.getInt("pc_ui_scale", 100).coerceIn(MIN, MAX))
-    val factor: Float get() = percent / 100f
+    val factor: Float get() = TextSize.factor
 
     fun handleKey(e: KeyEvent): Boolean {
         if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed) return false
         val next = when (e.key) {
-            Key.Equals, Key.Plus, Key.NumPadAdd -> percent + 10
-            Key.Minus, Key.NumPadSubtract -> percent - 10
+            Key.Equals, Key.Plus, Key.NumPadAdd -> TextSize.percent + 10
+            Key.Minus, Key.NumPadSubtract -> TextSize.percent - 10
             Key.Zero, Key.NumPad0 -> 100
             else -> return false
-        }.coerceIn(MIN, MAX)
-        percent = next
-        Repo.putInt("pc_ui_scale", next)
+        }
+        TextSize.choose(next)
         return true
     }
 }

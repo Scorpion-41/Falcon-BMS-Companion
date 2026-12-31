@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui.command
 
+import com.bmscompanion.app.ui.components.rowBand
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.HorizontalScrollbar
 import androidx.compose.foundation.ScrollState
@@ -123,14 +125,14 @@ fun <T> CmdGrid(
         Rule(0.5f)
         Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().padding(end = CMD_BAR), state = list) {
-            itemsIndexed(sorted, key = { _, r -> key(r) }) { _, r ->
+            itemsIndexed(sorted, key = { _, r -> key(r) }) { i, r ->
                 val on = selected(r)
                 val ink = rowInk?.invoke(r)
                 val k = key(r)
                 Box {
                     Row(
                         Modifier.fillMaxWidth().height(22.dp)
-                            .background(if (on || menuKey == k) Hud.Amber.copy(alpha = 0.16f) else Color.Transparent)
+                            .then(if (on || menuKey == k) Modifier.background(Hud.Amber.copy(alpha = 0.16f)) else Modifier.rowBand(i))
                             .onClick(keyboardModifiers = { isShiftPressed }) { onClick(r, true) }
                             .onClick(keyboardModifiers = { !isShiftPressed }) { onClick(r, false) }
                             .then(
@@ -145,12 +147,11 @@ fun <T> CmdGrid(
                     }
                     if (rowMenu != null && menuKey == k) {
                         val dx = with(LocalDensity.current) { menuX.toDp() }
-                        DropdownMenu(true, onDismissRequest = { menuKey = null }, offset = DpOffset(dx, 0.dp), modifier = Modifier.background(Hud.Surface).widthIn(min = 220.dp)) {
+                        DropdownMenu(true, onDismissRequest = { menuKey = null }, offset = DpOffset(dx, 0.dp), modifier = Modifier.hudPlate().widthIn(min = 220.dp)) {
                             rowMenu(r) { menuKey = null }
                         }
                     }
                 }
-                Rule(0.12f)
             }
         }
             CmdVBar(rememberScrollbarAdapter(list), Modifier.align(Alignment.CenterEnd).fillMaxHeight())

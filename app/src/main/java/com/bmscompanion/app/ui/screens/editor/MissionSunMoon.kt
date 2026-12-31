@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.editor
 
+import com.bmscompanion.app.ui.components.BandedRows
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -130,7 +131,7 @@ internal fun SunMoonBlock(w: MissionWeather, theater: Theater?, printedSunrise: 
     val sky = remember(w, theater, printedSunrise) { runCatching { MissionSkies.of(w, theater, MissionSkies.printedZone(printedSunrise)) }.getOrNull() }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (sky == null) {
-            Text("SUN & MOON", color = Hud.TextFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+            Text("SUN & MOON", color = Hud.LabelFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
             Text(
                 "The save's weather file names no date (an older PC or an older file), so the sun and the moon are not worked out.",
                 color = Hud.TextFaint, fontSize = 11.sp, lineHeight = 14.sp,
@@ -140,33 +141,35 @@ internal fun SunMoonBlock(w: MissionWeather, theater: Theater?, printedSunrise: 
         val s = sky.sm
         Text(
             "SUN & MOON · ${MissionSkies.dateText(s.date).uppercase()} · ${MissionSkies.zoneText(s.tz)}",
-            color = Hud.TextFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+            color = Hud.LabelFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
         )
         val mono = FontFamily.Monospace
         @Composable
-        fun line(label: String, value: String, ink: Color = Hud.Text) = Row {
-            Text(label, Modifier.width(88.dp), color = Hud.TextDim, fontSize = 12.sp)
-            Text(value, color = ink, fontSize = 12.sp, fontFamily = mono)
+        fun line(label: String, value: String, ink: Color = Hud.Text) = Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.width(88.dp), color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), fontSize = 12.sp)
+            Text(value, color = ink, fontSize = 12.sp, fontFamily = mono, fontWeight = com.bmscompanion.app.ui.components.valueWeight())
         }
-        when (s.midnightSun) {
-            true -> line("Sun", "up all day")
-            false -> line("Sun", "below the horizon all day")
-            null -> {
-                line("Sunrise", MissionSkies.both(s, s.sunrise), Color(0xFFFFD54F))
-                line("Sunset", MissionSkies.both(s, s.sunset), Color(0xFFFFB74D))
+        BandedRows(minRow = 20.dp) {
+            when (s.midnightSun) {
+                true -> line("Sun", "up all day")
+                false -> line("Sun", "below the horizon all day")
+                null -> {
+                    line("Sunrise", MissionSkies.both(s, s.sunrise), if (Hud.screenLight) Hud.Caution else Color(0xFFFFD54F))
+                    line("Sunset", MissionSkies.both(s, s.sunset), if (Hud.screenLight) Hud.Caution else Color(0xFFFFB74D))
+                }
             }
-        }
-        if (s.dawn != null || s.dusk != null) line("Civil twilight", "${MissionSkies.short(s.dawn)}–${MissionSkies.short(s.dusk)}L")
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MoonGlyph(s.moon, south = s.lat < 0, size = 26.dp)
-            Spacer(Modifier.width(8.dp))
-            Column {
-                Text("${s.moon.phase.label}, ${(s.moon.illumination * 100).roundToInt()} % lit", color = Hud.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text("age ${((s.moon.ageDays * 10).roundToInt() / 10.0)} days", color = Hud.TextFaint, fontSize = 10.5.sp)
+            if (s.dawn != null || s.dusk != null) line("Civil twilight", "${MissionSkies.short(s.dawn)}–${MissionSkies.short(s.dusk)}L")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MoonGlyph(s.moon, south = s.lat < 0, size = 26.dp)
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text("${s.moon.phase.label}, ${(s.moon.illumination * 100).roundToInt()} % lit", color = Hud.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("age ${((s.moon.ageDays * 10).roundToInt() / 10.0)} days", color = Hud.TextFaint, fontSize = 10.5.sp)
+                }
             }
+            line("Moonrise", MissionSkies.both(s, s.moonrise))
+            line("Moonset", MissionSkies.both(s, s.moonset))
         }
-        line("Moonrise", MissionSkies.both(s, s.moonrise))
-        line("Moonset", MissionSkies.both(s, s.moonset))
         val bmsWords = sky.bms?.let { (r, st) ->
             " BMS's own briefing prints ${Astro.hm(r)}z / ${Astro.hm(st)}z for this date: it works them out for one point of the theater " +
                 "(${sky.bmsPoint!!.first}°, ${sky.bmsPoint.second}°) and without the equation of time, so it can differ by a few minutes."

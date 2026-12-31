@@ -9,6 +9,8 @@ class PcActions(
     /** Borderless full screen on the window's monitor (F11). */
     val toggleFullscreen: () -> Unit,
     val isFullscreen: () -> Boolean,
+    /** Ends the program, server and all; asks first where somebody would lose the PC ([com.bmscompanion.desktop.ui.exitCosts]). */
+    val exit: () -> Unit,
 )
 
-val LocalPcActions = staticCompositionLocalOf { PcActions({}, {}, { false }) }
+val LocalPcActions = staticCompositionLocalOf { PcActions({}, {}, { false }, {}) }

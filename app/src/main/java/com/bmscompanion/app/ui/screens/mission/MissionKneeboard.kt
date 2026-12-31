@@ -118,7 +118,7 @@ fun HtmlBriefPages(nav: NavHostController) {
 
 /**
  * The making half of html_brief, under **Making the kneeboards** (1.4.1): what the tool is when it is not set up, and
- * **Run HTML Briefing**; its pages are viewed in the section above ([HtmlBriefPages]). EZBoards mode only: in WDP mode
+ * **Run HTML Briefing**; its pages are viewed in the section above ([HtmlBriefPages]). BMS briefing mode only: in Planner mode
  * the PC refuses the run (its export writes cockpit pages 1-3 over the Planner's, KneeboardInfo.runSuspended), so the
  * Kneeboards page does not draw this at all and it draws nothing itself; the pages it already exported are still shown.
  */
@@ -164,7 +164,7 @@ fun HtmlBriefRun() {
  *
  * It belongs here rather than in the settings because this is where its pages are read: exporting is part of preparing
  * a briefing, not part of setting the program up. It is only a shortcut — html_brief has no headless export, so the
- * pilot still presses its own buttons. Never drawn in WDP mode ([HtmlBriefRun]).
+ * pilot still presses its own buttons. Never drawn in Planner mode ([HtmlBriefRun]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

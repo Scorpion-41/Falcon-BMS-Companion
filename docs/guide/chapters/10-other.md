@@ -68,7 +68,17 @@ The **About** page holds the version, the update, the credits (with every photog
 
 1. Open About.
 2. Press the download key ([[DOWNLOAD]] with the version and its size). [[WHAT'S NEW]] shows the release notes of every version between yours and the newest; the download shows its rate and time left, and is checked against the checksum the release publishes. An interrupted download is resumed.
-3. Press the install key ([[INSTALL]] with the version, then NOW). On Windows the MSI closes BMS Companion, removes the old version and installs the new one; on Android the APK is installed. Your settings are kept.
+3. Press the install key ([[INSTALL]] with the version, then NOW). Your settings are kept.
+
+What happens on the PC depends on how you run the program:
+
+- **Installed with the MSI:** BMS Companion closes, the installer replaces it in the folder it is in, and it starts again. Windows asks for consent once.
+- **The portable zip:** the new version is unpacked beside the old one in the same folder, checked, and put in its place; then it starts. Files you added to the folder stay. If the change cannot be completed, the old version is put back and the next start says so.
+- **A folder the program cannot write to:** the update is downloaded and the card shows the steps to put it in place by hand.
+
+On Android the APK is installed. The browser version is updated with the PC.
+
+> NOTE: Version 1.5.0 always ran the Windows installer. Coming from the 1.5.0 zip, unzip this version over your copy by hand once.
 
 [[CHECK AGAIN]] asks GitHub again, and [[RELEASES PAGE]] opens the list of every version. On the PC's server page a card names the new version and offers [[DOWNLOAD AND INSTALL]] directly.
 
@@ -80,12 +90,13 @@ The **About** page holds the version, the update, the credits (with every photog
 
 - **Borderless full screen**: F11, or the button at the top of the rail, fills the monitor the window is on. Esc or F11 leaves it; in the Planner, Esc first closes an open window. The pin keeps the window on top.
 - **Only one copy runs**: opening it again brings the running window forward, also from the tray.
-- **Tray icon**: open, switch faces, browser access on or off, exit. Closing the window can keep the program serving in the tray.
-- **Zoom**: mouse-wheel zoom on maps and charts, and Ctrl +, Ctrl − and Ctrl 0 for the whole interface.
+- **Tray icon**: open, switch faces, browser access on or off, exit. Closing the window keeps the program serving in the tray, unless you switched that off.
+- **Exit**: ends the program. It is on the rail under the server key, in the ⋮ menu of a narrow window, on the server page and on the [[START-UP AND CLOSING]] card. It asks first when devices are connected or Falcon BMS is running.
+- **Zoom and text size**: the mouse wheel zooms maps and charts; Ctrl +, Ctrl − and Ctrl 0 change the text size ({{ref:display}}).
 
 ### Start-up and closing
 
-The [[START-UP AND CLOSING]] card (server page, and Setup → [[PREFERENCES]] on the PC) has Keep running in the tray when the window is closed, [[Start with Windows]] and [[Start minimized]], the last two off by default. Start with Windows registers the program for your Windows user; Task Manager → Startup apps can turn it off too, and the switch shows that. A shortcut set to run minimized also opens the window minimized on the taskbar.
+The [[START-UP AND CLOSING]] card (server page, and Setup → [[PREFERENCES]] on the PC) has Keep running in the tray when the window is closed, [[Start with Windows]] and [[Start minimized]], the last two off by default, and [[EXIT]]. Start with Windows registers the program for your Windows user; Task Manager → Startup apps can turn it off too, and the switch shows that. A shortcut set to run minimized also opens the window minimized on the taskbar.
 
 ### Graphics {#graphics}
 
@@ -105,4 +116,5 @@ The renderer takes effect the next time the program starts; "Go easy" at once.
 - The same screens run on every device, laid out for its width: phones get a bottom bar and single-column pages, tablets and PCs a navigation rail and side-by-side cards.
 - **Android**: Reference with its Handbook, and every ground chart, work without a link; the screen stays on while a mission page is open.
 - **Browser**: the whole app runs in the browser as WebAssembly; the PC only sends data. It needs Safari 18.2+, Chrome or Edge 119+, or Firefox 120+; older browsers show a message instead.
+- **Look and text size** are set on each device by itself: Setup → [[DISPLAY]] ({{ref:display}}).
 - **By finger**, maps zoom with two fingers and a double tap, and the on-screen keyboard never resizes the app.

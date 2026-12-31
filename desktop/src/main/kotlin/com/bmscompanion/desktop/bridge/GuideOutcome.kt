@@ -2,6 +2,7 @@
 
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,7 +98,10 @@ object GuideOutcome {
         val pageBefore = WdpSession.page
         WdpProbe.on = true
         try {
+            // BMSC_GUIDE_PART=phone|tablet|pc|goes: one part alone, so the four can run side by side (each a minute or two)
+            val part = System.getenv("BMSC_GUIDE_PART")?.takeIf { it.isNotBlank() }
             for (size in SIZES) {
+                if (part != null && part != size.name) continue
                 r.head("window at ${size.name} (${size.wDp}×${size.hDp} dp, ${size.w}×${size.h} px)")
                 try {
                     window(r, sections, size, File(dir, size.name))
@@ -106,8 +110,10 @@ object GuideOutcome {
                     e.stackTrace.filter { it.className.startsWith("com.bmscompanion") }.take(8).forEach { r.info("  at $it") }
                 }
             }
-            r.head("the windows the \"go there\" buttons open (pictures only; each window checks itself)")
-            goesPictures(r, sections, File(dir, "goes"))
+            if (part == null || part == "goes") {
+                r.head("the windows the \"go there\" buttons open (pictures only; each window checks itself)")
+                goesPictures(r, sections, File(dir, "goes"))
+            }
         } finally {
             edt { PlannerWindows.close() }
             WdpProbe.on = false
@@ -125,7 +131,7 @@ object GuideOutcome {
 
     private val NAMES = listOf(
         "Open mission…", "Save to DTC", "Populate from Planner", "Upd Kneeboard", "Guide", "Full window",
-        "Back to BMS briefing", "Re-read DTC from BMS", "Save to DTC and populate", "WDP mode", "EZBoards mode",
+        "Back to BMS briefing", "Re-read DTC from BMS", "Save to DTC and populate", "Planner mode", "BMS briefing mode",
         // the toolbar's Options menu (WDP's: Settings…, About WDP), and the Settings window's switches (1.3.9: the PC's
         // Start each opened mission with clean lines, PPTs and Open 1/2 steerpoints)
         "Options", "Settings…", "About WDP", "Show tooltips", "Auto load last mission on startup", "Start each opened mission with clean lines, PPTs and Open 1/2 steerpoints",
@@ -140,14 +146,14 @@ object GuideOutcome {
         // 1.4.1: the Noteboard (its editor's Edit notes…, Keep for the next mission; the Kneeboards page's Edit notes)
         "Edit notes…", "Keep for the next mission",
         // the Kneeboards page's keys (the overhaul: OPEN THE PRINTER opens Upd Kneeboard, NOTEBOARD its notes editor)
-        "OPEN THE PRINTER", "NOTEBOARD", "RUN EZBOARDS",
+        "OPEN THE PRINTER", "NOTEBOARD", "MAKE THE PAGES NOW",
         // the overhaul's places: the Planner's neighbours on the Plan bar, the source switch's second home
         "Plan › Kneeboards", "Plan › Weather maker", "Setup › Preferences",
         // WDP's own cartridge buttons on the DataCard (back on the page in 1.3.8, beside the toolbar's Save to DTC)
         "Get DTC File", "Save DTC",
         // the Map page's tools (WDP's MAP tab, 1.3.8)
         "Measure", "Save Map", "Auto PPT", "Clear PPT", "Change Area…", "Clear Lines", "Fit",
-        // the Kneeboards page's html_brief key (EZBoards mode only since the overhaul: hidden, not greyed, in WDP mode)
+        // the Kneeboards page's html_brief key (BMS briefing mode only since the overhaul: hidden, not greyed, in Planner mode)
         "RUN HTML BRIEFING",
         // the attack pages' Coordinates box (1.3.8, D87): the IP picked beside the target
         "IP STPT",
@@ -159,8 +165,8 @@ object GuideOutcome {
     )
     private val OLD_NAMES = listOf(
         "Use in app", "Save to cartridge", "Target bar", "Open mission file", "Print to kneeboard",
-        // retired in 1.3.8: WDP mode's Populate from Planner replaced Send to Mission, and EZBoards is paused there
-        "Send to Mission", "Generate kneeboards (EZBoards)",
+        // retired in 1.3.8: Planner mode's Populate from Planner replaced Send to Mission, and nothing is made at PRINT there
+        "Send to Mission", "Generate kneeboards (EZBoards)", "RUN EZBOARDS", "Use EZBoards instead", "EZBoards mode", "WDP mode",
         // retired in 1.3.8: the Options menu's ATO Target List… became the ATO Targets tab
         "ATO Target List…",
         // retired in 1.3.8: what an earlier flight left in the cartridge is cleared by itself at a new mission
@@ -171,7 +177,7 @@ object GuideOutcome {
         "Campaign lamp",
         // retired within 1.3.8: an attack page's Save to DTC fills the DataCard itself (D87)
         "Send to DataCard",
-        // renamed in the overhaul: the Kneeboards page's keys are RUN EZBOARDS, NOTEBOARD and OPEN THE PRINTER
+        // renamed in the overhaul: the Kneeboards page's keys are MAKE THE PAGES NOW, NOTEBOARD and OPEN THE PRINTER
         "Generate now", "Mission → Kneeboards → Edit notes",
         // moved in the overhaul: Kneeboards and the Weather maker are Plan's pages, the source switch is on Plan's bar
         "Mission → Kneeboards", "Mission → Weather", "top of the Mission section",
@@ -507,7 +513,7 @@ object GuideOutcome {
     private class Driver(val size: Size) {
         private val scene = edt {
             ImageComposeScene(size.w, size.h, Density(size.density)) {
-                Box(Modifier.fillMaxSize().background(Hud.Bg)) { PlannerWindowHost() }
+                Box(Modifier.fillMaxSize().hudGround()) { PlannerWindowHost() }
             }
         }
         private var nanos = 0L
@@ -582,7 +588,9 @@ object GuideOutcome {
                     down -> 1f
                     else -> -1f
                 }
-                wheel(vp.center, 5f * dir)
+                // a long way off: a longer turn of the wheel, so a long page is not read notch by notch
+                val far = if (t == null) 1f else ((if (dir > 0) t.bottom - vp.bottom else vp.top - t.top) / vp.height).coerceIn(1f, 6f)
+                wheel(vp.center, 5f * dir * far)
                 turns++
                 if (t == null) {
                     // a missing row: when the list stops moving, turn round

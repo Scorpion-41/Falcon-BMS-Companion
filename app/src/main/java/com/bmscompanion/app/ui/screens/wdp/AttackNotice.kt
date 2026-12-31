@@ -26,8 +26,9 @@ import androidx.compose.ui.unit.sp
  * button) and of the DED Data panel. On the screen only: Save Map's picture and the kneeboard pages never carry it.
  */
 
-private val INFO_INK = Color(0xFFBFD9FF)
-private val WARN_INK = Color(0xFFFFC145)
+// (the panel under them is light in the light looks: dark inks there)
+private val INFO_INK get() = if (com.bmscompanion.app.ui.theme.Hud.screenLight) com.bmscompanion.app.ui.theme.Hud.Blue else Color(0xFFBFD9FF)
+private val WARN_INK get() = if (com.bmscompanion.app.ui.theme.Hud.screenLight) com.bmscompanion.app.ui.theme.Hud.Caution else Color(0xFFFFC145)
 
 /** Across the top of the attack map (picSatView), on a band of its own so it reads over any map style. */
 @Composable

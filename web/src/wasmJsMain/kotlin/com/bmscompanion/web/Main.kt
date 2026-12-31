@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.platform.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
@@ -125,6 +127,11 @@ fun main() {
         com.bmscompanion.app.ui.Kneeboard.lastError = { okbLastError() }
         com.bmscompanion.app.ui.Kneeboard.roundCorners = { px -> setBoardCorner(px) }
     } else setDocumentTitle("BMS Companion ${AppVersion.NAME}") // a board's tab is named by the server instead
+    // dark, light or as the browser's system is set (Setup's Appearance); index.html has already painted the page so
+    com.bmscompanion.app.ui.theme.AppLook.systemChanged(systemPrefersLight())
+    if (!asked) com.bmscompanion.app.ui.theme.AppLook.onApplied = { light -> setPageLook(if (com.bmscompanion.app.ui.theme.HudSkin.olive) "olive" else if (!light) "" else if (com.bmscompanion.app.ui.theme.HudSkin.sand) "sand" else "light") } // a kneeboard keeps its page
+    com.bmscompanion.app.ui.theme.AppLook.load()
+    if (!asked) com.bmscompanion.app.ui.theme.TextSize.load() // a board has its own Print size
     // the Planner's type hinted onto whole pixels, as GDI sets WDP's (WdpType)
     com.bmscompanion.app.ui.screens.wdp.WdpType.platform = crispType()
     ComposeViewport(document.body!!) {
@@ -152,10 +159,22 @@ fun main() {
                 if (n != seen) { seen = n; com.bmscompanion.app.data.mission.MissionSync.activated() }
             }
         }
+        // Follow system: the browser's own choice, looked at now and then while that is the setting
+        val lookMode = com.bmscompanion.app.ui.theme.AppLook.mode
+        LaunchedEffect(lookMode) {
+            while (lookMode == com.bmscompanion.app.ui.theme.LookMode.SYSTEM) {
+                com.bmscompanion.app.ui.theme.AppLook.systemChanged(systemPrefersLight())
+                kotlinx.coroutines.delay(2_000)
+            }
+        }
         if (ready) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalConfiguration provides Configuration(maxWidth.value.toInt(), maxHeight.value.toInt())) {
-                    BmsTheme { AppRoot(startRoute) }
+            // the text size (Setup › Display) is the density the whole page is drawn at, as in the PC's window
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density * com.bmscompanion.app.ui.theme.TextSize.factor, density.fontScale)) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalConfiguration provides Configuration(maxWidth.value.toInt(), maxHeight.value.toInt())) {
+                        BmsTheme { AppRoot(startRoute) }
+                    }
                 }
             }
         }

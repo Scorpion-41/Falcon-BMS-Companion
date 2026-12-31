@@ -17,7 +17,7 @@ import kotlin.math.roundToLong
  * - a callsign is a word (Strings 2000 + id) and a number 1-9, unique among the flights; the pilots' part keeps a bit
  *   per number in use (1-8);
  * - `fuel_initial` is each seat's fuel at take-off in pounds (internal and external together);
- * - a flight that has not taken off flies to waypoint 1 and stands on waypoint 0's cell;
+ * - its state by the campaign's clock (parked, under way) is [FlightState]'s;
  * - a waypoint's formation byte is the formation in its low nibble and the spacing + 8 in its high one; bit 0x4000 of
  *   its flags locks its time, 0x8000 the speed of the leg into it; a holding point (action 8) has a departure time of
  *   its own.
@@ -37,6 +37,10 @@ object AirOps {
     const val SEAT_AVAILABLE = 4
     const val PILOT_FREE = 0
     const val PILOT_IN_USE = 4
+    /** an aircraft's leg with no speed of its own */
+    private const val CRUISE_KTS = 350.0
+    /** slower than this a leg has no speed (its two points on one cell, or years apart) */
+    private const val MIN_KTS = 0.5
 
     /** Waypoint actions (Strings 350 + action is BMS's own word), the numbers BMS uses. */
     val ACTIONS = listOf(
@@ -120,6 +124,19 @@ object AirOps {
         return ca == b || doc.teams.getOrNull(b)?.team?.cteam == a
     }
 
+    /**
+     * The speed a unit's leg is timed at when it has none of its own: an aircraft's 350 knots; a ship's or a ground
+     * unit's class speed (UCD MoveSpeed, km/h — some classes hold a junk 999).
+     */
+    fun cruiseKts(doc: CommandSave, u: CmdUnit): Double {
+        if (u !is CmdGroundUnit && u !is CmdTaskForce) return CRUISE_KTS
+        val kts = (UnitClasses.of(doc).ucd(u)?.int("MoveSpeed") ?: 0) / 1.852
+        return kts.takeIf { it in 1.0..60.0 } ?: if (u is CmdTaskForce) 25.0 else 15.0
+    }
+
+    /** The slowest leg speed that can be set: ships and ground units crawl, aircraft do not. */
+    fun slowestKts(u: CmdUnit): Int = if (u is CmdGroundUnit || u is CmdTaskForce) 1 else 30
+
     // ---------------------------------------------------------------- the time line of a route
 
     /**
@@ -128,9 +145,9 @@ object AirOps {
      * at one constant speed — the legs whose speed is locked keep theirs; before the first anchor and after the last
      * one each leg keeps its own speed (so the times move with it). Station times (a hold's departure) are kept.
      * BMS's routes end with untimed points (an alternate landing at 00:00): the route is timed up to the first of
-     * them, which is left untimed.
+     * them, which is left untimed. A leg with no speed of its own is flown at [cruise] knots.
      */
-    fun retime(all: MutableList<CmdWaypoint>, changed: Int) {
+    fun retime(all: MutableList<CmdWaypoint>, changed: Int, cruise: Double) {
         val n = (1 until all.size).firstOrNull { all[it].arrive == 0L } ?: all.size
         if (changed >= n) return
         val ws = all.subList(0, n)
@@ -140,8 +157,8 @@ object AirOps {
         val prev = anchors.lastOrNull { it < changed }
         val next = anchors.firstOrNull { it > changed }
         // before: between prev and changed, or backwards from changed keeping speeds
-        if (prev != null) solveSegment(ws, prev, changed, speeds) else walkBack(ws, changed, speeds)
-        if (next != null) solveSegment(ws, changed, next, speeds) else walkForward(ws, changed, speeds)
+        if (prev != null) solveSegment(ws, prev, changed, speeds) else walkBack(ws, changed, speeds, cruise)
+        if (next != null) solveSegment(ws, changed, next, speeds) else walkForward(ws, changed, speeds, cruise)
     }
 
     /** Waypoint times [a] (departure) and [b] (arrival) are fixed: the legs between share the time at one speed. */
@@ -152,7 +169,7 @@ object AirOps {
         var station = 0L
         for (i in a + 1..b) {
             val nm = legNm(ws, i)
-            if (speedLocked(ws[i]) && speeds[i] > 1) lockedMs += nm * HOUR_MS / speeds[i] else freeNm += nm
+            if (speedLocked(ws[i]) && speeds[i] > MIN_KTS) lockedMs += nm * HOUR_MS / speeds[i] else freeNm += nm
             if (i < b) station += (ws[i].depart - ws[i].arrive).coerceAtLeast(0)
         }
         val window = (ws[b].arrive - ws[a].depart - station - lockedMs)
@@ -160,23 +177,23 @@ object AirOps {
         var t = ws[a].depart.toDouble()
         for (i in a + 1 until b) {
             val nm = legNm(ws, i)
-            val kts = if (speedLocked(ws[i]) && speeds[i] > 1) speeds[i] else v
+            val kts = if (speedLocked(ws[i]) && speeds[i] > MIN_KTS) speeds[i] else v
             t += if (kts > 0) nm * HOUR_MS / kts else 0.0
             setArrive(ws[i], t.roundToLong())
             t = ws[i].depart.toDouble()
         }
     }
 
-    private fun walkForward(ws: MutableList<CmdWaypoint>, from: Int, speeds: DoubleArray) {
+    private fun walkForward(ws: MutableList<CmdWaypoint>, from: Int, speeds: DoubleArray, cruise: Double) {
         for (i in from + 1 until ws.size) {
-            val kts = speeds[i].takeIf { it > 1 } ?: 350.0
+            val kts = speeds[i].takeIf { it > MIN_KTS } ?: cruise
             setArrive(ws[i], ws[i - 1].depart + (legNm(ws, i) * HOUR_MS / kts).roundToLong())
         }
     }
 
-    private fun walkBack(ws: MutableList<CmdWaypoint>, from: Int, speeds: DoubleArray) {
+    private fun walkBack(ws: MutableList<CmdWaypoint>, from: Int, speeds: DoubleArray, cruise: Double) {
         for (i in from - 1 downTo 0) {
-            val kts = speeds[i + 1].takeIf { it > 1 } ?: 350.0
+            val kts = speeds[i + 1].takeIf { it > MIN_KTS } ?: cruise
             val station = (ws[i].depart - ws[i].arrive).coerceAtLeast(0)
             val dep = ws[i + 1].arrive - (legNm(ws, i + 1) * HOUR_MS / kts).roundToLong()
             setArrive(ws[i], (dep - station).coerceAtLeast(0))
@@ -223,6 +240,7 @@ object AirOps {
 
     fun setCallsign(doc: CommandSave, f: CmdFlight, id: Int, num: Int): CommandEdit = UnitEdit.mutate("Callsign of ${doc.callsign(f)}", doc, setOf("uni", "plt")) {
         if (num !in 1..9) UnitEdit.refuse("a callsign number is 1 to 9")
+        if (id != f.callsignId && CommandIds.callsignWords(doc).none { it.first == id }) UnitEdit.refuse("the theater has no callsign $id")
         CommandIds.callsignTaken(doc, id, num, except = f)?.let { UnitEdit.refuse("${doc.string(CampaignArchive.CALLSIGN_STRINGS + id) ?: "callsign $id"} $num is already in use by another flight") }
         touch(f)
         val oldId = f.callsignId; val oldNum = f.callsignNum
@@ -260,6 +278,7 @@ object AirOps {
             while (f.loadouts.size < n) f.loadouts += f.loadouts.last().copy()
             while (f.loadouts.size > n) f.loadouts.removeAt(f.loadouts.size - 1)
         }
+        FlightState.pilotsChanged(doc, f)
     }
 
     /** Another flight of the squadron still flies squadron pilot [p]. */
@@ -277,6 +296,7 @@ object AirOps {
         if (old != NO_PILOT && old in sq.pilots.indices && !othersFlying(doc, sq, old, f)) sq.pilots[old].status = PILOT_FREE
         f.pilots[seat] = pilot
         if (pilot != NO_PILOT) sq.pilots[pilot].status = PILOT_IN_USE
+        FlightState.pilotsChanged(doc, f)
     }
 
     /**
@@ -308,6 +328,7 @@ object AirOps {
         f.waypoints.firstOrNull()?.let { w -> w.gridX = sq.x; w.gridY = sq.y; w.setTarget(sq.airbaseId, 255) }
         f.waypoints.drop(1).filter { it.action == ACTION_LAND && (oldBase == null || it.targetId == oldBase) }.forEach { w -> w.gridX = sq.x; w.gridY = sq.y; w.setTarget(sq.airbaseId, 255) }
         if ((f.waypoints.firstOrNull()?.depart ?: 0) >= (doc.cmp?.currentTime ?: 0)) { f.x = sq.x; f.y = sq.y }
+        FlightState.pilotsChanged(doc, f)
     }
 
     /** Laser codes are four digits, the first 1, the second 1-7, the others 1-8. */
@@ -345,12 +366,10 @@ object AirOps {
 
     /**
      * Moves every time of [flights] by [deltaMs] (clamped to the campaign's start), with each flight's time on target
-     * and mission end; then where each flight is by the campaign clock: not yet off → on waypoint 0, flying to 1;
-     * under way → on the leg it is flying, between its two cells.
+     * and mission end; then each flight stands where its route has it by the campaign clock ([FlightState.settle]).
      */
     fun shiftTimes(doc: CommandSave, flights: List<CmdFlight>, deltaMs: Long, label: String, pkg: CmdPackage? = null): CommandEdit = UnitEdit.mutate(label, doc) {
         if (deltaMs == 0L) UnitEdit.refuse("the shift is zero")
-        val now = doc.cmp?.currentTime ?: 0L
         touch(pkg)
         pkg?.let { p ->
             if (p.request.tot > 0) p.request.tot = (p.request.tot + deltaMs).coerceAtLeast(0)
@@ -365,24 +384,12 @@ object AirOps {
             }
             if (f.timeOnTarget > 0) f.timeOnTarget = (f.timeOnTarget + deltaMs).coerceAtLeast(0)
             if (f.missionOverTime > 0) f.missionOverTime = (f.missionOverTime + deltaMs).coerceAtLeast(0)
-            placeByClock(f, now)
+            FlightState.settle(doc, f)
         }
     }
 
-    /** Where a flight is at campaign time [now] from its route. */
-    fun placeByClock(f: CmdFlight, now: Long) {
-        val ws = f.waypoints
-        if (ws.isEmpty()) return
-        if (ws[0].depart >= now) { f.currentWp = minOf(1, ws.size - 1); f.x = ws[0].gridX; f.y = ws[0].gridY; return }
-        val k = (1 until ws.size).firstOrNull { ws[it].arrive > now } ?: run { f.currentWp = ws.size - 1; f.x = ws.last().gridX; f.y = ws.last().gridY; return }
-        val a = ws[k - 1]; val b = ws[k]
-        f.currentWp = k
-        if (now < a.depart) { f.x = a.gridX; f.y = a.gridY; return }
-        val frac = ((now - a.depart).toDouble() / (b.arrive - a.depart).coerceAtLeast(1)).coerceIn(0.0, 1.0)
-        f.x = (a.gridX + (b.gridX - a.gridX) * frac).toInt(); f.y = (a.gridY + (b.gridY - a.gridY) * frac).toInt()
-        val hdg = Math.toDegrees(kotlin.math.atan2((b.gridX - a.gridX).toDouble(), (b.gridY - a.gridY).toDouble())).let { if (it < 0) it + 360 else it }
-        f.lastDirection = ((hdg + 22.5) / 45).toInt() % 8
-    }
+    /** The flight put where its route has it at the campaign's time ([FlightState]). */
+    fun placeByClock(doc: CommandSave, f: CmdFlight): CommandEdit = field(doc, f, "Place ${doc.callsign(f)} by the clock") { FlightState.settle(doc, this) }
 
     /** The unit's name in an edit's label and a sentence ("Falcon 3", "156th KFS", "500th Air Defense Battalion"). */
     fun nameOf(doc: CommandSave, u: CmdUnit): String = UnitNames.short(doc, u)
@@ -394,8 +401,10 @@ object AirOps {
         UnitEdit.mutate("$label (waypoint ${i + 1} of ${nameOf(doc, u)})", doc) {
             val w = u.waypoints.getOrNull(i) ?: UnitEdit.refuse("waypoint ${i + 1} is not there")
             touch(u)
+            val off = u.waypoints[0].depart
             w.set()
-            if (retimeAfter) retime(u.waypoints, i)
+            if (retimeAfter) retime(u.waypoints, i, cruiseKts(doc, u))
+            if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
         }
 
     /** A new arrival time; the route is timed again around it. */
@@ -406,24 +415,29 @@ object AirOps {
     fun setStation(doc: CommandSave, u: CmdUnit, i: Int, ms: Long): CommandEdit = UnitEdit.mutate("Station time (waypoint ${i + 1} of ${nameOf(doc, u)})", doc) {
         val w = u.waypoints.getOrNull(i) ?: UnitEdit.refuse("waypoint ${i + 1} is not there")
         touch(u)
+        val off = u.waypoints[0].depart
         val delta = w.arrive + ms.coerceAtLeast(0) - w.depart
         w.depart = w.arrive + ms.coerceAtLeast(0)
         if (ms > 0) w.haves = w.haves or CmdWaypoint.HAS_DEPART
         for (k in i + 1 until u.waypoints.size) {
             val x = u.waypoints[k]
-            if (timeLocked(x)) { retime(u.waypoints, k); break }
+            if (timeLocked(x)) { retime(u.waypoints, k, cruiseKts(doc, u)); break }
             setArrive(x, x.arrive + delta)
         }
+        if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
     }
 
     /** The speed of the leg into [i] (knots): its arrival follows, then the route around it. */
     fun setLegSpeed(doc: CommandSave, u: CmdUnit, i: Int, kts: Double): CommandEdit = UnitEdit.mutate("Speed into waypoint ${i + 1} of ${nameOf(doc, u)}", doc) {
         if (i <= 0 || i >= u.waypoints.size) UnitEdit.refuse("the first waypoint has no leg into it")
-        if (kts !in 30.0..2000.0) UnitEdit.refuse("a speed between 30 and 2,000 knots")
+        val least = slowestKts(u)
+        if (kts !in least.toDouble()..2000.0) UnitEdit.refuse("a speed between $least and 2,000 knots")
         touch(u)
         val ws = u.waypoints
+        val off = ws[0].depart
         setArrive(ws[i], ws[i - 1].depart + ceil(legNm(ws, i) * HOUR_MS / kts).toLong())
-        retime(ws, i)
+        retime(ws, i, cruiseKts(doc, u))
+        if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
     }
 
     /** The action: a hold gets a departure of its own (and holds to the last moment); any other loses it. */
@@ -437,14 +451,17 @@ object AirOps {
     fun moveWaypoint(doc: CommandSave, u: CmdUnit, i: Int, gx: Int, gy: Int, retimeRoute: Boolean): CommandEdit = UnitEdit.mutate("Move waypoint ${i + 1} of ${nameOf(doc, u)}", doc) {
         val w = u.waypoints.getOrNull(i) ?: UnitEdit.refuse("waypoint ${i + 1} is not there")
         touch(u)
+        val off = u.waypoints[0].depart
         w.gridX = gx; w.gridY = gy
         if (retimeRoute && u.waypoints.size > 1) {
             // the legs around keep their speeds, unless locked times hold them
             val ws = u.waypoints
+            val cruise = cruiseKts(doc, u)
             val before = DoubleArray(ws.size) { legKts(ws, it) ?: 0.0 }
-            if (i > 0 && !timeLocked(w)) setArrive(w, ws[i - 1].depart + (legNm(ws, i) * HOUR_MS / (before[i].takeIf { it > 1 } ?: 350.0)).roundToLong())
-            retime(ws, i)
+            if (i > 0 && !timeLocked(w)) setArrive(w, ws[i - 1].depart + (legNm(ws, i) * HOUR_MS / (before[i].takeIf { it > MIN_KTS } ?: cruise)).roundToLong())
+            retime(ws, i, cruise)
         }
+        if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
         if (i == 0 && u is CmdFlight && u.waypoints[0].depart >= (doc.cmp?.currentTime ?: 0)) { u.x = gx; u.y = gy }
     }
 
@@ -467,10 +484,10 @@ object AirOps {
         val idx = (after + 1).coerceIn(0, ws.size)
         ws.add(idx, nw)
         if (a != null) {
-            val kts = (b?.let { legKts(listOf(a, it), 1) } ?: 0.0).takeIf { it > 1 } ?: 350.0
+            val kts = (b?.let { legKts(listOf(a, it), 1) } ?: 0.0).takeIf { it > MIN_KTS } ?: cruiseKts(doc, u)
             nw.arrive = a.depart + (legNm(ws, idx) * HOUR_MS / kts).roundToLong()
             nw.departTime = nw.arrive
-            retime(ws, idx)
+            retime(ws, idx, cruiseKts(doc, u))
         }
         if (u.currentWp > idx) u.currentWp++
     }
@@ -479,9 +496,12 @@ object AirOps {
         if (i !in u.waypoints.indices) UnitEdit.refuse("waypoint ${i + 1} is not there")
         if (u is CmdFlight && u.waypoints.size <= 2) UnitEdit.refuse("a flight keeps at least its take-off and landing")
         touch(u)
+        val off = u.waypoints[0].depart
         u.waypoints.removeAt(i)
-        if (u.currentWp > i || u.currentWp >= u.waypoints.size) u.currentWp = (u.currentWp - 1).coerceAtLeast(0).coerceAtMost(maxOf(0, u.waypoints.size - 1))
-        if (i in 1 until u.waypoints.size) retime(u.waypoints, i - 1)
+        // (the current waypoint counts from 1; 0 = none)
+        if (u.currentWp > i + 1 || u.currentWp > u.waypoints.size) u.currentWp--
+        if (i in 1 until u.waypoints.size) retime(u.waypoints, i - 1, cruiseKts(doc, u))
+        if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
     }
 
     /** The waypoint's target (an objective or a unit, building 255 = the whole) for the lead, and seat [seat]'s own. */
@@ -526,6 +546,26 @@ object AirOps {
             seats.filter { it < f.loadouts.size }.forEach { put(f.loadouts[it], hp, weapon, count) }
             if (f.loadouts.size > 1 && f.loadouts.all { same(it, f.loadouts[0]) }) { val one = f.loadouts[0]; f.loadouts.clear(); f.loadouts += one }
         }
+    }
+
+    /**
+     * The stores [f] carries of which its squadron has none left, with how many its aircraft need together: only those
+     * the squadron keeps count of (its class's stores template has them — a training round or an aircraft's own gun is
+     * never in stock), and nothing for a squadron without any stores at all.
+     */
+    fun outOfStock(doc: CommandSave, f: CmdFlight): Map<Int, Int> {
+        val sq = doc.squadronOf(f) ?: return emptyMap()
+        val cls = UnitClasses.of(doc)
+        val out = LinkedHashMap<Int, Int>()
+        for (s in 0 until 4) {
+            if (f.planeStats[s] == 0) continue
+            val l = loadoutOf(f, s) ?: continue
+            for (k in 0 until 16) if (l.weapons[k] > 0 && l.counts[k] > 0 && sq.store(l.weapons[k]) == 0) out.merge(l.weapons[k], l.counts[k], Int::plus)
+        }
+        if (out.isEmpty() || sq.stores.all { it.toInt() == 0 }) return emptyMap()
+        val fixed = cls.hardpoints(f.type).mapNotNull { it.fixed }.toSet()
+        val tracked = cls.storesTemplate(sq.type).orEmpty()
+        return out.filterKeys { (tracked[it] ?: 0) > 0 && it !in fixed }
     }
 
     private fun put(l: Loadout, hp: Int, weapon: Int, count: Int) {

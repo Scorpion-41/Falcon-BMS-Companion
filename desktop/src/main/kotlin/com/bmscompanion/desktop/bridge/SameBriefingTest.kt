@@ -19,8 +19,8 @@ import kotlin.math.hypot
  * the same mission in both modes** ([MissionSource]: a Populate of the flight BMS's printed briefing is for carries that
  * printed briefing). Against the copy, writing only the scratch APPDATA (the weather file's time is moved and put back):
  *
- * 1. EZBoards mode's `/api/mission` for the printed briefing; the save holding its flight (the Planner's own match,
- *    `briefed`), populated in WDP mode.
+ * 1. BMS briefing mode's `/api/mission` for the printed briefing; the save holding its flight (the Planner's own match,
+ *    `briefed`), populated in Planner mode.
  * 2. The two briefings **section by section** — overview, situation, roster, package, threats, steerpoints, comms,
  *    ordnance, weather, support, ROE, emergency, alternate, raw sections, the time it was generated — all equal. The
  *    only differences allowed are the documented Planner-owned ones: `origin` ("printed" in the snapshot) and the
@@ -49,11 +49,11 @@ internal object SameBriefingTest {
         try {
             ModeSwitchReset.forget()
             MissionGrounds.forget()
-            source(req("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
-            // ---- 1. EZBoards mode, and the save holding the printed flight
-            val ez = mission()
-            val printed = ez.briefing
-            if (ez.mode != MissionMode.EZBOARDS || printed == null) { line("   (no printed briefing in this copy: nothing to compare)"); return }
+            source(req("POST", "/api/mission/source", mapOf("mode" to "briefing")))
+            // ---- 1. BMS briefing mode, and the save holding the printed flight
+            val printedMode = mission()
+            val printed = printedMode.briefing
+            if (printedMode.mode != MissionMode.BRIEFING || printed == null) { line("   (no printed briefing in this copy: nothing to compare)"); return }
             line("   printed: ${printed.overview.flight}, package ${printed.overview.packageId}, generated ${printed.generated}")
             val files = runCatching { client.decodeFromString(CampFiles.serializer(), req("GET", "/api/campaign/files").second) }.getOrNull()
             val theater = files?.theaters?.firstOrNull { it.current }
@@ -73,8 +73,8 @@ internal object SameBriefingTest {
             val pop = source(req("POST", "/api/mission/populate", body = body))
             val wdp = mission()
             val p = wdp.populated
-            ok(sw.ok && pop.ok && p != null && p.briefingFrom == PlanMerge.ORIGIN_PRINTED && p.briefingPrinted == ez.briefingModified,
-                "populated in WDP mode: the snapshot carries the printed briefing (briefingFrom ${p?.briefingFrom}, printed ${p?.briefingPrinted})" + (pop.error?.let { " — $it" } ?: ""))
+            ok(sw.ok && pop.ok && p != null && p.briefingFrom == PlanMerge.ORIGIN_PRINTED && p.briefingPrinted == printedMode.briefingModified,
+                "populated in Planner mode: the snapshot carries the printed briefing (briefingFrom ${p?.briefingFrom}, printed ${p?.briefingPrinted})" + (pop.error?.let { " — $it" } ?: ""))
             p?.notes?.forEach { line("   note: $it") }
             val wb = wdp.briefing
             if (wb == null) { ok(false, "the snapshot has a briefing"); return }
@@ -85,44 +85,44 @@ internal object SameBriefingTest {
             ok(wb.origin == PlanMerge.ORIGIN_PRINTED && wdp.plan?.flight?.briefing == wb, "origin \"printed\" (the only marker), and the plan's flight carries the same briefing")
 
             // ---- 3. merged, as every view draws it
-            val me = PlanMerge.merge(ez)
+            val me = PlanMerge.merge(printedMode)
             val mw = PlanMerge.merge(wdp)
             fun strip(b: Briefing?) = b?.copy(origin = null, weather = if (wxOverlay) null else b.weather)
             ok(strip(me.briefing) == strip(mw.briefing) && !me.fromSave && !mw.fromSave && mw.printed != null,
                 "merged: the same briefing in both modes, neither \"from the save\" (WDP printed ${mw.printed != null})")
             val rowsE = me.allSteerpoints.map { Triple(it.n, it.desc, it.time) }
             val rowsW = mw.allSteerpoints.filter { s -> s.desc != null || me.allSteerpoints.any { it.n == s.n } }.map { Triple(it.n, it.desc, it.time) }
-            ok(rowsE == rowsW, "merged steerpoint rows: ${rowsE.size} in EZBoards mode, ${rowsW.size} in WDP mode, the same numbers, words and times" +
+            ok(rowsE == rowsW, "merged steerpoint rows: ${rowsE.size} in BMS briefing mode, ${rowsW.size} in Planner mode, the same numbers, words and times" +
                 (if (rowsE != rowsW) " — differ: ${(rowsE - rowsW.toSet()).take(4)} / ${(rowsW - rowsE.toSet()).take(4)}" else ""))
             val placedBoth = me.allSteerpoints.filter { it.hasPos }.mapNotNull { e -> mw.allSteerpoints.firstOrNull { it.n == e.n && it.hasPos }?.let { e to it } }
             val moved = placedBoth.filter { (e, w) -> hypot(e.x - w.x, e.y - w.y) > PlanMerge.SAME_FT }
             val onlyWdp = mw.allSteerpoints.filter { w -> w.hasPos && me.allSteerpoints.none { it.n == w.n && it.hasPos } }.map { it.n }
             val onlyEz = me.allSteerpoints.filter { e -> e.hasPos && mw.allSteerpoints.none { it.n == e.n && it.hasPos } }.map { it.n }
-            // EZBoards mode places the printed flight from BMS's mission file, else from the save's own flight plan
+            // BMS briefing mode places the printed flight from BMS's mission file, else from the save's own flight plan
             // (MissionData.route, fromSave), so both modes place the same steerpoints before 3D
             ok(moved.isEmpty() && onlyWdp.isEmpty() && onlyEz.isEmpty() && placedBoth.isNotEmpty(),
-                "merged positions: ${placedBoth.size} steerpoints placed in both modes, the same place (EZBoards from ${ez.route?.let { if (it.fromSave) "the save's flight plan in ${it.save}" else "the mission file ${it.file}" } ?: "no route"}; " +
-                    "sources EZBoards ${me.allSteerpoints.filter { it.hasPos }.map { it.source }.distinct()}, WDP ${mw.allSteerpoints.filter { it.hasPos }.map { it.source }.distinct()})" +
+                "merged positions: ${placedBoth.size} steerpoints placed in both modes, the same place (BMS briefing from ${printedMode.route?.let { if (it.fromSave) "the save's flight plan in ${it.save}" else "the mission file ${it.file}" } ?: "no route"}; " +
+                    "sources BMS briefing ${me.allSteerpoints.filter { it.hasPos }.map { it.source }.distinct()}, WDP ${mw.allSteerpoints.filter { it.hasPos }.map { it.source }.distinct()})" +
                     (if (moved.isNotEmpty()) " — moved: ${moved.take(4).map { (e, w) -> "STPT ${e.n} ${e.source}->${w.source}" }}" else "") +
-                    (if (onlyWdp.isNotEmpty()) " — placed in WDP mode only: STPT $onlyWdp" else "") +
-                    (if (onlyEz.isNotEmpty()) " — placed in EZBoards mode only: STPT $onlyEz" else ""))
+                    (if (onlyWdp.isNotEmpty()) " — placed in Planner mode only: STPT $onlyWdp" else "") +
+                    (if (onlyEz.isNotEmpty()) " — placed in BMS briefing mode only: STPT $onlyEz" else ""))
             ok(sameLine(me, mw),
-                "the route line on the map: STPT ${me.routeLine.map { it.n }} in EZBoards mode, ${mw.routeLine.map { it.n }} in WDP mode, the same points")
+                "the route line on the map: STPT ${me.routeLine.map { it.n }} in BMS briefing mode, ${mw.routeLine.map { it.n }} in Planner mode, the same points")
             ok(me.presets.map { Triple(it.band, it.ch, it.freq) } == mw.presets.map { Triple(it.band, it.ch, it.freq) }, "merged presets: the same ${me.presets.size}")
-            val de = ez.dtc
+            val de = printedMode.dtc
             val dw = wdp.dtc
             ok(de == null && dw == null || de != null && dw != null && de.steerpoints.map { it.n to (it.x to it.y) } == dw.steerpoints.map { it.n to (it.x to it.y) } && de.uhf == dw.uhf && de.vhf == dw.vhf,
                 "the cartridge: the same file in both (${de?.steerpoints?.size} steerpoints, ${de?.uhf?.size} UHF)")
-            val ge = ez.ground
+            val ge = printedMode.ground
             val gw = wdp.ground
             if (ge != null) ok(gw != null && ge.threatsFrom == gw.threatsFrom && ge.airDefences.map { it.system to (it.x to it.y) }.toSet() == gw.airDefences.map { it.system to (it.x to it.y) }.toSet(),
-                "the threat picture: ${ge.airDefences.size} sites from ${ge.threatsFrom} in EZBoards mode, ${gw?.airDefences?.size} from ${gw?.threatsFrom} in WDP mode")
-            else line("   (EZBoards mode has no threat picture for this print)")
-            // the tanker and AWACS tracks: EZBoards mode believes the save through the printed flight's route (the
-            // mission file's, else the save's own), WDP mode through the populated flight's — the same save, the same flight
+                "the threat picture: ${ge.airDefences.size} sites from ${ge.threatsFrom} in BMS briefing mode, ${gw?.airDefences?.size} from ${gw?.threatsFrom} in Planner mode")
+            else line("   (BMS briefing mode has no threat picture for this print)")
+            // the tanker and AWACS tracks: BMS briefing mode believes the save through the printed flight's route (the
+            // mission file's, else the save's own), Planner mode through the populated flight's — the same save, the same flight
             fun tracks(d: MissionData) = d.tracks.map { t -> listOf(t.role, t.callsign, t.yours, t.points.map { it.x to it.y }) }.sortedBy { it.toString() }
-            ok(tracks(ez) == tracks(wdp) && ez.tracks.isNotEmpty() == wdp.tracks.isNotEmpty(),
-                "tracks: EZBoards ${ez.tracks.map { "${it.role} ${it.callsign}" + (if (it.yours) " (yours)" else "") }}, WDP ${wdp.tracks.map { "${it.role} ${it.callsign}" + (if (it.yours) " (yours)" else "") }}, the same tracks and points")
+            ok(tracks(printedMode) == tracks(wdp) && printedMode.tracks.isNotEmpty() == wdp.tracks.isNotEmpty(),
+                "tracks: BMS briefing ${printedMode.tracks.map { "${it.role} ${it.callsign}" + (if (it.yours) " (yours)" else "") }}, WDP ${wdp.tracks.map { "${it.role} ${it.callsign}" + (if (it.yours) " (yours)" else "") }}, the same tracks and points")
             fallback(theater.name, file.name, printed, mw, wdp, ok, line) {
                 client.decodeFromString(MissionData.serializer(), req("GET", "/api/mission", mapOf("source" to "bms")).second)
             }
@@ -130,7 +130,7 @@ internal object SameBriefingTest {
             // ---- 4. the weather rule
             twx = File(Theaters.of(Bridge.install)?.let { s -> s.byName(theater.name)?.let { s.campaignDir(it) } } ?: File("."), file.name.substringBeforeLast('.') + ".twx").takeIf { it.isFile }
             val tw = twx
-            val printedAt = ez.briefingModified
+            val printedAt = printedMode.briefingModified
             if (tw != null && printedAt > 0 && printed.weather?.rows?.isNotEmpty() == true) {
                 twxTime = tw.lastModified()
                 tw.setLastModified(printedAt - 60_000)
@@ -166,22 +166,22 @@ internal object SameBriefingTest {
             ok(false, "part 12 threw: $e")
         } finally {
             twx?.let { f -> runCatching { f.setLastModified(twxTime) } }
-            runCatching { source(req("POST", "/api/mission/source", mapOf("mode" to "ezboards"))) }
+            runCatching { source(req("POST", "/api/mission/source", mapOf("mode" to "briefing"))) }
             ModeSwitchReset.forget()
         }
     }
 
     /**
-     * Part 12, 3b: EZBoards mode with BMS's mission file **not believed** falls back on the printed flight's own flight
+     * Part 12, 3b: BMS briefing mode with BMS's mission file **not believed** falls back on the printed flight's own flight
      * plan in the save ([MissionDtcFile.fromSave]) — the populated flight's waypoints, the same route line and the same
-     * tracks as WDP mode ([wdp], merged [mw]) — and only when the save provably holds the printed flight (four
+     * tracks as Planner mode ([wdp], merged [mw]) — and only when the save provably holds the printed flight (four
      * briefings that must not use it). The copy's mission file is renamed for a moment and put back.
      */
     private fun fallback(
         theaterName: String, saveName: String, printed: Briefing, mw: com.bmscompanion.app.data.mission.MergedMission, wdp: MissionData,
         ok: (Boolean, String) -> Unit, line: (String) -> Unit, bms: () -> MissionData,
     ) {
-        line("   -- BMS's mission file not believed: EZBoards mode places the printed flight from the save's own flight plan")
+        line("   -- BMS's mission file not believed: BMS briefing mode places the printed flight from the save's own flight plan")
         val set = Theaters.of(Bridge.install)
         val t = set?.byName(theaterName)
         val dir = t?.let { set.campaignDir(it) }
@@ -221,9 +221,9 @@ internal object SameBriefingTest {
             ok(e.route?.fromSave == true && same(e.route) && me.allSteerpoints.filter { it.hasPos }.all { it.source == com.bmscompanion.app.data.mission.PlanItemSource.SAVE || it.source == com.bmscompanion.app.data.mission.PlanItemSource.CARTRIDGE },
                 "/api/mission?source=bms with ${ini?.name ?: "no mission file"} aside: route from the save (${e.route?.save}, ${e.route?.steerpoints?.size} waypoints), marked ${me.allSteerpoints.filter { it.hasPos }.map { it.source }.distinct()}")
             ok(sameLine(me, mw),
-                "its route line: STPT ${me.routeLine.map { it.n }}, WDP mode's ${mw.routeLine.map { it.n }}, the same points")
+                "its route line: STPT ${me.routeLine.map { it.n }}, Planner mode's ${mw.routeLine.map { it.n }}, the same points")
             fun tracks(d: MissionData) = d.tracks.map { t -> listOf(t.role, t.callsign, t.yours, t.points.map { it.x to it.y }) }.sortedBy { it.toString() }
-            ok(tracks(e) == tracks(wdp), "its tracks: ${e.tracks.map { "${it.role} ${it.callsign}" }}, the same as WDP mode's ${wdp.tracks.size}")
+            ok(tracks(e) == tracks(wdp), "its tracks: ${e.tracks.map { "${it.role} ${it.callsign}" }}, the same as Planner mode's ${wdp.tracks.size}")
         } finally {
             if (ini != null && hidden != null && hidden.isFile && !ini.exists()) hidden.renameTo(ini)
             ok(ini == null || ini.isFile, "the copy's ${ini?.name ?: "mission file"} is put back")

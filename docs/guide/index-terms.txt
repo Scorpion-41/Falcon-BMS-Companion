@@ -14,8 +14,10 @@ Attack pages | Attack
 AWACS
 Bingo
 BMS chart
+BMS briefing mode | BMS briefing mode ; BMS BRIEFING
 BMS config | BMS CONFIG
 Brief (section) | Brief →
+Briefing pages | Briefing pages ; briefing pages ; MAKE THE PAGES NOW
 Browser access | BROWSER ACCESS ; Browser access
 Browser version | browser version ; browser
 Campaign start | campaign start
@@ -35,15 +37,15 @@ Debug log | debug log
 DED
 DTC page | DTC page ; DTC tab
 Edit BMS's campaign start
+Exit | Exit ; EXIT
+Display (Setup) | DISPLAY ; Setup → Display
 EZBoards
-EZBoards mode | EZBoards mode
 F-15 SIT lines
 F-15C
 Files page | Brief → FILES ; Brief → Files
 Find BMS PC | FIND BMS PC
 Firewall | firewall
 Fly (section) | Fly →
-Fly text size | FLY TEXT SIZE ; Fly text size ; text size
 Follow BMS | FOLLOW BMS
 Fuel plan | fuel plan ; Fuel plan
 Graphics | GRAPHICS
@@ -65,6 +67,7 @@ Label size | LABEL SIZE ; label size
 Link lamp | link lamp
 Live taxi
 Live traffic | live traffic ; NO LIVE TRAFFIC ; Live traffic
+Looks (Dark, Olive, Sand, Light) | Olive ; Sand
 Loadout
 Make weather (now Weather maker) | Make weather
 Map styles | Topographic ; Satellite
@@ -74,12 +77,16 @@ Mission bar | mission bar
 Mission set
 Source switch (mission source) | SOURCE ; MISSION SOURCE
 Moved pages (1.4.x) | Where the 1.4.x pages went
+MissionData | MissionData
 NoPlan
+Off-map squadron | off-map squadron ; off the map
 Noteboard
 Open mission…
 OpenKneeboard
+ON SPOT line | ON SPOT
 Optional features | OPTIONAL FEATURES ; optional feature
 Overwrite…
+PAKs | PAK
 Pages and shortcuts | PAGES AND SHORTCUTS
 Pen (VR boards) | Pen on the VR boards ; pen button
 Pick a flight
@@ -88,6 +95,7 @@ Plan, Brief, Fly | Plan, Brief and Fly
 Planner
 Populate from Planner
 Ports | 47474
+Planner mode | Planner mode
 PPT
 Preferences (Setup) | PREFERENCES ; Setup → Preferences
 PRINT
@@ -107,6 +115,7 @@ Server page | server page
 Set by HQ
 Setup section | Setup
 Shift Times
+Text size | TEXT SIZE ; text size
 Start with Windows
 Stations+Ils.dat
 Steps
@@ -114,6 +123,7 @@ Sync between devices | Sync between devices ; follows you
 Tacview stream | Tacview
 TAKEOFF
 Target pictures
+Team priorities | Tasking priorities ; attacks first ; priorities
 Taxi page | Fly → Taxi ; TAXI
 Theaters (Setup) | THEATERS ; Importing a theater
 Threats
@@ -123,7 +133,6 @@ Upd Kneeboard
 Update icon | update arrow
 Updates | About and updates ; ABOUT AND UPDATES ; DOWNLOAD AND INSTALL ; WHAT'S NEW ; update icon
 VR boards | VR board
-WDP mode | WDP mode
 Weather (Brief) | Brief → Weather ; Brief → WEATHER
 Weather maker | WEATHER MAKER ; Weather maker
 Wind triangle | wind triangle

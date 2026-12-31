@@ -1,13 +1,18 @@
 package com.bmscompanion.desktop.ui.command.tables
 
 import com.bmscompanion.desktop.ui.command.inspectors.teamFlag
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -17,6 +22,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +38,7 @@ import com.bmscompanion.desktop.bridge.command.UnitKind
 import com.bmscompanion.desktop.bridge.command.UnitLife
 import com.bmscompanion.desktop.ui.command.CheckLine
 import com.bmscompanion.desktop.ui.command.CmdContext
+import com.bmscompanion.desktop.ui.command.CmdVBar
 import com.bmscompanion.desktop.ui.command.DeskButton
 import com.bmscompanion.desktop.ui.command.MiniChip
 import com.bmscompanion.desktop.ui.command.MiniWrap
@@ -106,7 +113,7 @@ object UnitDialogs {
                     Hint(when {
                         airfield != null -> "At ${GroundOps.objName(doc, airfield)} (the selected airbase)."
                         carrier != null -> "On ${place} (the selected carrier)."
-                        else -> "Its airbase or carrier is picked in the next window (or select an airbase first; its inspector and the map's right-click offer the same)."
+                        else -> "Its airbase, carrier or \"off the map\" is picked in the next window (or select an airbase first; its inspector and the map's right-click offer the same)."
                     })
                     MiniWrap { SmallButton("Add a squadron…", enabled = editable) { open(Add(UnitKind.SQUADRON, gx, gy, airfield ?: carrier, owner)) } }
                     Section("Flight")
@@ -161,22 +168,27 @@ object UnitDialogs {
             title = { Text("Add a $word", color = Hud.Text, fontSize = 15.sp) },
             text = {
                 Column(Modifier.width(460.dp)) {
-                    ChoiceLine("Class", type, types.map { it.type to it.label }) { type = it }
+                    ChoiceLine("Class", type, types.map { it.type to it.label }) { type = it; orders = null }
                     ChoiceLine("Team", owner, ctx.teamOptions(), lead = { ctx.teamFlag(it) }) { owner = it }
                     when (r.kind) {
-                        UnitKind.SQUADRON -> ChoiceLine("Base", base, doc.basesFor(owner, false).let { l -> if (base != null && l.none { it.first === base }) listOf(base to ctx.nameOfAny(base)) + l else l }) { base = it }
+                        UnitKind.SQUADRON -> ChoiceLine("Base", base, listOf<Pair<Any, String>>(UnitLife.OffMap to "Off the map") +
+                            doc.basesFor(owner, false).let { l -> val b = base; if (b != null && b !== UnitLife.OffMap && l.none { it.first === b }) listOf(b to ctx.nameOfAny(b)) + l else l }) { base = it }
                         UnitKind.BATTALION, UnitKind.BRIGADE -> {
                             val nearby = remember(r) { doc.near(r.gx, r.gy, 25.0, units = false).take(30).map { it.first as CmdObjective } }
                             val opts = listOf<Pair<Any?, String>>(null to "None: stands at the point clicked") + (listOfNotNull(base as? CmdObjective) + nearby).distinct().map { it to GroundOps.objName(doc, it) }
                             ChoiceLine("Objective", base, opts) { base = it }
-                            if (r.kind == UnitKind.BATTALION) ChoiceLine("Orders", orders ?: (if (cls.clsOfType(type)?.sub == GroundOps.SUB_AIR_DEFENCE) 9 else 0), GroundOps.ORDERS.mapIndexed { i, s -> i to s }) { orders = it }
+                            if (r.kind == UnitKind.BATTALION) {
+                                val sub = cls.clsOfType(type)?.sub ?: 0
+                                ChoiceLine("Orders", orders ?: (if (sub == GroundOps.SUB_AIR_DEFENCE) 9 else 0), GroundOps.ordersFor(sub)) { orders = it }
+                            }
                         }
                         else -> Unit
                     }
                     warn?.let { Text(it, color = Hud.Amber, fontSize = 12.sp) }
                     Hint(
                         when (r.kind) {
-                            UnitKind.SQUADRON -> "A squadron at full strength, stocked from its class's template, with 48 pilots from the team's ranks and its row in the header's squadron list."
+                            UnitKind.SQUADRON -> if (base === UnitLife.OffMap) "Based outside the theater, as BMS keeps its own far-off squadrons: its flights enter from the map's edge, and NoPlan is set because BMS flies such a squadron only with it. At full strength, stocked, with 48 pilots."
+                            else "A squadron at full strength, stocked from its class's template, with 48 pilots from the team's ranks and its row in the header's squadron list."
                             UnitKind.BATTALION -> "At full strength, supply and morale 100; an air-defence battalion is assigned, ordered and emitting."
                             UnitKind.BRIGADE -> "An empty brigade: give it battalions from its inspector (five at most)."
                             else -> "At full strength with supply 100 and no route: give it waypoints from its inspector or the map."
@@ -191,7 +203,7 @@ object UnitDialogs {
     @Composable
     private fun Section(title: String) {
         Spacer(Modifier.height(8.dp))
-        Text(title.uppercase(), color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Text(title.uppercase(), color = Hud.Label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         Rule()
     }
 
@@ -205,7 +217,7 @@ object UnitDialogs {
             confirmButton = { DeskButton("Close", strong = true) { close() } },
             title = { Text("Units in bulk", color = Hud.Text, fontSize = 15.sp) },
             text = {
-                Column(Modifier.width(560.dp).heightIn(max = 620.dp).verticalScroll(rememberScrollState())) {
+                ScrolledColumn {
                     Hint("Each is one step the toolbar's Undo takes back.")
                     Section("Squadrons and rosters")
                     MiniWrap {
@@ -252,6 +264,12 @@ object UnitDialogs {
                     Hint("${plan.place.size} objective${if (plan.place.size == 1) "" else "s"} get a battalion; ${plan.skipped.size} left out" + (plan.skipped.firstOrNull()?.let { " (${GroundOps.objName(doc, it.first)}: ${it.second}${if (plan.skipped.size > 1) " …" else ""})" } ?: "") + ".")
                     MiniWrap { SmallButton("Place them", enabled = plan.place.isNotEmpty()) { ctx.apply(UnitBulk.addAirDefence(doc, adOwner, plan)) } }
 
+                    BrigadeSections(ctx, teams)
+
+                    Section("Flights by the clock")
+                    Hint("After a change of the campaign's clock: every flight where its route has it then (position, altitude, waypoint and fuel), or parked at its base before its take-off.")
+                    MiniWrap { SmallButton("Place every flight (${doc.flights.size})", enabled = doc.flights.isNotEmpty()) { ctx.apply(UnitBulk.placeFlights(doc)) } }
+
                     Section("Hold air defence and artillery where they are")
                     var npOwner by remember { mutableStateOf(-1) }
                     var npOff by remember { mutableStateOf(false) }
@@ -273,5 +291,51 @@ object UnitDialogs {
             },
             containerColor = Hud.Surface,
         )
+    }
+
+    /** The bulk window's body: longer than the window, so its scroll bar shows. */
+    @Composable
+    private fun ScrolledColumn(content: @Composable ColumnScope.() -> Unit) {
+        val scroll = rememberScrollState()
+        Box(Modifier.width(560.dp).heightIn(max = 620.dp)) {
+            Column(Modifier.padding(end = 14.dp).verticalScroll(scroll), content = content)
+            Box(Modifier.matchParentSize()) { CmdVBar(rememberScrollbarAdapter(scroll), Modifier.align(Alignment.CenterEnd).fillMaxHeight()) }
+        }
+    }
+
+    @Composable
+    private fun BrigadeSections(ctx: CmdContext, teams: List<Pair<Int, String>>) {
+        val doc = ctx.core
+        val withBrigades = teams.filter { t -> doc.brigades.any { it.owner == t.first } }
+        if (withBrigades.isEmpty()) return
+        var owner by remember { mutableStateOf(withBrigades[0].first) }
+
+        Section("Order brigades")
+        var orders by remember { mutableStateOf(UnitBulk.BRIGADE_ORDERS[0]) }
+        var keep by remember { mutableStateOf(true) }
+        var too by remember { mutableStateOf(true) }
+        ChoiceLine("Team", owner, withBrigades) { owner = it }
+        Line("Orders") { MiniWrap { UnitBulk.BRIGADE_ORDERS.forEach { o -> MiniChip(GroundOps.ORDERS[o], orders == o) { orders = o } } } }
+        CheckLine("Keep the objective a brigade is sent to now", keep) { keep = it }
+        CheckLine("Their battalions too", too) { too = it }
+        val plan = remember(doc.revision, owner, orders, keep) { UnitBulk.planBrigades(doc, owner, orders, keep) }
+        Hint(when (orders) {
+            2 -> "Secure: a city or town of their own on the front or second line."
+            6 -> "Defend: a city or town of their own on the first three lines."
+            1 -> "Capture: an enemy's objective on the front line."
+            else -> "Reserve: a city or town of their own behind the lines."
+        } + " Each gets the nearest, spread out. ${plan.give.size} brigade${if (plan.give.size == 1) "" else "s"} to ${plan.give.map { it.second.id }.distinct().size} objectives" + (if (plan.without > 0) ", ${plan.without} without a suitable objective" else "") + ".")
+        MiniWrap { SmallButton("Give the orders", enabled = plan.give.isNotEmpty()) { ctx.apply(UnitBulk.orderBrigades(doc, plan, orders, too)) } }
+
+        Section("Loose battalions into brigades")
+        var reach by remember { mutableStateOf(20) }
+        var make by remember { mutableStateOf(false) }
+        ChoiceLine("Team", owner, withBrigades) { owner = it }
+        Line("Within") { MiniWrap { listOf(10, 20, 40, 80).forEach { k -> MiniChip("$k km", reach == k) { reach = k } } } }
+        CheckLine("New brigades for those with none near", make) { make = it }
+        val loose = remember(doc.revision, owner, reach, make) { UnitBulk.planLoose(doc, owner, reach, make) }
+        Hint("Armour, infantry, mechanised, cavalry, marines, airmobile and reconnaissance only, five to a brigade. " +
+            "${loose.join.size} join a brigade" + (if (make) ", ${loose.fresh.sumOf { it.size }} make ${loose.fresh.size} new" else "") + ", ${loose.left} stay loose.")
+        MiniWrap { SmallButton("Put them in", enabled = loose.join.isNotEmpty() || loose.fresh.isNotEmpty()) { ctx.apply(UnitBulk.gatherLoose(doc, loose)) } }
     }
 }

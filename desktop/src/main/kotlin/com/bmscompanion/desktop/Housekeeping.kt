@@ -13,7 +13,7 @@ import java.io.File
  * it is read by this version, all of it can be mistaken for something current, and the cached installer alone is
  * a third of a gigabyte. So the first run after a version change throws it out.
  *
- * **What is never swept is what the pilot set up**: `bridge-settings.json` (the VR boards, the BMS, EZBoards, HTML
+ * **What is never swept is what the pilot set up**: `bridge-settings.json` (the VR boards, the BMS, HTML
  * Briefing and screenshots folders, the port, the Tacview settings) and `pc-app.properties` (the Dashboard
  * layouts, the map look, the print size and the board shape). Those carry across updates — that is the point of
  * keeping them in the settings folder rather than beside the program — and every reader of them copes with a file

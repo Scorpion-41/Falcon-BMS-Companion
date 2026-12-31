@@ -62,6 +62,8 @@ class PerformanceWiring(
     private var weapons: Map<String, Weapon> = emptyMap()
     /** Falcon BMS's pylons and racks, the weight and drag each loaded hardpoint adds (`data/wdp/racks.json`) */
     private var racks: PerformanceLoadout.Racks? = null
+    /** where the stores come from, the pilot's own BMS or the bundled list ([com.bmscompanion.app.data.wdp.StoreTables.source]) */
+    private var storesFrom: String = ""
     private var theater: Theater? = null
     private var airports: AirportSet? = null
     /** BMS's own airfield data for the fields looked at so far: whether the field has a ground chart */
@@ -115,13 +117,12 @@ class PerformanceWiring(
     suspend fun prepare(mission: WdpMission?) {
         try {
             if (plan.engines.isEmpty()) plan.engines = Engines.load()
-            if (aircraftList.isEmpty()) aircraftList = Repo.aircraft()
-            if (weapons.isEmpty()) weapons = Repo.weaponMap()
-            if (racks == null) racks = PerformanceLoadout.loadRacks()
             // the list's item for the briefing's jet weighs what the briefing's jet does in BMS's data
             plan.aircraftData = { type -> acData(plan.missionAircraft?.takeIf { plan.missionItem() == type } ?: type) }
             // the airfields once, and again only when BMS moves to another theater
             if (airports == null || (mission?.theater != null && mission.theater.airportSet != theater?.airportSet)) loadAirports(mission)
+            // what the theater's jets carry, from the pilot's own BMS where the PC answers
+            storeTables(com.bmscompanion.app.data.wdp.LiveStores.tables(theater?.id))
             // the theater's instrument charts, as the Airfields section lists them: the Charts window shows them after
             // the field's own diagram and parking charts
             theater?.airportSet?.takeIf { it != chartsSet }?.let { set ->
@@ -141,6 +142,30 @@ class PerformanceWiring(
             WdpDialogs.message("Performance", "The performance data could not be read: " + (e.message ?: e::class.simpleName))
         }
         if (mission != null) onMission(mission) else if (appliedKey == null) { appliedKey = ""; start(null) }
+        version++
+    }
+
+    private fun storeTables(t: com.bmscompanion.app.data.wdp.StoreTables) {
+        aircraftList = t.aircraft; weapons = t.weapons; racks = t.racks; storesFrom = t.source
+    }
+
+    /**
+     * The PC's own stores came after the page was filled ([com.bmscompanion.app.data.wdp.LiveStores.version]): the
+     * tables again, and the page's loadout on the jet's own hardpoints and figures, every store left where it hangs.
+     */
+    suspend fun refreshStores() {
+        if (!loaded) return
+        storeTables(com.bmscompanion.app.data.wdp.LiveStores.tables(theater?.id))
+        val old = loadout ?: return
+        guard {
+            val new = buildLoadout(if (onOtherAircraft() || plan.cboType.text == plan.missionItem()) plan.missionAircraft ?: plan.cboType.text else plan.cboType.text, null) ?: return@guard
+            new.aircraftCount = old.aircraftCount
+            new.airframeDrag = old.airframeDrag
+            new.restore(old.snapshot())
+            loadout = new
+            applyMissionLoadout()
+            plan.programFlow()
+        }
         version++
     }
 
@@ -669,6 +694,7 @@ class PerformanceWiring(
             // the preview's 3-D view (the Hangar's): the app's aircraft for the type, in the page's theater
             aircraftKey = (aircraftFor(plan.cboType.text) ?: aircraftForItem(plan.cboType.text))?.key,
             theaterId = theater?.id,
+            source = storesFrom,
         ) { newSeat, cftOn ->
             seat = newSeat
             // the seat's own fuel from the save, as WDP's window takes fuel_initial[PilotSeat]; what the save says of

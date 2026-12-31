@@ -1,5 +1,8 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.rowBand
+import com.bmscompanion.app.ui.components.BandedRows
+import com.bmscompanion.app.ui.components.bandRow
 import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.components.quietKey
@@ -105,6 +108,7 @@ import com.bmscompanion.app.ui.components.rememberMapState
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.components.safeText
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import java.util.Locale
 import kotlin.math.atan2
@@ -176,7 +180,7 @@ fun TheaterPicker(current: String, modifier: Modifier = Modifier, prominent: Boo
                     color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
                 Text(
-                    "PIN ANOTHER THEATER", color = Hud.TextDim, style = com.bmscompanion.app.ui.theme.LocalExtra.current.overline,
+                    "PIN ANOTHER THEATER", color = Hud.Label, style = com.bmscompanion.app.ui.theme.LocalExtra.current.overline,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 2.dp),
                 )
             } else if (!Repo.followBms.value) {
@@ -413,8 +417,10 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
 
     val shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 5f)
     val labelStyle = remember { TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, shadow = shadow) }
-    val subStyle = remember { TextStyle(color = Hud.Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, shadow = shadow) }
-    val navStyle = remember { TextStyle(color = Hud.Cyan, fontSize = 10.sp, fontWeight = FontWeight.Medium, shadow = shadow) }
+    // the map's inks, not the page's: in the light look these labels still lie on the map, which is drawn as in the dark one
+    val mapInks = com.bmscompanion.app.ui.theme.HudSkin.glass
+    val subStyle = remember(mapInks) { TextStyle(color = mapInks.green, fontSize = 10.sp, fontWeight = FontWeight.Bold, shadow = shadow) }
+    val navStyle = remember(mapInks) { TextStyle(color = mapInks.cyan, fontSize = 10.sp, fontWeight = FontWeight.Medium, shadow = shadow) }
 
     val index = remember(set) {
         buildList {
@@ -517,7 +523,7 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // slim map search
             Row(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().height(42.dp).clip(RoundedCornerShape(21.dp)).background(Hud.Bg.copy(alpha = 0.9f))
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().height(42.dp).clip(RoundedCornerShape(21.dp)).background(Hud.veil(Hud.Bg, 0.9f))
                     .border(1.dp, if (searchFocused) Hud.Cyan else Hud.Outline, RoundedCornerShape(21.dp)).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -563,7 +569,7 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
                                 .clickable { pick(h) }.padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Tag(h.kind, when (h.kind) { "Airfield" -> Hud.Amber; "Navaid" -> Hud.Cyan; "Town" -> Color(0xFFFFD27A); else -> Hud.TextDim })
+                            Tag(h.kind, when (h.kind) { "Airfield" -> Hud.Amber; "Navaid" -> Hud.Cyan; "Town" -> if (Hud.screenLight) Hud.Caution else Color(0xFFFFD27A); else -> Hud.TextDim })
                             Spacer(Modifier.width(10.dp))
                             Text(h.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
                             if (h.sub.isNotBlank()) Text(h.sub, fontSize = 11.sp, color = Hud.TextDim, maxLines = 1)
@@ -572,7 +578,7 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
                 }
             }
             if (!searchFocused) Row(
-                Modifier.clip(hudRound(12)).background(Hud.Bg.copy(alpha = 0.82f)).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
+                Modifier.clip(hudRound(12)).background(Hud.veil(Hud.Bg, 0.82f)).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 val names = listOf("Labels off", "ICAO", "Names")
@@ -594,12 +600,14 @@ private fun NavaidList(set: AirportSet) {
     com.bmscompanion.app.ui.components.PinnedSearchField(q, { q = it }, "Station name or channel")
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { com.bmscompanion.app.ui.components.GroupHeader("VOR / TACAN stations", nav.size) }
-        items(nav) { n ->
-            ListRow(n.name, n.objective?.takeIf { it != n.name }, trailing = { n.tacan?.let { Tag(it.label, Hud.Green, filled = true) } }, onClick = {})
+        items(nav.size) { i ->
+            val n = nav[i]
+            Box(Modifier.rowBand(i)) { ListRow(n.name, n.objective?.takeIf { it != n.name }, trailing = { n.tacan?.let { Tag(it.label, Hud.Green, filled = true) } }, onClick = {}) }
         }
         item { com.bmscompanion.app.ui.components.GroupHeader("Airfield TACANs (by channel)", tacanFields.size) }
-        items(tacanFields) { a ->
-            ListRow(a.name, listOfNotNull(a.icao, a.tacan?.station, a.tacan?.rangeNm?.let { "$it nm" }).joinToString(" · "), trailing = { Tag(a.tacan!!.label, Hud.Green, filled = true) }, onClick = {})
+        items(tacanFields.size) { i ->
+            val a = tacanFields[i]
+            Box(Modifier.rowBand(i)) { ListRow(a.name, listOfNotNull(a.icao, a.tacan?.station, a.tacan?.rangeNm?.let { "$it nm" }).joinToString(" · "), trailing = { Tag(a.tacan!!.label, Hud.Green, filled = true) }, onClick = {}) }
         }
     }
     }
@@ -619,12 +627,13 @@ private fun RadioList(th: Theater) {
                 Text("Flight / agency frequencies from RadioMap.dat — UHF1 = package tactical, VHF = intra-flight, UHF2 = backup.", style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
             }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                listOf("CALLSIGN" to 1.4f, "UHF1" to 1f, "VHF" to 1f, "UHF2" to 1f).forEach { (t, w) -> Text(t, Modifier.weight(w), style = LocalExtra.current.overline, color = Hud.Green) }
+                listOf("CALLSIGN" to 1.4f, "UHF1" to 1f, "VHF" to 1f, "UHF2" to 1f).forEach { (t, w) -> Text(t, Modifier.weight(w), style = LocalExtra.current.overline, color = if (Hud.onPaper) Hud.Green else Hud.Label) }
             }
         }
-        items(filtered) { r ->
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                Text(r.agency, Modifier.weight(1.4f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        items(filtered.size) { i ->
+            val r = filtered[i]
+            Row(Modifier.fillMaxWidth().rowBand(i).padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Text(r.agency, Modifier.weight(1.4f), fontWeight = com.bmscompanion.app.ui.components.valueWeight(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 listOf(r.uhf1, r.vhf, r.uhf2).forEach { Text(it ?: "—", Modifier.weight(1f), style = LocalExtra.current.monoSmall, color = if (it == null) Hud.TextFaint else Hud.Text) }
             }
         }
@@ -649,7 +658,11 @@ fun AirportDetail(nav: NavHostController, theaterId: String, id: Int, onBack: ((
             AdaptiveSplit(left = {
                 TagFlow {
                     Tag(airportKind(a), Hud.Amber, filled = true)
-                    Tag("Theater mag decl 0°", Hud.TextFaint)
+                    // BMS's own variation map at the field, east positive; nothing without a PC to read it from
+                    com.bmscompanion.app.ui.screens.mission.MagVar.gridOf(th!!.name, a.x, a.y)?.let { v ->
+                        val tenths = kotlin.math.round(kotlin.math.abs(v) * 10).toInt()
+                        Tag("Mag var ${tenths / 10}.${tenths % 10}°" + if (tenths == 0) "" else if (v > 0) " E" else " W", Hud.TextFaint)
+                    }
                 }
                 GroundChartCard(nav, theaterId, a)
                 // what a divert needs, small, right under the chart in the chart's own column: the Info box
@@ -709,7 +722,7 @@ fun AirportDetail(nav: NavHostController, theaterId: String, id: Int, onBack: ((
                         TheaterMap(th!!.map, th!!.sizeFt, Modifier.fillMaxSize(), focus = a.x to a.y, focusScale = 5f) { pr ->
                             val p = pr.toScreen(a.x, a.y)
                             drawCircle(Hud.Amber, 9f, p); drawCircle(Color.Black, 9f, p, style = Stroke(2f))
-                            drawCircle(Hud.Green.copy(alpha = 0.6f), pr.pxPerNm * 10, p, style = Stroke(1.5f))
+                            drawCircle(Hud.Green.ink(0.6f), pr.pxPerNm * 10, p, style = Stroke(1.5f))
                             drawCircle(Hud.Green.copy(alpha = 0.35f), pr.pxPerNm * 20, p, style = Stroke(1.5f))
                         }
                     }
@@ -742,8 +755,8 @@ private fun GroundChartCard(nav: NavHostController, theaterId: String, a: Airpor
     val open = { nav.go(Routes.groundChart(theaterId, a.id)) }
     SectionCard(
         "Ground chart", Modifier.airfieldProbe("chart"), accent = Hud.Green,
-        // the standard outlined key: condensed capitals, hairline edge
-        trailing = { com.bmscompanion.app.ui.screens.mission.SmallButton("Open", null, primary = false, onClick = open) },
+        // a quiet link: a framed key filled the heading's band from edge to edge (the whole chart below opens it too)
+        trailing = { com.bmscompanion.app.ui.screens.mission.SmallLink("Open chart ›", onClick = open) },
     ) {
         Box(
             Modifier.fillMaxWidth().height(if (isMedium()) 320.dp else 240.dp)
@@ -786,24 +799,24 @@ private fun RunwayEndCard(e: RunwayEnd, cables: List<Int>? = null, cablesKnown: 
         }
         // Where the hook catches: the distance of each cable from this end, the way it is rolled out over after landing.
         // Said for an end without one only where the field has cables elsewhere, so "none" means none on this runway.
-        if (!cables.isNullOrEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            KeyValueRow("Arresting cables", com.bmscompanion.app.data.airfield.cableDistances(cables) + " from the end", mono = true)
-        } else if (cablesKnown) {
-            Spacer(Modifier.height(6.dp))
-            KeyValueRow("Arresting cables", "none on this runway", mono = true)
-        }
+        val cable = if (!cables.isNullOrEmpty()) com.bmscompanion.app.data.airfield.cableDistances(cables) + " from the end"
+        else if (cablesKnown) "none on this runway" else null
+        if (cable != null) Spacer(Modifier.height(6.dp))
+        if (cable != null && (e.pattern == null || Hud.onPaper)) KeyValueRow("Arresting cables", cable, mono = true)
         e.pattern?.let { p ->
-            Spacer(Modifier.height(6.dp))
+            if (cable == null || Hud.onPaper) Spacer(Modifier.height(6.dp))
             fun pt(v: com.bmscompanion.app.data.PatternPoint?) = v?.let {
                 if (it.b == 0.0) "${Fmt.num(it.a, if (it.a % 1 == 0.0) 0 else 1)} nm @ ${Fmt.num(it.altFt)} ft" else "(${Fmt.num(it.a, 1)}, ${Fmt.num(it.b, 1)}) @ ${Fmt.num(it.altFt)} ft"
             }
-            KeyValueRow("Overhead break", p.overheadSide, mono = true)
-            KeyValueRow("Final", pt(p.final), mono = true)
-            if (p.hasBase) KeyValueRow("Base", pt(p.base), mono = true)
-            KeyValueRow("Entry", pt(p.entry), mono = true)
-            KeyValueRow("Holding", listOfNotNull(pt(p.holding), p.loiter?.let { "$it turns" }).joinToString(" · "), mono = true)
-            if (p.hasLongFinal) KeyValueRow("Long final entry", pt(p.longEntry), mono = true)
+            BandedRows {
+                if (!Hud.onPaper) KeyValueRow("Arresting cables", cable, mono = true)
+                KeyValueRow("Overhead break", p.overheadSide, mono = true)
+                KeyValueRow("Final", pt(p.final), mono = true)
+                if (p.hasBase) KeyValueRow("Base", pt(p.base), mono = true)
+                KeyValueRow("Entry", pt(p.entry), mono = true)
+                KeyValueRow("Holding", listOfNotNull(pt(p.holding), p.loiter?.let { "$it turns" }).joinToString(" · "), mono = true)
+                if (p.hasLongFinal) KeyValueRow("Long final entry", pt(p.longEntry), mono = true)
+            }
         }
     }
 }
@@ -811,7 +824,7 @@ private fun RunwayEndCard(e: RunwayEnd, cables: List<Int>? = null, cablesKnown: 
 @Composable
 private fun RunwayDiagram(a: Airport, modifier: Modifier) {
     val tm = rememberTextMeasurer()
-    Canvas(modifier.clip(hudRound(12)).background(Color(0xFF071018))) {
+    Canvas(modifier.clip(hudRound(12)).background(Hud.inset(Color(0xFF071018)))) {
         val c = center
         val r = size.minDimension / 2
         drawCircle(Hud.Outline, r * 0.95f, c, style = Stroke(1.5f))
@@ -843,7 +856,7 @@ private fun NearestFields(nav: NavHostController, theaterId: String, a: Airport,
     SectionCard("Nearest diverts", accent = Hud.Green) {
         near.forEach { (o, br) ->
             Row(
-                Modifier.fillMaxWidth().clip(hudRound(8)).clickable { nav.go(Routes.airport(theaterId, o.id)) }.padding(vertical = 8.dp),
+                Modifier.bandRow().fillMaxWidth().clickable { nav.go(Routes.airport(theaterId, o.id)) }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

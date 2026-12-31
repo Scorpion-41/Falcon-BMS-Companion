@@ -89,7 +89,7 @@ object StatsPage : CmdPageView {
         }
         Column(Modifier.fillMaxSize()) {
             Strip {
-                Text("STATS · ${ctx.doc.file.name}", color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Text("STATS · ${ctx.doc.file.name}", color = Hud.Label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 VRule()
                 Text("${world.units.size} units · ${world.objectives.size} objectives · aircraft and vehicles are the rosters' totals", color = Hud.TextFaint, fontSize = 11.sp)
             }
@@ -106,7 +106,7 @@ object StatsPage : CmdPageView {
             }
             Rule()
             Strip {
-                Text("BY TYPE", color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Text("BY TYPE", color = Hud.Label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 VRule()
                 MiniChip("Aircraft only", aircraftOnly) { aircraftOnly = !aircraftOnly }
                 Text("each team: units (strength)", color = Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp))

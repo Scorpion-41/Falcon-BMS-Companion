@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui.command
 
+import com.bmscompanion.app.ui.components.bandRow
+import com.bmscompanion.app.ui.components.headBand
 import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
@@ -37,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Constraints
@@ -64,11 +65,11 @@ fun Fold(title: String, key: String, startOpen: Boolean = true, content: @Compos
     var open by remember(key) { mutableStateOf(Repo.getInt("open_cmd_$key", if (startOpen) 1 else 0) == 1) }
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().height(CMD_ROW).clickable { open = !open; Repo.putInt("open_cmd_$key", if (open) 1 else 0) }.padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().height(CMD_ROW).then(Modifier.headBand()).clickable { open = !open; Repo.putInt("open_cmd_$key", if (open) 1 else 0) }.padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(if (open) "▾" else "▸", color = Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.width(14.dp))
-            Text(title.uppercase(), color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Text(title.uppercase(), color = Hud.Head, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         }
         if (open) Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 6.dp), content = content)
         Rule()
@@ -169,33 +170,78 @@ fun ToolChip(text: String, selected: Boolean, tip: String, enabled: Boolean = tr
     )
 }
 
-/** A tooltip after half a second under the mouse. */
+/**
+ * Where a tooltip goes: under the pointer, above it where the window ends — **never over it**, because a tooltip takes
+ * the mouse and the click would land on it (Compose's own placement flipped it up by its height alone, so at the foot of
+ * the window it lay under the pointer and Exit could not be pressed). [beside] = right of the control, for the rail.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private class ClearOfPointer(val beside: Boolean) : TooltipPlacement {
+    @Composable
+    override fun positionProvider(cursorPosition: androidx.compose.ui.geometry.Offset): androidx.compose.ui.window.PopupPositionProvider {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        return androidx.compose.runtime.remember(cursorPosition, d, beside) {
+            object : androidx.compose.ui.window.PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
+                    layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize,
+                ): androidx.compose.ui.unit.IntOffset = with(d) {
+                    val edge = 4.dp.roundToPx()
+                    val (w, h) = popupContentSize.width to popupContentSize.height
+                    val px = anchorBounds.left + cursorPosition.x.toInt()
+                    val py = anchorBounds.top + cursorPosition.y.toInt()
+                    fun atX(x: Int) = x.coerceAtMost(windowSize.width - w - edge).coerceAtLeast(edge)
+                    val right = anchorBounds.right + edge
+                    if (beside && right + w + edge <= windowSize.width) {
+                        val y = (anchorBounds.top + (anchorBounds.height - h) / 2).coerceAtMost(windowSize.height - h - edge).coerceAtLeast(edge)
+                        return@with androidx.compose.ui.unit.IntOffset(right, y)
+                    }
+                    val below = py + 18.dp.roundToPx()
+                    val y = if (below + h + edge <= windowSize.height) below else (py - h - 8.dp.roundToPx()).coerceAtLeast(edge)
+                    androidx.compose.ui.unit.IntOffset(atX(px), y)
+                }
+            }
+        }
+    }
+}
+
+/** A tooltip after half a second under the mouse; [beside] puts it to the right of the control (the rail's keys). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Tip(text: String, content: @Composable () -> Unit) {
+fun Tip(text: String, beside: Boolean = false, content: @Composable () -> Unit) {
     TooltipArea(
         tooltip = {
             Text(
-                text, Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(4.dp)).background(Hud.Surface2)
-                    .border(1.dp, Hud.Outline, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 5.dp),
-                color = Hud.Text, fontSize = 11.5.sp,
+                text, Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(4.dp)).background(Hud.TipGround)
+                    .border(1.dp, Hud.TipEdge, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 5.dp),
+                color = Hud.TipInk, fontSize = 11.5.sp,
             )
         },
         delayMillis = 500,
-        tooltipPlacement = TooltipPlacement.CursorPoint(offset = DpOffset(0.dp, 18.dp)),
+        tooltipPlacement = androidx.compose.runtime.remember(beside) { ClearOfPointer(beside) },
     ) { content() }
 }
 
-/** One ruled line of facts: a label column and a value (an inspector's read-only row). */
+/** One line of facts: a label column and a value (an inspector's read-only row); ruled, or shaded inside [Facts]. */
 @Composable
 fun FactRow(label: String, value: String, mono: Boolean = false, ink: Color = Hud.Text, lead: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 22.dp).padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = if (lead != null) Alignment.CenterVertically else Alignment.Top) {
-        Text(label, color = Hud.TextDim, fontSize = 11.5.sp, modifier = Modifier.width(110.dp))
+    Row(Modifier.bandRow().fillMaxWidth().heightIn(min = 22.dp).padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = if (lead != null) Alignment.CenterVertically else Alignment.Top) {
+        Text(label, color = Hud.Label, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(110.dp))
         lead?.invoke()
-        Text(value, color = ink, fontSize = 12.sp, fontFamily = if (mono) FontFamily.Monospace else null, modifier = Modifier.weight(1f))
+        Text(value, color = ink, fontSize = 12.sp, fontWeight = if (value.length > 60) null else FontWeight.SemiBold, fontFamily = if (mono) FontFamily.Monospace else null, modifier = Modifier.weight(1f))
     }
-    Rule(0.18f)
+    if (!LocalFactBands.current) Rule(0.18f)
 }
+
+/** True inside [Facts], where the rows are shaded in place of the hairline under each. */
+internal val LocalFactBands = androidx.compose.runtime.compositionLocalOf { false }
+
+/** A run of [FactRow]s with every second one shaded, as every list of values in the app. */
+@Composable
+fun Facts(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    com.bmscompanion.app.ui.components.BandedRows(modifier, bleed = 0.dp, minRow = 22.dp, marked = true) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalFactBands provides true, content = content)
+    }
 
 /**
  * A thin bar: toolbars and strips. One line while everything fits, and otherwise it wraps onto more lines ([WrapRow])

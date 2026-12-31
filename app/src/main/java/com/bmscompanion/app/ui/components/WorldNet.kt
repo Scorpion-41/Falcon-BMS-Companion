@@ -154,6 +154,8 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
     val nodeInk = Hud.Green
     val textInk = Hud.TextDim
     val bg = Hud.Bg
+    val light = Hud.screenLight
+    val olive = Hud.screenOlive
     // its own layer: without one, redrawing the banner each frame re-recorded the whole Home page above which it sits
     // (every module and line of text; 20 ms a frame on a 120 Hz tablet, "slow issue draw commands")
     Canvas0(modifier.graphicsLayer().clipToBounds().onGloballyPositioned { c -> onScreen = c.boundsInWindow().height > 1f }.drawWithCache {
@@ -229,7 +231,7 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
         // its thousands of land dots took ~19 ms a frame on a 120 Hz tablet (every frame late); an image is one copy
         val still = ImageBitmap(ceil(w).toInt(), ceil(h).toInt())
         CanvasDrawScope().draw(this, layoutDirection, Canvas(still), Size(still.width.toFloat(), still.height.toFloat())) {
-            drawRect(Brush.verticalGradient(listOf(bg, Color(0xFF131813), bg)))
+            drawRect(Brush.verticalGradient(listOf(bg, if (light) Hud.Surface else if (olive) Color(0xFF29321F) else Color(0xFF131813), bg)))
             drawPath(grid, gridInk.copy(alpha = 0.6f), style = Stroke(1f))
             drawPoints(dots, PointMode.Points, dotInk.copy(alpha = 0.55f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
             links.forEach { (a, c, b) ->
@@ -253,7 +255,7 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
             // the scanlines over it all
             val pitch = 3.dp.toPx()
             var y = 0f
-            while (y < h) { drawLine(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Offset(w, y), 1f); y += pitch }
+            while (y < h) { drawLine(Color.Black.copy(alpha = if (light) 0.03f else 0.16f), Offset(0f, y), Offset(w, y), 1f); y += pitch }
         }
         val scanW = 140.dp.toPx()
         val band = Brush.horizontalGradient(listOf(Color.Transparent, dotInk.copy(alpha = 0.07f)), startX = 0f, endX = scanW)

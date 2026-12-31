@@ -14,6 +14,7 @@ import com.bmscompanion.desktop.bridge.command.CmdUnit
 import com.bmscompanion.desktop.bridge.command.CmdWaypoint
 import com.bmscompanion.desktop.bridge.command.CommandBackup
 import com.bmscompanion.desktop.bridge.command.CommandSave
+import com.bmscompanion.desktop.bridge.command.PakOps
 import com.bmscompanion.desktop.bridge.command.ShippedSaves
 import com.bmscompanion.desktop.bridge.command.UnitNames
 import java.io.File
@@ -211,7 +212,14 @@ class CmdDocument(
     /** The picture again from the model (after an edit). */
     fun refresh() {
         world = CommandWorldBuilder.build(this)
+        paksNow = null
     }
+
+    /** The PAK areas of this file and their drawing, worked out when first asked for after an edit or a written `.pak`. */
+    internal class Paks(val shown: PakOps.Shown, val picture: PakPicture?)
+    private var paksNow: Paks? = null
+    internal fun paks(): Paks = paksNow ?: PakOps.shown(core).let { s -> Paks(s, s.map?.let { PakPicture(it) }) }.also { paksNow = it }
+    internal fun forgetPaks() { paksNow = null }
 
     companion object {
         /** Opens [file]: the theater whose campaign folder holds it, else the theater BMS is set to. Never throws. */

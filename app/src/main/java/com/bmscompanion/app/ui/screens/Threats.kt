@@ -89,6 +89,7 @@ import com.bmscompanion.app.ui.components.isWide
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.components.safeText
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import java.util.Locale
 import kotlin.math.max
@@ -235,7 +236,7 @@ private fun RangeChart(list: List<Threat>, onOpen: (String) -> Unit) {
     Column(Modifier.padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).background(Hud.Amber, RoundedCornerShape(2.dp))); Text(" typical  ", fontSize = 11.sp, color = Hud.TextDim)
-            Box(Modifier.size(10.dp).background(Hud.Red.copy(alpha = 0.45f), RoundedCornerShape(2.dp))); Text(" max engagement range (nm)", fontSize = 11.sp, color = Hud.TextDim)
+            Box(Modifier.size(10.dp).background(Hud.Red.ink(0.45f), RoundedCornerShape(2.dp))); Text(" max engagement range (nm)", fontSize = 11.sp, color = Hud.TextDim)
         }
         Spacer(Modifier.height(8.dp))
         rows.forEach { t ->
@@ -244,7 +245,7 @@ private fun RangeChart(list: List<Threat>, onOpen: (String) -> Unit) {
             Row(Modifier.fillMaxWidth().clickable { onOpen(t.id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t.name, Modifier.width(120.dp), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.weight(1f).height(14.dp)) {
-                    Box(Modifier.fillMaxWidth((mx / maxR).toFloat().coerceIn(0.01f, 1f)).height(14.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Red.copy(alpha = 0.45f)))
+                    Box(Modifier.fillMaxWidth((mx / maxR).toFloat().coerceIn(0.01f, 1f)).height(14.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Red.ink(0.45f)))
                     if (typ != null) Box(Modifier.fillMaxWidth((typ / maxR).toFloat().coerceIn(0.01f, 1f)).height(14.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Amber))
                 }
                 Text(Fmt.num(mx, if (mx < 10) 1 else 0) ?: "", Modifier.width(44.dp).padding(start = 6.dp), style = LocalExtra.current.monoSmall)
@@ -375,7 +376,7 @@ private fun EnvelopeDiagram(t: Threat) {
     val minR = t.num("minRangeNm") ?: 0.0
     val maxAlt = t.num("maxAltFt")!!
     val minAlt = t.num("minAltFt") ?: 0.0
-    Canvas(Modifier.fillMaxWidth().height(200.dp).clip(hudRound(10)).background(Color(0xFF071018))) {
+    Canvas(Modifier.fillMaxWidth().height(200.dp).clip(hudRound(10)).background(Hud.inset(Color(0xFF071018)))) {
         val padL = 44f; val padB = 28f; val padT = 12f; val padR = 16f
         val w = size.width - padL - padR; val h = size.height - padB - padT
         val xMax = maxR * 1.15; val yMax = maxAlt * 1.15
@@ -403,7 +404,7 @@ private fun EnvelopeDiagram(t: Threat) {
         drawPath(envelope(maxR), Hud.Red.copy(alpha = 0.22f))
         drawPath(envelope(maxR), Hud.Red, style = Stroke(2f))
         typR?.let { drawPath(envelope(it), Hud.Amber.copy(alpha = 0.25f)); drawPath(envelope(it), Hud.Amber, style = Stroke(2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))) }
-        if (minR > 0) drawRect(Color(0xFF071018), Offset(px(0.0), padT), Size(px(minR) - px(0.0), h))
+        if (minR > 0) drawRect(Hud.inset(Color(0xFF071018)), Offset(px(0.0), padT), Size(px(minR) - px(0.0), h))
         if (minAlt > 0) drawLine(Hud.Cyan, Offset(padL, py(minAlt)), Offset(padL + w, py(minAlt)), 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
         drawLine(Hud.TextDim, Offset(padL, padT + h), Offset(padL + w, padT + h), 2f)
         label(tm, "nm", Offset(padL + w - 18f, padT + h - 18f))

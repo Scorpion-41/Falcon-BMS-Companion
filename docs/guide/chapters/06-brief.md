@@ -1,21 +1,21 @@
 # Brief: the mission before you step {#brief}
 
-Brief is the mission read before you walk to the jet: [[BRIEFING]], [[COMMS]], [[WEATHER]], [[COCKPIT PAGES]] and [[FILES]]. Every page follows the source the Plan bar is set to ({{ref:modes}}); the Brief bar's [[EZB]] or [[WDP]] tag says which, and a tap on it offers [[OPEN PLAN]] to change it.
+Brief is the mission read before you walk to the jet: [[BRIEFING]], [[COMMS]], [[WEATHER]], [[COCKPIT PAGES]] and [[FILES]]. Every page follows the source the Plan bar is set to ({{ref:modes}}); the Brief bar's [[BMS]] or [[PLANNER]] tag says which, and a tap on it offers [[OPEN PLAN]] to change it.
 
 ## The Briefing {#briefing}
 
-The Briefing page shows the mission: in EZBoards mode BMS's printed briefing, in WDP mode the populated flight.
+The Briefing page shows the mission: in BMS briefing mode BMS's printed briefing, in Planner mode the populated flight.
 
 ![The Briefing page](images/mission-briefing.jpg)
 
-- **Target pictures** of the flight's enemy targets and the briefed threat systems, drawn by the PC from BMS's own 3-D models in a targeting-pod look. Each entry has a red × to remove it, [[ADD]] puts another target in, and [[RELOAD]] forgets both. The choice is kept per mission on every device.
+- **Target pictures** of the flight's enemy targets and the briefed threat systems, drawn by the PC from BMS's own 3-D models in a targeting-pod look. Each entry has a red × to remove it, [[ADD]] puts another target in, [[RELOAD]] forgets both, and [[Put on kneeboard]] opens the Kneeboard printer with them on the next free page ({{ref:updkb}}). The choice is kept per mission on every device.
 - Mission, package and TOT; departure, recovery and alternate with TACAN, tower, ILS and runways ([[Coords & charts ›]] opens the airfield).
 - The flight plan with TOS and bullseye, word-wrapped so nothing is cut; select a row to show it on the map.
 - DTC targets, the package and roster (your flight marked YOU), the loadout per jet with each F-16's drag index and load, and [[PREVIEW ›]] for the jet in 3D with that loadout ({{ref:hangar}}).
 - Threats linked to their Threats page, tankers and support, weather with a Sun & Moon line and [[MAP ›]] to Brief → Weather, ROE and emergency procedures.
 - The [[FUEL PLAN]] card ({{ref:fuelplan}}).
 
-In EZBoards mode the page fills within about a second of PRINT on BMS's Briefing screen; SAVE the DTC and save the campaign or TE first ({{ref:printorder}}). In WDP mode it fills when you press [[Populate from Planner]].
+In BMS briefing mode the page fills within about a second of PRINT on BMS's Briefing screen; SAVE the DTC and save the campaign or TE first ({{ref:printorder}}). In Planner mode it fills when you press [[Populate from Planner]].
 
 ## The fuel plan {#fuelplan}
 
@@ -66,11 +66,10 @@ The Briefing's and Dashboard's Weather cards have [[MAP ›]] to open this page.
 
 ## Cockpit pages {#cockpitpages}
 
-Brief → [[COCKPIT PAGES]] shows the cockpit kneeboard as BMS will show it in 3D, read from the page files themselves. The same view is the [[COCKPIT PAGES]] fold at the top of Plan → Kneeboards, and the Dashboard's Kneeboards card shows it one page at a time. It has three views:
+Brief → [[COCKPIT PAGES]] shows the cockpit kneeboard as BMS will show it in 3D, read from the page files themselves. The same view is the [[COCKPIT PAGES]] fold at the top of Plan → Kneeboards, and the Dashboard's Kneeboards card shows it one page at a time. It has two views:
 
-- **In the cockpit** (the default): each page as its two halves, left knee and right knee, with who made each half (BMS original, EZBoards, BMS Companion, another tool), what BMS Companion put there and when. A page written since this mission began is marked **this mission**; an older one **earlier mission**, greyed, because it is still what the cockpit shows. Pages that are BMS's own on both knees are folded away. An [[F-16]] / [[F-15C]] switch chooses the aircraft. A tap opens the half large: zoom, swipe or arrow keys through the pages, Escape to close.
-- **HTML Briefing**: the pages UOAF's tool exported (EZBoards mode).
-- **EZBoards tables**: what EZBoards read from the briefing and the cartridge, as tables (EZBoards mode, when there are any).
+- **In the cockpit** (the default): each page as its two halves, left knee and right knee, with who made each half (BMS original, BMS Companion, html_brief, another tool), what BMS Companion put there and when. A page written since this mission began is marked **this mission**; an older one **earlier mission**, greyed, because it is still what the cockpit shows. Pages that are BMS's own on both knees are folded away. An [[F-16]] / [[F-15C]] switch chooses the aircraft. A tap opens the half large: zoom, swipe or arrow keys through the pages, Escape to close.
+- **HTML Briefing**: the pages UOAF's tool exported.
 
 When the PC cannot find the page files, the view says [[CANNOT FIND THE COCKPIT PAGES]] with [[CHECK THE BMS FOLDER ›]].
 

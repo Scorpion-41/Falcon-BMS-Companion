@@ -111,33 +111,6 @@ object WdpCartridge {
      */
     var cardEntries: (() -> CardEntries?)? = null
 
-    /**
-     * Set by the DTC page when a save has just written the cartridge and EZBoards is set up on the PC: what the
-     * Kneeboards page's GENERATE NOW does. EZBoards reads the cartridge too, and the app runs it by itself only on
-     * PRINT, which comes before a Planner save — so the cockpit kneeboards are one save behind until it runs again.
-     * Taken by [answer]; never run without the pilot pressing the button.
-     */
-    var generateBoards: (() -> Unit)? = null
-
-    /** A save's answer in WDP's message box, offering to make the kneeboards again when the save wrote the file. */
-    fun answer(title: String, text: String) {
-        val generate = generateBoards
-        generateBoards = null
-        if (generate == null) { WdpDialogs.message(title, text); return }
-        WdpDialogs.message(
-            title,
-            "$text\n\nEZBoards reads the cartridge too: cockpit kneeboards it made before this save (at PRINT, or from " +
-                "RUN EZBOARDS) show the cartridge as it was then. Run EZBoards again now? (The same as RUN EZBOARDS " +
-                "on the Kneeboards page.)",
-            listOf("Run EZBoards", "Not now"),
-        ) { answer ->
-            if (answer != "Run EZBoards") return@message
-            generate()
-            WdpDialogs.message(
-                "Run EZBoards",
-                "EZBoards is making the kneeboards on the PC from the briefing and the cartridge as they are now. " +
-                    "The Kneeboards page says when they are done.",
-            )
-        }
-    }
+    /** A save's answer in WDP's message box. */
+    fun answer(title: String, text: String) = WdpDialogs.message(title, text)
 }

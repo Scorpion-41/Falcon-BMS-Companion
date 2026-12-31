@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
  * The Weather tab's **Mission weather** page, PC side (1.4.0): `GET /api/weather/mission` ([MissionWeather]) and
  * `GET /api/weather/mission/map?frame=<id>` ([MissionWxMap]). Read only — nothing here writes, and nothing throws.
  *
- * **Which save.** The save BMS flies: in WDP mode the one Populate took (its theater, file and flight); in EZBoards mode
+ * **Which save.** The save BMS flies: in Planner mode the one Populate took (its theater, file and flight); in BMS briefing mode
  * the save [MissionDtcFile] names for the printed briefing (the newest settled save of the theater), its flight found
  * from the briefing ([MissionDtcFile.briefedFlight]) when that save holds it — without a flight the weather is still
  * the save's, with no take-off, target or landing marked. Its weather file is read through `GET /api/files/weather`
@@ -28,8 +28,8 @@ import kotlin.math.roundToInt
  * shared `Auto Save.twx`) is refused in the same sentence.
  *
  * **Another flight** (1.4.1, Upd Kneeboard's Weather map page): `?theater=&save=&flight=` gives the weather of that
- * save and flight, the flight open in the Planner whether or not it was populated; `?printed=1` falls back in WDP mode
- * with nothing populated on the printed briefing's save, as EZBoards mode reads it. The map route takes the same query,
+ * save and flight, the flight open in the Planner whether or not it was populated; `?printed=1` falls back in Planner mode
+ * with nothing populated on the printed briefing's save, as BMS briefing mode reads it. The map route takes the same query,
  * so its `frame` is resolved against the answer the page was given. Without them the answer is as before.
  *
  * **Which maps** (Map Model only; [frames]): with MAPS AUTO UPDATE off, the save's own `<save>.fmap` (BMS's copy of
@@ -114,7 +114,7 @@ internal object MissionWeatherRoute {
         if (install.baseDir == null) return MissionWeather(why = "Falcon BMS was not found on this PC.") to emptyMap()
         val set = Theaters.of(install) ?: return MissionWeather(why = "Falcon BMS's theater definitions could not be read.") to emptyMap()
         val wdp = MissionSource.wdp
-        val mode = if (wdp) MissionMode.WDP else MissionMode.EZBOARDS
+        val mode = if (wdp) MissionMode.WDP else MissionMode.BRIEFING
         if (ask.planner) {
             // the Planner's flight, populated or not
             val t = ask.theater.takeIf { it.isNotEmpty() }?.let { n -> set.all.firstOrNull { it.name.equals(n, ignoreCase = true) } ?: set.byName(n) }
@@ -128,7 +128,7 @@ internal object MissionWeatherRoute {
         }
         if (wdp && !(ask.printed && MissionSource.populated() == null)) {
             val p = MissionSource.populated()
-                ?: return MissionWeather(mode = mode, why = "WDP mode: nothing is populated yet. Open the mission in the Planner and press Populate from Planner.") to emptyMap()
+                ?: return MissionWeather(mode = mode, why = "Planner mode: nothing is populated yet. Open the mission in the Planner and press Populate from Planner.") to emptyMap()
             val t = set.all.firstOrNull { it.name.equals(p.theater.trim(), ignoreCase = true) } ?: set.byName(p.theater)
                 ?: return MissionWeather(mode = mode, why = "The populated theater ${p.theater} is not in this Falcon BMS.") to emptyMap()
             val saveFile = safe(null) { set.saves(t).firstOrNull { it.name.equals(p.save.trim(), ignoreCase = true) } }
@@ -137,7 +137,7 @@ internal object MissionWeatherRoute {
             val archive = safe(null) { CampaignArchive.cached(saveFile, CampaignArchive.names(set, t)) }
             return of(mode, t, saveFile, flight, p.flight, archive)
         }
-        // EZBoards mode: the save BMS flies for the printed briefing, and the printed flight in it when it is there
+        // BMS briefing mode: the save BMS flies for the printed briefing, and the printed flight in it when it is there
         val v = MissionDtcFile.verdict()
         // the theater BMS is set to; with none named (a fresh install), the base theater, as BMS starts in it
         val t = v.theater?.let { set.byName(it) } ?: set.current(install.theater) ?: set.all.firstOrNull()

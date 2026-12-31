@@ -82,7 +82,7 @@ data class LedgerMission(
             )
         }
 
-        /** WDP mode's snapshot: the flight Populate from Planner took. */
+        /** Planner mode's snapshot: the flight Populate from Planner took. */
         fun ofPopulated(p: Populated?): LedgerMission? {
             if (p == null) return null
             val cs = p.callsign?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -146,7 +146,7 @@ data class CartridgeLedger(
  * A key of the cartridge the Planner wrote for an earlier mission and still holding that value. [kind] is
  * [Leftovers.STEERPOINT] (`target_n`: STPT [slot]), [Leftovers.WEAPON] (`wpntarget_n`), [Leftovers.PPT] (`ppt_n`: PPT
  * [slot] 56-70), [Leftovers.LINE] (`lineSTPT_n`: [slot] the index 0-23, on [line] 1-4) or [Leftovers.NAV] (a `[NAV
- * OFFSETS]` key: VIP/VRP and their offsets, which the Mission section draws as an attack in WDP mode). [x]/[y] are the
+ * OFFSETS]` key: VIP/VRP and their offsets, which the Mission section draws as an attack in Planner mode). [x]/[y] are the
  * position the value holds (theater feet, north and east; 0 for a nav offset), so a map can match the point it draws.
  */
 @Serializable
@@ -436,13 +436,13 @@ data class PlannerPcSettings(
 /**
  * What a switch of the Mission section's mode reset by itself (`MissionSourceInfo.reset`; docs/DATA-STORES.md, "What a
  * switch resets"): every leftover of the Planner's in the cartridge and the TEs' files, the other mode's cockpit pages
- * from an earlier flight than the one current now ([now]: the printed briefing's in EZBoards mode, the Planner's open
- * flight in WDP mode), and a snapshot of another flight. Served for compatibility; no device draws it (1.3.8: the
+ * from an earlier flight than the one current now ([now]: the printed briefing's in BMS briefing mode, the Planner's open
+ * flight in Planner mode), and a snapshot of another flight. Served for compatibility; no device draws it (1.3.8: the
  * pilot asked for no notice).
  *
  * [at] is the switch's time and the id **Undo** takes (`POST /api/mission/source/undo?at=`), [to] the mode switched to.
  * [keys] are the cartridge's (and a TE's mission file's) keys cleared, from [cartridge] ("Viper.ini"); [pages] the
- * cockpit kneeboard halves given Falcon BMS's own page back ("page 2, left"); [snapshot] WDP mode's snapshot discarded
+ * cockpit kneeboard halves given Falcon BMS's own page back ("page 2, left"); [snapshot] Planner mode's snapshot discarded
  * (described, null = none). [done] and [left] are the sentences the notice shows: what was reset, and what was left and
  * why. [undo]: the keys can still be written back (pages cannot be undone: they are BMS's own originals); [undone] when
  * they were, with [undoMessage].
@@ -450,7 +450,7 @@ data class PlannerPcSettings(
 @Serializable
 data class SwitchReset(
     val at: Long = 0,
-    val to: String = "",
+    @Serializable(with = MissionModeWire::class) val to: String = "",
     val now: LedgerMission? = null,
     val keys: List<Leftover> = emptyList(),
     val cartridge: String? = null,
@@ -463,8 +463,8 @@ data class SwitchReset(
     val undoMessage: String? = null,
     /**
      * What made it (added in 1.3.8 with the automatic clearing): [SWITCH], a switch of mode (the default, and what an
-     * older PC means), or [MISSION], a new mission — a PRINT of another flight in EZBoards mode, another flight opened
-     * or populated in the Planner in WDP mode — which clears only the cartridge (and the current TE's own mission file),
+     * older PC means), or [MISSION], a new mission — a PRINT of another flight in BMS briefing mode, another flight opened
+     * or populated in the Planner in Planner mode — which clears only the cartridge (and the current TE's own mission file),
      * never the cockpit pages; [to] is then the mode the mission is in.
      */
     val kind: String = SWITCH,

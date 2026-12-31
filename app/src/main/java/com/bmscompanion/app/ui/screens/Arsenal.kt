@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.bandHead
+import com.bmscompanion.app.ui.components.BandedRows
 import androidx.compose.ui.draw.drawWithContent
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
@@ -447,15 +449,17 @@ private fun LoadoutSection(nav: NavHostController, v: AircraftVariant, wmap: Map
             Spacer(Modifier.height(6.dp))
             val byCat = current.weapons.mapNotNull { sw -> wmap[sw.key]?.let { it to sw } }.groupBy { it.first.category }
             Labels.weaponCategory.keys.filter { it in byCat }.forEach { c ->
-                Text((Labels.weaponCategory[c] ?: c).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.TextDim, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-                byCat[c]!!.forEach { (w, sw) ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(hudRound(8)).clickable { nav.go(Routes.weapon(w.key)) }.padding(vertical = 7.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(w.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        sw.rack?.let { Text(it, style = LocalExtra.current.monoSmall, color = Hud.TextFaint, modifier = Modifier.padding(end = 10.dp)) }
-                        Text("×${sw.max}", style = LocalExtra.current.mono, color = Hud.Cyan)
+                Text((Labels.weaponCategory[c] ?: c).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.Label, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                BandedRows(bleed = 0.dp) {
+                    byCat[c]!!.forEach { (w, sw) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { nav.go(Routes.weapon(w.key)) }.padding(vertical = 7.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(w.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            sw.rack?.let { Text(it, style = LocalExtra.current.monoSmall, color = Hud.TextFaint, modifier = Modifier.padding(end = 10.dp)) }
+                            Text("×${sw.max}", style = LocalExtra.current.mono, color = Hud.Cyan)
+                        }
                     }
                 }
             }
@@ -505,8 +509,8 @@ private fun WeaponMatrix(nav: NavHostController, v: AircraftVariant, wmap: Map<S
     val cell = 34.dp
     val nameW = 170.dp
     Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        Column {
-            Row {
+        BandedRows(bleed = 0.dp) {
+            Row(Modifier.bandHead()) {
                 Spacer(Modifier.width(nameW))
                 stations.forEach { s -> Text("${s.n}", Modifier.width(cell), textAlign = TextAlign.Center, style = LocalExtra.current.mono, color = Hud.TextDim) }
             }
@@ -514,13 +518,13 @@ private fun WeaponMatrix(nav: NavHostController, v: AircraftVariant, wmap: Map<S
             rows.forEach { w ->
                 if (w.category != lastCat) {
                     lastCat = w.category
-                    Text((Labels.weaponCategory[w.category] ?: w.category).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.TextDim, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                    Text((Labels.weaponCategory[w.category] ?: w.category).uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.Label, modifier = Modifier.bandHead().padding(top = 10.dp, bottom = 2.dp))
                 }
                 Row(Modifier.clickable { nav.go(Routes.weapon(w.key)) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(w.name, Modifier.width(nameW), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
                     stations.forEach { s ->
                         val sw = s.weapons.firstOrNull { it.key == w.key }
-                        Box(Modifier.width(cell).height(22.dp).padding(1.dp).background(if (sw != null) Hud.Cyan.copy(alpha = 0.16f) else Color.Transparent, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(cell).height(22.dp).padding(1.dp).background(if (sw != null) Hud.tint(Hud.Cyan, 0.16f) else Color.Transparent, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
                             if (sw != null) Text(if (sw.max > 1) "${sw.max}" else "●", color = Hud.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -582,7 +586,7 @@ fun WeaponDetail(nav: NavHostController, key: String, onBack: (() -> Unit)?) {
                     )
                     wp.hits?.let { h ->
                         Spacer(Modifier.height(12.dp))
-                        Text("CAMPAIGN HIT CHANCE %", style = LocalExtra.current.overline, color = Hud.TextDim)
+                        Text("CAMPAIGN HIT CHANCE %", style = LocalExtra.current.overline, color = Hud.Label)
                         Spacer(Modifier.height(6.dp))
                         listOf("Air" to h.air, "Low air" to h.lowAir, "Ground" to h.ground, "Naval" to h.naval).forEach { (l, v) -> Bar(l, v) }
                     }
@@ -684,11 +688,11 @@ private object NumericOrder : Comparator<String> {
 @Composable
 private fun Bar(label: String, value: Int) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(72.dp), fontSize = 12.sp, color = Hud.TextDim)
+        Text(label, Modifier.width(72.dp), fontSize = 12.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight())
         Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Hud.Surface3)) {
             Box(Modifier.fillMaxWidth(value.coerceIn(0, 100) / 100f).height(8.dp).background(if (value > 0) Hud.Green else Color.Transparent))
         }
-        Text("$value", Modifier.width(36.dp), textAlign = TextAlign.End, style = LocalExtra.current.monoSmall)
+        Text("$value", Modifier.width(36.dp), textAlign = TextAlign.End, style = LocalExtra.current.monoSmall, fontWeight = com.bmscompanion.app.ui.components.valueWeight())
     }
 }
 

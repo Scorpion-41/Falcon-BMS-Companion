@@ -2,26 +2,33 @@ package com.bmscompanion.desktop
 
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.update.Installer
+import com.bmscompanion.app.data.update.Updates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import kotlin.concurrent.thread
 
 /**
- * Updating BMS Companion on Windows: fetch the MSI of a newer release, check it, and hand it to Windows Installer.
+ * Updating BMS Companion on Windows: fetch the file of a newer release that fits this copy (the MSI for the installed
+ * one, the zip for a portable folder: [PcUpdate.kind]), check it, and have it put in place ([PcUpdate]).
  *
  * The file is kept in `%APPDATA%\BMS Companion\updates` rather than a temporary folder, deliberately — a download
  * interrupted by a closed laptop or a dropped connection is worth keeping, because the next attempt hashes what is
  * there and skips a few hundred megabytes if it is sound. It is thrown away once the new version runs.
- *
- * The installer is started detached and this copy then exits: Windows Installer cannot replace files that are open,
- * and the MSI's own first step closes any copy still running.
  */
 object PcInstaller : Installer {
     override val canInstall = true
-    override val assetSuffix = ".msi"
+    override val assetSuffix: String get() = if (PcUpdate.kind == PcUpdate.Kind.PORTABLE) ".zip" else ".msi"
+    override val how: String? get() = PcUpdate.how
+    override val canShowFile = true
+    override fun byHand(name: String): String? = PcUpdate.byHand(name)
+
+    /** Closes the program, as Exit in the tray does (Main.kt). */
+    var exit: () -> Unit = { kotlin.system.exitProcess(0) }
 
     private val dir: File get() = File(Repo.settingsFolder, "updates").apply { mkdirs() }
     private fun file(name: String) = File(dir, name.substringAfterLast('/').substringAfterLast('\\'))
@@ -33,7 +40,7 @@ object PcInstaller : Installer {
     }
 
     override fun cachedFiles(): List<String> =
-        runCatching { dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }?.map { it.name }.orEmpty() }.getOrDefault(emptyList())
+        runCatching { dir.listFiles()?.filter { it.isFile && it.name.endsWith(assetSuffix, ignoreCase = true) }?.map { it.name }.orEmpty() }.getOrDefault(emptyList())
 
     override suspend fun download(url: String, name: String, size: Long, onProgress: (done: Long, total: Long) -> Unit): String =
         withContext(Dispatchers.IO) {
@@ -75,19 +82,40 @@ object PcInstaller : Installer {
             target.name
         }
 
-    override suspend fun install(name: String): String? = withContext(Dispatchers.IO) {
+    override suspend fun install(name: String): String? = install(name) {}
+
+    override suspend fun install(name: String, progress: (String) -> Unit): String? = withContext(Dispatchers.IO) {
         val f = file(name)
-        check(f.isFile) { "The downloaded installer is missing." }
-        // /passive: a progress bar and no questions. The MSI closes this copy itself, so nothing here has to.
-        //
-        // Started through `cmd /c start`, which hands msiexec over and exits, so the installer is nobody's child.
-        // Started directly it was a child of this process, and anything that closes this app by its process tree
-        // takes the installer with it — which is what happened, from the MSI's own first step.
-        ProcessBuilder("cmd.exe", "/c", "start", "\"BMS Companion update\"", "/b", "msiexec.exe", "/i", f.path, "/passive", "/norestart")
-            .directory(dir)
-            .start()
-        PcLog.write("update: started the installer for ${f.name}", null)
-        "Windows Installer is taking over. BMS Companion will close and reopen as the new version."
+        check(f.isFile) { "The downloaded file is missing." }
+        try {
+            PcUpdate.start(f, name.substringBefore('-'), progress)
+        } catch (e: Exception) {
+            PcLog.write("update: ${f.name} was not installed", e)
+            throw IOException("${e.message ?: e.javaClass.simpleName} ${PcUpdate.steps(f.name)}")
+        }
+        PcLog.write("update: ${f.name} handed over (${PcUpdate.kind.name.lowercase()})", null)
+        if (PcUpdate.kind == PcUpdate.Kind.PORTABLE) {
+            thread(isDaemon = true, name = "update-exit") {
+                Thread.sleep(1500) // long enough to read the line
+                exit()
+                Thread.sleep(8000)
+                Runtime.getRuntime().halt(0) // the helper waits for this process to be gone
+            }
+            return@withContext "BMS Companion closes now and opens again as the new version."
+        }
+        // Windows Installer closes the program itself, once it has permission. Until then it is still here to say that
+        // it did not get it.
+        thread(isDaemon = true, name = "update-result") {
+            repeat(1800) {
+                Thread.sleep(1000)
+                PcUpdate.takeResult()?.let { r -> Updates.dismissProgress(); Updates.sayLast(r); return@thread }
+            }
+        }
+        "Windows asks for permission now: look for the shield on the taskbar if you don't see it. BMS Companion then closes and opens again as the new version."
+    }
+
+    override fun showFile(name: String) {
+        runCatching { ProcessBuilder("explorer.exe", "/select,", file(name).path).start() }
     }
 
     override fun clearCache(keep: String?) {

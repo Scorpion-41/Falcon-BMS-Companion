@@ -2,6 +2,7 @@
 
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,7 +64,7 @@ import javax.swing.SwingUtilities
  * `--planneroutcome shell <outDir> <briefing.txt> <cartridge.ini>` — the briefing and the cartridge are copies, read
  * once; the cartridge should hold placed steerpoints (a pilot's with BMS's Recon targets in STPT 15-22 does). Nothing
  * is written anywhere but `<outDir>/shell/`: the DTC page's cartridge is held in memory by a recording source (a save
- * applies its edits to that text), and EZBoards is a counter.
+ * applies its edits to that text).
  *
  * What it checks, in a headless scene driven with the mouse as a pilot would:
  * 1. **The note** (A18): which note each link state gives ([plannerGate]: idle, connecting, lost, no Falcon BMS, and
@@ -96,8 +97,17 @@ import javax.swing.SwingUtilities
  *    (`shell/rail-<size>-<page>.png`).
  * 10. **The opened mission's question** (1.4.1): Clear them / Keep them over the Planner on a phone, a tablet and a PC
  *    window (`shell/question-<size>.png`): both answers on screen and pressed, the × answering nothing.
+ *
+ * Whole it takes ten minutes. `BMSC_SHELL_PART` (a comma list of note, shell, sizes, fits1, fits2, rail, question,
+ * empty; `fits` is both halves) runs those parts alone, so they can run side by side, each into its own outDir.
  */
 object ShellOutcome {
+    /** Whether this run draws [part] (BMSC_SHELL_PART: all of them when it is not set). */
+    private fun wants(part: String): Boolean {
+        val chosen = System.getenv("BMSC_SHELL_PART")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        return chosen.isEmpty() || part in chosen || part.trimEnd('1', '2') in chosen
+    }
+
     private class Size(val name: String, val wDp: Int, val hDp: Int, val density: Float) {
         val w get() = (wDp * density).toInt()
         val h get() = (hDp * density).toInt()
@@ -146,7 +156,6 @@ object ShellOutcome {
             return if (s.error != null) s else s.copy(mission = MissionIniResult(file = te.file.substringBeforeLast('.') + ".ini", written = true))
         }
         override suspend fun harmCodes() = dtcAppHarmCodes()
-        override fun generateBoards(): (() -> Unit)? = { generated++ }
     }
 
     fun run(outDir: File, more: List<String>): String {
@@ -159,8 +168,7 @@ object ShellOutcome {
         val pageBefore = WdpSession.page
         WdpProbe.on = true
         try {
-            gates(r)
-            notes(r, File(dir, "note"))
+            if (wants("note")) { gates(r); notes(r, File(dir, "note")) }
             if (cartridge == null) r.fail("no cartridge given: `--planneroutcome shell <outDir> <briefing.txt> <cartridge.ini>` (a copy, read only)")
             else {
                 val rec = Recorder(cartridge.readText(Charsets.ISO_8859_1))
@@ -170,12 +178,12 @@ object ShellOutcome {
                     runBlocking { com.bmscompanion.app.ui.screens.wdp.plannerTheater(Repo.index().theaters, name) }
                 }
                 prime(data, theater, cartridge)
-                try { shell(r, dir, data, theater?.name, rec) } catch (e: Throwable) { threw(r, "the shell run", e) }
-                try { sizes(r, dir, data, theater?.name) } catch (e: Throwable) { threw(r, "the sizes run", e) }
-                try { fits(r, dir, data, theater?.name) } catch (e: Throwable) { threw(r, "the toolbar-fits run", e) }
-                try { rail(r, dir, data, theater?.name) } catch (e: Throwable) { threw(r, "the Attack rail run", e) }
-                try { question(r, dir, data, theater?.name) } catch (e: Throwable) { threw(r, "the opened mission's question run", e) }
-                try { empty(r, dir, theater?.name) } catch (e: Throwable) { threw(r, "the empty-states run", e) }
+                if (wants("shell")) try { shell(r, dir, data, theater?.name, rec) } catch (e: Throwable) { threw(r, "the shell run", e) }
+                if (wants("sizes")) try { sizes(r, dir, data, theater?.name) } catch (e: Throwable) { threw(r, "the sizes run", e) }
+                if (wants("fits1") || wants("fits2")) try { fits(r, dir, data, theater?.name) } catch (e: Throwable) { threw(r, "the toolbar-fits run", e) }
+                if (wants("rail")) try { rail(r, dir, data, theater?.name) } catch (e: Throwable) { threw(r, "the Attack rail run", e) }
+                if (wants("question")) try { question(r, dir, data, theater?.name) } catch (e: Throwable) { threw(r, "the opened mission's question run", e) }
+                if (wants("empty")) try { empty(r, dir, theater?.name) } catch (e: Throwable) { threw(r, "the empty-states run", e) }
             }
         } finally {
             edt { PlannerWindows.close(); WdpDialogs.stack.clear(); WdpFocus.on = false }
@@ -238,7 +246,7 @@ object ShellOutcome {
                     var setup = 0
                     edt { WdpSession.everLinked = ever; PlannerWindows.close() }
                     val d = Probe(size) {
-                        Box(Modifier.fillMaxSize().background(Hud.Bg)) {
+                        Box(Modifier.fillMaxSize().hudGround()) {
                             PlannerNotLinked(gate, "BMS-PC", "timed out", onSetup = { setup++ })
                             PlannerWindowHost()
                         }
@@ -545,7 +553,7 @@ object ShellOutcome {
             dismissAll(); d.settle(2)
             d.clickKey("planner/Shell/SaveMenu")
             r.check(d.rect("planner/Shell/SaveMenu/SaveAndPopulate") != null && d.rect("planner/Shell/SaveMenu/Generate") == null,
-                "the menu offers Save to DTC and populate, and no Generate kneeboards (EZBoards is paused in WDP mode)")
+                "the menu offers Save to DTC and populate, and no Generate kneeboards (nothing is made at PRINT in Planner mode)")
             edt { WdpDialogs.stack.clear() }; d.clickKey("planner/Shell/SaveMenu"); d.settle(2)
 
             // ---- 4. Clear asks
@@ -627,7 +635,7 @@ object ShellOutcome {
             var a = topMessage()
             r.check(rec.teSaves.size == te + 1 && rec.teSaves.last().file == "MyTE.tac", "a pilot's own TE: Save to DTC writes the cartridge and names the TE to the PC",
                 { "TE saves ${rec.teSaves.size - te}" })
-            r.check(a?.text?.contains("MyTE.ini was written too") == true, "the answer says the TE's mission file was written too", { "said: ${a?.text?.take(120)}" })
+            r.check(a?.text?.contains("Also written: MyTE.ini") == true, "the answer says the TE's mission file was written too", { "said: ${a?.text?.take(120)}" })
             dismissAll(); d.settle(2)
             edt {
                 PlannerMissionState.ref = CampRef("Korea KTO", "TE_BMS_03_Airbase Attack.tac", "shell")
@@ -637,7 +645,7 @@ object ShellOutcome {
             topMessage()?.takeIf { it.title == DtcWiring.ANOTHER_FLIGHT }?.let { answer(it, "Keep the changes"); d.settle(2) }
             d.clickKey("planner/Shell/SaveToDtc")
             a = topMessage()
-            r.check(rec.teSaves.size == te + 2 && rec.teSaves.last().file.startsWith("TE_BMS_03") && a?.text?.contains("was written too") == true &&
+            r.check(rec.teSaves.size == te + 2 && rec.teSaves.last().file.startsWith("TE_BMS_03") && a?.text?.contains("Also written:") == true &&
                 a?.text?.contains("ships with Falcon BMS") != true,
                 "a TE that ships with BMS: saved like the pilot's own, its mission file too", { "TE saves ${rec.teSaves.size - te}, said: ${a?.text?.take(120)}" })
             dismissAll(); d.settle(2)
@@ -814,10 +822,11 @@ object ShellOutcome {
     private fun fits(r: Report, dir: File, data: MissionData, theaterName: String?) {
         val s = WdpSession
         val windows = listOf(1024 to 768, 1280 to 800, 1366 to 768, 1600 to 900, 1920 to 1080, 2560 to 1440)
-        val sizes = windows.flatMap { (w, h) -> listOf(Size("fit-${w}x$h", w, h, 1f), Size("fit-${w - 80}x$h", w - 80, h, 1f)) } +
+        val all = windows.flatMap { (w, h) -> listOf(Size("fit-${w}x$h", w, h, 1f), Size("fit-${w - 80}x$h", w - 80, h, 1f)) } +
             listOf(Size("fit-860x900", 860, 900, 1f), Size("fit-700x900", 700, 900, 1f)) +
             // a Windows desktop at 125 % (1920×1080 and 2560×1440 screens): the type at a fractional scale
             listOf(Size("fit-1536x864@1.25", 1536, 864, 1.25f), Size("fit-2048x1152@1.25", 2048, 1152, 1.25f))
+        val sizes = all.filterIndexed { i, _ -> wants(if (i % 2 == 0) "fits1" else "fits2") }
         r.head("a mouse's toolbar fits: every tab and action in view at ${sizes.size} widths")
         val actions = listOf("OpenMission", "SaveToDtc", "SaveMenu", "Populate", "Print", "Steps", "Guide", "Options", "FullWindow")
         for (size in sizes) {
@@ -825,6 +834,9 @@ object ShellOutcome {
             val d = Probe(size) { WdpPlanner(data, theaterName, Modifier.fillMaxSize()) }
             try {
                 d.settle(30, 40)
+                // the first TOSS page of a run is still being read ("Loading TOSS…"): the picture waits for it
+                val until = System.currentTimeMillis() + 20_000
+                while (s.page == WdpPage.TOSS.name && d.rect("planner/Shell/Attack/TOSS") == null && System.currentTimeMillis() < until) d.settle(2, 40)
                 d.png(File(dir, "${size.name}.png"))
                 val keys = ShellTab.ALL.map { "Tab/${it.key}" } + actions
                 val rects = keys.associateWith { d.rect("planner/Shell/$it") }

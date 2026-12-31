@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui.command
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -92,7 +94,7 @@ fun CommandSection(@Suppress("UNUSED_PARAMETER") nav: NavHostController?, local:
     val mode by MissionLink.mode.collectAsState()
     val here = local ?: (mode == LinkMode.LOCAL)
     if (!here) {
-        Box(Modifier.fillMaxSize().background(Hud.Bg).padding(32.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().hudGround().padding(32.dp), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(max = 560.dp)) {
                 Text("Command", color = Hud.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
@@ -160,7 +162,7 @@ private fun CommandWorkspace() {
     fun redo() { CommandSession.doc?.editing?.let { e -> if (e.canRedo) { e.redo()?.let { CommandSession.status = it } ?: CommandSession.changed() } } }
 
     Column(
-        Modifier.fillMaxSize().background(Hud.Bg)
+        Modifier.fillMaxSize().hudGround()
             .focusRequester(root).onFocusChanged { rootFocused = it.isFocused }.focusable()
             .pointerInput(Unit) {
                 // a press anywhere gives the section the keyboard back (a text field pressed takes it after)
@@ -269,7 +271,7 @@ private fun SaveAsDialog(doc: CmdDocument, e: CmdEditing, onClose: () -> Unit) {
                 BasicTextField(
                     name, { name = it; replace = false }, singleLine = true,
                     textStyle = TextStyle(color = Hud.Text, fontSize = 13.sp), cursorBrush = SolidColor(Hud.Amber),
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(Hud.Bg).border(1.dp, Hud.Outline, RoundedCornerShape(3.dp)).padding(8.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).hudGround().border(1.dp, Hud.Outline, RoundedCornerShape(3.dp)).padding(8.dp),
                 )
                 Text(".${doc.file.extension}", color = Hud.TextFaint, fontSize = 11.5.sp, modifier = Modifier.padding(top = 3.dp))
                 if (refusal != null) SmallNote(refusal, Hud.Red)
@@ -489,7 +491,7 @@ private fun Desk(doc: CmdDocument, ctx: CmdContext, mapState: com.bmscompanion.a
 @Composable
 private fun PanelHead(title: String, fold: String, foldTip: String, extra: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}, onFold: () -> Unit) {
     Strip {
-        Text(title, color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
+        Text(title, color = Hud.Label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, maxLines = 1, softWrap = false)
         Box(Modifier.weight(1f))
         extra()
         FoldButton(fold, foldTip, onFold)
@@ -514,7 +516,7 @@ private fun Rail(title: String, glyph: String, tip: String, onOpen: () -> Unit) 
         ) {
             Text(glyph, color = Hud.Amber, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             Spacer(Modifier.height(6.dp))
-            title.forEach { ch -> Text("$ch", color = Hud.TextDim, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
+            title.forEach { ch -> Text("$ch", color = Hud.Label, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -555,7 +557,7 @@ private fun Centre(ctx: CmdContext, mapState: com.bmscompanion.app.ui.components
             if (table != null) {
                 // the drawer's handle: drag it up or down
                 Box(
-                    Modifier.fillMaxWidth().height(7.dp).background(Hud.Surface).pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.N_RESIZE_CURSOR)))
+                    Modifier.fillMaxWidth().height(7.dp).hudPlate().pointerHoverIcon(PointerIcon(java.awt.Cursor(java.awt.Cursor.N_RESIZE_CURSOR)))
                         .pointerInput(Unit) {
                             detectDragGestures(onDragEnd = { CmdPanes.save() }) { ch, d ->
                                 ch.consume()
@@ -602,6 +604,7 @@ private fun FileFacts(doc: CmdDocument) {
     val h = doc.core.cmp
     val w = doc.world
     Spacer(Modifier.height(6.dp))
+    Facts {
     FactRow("File", doc.file.name)
     FactRow("Theater", doc.theaterName)
     FactRow("Version", "${doc.version}")
@@ -614,6 +617,7 @@ private fun FileFacts(doc: CmdDocument) {
     FactRow("Objectives", "${w.objectives.size}")
     FactRow("Units", "${w.units.size} (${w.units.count { it.kind == CmdKind.FLIGHT }} flights, ${w.units.count { it.kind == CmdKind.BATTALION }} battalions)")
     FactRow("Teams", w.teams.filter { it.inUse }.joinToString { it.name })
+    }
     w.notes.forEach { SmallNote(it, Hud.Amber) }
 }
 

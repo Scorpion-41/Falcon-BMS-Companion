@@ -1,5 +1,8 @@
 package com.bmscompanion.desktop.bridge.command
 
+import com.bmscompanion.desktop.bridge.CampaignArchive
+import java.io.File
+
 /**
  * The Command section's team edits on an open save, as undoable [CommandEdit]s: the team part (`.tea`: the team
  * record and its three tasking managers) and the header's own copy of each team's flag, colour, name and motto
@@ -9,7 +12,98 @@ object TeamOps {
     val STANCES = listOf("None", "Allied", "Friendly", "Neutral", "Hostile", "At war")
     val GROUND_ACTIONS = listOf("None", "Defensive", "Consolidate", "Minor offensive", "Offensive")
     val AIR_ACTIONS = listOf("Nothing", "DCA", "OCA", "Interdict", "Attrition", "CAS")
-    val TEAM_FLAGS = listOf(0x1 to "Team active", 0x2 to "Updated", 0x4 to "Has satellites", 0x8 to "A member has satellites", 0x10 to "Player's priorities")
+    val TEAM_FLAGS = listOf(0x1 to "Team active", 0x2 to "Has satellites", 0x4 to "Updated", 0x8 to "Player's priorities (headquarters off)", 0x10 to "A member has satellites")
+
+    /** The three priority tables of a team record, as the page and the edits name them. */
+    val PRIORITY_KINDS = listOf("objective", "unit", "mission")
+
+    /** What a mission type is in plain words, beside BMS's own name for it (Strings 300 + type). */
+    val MISSION_WORDS = listOf(
+        "", "barrier patrol, first line", "barrier patrol", "covers AWACS, tankers and the like", "covers the target area", "escorts a rescue",
+        "ambush patrol", "fighter sweep", "quick reaction alert", "intercept", "escort",
+        "strikes air defences", "suppresses air defences for a package", "strikes an airbase", "interdiction strike", "strike",
+        "strike deep behind the front", "strike by stealth aircraft", "strategic bombing", "airborne forward air controller", "close support on call",
+        "close support planned ahead", "close support, immediate", "search and destroy", "interdiction of ground units", "interdiction just behind the front",
+        "airborne early warning", "JSTARS and signals intelligence", "tanker", "reconnaissance", "damage assessment",
+        "jamming", "moves troops by helicopter", "transport", "combat search and rescue", "hunts submarines",
+        "strikes ships", "patrol", "armed reconnaissance", "aborted flight", "training", "moves a squadron",
+    )
+
+    /** The name of entry [i] of a priority table; null for the entries BMS 4.38.2 gives no meaning. */
+    fun priorityName(doc: CommandSave, which: String, i: Int): String? = when (which) {
+        "objective" -> if (i in 1..31) doc.string(500 + i)?.trim()?.ifEmpty { null } ?: "Type $i" else null
+        // (ground units by their class sub-type; every ship is looked up as 19)
+        "unit" -> if (i == 19) "Ships" else if (i in 1..14) doc.string(560 + i)?.trim()?.ifEmpty { null } ?: "Unit type $i" else null
+        else -> if (i in 1..41) doc.string(CampaignArchive.MISSION_STRINGS + i)?.trim()?.ifEmpty { null } ?: "Mission $i" else null
+    }
+
+    fun priorities(t: CmdTeam, which: String): IntArray = when (which) {
+        "objective" -> t.objtypePriority
+        "unit" -> t.unittypePriority
+        else -> t.missionPriority
+    }
+
+    private class Kept<T>(val stamp: Long, val value: T)
+    private val startTeams = java.util.concurrent.ConcurrentHashMap<String, Kept<List<CmdTeam>>>()
+    private val priFiles = java.util.concurrent.ConcurrentHashMap<String, Kept<List<IntArray>>>()
+
+    /** Team [n]'s record in the start this save names, null when the file is a start itself or the start cannot be read. */
+    private fun startTeam(doc: CommandSave, n: Int): CmdTeam? {
+        val f = doc.startFile ?: return null
+        return startTeams.compute(f.path) { _, k ->
+            if (k != null && k.stamp == f.lastModified()) k
+            else Kept(f.lastModified(), runCatching { SaveContainer.read(f.readBytes()).entry("tea")?.content?.let { TeaPart.read(it).teams.map { e -> e.team } } }.getOrNull().orEmpty())
+        }?.value?.getOrNull(n)
+    }
+
+    /**
+     * BMS's own defaults (its headquarters' choice): the campaign folder's `AirActionPrio_2_OCA.pri`, else
+     * `offense.pri` — three lists of "index value ; NAME" (objective types, unit types, missions), each ended by -1.
+     */
+    internal fun defaultPriorities(folder: File): List<IntArray>? {
+        val files = runCatching { folder.listFiles() }.getOrNull().orEmpty()
+        val f = listOf("AirActionPrio_2_OCA.pri", "offense.pri").firstNotNullOfOrNull { n -> files.firstOrNull { it.name.equals(n, ignoreCase = true) } } ?: return null
+        return priFiles.compute(f.path) { _, k ->
+            if (k != null && k.stamp == f.lastModified()) k else Kept(f.lastModified(), runCatching { parsePriorities(f.readText(Charsets.ISO_8859_1)) }.getOrDefault(emptyList()))
+        }?.value?.takeIf { it.size == 3 }
+    }
+
+    internal fun parsePriorities(text: String): List<IntArray> {
+        val out = listOf(IntArray(36), IntArray(20), IntArray(50))
+        var at = 0
+        for (line in text.lines()) {
+            val w = line.substringBefore(';').substringBefore('#').trim().split(Regex("\\s+"))
+            val i = w[0].toIntOrNull() ?: continue
+            if (i < 0) { if (++at == 3) break; continue }
+            val v = w.getOrNull(1)?.toIntOrNull() ?: continue
+            if (i in out[at].indices) out[at][i] = v
+        }
+        return if (at < 2) emptyList() else out
+    }
+
+    /** What "Reset" puts back for team [n]'s table: the start's values, else BMS's defaults; with where they come from. */
+    fun resetValues(doc: CommandSave, n: Int, which: String): Pair<IntArray, String>? {
+        startTeam(doc, n)?.let { return priorities(it, which).copyOf() to "the start's values (${doc.startFile?.name})" }
+        val d = doc.file.absoluteFile.parentFile?.let { defaultPriorities(it) } ?: return null
+        val cur = entry(doc, n)?.team?.let { priorities(it, which) } ?: return null
+        return IntArray(cur.size) { d[PRIORITY_KINDS.indexOf(which)].getOrElse(it) { 0 } } to "BMS's defaults"
+    }
+
+    /** One whole priority table of team [n] set to [values]. */
+    fun setPriorities(doc: CommandSave, n: Int, which: String, values: IntArray, label: String): CommandEdit? {
+        val t = entry(doc, n)?.team ?: return null
+        val v = values.copyOf(priorities(t, which).size)
+        if (v.contentEquals(priorities(t, which))) return null
+        return Edits.set(label, "tea", { priorities(t, which) }, { putPriorities(t, which, it) }, v)
+    }
+
+    private fun putPriorities(t: CmdTeam, which: String, a: IntArray) {
+        when (which) {
+            "objective" -> t.objtypePriority = a
+            "unit" -> t.unittypePriority = a
+            else -> t.missionPriority = a
+        }
+    }
 
     fun entry(doc: CommandSave, n: Int): TeamEntry? = doc.tea?.teams?.getOrNull(n)
 
@@ -89,14 +183,10 @@ object TeamOps {
     /** One element of a priority table ([which] "objective", "unit" or "mission"). */
     fun priority(doc: CommandSave, n: Int, which: String, i: Int, v: Int): CommandEdit? {
         val t = entry(doc, n)?.team ?: return null
-        val (get, set) = when (which) {
-            "objective" -> Pair({ t.objtypePriority }, { a: IntArray -> t.objtypePriority = a })
-            "unit" -> Pair({ t.unittypePriority }, { a: IntArray -> t.unittypePriority = a })
-            else -> Pair({ t.missionPriority }, { a: IntArray -> t.missionPriority = a })
-        }
-        val cur = get()
+        val cur = priorities(t, which)
         if (i !in cur.indices) return null
-        return Edits.set("${which.replaceFirstChar { it.uppercase() }} priority ${i} of ${doc.teamName(n)}", "tea", get, set, cur.copyOf().also { it[i] = v.coerceIn(0, 255) })
+        val what = priorityName(doc, which, i) ?: "${which.replaceFirstChar { it.uppercase() }} $i"
+        return Edits.set("$what priority of ${doc.teamName(n)}: ${v.coerceIn(0, 100)}", "tea", { priorities(t, which) }, { putPriorities(t, which, it) }, cur.copyOf().also { it[i] = v.coerceIn(0, 100) })
     }
 
     /** Every mission request of team [n]'s air tasking manager removed ([all]: of every team). */

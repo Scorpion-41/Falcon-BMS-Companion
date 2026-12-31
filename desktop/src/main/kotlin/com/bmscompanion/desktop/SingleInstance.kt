@@ -48,10 +48,16 @@ object SingleInstance {
         fun AllowSetForegroundWindow(pid: Int): Boolean
     }
 
-    private fun signal() {
-        // a start the pilot made may bring a window to the front; this hands that right on to the running copy,
-        // which Windows would otherwise keep behind the program in front (ASFW_ANY)
+    /**
+     * A start the pilot made may bring a window to the front; this hands that right on to the running copy, which
+     * Windows would otherwise keep behind the program in front (ASFW_ANY).
+     */
+    fun allowForeground() {
         runCatching { com.sun.jna.Native.load("user32", User::class.java).AllowSetForegroundWindow(-1) }
+    }
+
+    private fun signal() {
+        allowForeground()
         repeat(10) {
             val port = runCatching { File(dir, "app.port").readText().trim().toInt() }.getOrNull()
             val sent = port != null && runCatching {

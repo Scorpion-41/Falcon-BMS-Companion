@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudGround
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
 import android.graphics.Bitmap
@@ -162,7 +163,7 @@ fun MediaScreen(nav: NavHostController) {
     val shots = list?.shots.orEmpty()
     LaunchedEffect(shots) { selected = selected.filter { n -> shots.any { it.name == n } }.toSet() }
 
-    Column(Modifier.fillMaxSize().background(Hud.Bg)) {
+    Column(Modifier.fillMaxSize().hudGround()) {
         BmsTopBar(
             if (selecting) "${selected.size} selected" else "Screenshots",
             if (selecting) "Tap pictures to select" else list?.let { l -> "${l.shots.size} pictures · ${sizeText(l.shots.sumOf { it.size })}" } ?: "Taken in Falcon BMS",
@@ -217,7 +218,7 @@ fun MediaScreen(nav: NavHostController) {
                         groups.forEach { (day, dayShots) ->
                             item(key = "h-$day", span = { GridItemSpan(maxLineSpan) }) {
                                 Row(Modifier.padding(top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(day.uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.TextDim, modifier = Modifier.weight(1f))
+                                    Text(day.uppercase(Locale.US), style = LocalExtra.current.overline, color = Hud.Label, modifier = Modifier.weight(1f))
                                     Text("${dayShots.size}", fontSize = 11.sp, color = Hud.TextFaint)
                                 }
                             }
@@ -238,7 +239,7 @@ fun MediaScreen(nav: NavHostController) {
                                     bmp?.let { Image(it.asImageBitmap(), s.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                                     Text(
                                         timeFormat.format(Date(s.time)),
-                                        Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Hud.Bg.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                                        Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Hud.veil(Hud.Bg, 0.7f)).padding(horizontal = 6.dp, vertical = 2.dp),
                                         style = LocalExtra.current.monoSmall.copy(fontSize = 11.sp), color = Hud.Text,
                                     )
                                     if (selecting) Icon(
@@ -278,7 +279,7 @@ private fun MediaEmpty(title: String, text: String, action: String? = null, path
             Icon(Icons.Default.PhotoLibrary, null, tint = Hud.TextFaint, modifier = Modifier.size(48.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, color = Hud.Text)
             if (path != null) {
-                Text("LOOKED IN", style = LocalExtra.current.overline, color = Hud.TextFaint)
+                Text("LOOKED IN", style = LocalExtra.current.overline, color = Hud.LabelFaint)
                 Text(middleCut(path, pathChars), style = LocalExtra.current.monoSmall, color = Hud.TextDim, maxLines = 1)
             }
             Text(text, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -338,7 +339,7 @@ fun MediaViewerScreen(nav: NavHostController, startName: String) {
         else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Hud.Amber, strokeWidth = 2.dp) }
 
         Row(
-            Modifier.fillMaxWidth().background(Hud.Bg.copy(alpha = 0.82f)).padding(horizontal = 4.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().background(Hud.veil(Hud.Bg, 0.82f)).padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton({ nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Hud.Text) }

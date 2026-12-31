@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -202,7 +203,7 @@ object MfdRender {
         val scene = ImageComposeScene((wDp * density).toInt(), (hDp * density).toInt(), Density(density)) {
             CompositionLocalProvider(LocalConfiguration provides Configuration(wDp, hDp), LocalRttSource provides src) {
                 BmsTheme {
-                    Box(Modifier.fillMaxSize().background(Hud.Bg).padding(pad.dp)) { content() }
+                    Box(Modifier.fillMaxSize().hudGround().padding(pad.dp)) { content() }
                 }
             }
         }

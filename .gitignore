@@ -46,3 +46,6 @@ tools/wdpref/out/
 # images for the owner to look at, never committed
 review/
 .claude/worktrees/
+
+# Java crash logs of a program started from this folder
+hs_err_pid*.log

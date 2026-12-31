@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * The weather the mission flies, for the Weather tab's **Mission weather** page (`GET /api/weather/mission`, 1.4.0).
- * Read only: the PC reads the save BMS flies — in EZBoards mode the newest save of the theater, the one holding the
- * printed flight when it is that save's ([flight] then names it); in WDP mode the save Populate took — its own weather
+ * Read only: the PC reads the save BMS flies — in BMS briefing mode the newest save of the theater, the one holding the
+ * printed flight when it is that save's ([flight] then names it); in Planner mode the save Populate took — its own weather
  * file `<save>.twx`, and, under Map Model, the maps it flies.
  *
  * [model] is the `.twx`'s weather model: 1 Probabilistic, 2 Deterministic (one of BMS's four types over the whole
@@ -23,7 +23,7 @@ import kotlinx.serialization.Serializable
 data class MissionWeather(
     val ok: Boolean = false,
     val why: String? = null,
-    /** "ezboards" or "wdp": whose mission it is */
+    /** "briefing" or "wdp": whose mission it is */
     val mode: String = "",
     /** the save's theater as BMS names it, and the app's id for it (null when the app does not know it) */
     val theater: String = "",

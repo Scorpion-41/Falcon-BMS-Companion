@@ -1,15 +1,14 @@
 package com.bmscompanion.desktop.bridge
 
 import com.bmscompanion.app.data.mission.BmsStatus
-import com.bmscompanion.app.data.mission.Board
 import com.bmscompanion.app.data.mission.BridgeInfo
 import com.bmscompanion.app.data.mission.Briefing
 import com.bmscompanion.app.data.mission.SupportTrack
 import com.bmscompanion.app.data.mission.TrackPoint
 import com.bmscompanion.app.data.mission.BriefingStatus
 import com.bmscompanion.app.data.mission.Dtc
-import com.bmscompanion.app.data.mission.EzRun
-import com.bmscompanion.app.data.mission.EzStatus
+import com.bmscompanion.app.data.mission.PagesRun
+import com.bmscompanion.app.data.mission.PagesStatus
 import com.bmscompanion.app.data.mission.Live
 import com.bmscompanion.app.data.mission.MissionData
 import com.bmscompanion.app.data.mission.TacviewStatus
@@ -37,7 +36,7 @@ class ApiResponse(val status: Int, val contentType: String, val body: ByteArray)
 }
 
 /**
- * Reads Falcon BMS on this PC (shared memory, briefing, DTC, Tacview stream, EZBoards, screenshots) and answers the
+ * Reads Falcon BMS on this PC (shared memory, briefing, DTC, Tacview stream, screenshots) and answers the
  * mission API documented in docs/PROTOCOL.md. Runs inside BMS Companion whenever Falcon BMS is on this PC.
  */
 object Bridge {
@@ -59,7 +58,7 @@ object Bridge {
         //   cartridge keeps its route slots empty, so without it the tracks only appeared once airborne;
         //   when that file is not believed, the printed flight's own flight plan in the save, once the save provably
         //   holds the printed flight (callsign, package and flight number, the table's words and times;
-        //   [MissionDtcFile.fromSave]) — the save then holds your route by construction, as WDP mode's snapshot does;
+        //   [MissionDtcFile.fromSave]) — the save then holds your route by construction, as Planner mode's snapshot does;
         // - the route in the DTC you saved (STPT 1-24 that are not precision targets: a recon target bank is not a
         //   route, and taking it for one picked whichever strike flight passed those targets, with its times);
         // - in 3D, your steerpoints in shared memory, so a pilot who never presses SAVE still gets the tracks.
@@ -87,7 +86,7 @@ object Bridge {
     /**
      * The tanker and AWACS tracks among [routes] (every flight of one save) that overlap your own flight's time: the
      * one of [routes] that flies [own] (your route, theater feet) gives the window, and a track is "yours" when its
-     * callsign is one of [assigned] (lower case). Shared by the printed mission ([supportTracks]) and WDP mode's
+     * callsign is one of [assigned] (lower case). Shared by the printed mission ([supportTracks]) and Planner mode's
      * snapshot ([MissionSource]), which gives the package's own tanker and AWACS as assigned.
      */
     internal fun tracksFrom(routes: List<PlannedRoute>, own: List<Pair<Double, Double>>, assigned: List<String>): List<SupportTrack> {
@@ -143,7 +142,6 @@ object Bridge {
     val tacview = TacviewClient().apply {
         relation = { from, toward -> TeamRelations.stance(TeamRelations.current(install, install.theater), from, toward) }
     }
-    val ez = EzBoardsRunner()
     val shots = ScreenshotStore()
     val acmi = AcmiStore()
     val kneeboard = ExportedKneeboard()
@@ -190,9 +188,9 @@ object Bridge {
         // the plan the pilot last sent with the Planner's Send to Mission, kept in %APPDATA% (PlanStore): still read
         // for /api/plan, but since the two modes (1.3.8) no longer laid over the Mission section
         runCatching { PlanStore.load() }.onFailure { BridgeLog.warn("The sent plan could not be read back: ${it.message}") }
-        // WDP mode's snapshot, kept in %APPDATA% (MissionSource), and which mode the Mission section is in
-        runCatching { MissionSource.load() }.onFailure { BridgeLog.warn("WDP mode's snapshot could not be read back: ${it.message}") }
-        BridgeLog.info("Mission section: " + if (MissionSource.wdp) "WDP mode (the Planner's snapshot)" else "EZBoards mode (the BMS briefing)")
+        // Planner mode's snapshot, kept in %APPDATA% (MissionSource), and which mode the Mission section is in
+        runCatching { MissionSource.load() }.onFailure { BridgeLog.warn("Planner mode's snapshot could not be read back: ${it.message}") }
+        BridgeLog.info("Mission section: " + if (MissionSource.wdp) "Planner mode (the Planner's snapshot)" else "BMS briefing mode (the BMS briefing)")
         // a briefing printed while the program was closed is a new mission too: looked at once, on its own thread
         if (!MissionSource.wdp) Thread({ ModeSwitchReset.printed() }, "new-mission-check").apply { isDaemon = true }.start()
         discovery.start({ PcServerPort.current }, AppInfo.version)
@@ -229,11 +227,16 @@ object Bridge {
      * Saves and applies changed settings. [reapply] false only saves them: for a setting nothing has to be read again
      * for (the Mission section's mode), where [apply] would forget the briefing and the cartridge until the next read.
      */
+    private val settingsLock = Any()
+
     fun update(reapply: Boolean = true, change: (BridgeSettings) -> BridgeSettings) {
-        val next = change(_settings.value)
-        if (next == _settings.value) return
-        _settings.value = next
-        next.save()
+        // one at a time: a device's change and the page maker's own note must not lose each other
+        synchronized(settingsLock) {
+            val next = change(_settings.value)
+            if (next == _settings.value) return
+            _settings.value = next
+            next.save()
+        }
         BridgeLog.info("Settings changed")
         if (running && reapply) apply() else _ticks.value++
     }
@@ -241,9 +244,8 @@ object Bridge {
     private fun apply() {
         val s = _settings.value
         install.refresh(s.BmsDirOverride)
-        if (s.EzBoardsDir.isNullOrBlank()) install.defaultEzBoardsDir()?.let { auto -> _settings.value = s.copy(EzBoardsDir = auto).also { it.save() } }
         startTacview(s)
-        synchronized(filesLock) { briefing = null; dtc = null; briefingMtime = 0; dtcMtime = 0; boardKey = 0; printedPending = false }
+        synchronized(filesLock) { briefing = null; dtc = null; briefingMtime = 0; dtcMtime = 0; printedPending = false }
         MissionDtcFile.forget()
         _ticks.value++
     }
@@ -267,6 +269,9 @@ object Bridge {
 
     private var tickCount = 0
 
+    /** One second of a running program, for a developer check ([startForCheck] starts none). */
+    internal fun tickForCheck() = tick()
+
     private fun tick() {
         runCatching {
             if (++tickCount % 10 == 0) { install.refresh(_settings.value.BmsDirOverride); startTacview(_settings.value) }
@@ -275,24 +280,90 @@ object Bridge {
             RadioLog.tick(install, runCatching { snapshot().flying }.getOrDefault(false))
             // Taken from the flag rather than from this call's answer: /api/info, /api/mission, the mission file's
             // check and the plan store all refresh the files too, and whichever came first used to swallow the PRINT
-            // (EZBoards then did not run by itself).
+            // (the kneeboard pages were then not made by themselves).
             val printed = synchronized(filesLock) { printedPending.also { printedPending = false } }
-            // a PRINT of another flight is a new mission in EZBoards mode: what the Planner saved into the cartridge
+            // a PRINT of another flight is a new mission in BMS briefing mode: what the Planner saved into the cartridge
             // for an earlier flight is cleared by itself (ModeSwitchReset.newMission; never the printed flight's)
             if (printed && !MissionSource.wdp) ModeSwitchReset.printed()
             val s = _settings.value
-            if (printed && s.AutoEzBoardsOnPrint && EzBoardsRunner.isValidDir(s.EzBoardsDir)) {
-                val refused = DevGuard.refusal(install.baseDir, s.EzBoardsDir)
-                // WDP mode: the cockpit kneeboards come from the Planner's Upd Kneeboard; the setting is kept
-                if (MissionSource.suspended) BridgeLog.info("Briefing printed - EZBoards not run: WDP mode (suspended until EZBoards mode)")
-                else if (refused != null) BridgeLog.warn("Briefing printed - EZBoards not run: $refused")
-                else {
-                    BridgeLog.info("Briefing printed - running EZBoards automatically")
-                    Thread({ ez.generate(s.EzBoardsDir, auto = true) }, "ezboards-auto").apply { isDaemon = true }.start()
-                }
-            }
+            if (printed || tickCount % 5 == 0) MissionNight.look(printed)
+            pagesAt(printed, s)
             _ticks.value++
         }.onFailure { BridgeLog.warn("Tick: ${it.message}") }
+    }
+
+    private var pagesDtc = 0L
+    private var pagesFuel = 0L
+    /** the pages are to be made whatever they say now: the pilot chose another look, or a making could not write */
+    private val pagesWanted = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** something the pages show may have changed since they were made: compared, and made again only then */
+    @Volatile private var pagesCheck = false
+    /** nothing is made by itself before this time: the page number is still being stepped, or a file was in use */
+    @Volatile private var pagesHold = 0L
+    /** the look last tried, so a making that fails is not tried again every second */
+    @Volatile private var pagesTried: PageMaker.Look? = null
+    @Volatile private var pagesRetries = 0
+    private var pagesRecalled = false
+
+    /**
+     * The briefing pages at a PRINT ([PageMaker]), and again when what they say changed after it (the cartridge saved, the
+     * fuel plan) or the pilot chose another look for them — not while the pilot is in 3D (the check waits until he is out).
+     */
+    private fun pagesAt(printed: Boolean, s: BridgeSettings) {
+        val on = s.PagesOnPrint
+        val saved = synchronized(filesLock) { dtcMtime }
+        val fuel = PageMaker.fuelChanged()
+        if (MissionSource.suspended) {
+            pagesDtc = saved; pagesFuel = fuel; pagesWanted.set(false); pagesCheck = false
+            if (printed && on) BridgeLog.info("Briefing printed - kneeboard pages not made: Planner mode")
+            return
+        }
+        if (!pagesRecalled) {
+            pagesRecalled = true; pagesDtc = saved; pagesFuel = fuel
+            // pages made before the program was closed are known again (nothing is written)
+            if (!printed) pagesThread {
+                MissionNight.look()
+                PageMaker.recall(install.baseDir?.let(::File), install.theater, bmsMission(), PageMaker.lookNow(), briefingModified)
+            }
+        }
+        if (saved != pagesDtc) { pagesDtc = saved; if (on) pagesCheck = true }
+        // typed figure by figure: made once they rest
+        if (fuel != pagesFuel) { pagesFuel = fuel; if (on) { pagesCheck = true; pagesHold = System.currentTimeMillis() + PAGES_SETTLE_MS } }
+        val look = PageMaker.lookNow()
+        // the paper changed by itself: the mission's day or night became known
+        if (on && look != pagesTried && PageMaker.lookOf(briefingMtime)?.let { it != look } == true) pagesCheck = true
+        val now = printed && on
+        if (now) pagesRetries = 0
+        else {
+            if (!pagesCheck && !pagesWanted.get() || PageMaker.running || System.currentTimeMillis() < pagesHold) return
+            if (runCatching { snapshot().flying }.getOrDefault(false)) return
+        }
+        val wanted = pagesWanted.getAndSet(false)
+        pagesCheck = false; pagesTried = look
+        pagesThread {
+            val root = install.baseDir?.let(::File)
+            val go = now || wanted || PageMaker.outdated(install.theater, bmsMission(), PageMaker.lookNow()) &&
+                PageMaker.ours(root, install.theater, PageMaker.lookOf(briefingMtime)?.page ?: look.page)
+            if (go) {
+                val run = makePages(auto = true)
+                // the file was in use or locked for a moment: three more tries, five seconds apart
+                if (run.ok) pagesRetries = 0
+                else if (PageMaker.refused && pagesRetries < 3) { pagesRetries++; pagesHold = System.currentTimeMillis() + 5_000; pagesWanted.set(true) }
+            }
+        }
+    }
+
+    private fun pagesThread(work: () -> Unit) =
+        Thread({ runCatching(work).onFailure { BridgeLog.warn("Kneeboard pages: ${it.message}") } }, "kneeboard-pages").apply { isDaemon = true }.start()
+
+    /** How long the page number or a fuel figure must rest before the pages are made with it. */
+    internal const val PAGES_SETTLE_MS = 3_000L
+
+    private fun makePages(auto: Boolean): PagesRun {
+        MissionNight.look()
+        val run = PageMaker.run(install.baseDir?.let(::File), install.theater, { bmsMission() }, { PageMaker.lookNow() }, auto, DevGuard.refusal(install.baseDir))
+        _ticks.value++
+        return run
     }
 
     private val snapLock = Any()
@@ -330,14 +401,14 @@ object Bridge {
     private var briefing: Briefing? = null
     private var briefingMtime = 0L
     private var briefingFile: String? = null
+    /** the briefing found where this program first looked: an old one, not a PRINT (kept while it cannot be read) */
+    private var briefingOld = false
     private var dtc: Dtc? = null
     private var dtcMtime = 0L
 
     /** The pilot's cartridge as last read (its PPTs are what [KnownSams] lets through besides the briefed sites). */
     internal fun cartridgeNow(): Dtc? = synchronized(filesLock) { dtc }
-    private var board: Board? = null
-    private var boardKey = 0L
-    /** A new briefing was printed and the tick has not acted on it yet (EZBoards on PRINT). Under [filesLock]. */
+    /** A new briefing was printed and the tick has not acted on it yet (the kneeboard pages on PRINT). Under [filesLock]. */
     private var printedPending = false
 
     /** The field, runway and spot the Taxi page is on, for the VR boards to follow. */
@@ -353,7 +424,7 @@ object Bridge {
     /** Which mission `/api/mission` serves now, as `MissionData.missionKey` words it on every device. */
     internal fun missionKeyNow(): String =
         if (MissionSource.wdp) "wdp-${runCatching { MissionSource.populated()?.at }.getOrNull() ?: 0}"
-        else "ez-" + synchronized(filesLock) { refreshFiles(); briefingMtime }
+        else "bms-" + synchronized(filesLock) { refreshFiles(); briefingMtime }
     /** The attack an older Planner (before 1.3.8) last posted by itself, and when, for the VR boards' map to draw. */
     @Volatile private var attack: com.bmscompanion.app.data.mission.AttackOverlay? = null
     @Volatile private var attackAt = 0L
@@ -362,9 +433,9 @@ object Bridge {
     internal fun forgetPostedAttack() { attack = null; attackAt = 0L }
 
     /**
-     * The attack the VR boards' map draws (`GET /api/attack`), which follows the Mission section's mode: in WDP mode
+     * The attack the VR boards' map draws (`GET /api/attack`), which follows the Mission section's mode: in Planner mode
      * the attack of the snapshot Populate from Planner took (none before the first Populate, or when it had none); in
-     * EZBoards mode the cartridge's own (its `[NAV OFFSETS]` laid out on BMS's route, `AttackDrawing.fromCartridge`),
+     * BMS briefing mode the cartridge's own (its `[NAV OFFSETS]` laid out on BMS's route, `AttackDrawing.fromCartridge`),
      * so both modes draw the attack the jet will load the same way — nothing of the Planner is laid over a printed
      * briefing. What an older Planner posts by itself (`POST /api/attack`) is still taken, and never drawn.
      */
@@ -380,9 +451,9 @@ object Bridge {
     }.getOrNull()
 
     /**
-     * `GET /api/mission` as Falcon BMS's own files have it — the printed briefing, the cartridge, EZBoards' board, the
-     * planned tracks, BMS's believed route: EZBoards mode's data, whichever mode the Mission section is in. The Planner
-     * plans from this (`?source=bms`), in WDP mode too. Since the clearing became automatic (1.3.8, [ModeSwitchReset.
+     * `GET /api/mission` as Falcon BMS's own files have it — the printed briefing, the cartridge, the
+     * planned tracks, BMS's believed route: BMS briefing mode's data, whichever mode the Mission section is in. The Planner
+     * plans from this (`?source=bms`), in Planner mode too. Since the clearing became automatic (1.3.8, [ModeSwitchReset.
      * newMission]) nothing is served as a leftover: `MissionData.leftovers` stays null.
      */
 
@@ -392,7 +463,7 @@ object Bridge {
             runCatching { Json { ignoreUnknownKeys = true }.decodeFromString(com.bmscompanion.app.data.mission.LedgerMission.serializer(), s) }.getOrNull()
         }
 
-    /** The mission the Mission section shows now: the populated flight in WDP mode, the printed briefing's otherwise. */
+    /** The mission the Mission section shows now: the populated flight in Planner mode, the printed briefing's otherwise. */
     private fun missionNow(): com.bmscompanion.app.data.mission.LedgerMission? = runCatching {
         if (MissionSource.wdp) com.bmscompanion.app.data.mission.LedgerMission.ofPopulated(MissionSource.populated())
         else com.bmscompanion.app.data.mission.LedgerMission.ofBriefing(currentBriefing(), briefingModified, install.theater)
@@ -400,24 +471,18 @@ object Bridge {
 
     private fun bmsMission(): MissionData {
         refreshFiles()
-        val b = boardNow()
         val routeModified = MissionDtcFile.modified
         // the save's ground picture of the printed flight, when the save provably holds it (MissionGrounds)
         val ground = runCatching { MissionGrounds.forBriefing() }.getOrNull()
         return MissionData(
-            "$briefingMtime-$dtcMtime-${b?.time ?: 0}" + (if (routeModified != 0L) "-$routeModified" else "") +
+            "$briefingMtime-$dtcMtime-0" + (if (routeModified != 0L) "-$routeModified" else "") +
                 (ground?.let { "-g" + (it.save + it.flight + it.threatsFrom + it.airDefences.size + it.ships.size).hashCode() } ?: ""),
-            briefingMtime, briefing, dtc, b, supportTracks(dtc),
+            briefingMtime, briefing, dtc, supportTracks(dtc),
             route = runCatching { MissionDtcFile.shown() }.getOrNull(),
             plan = null,
-            mode = com.bmscompanion.app.data.mission.MissionMode.EZBOARDS,
+            mode = com.bmscompanion.app.data.mission.MissionMode.BRIEFING,
             ground = ground,
         )
-    }
-    private val boardLock = Any()
-
-    init {
-        ez.onCompleted = { boardKey = 0; _ticks.value++ }
     }
 
     /** Reloads briefing.txt and <callsign>.ini when their timestamps change. Returns true when a new briefing was printed. */
@@ -426,7 +491,9 @@ object Bridge {
         val bp = briefingPath
         val bm = bp?.let(::File)?.takeIf { it.isFile }?.lastModified() ?: 0L
         if (bm != briefingMtime || bp != briefingFile) {
-            val firstLoad = briefingMtime == 0L || bp != briefingFile
+            // a file that appears where there was none is a PRINT; only what lay there at the first look is not
+            if (bp != briefingFile) briefingOld = true
+            if (bm == 0L) briefingOld = false
             briefingFile = bp
             briefingMtime = bm
             briefing = null
@@ -434,7 +501,8 @@ object Bridge {
                 runCatching {
                     briefing = BriefingParser.parse(readShared(File(bp!!)))
                     BridgeLog.info("Briefing loaded (${briefing?.generated})")
-                    if (!firstLoad) { printed = true; printedPending = true }
+                    if (!briefingOld) { printed = true; printedPending = true }
+                    briefingOld = false
                 }.onFailure { BridgeLog.warn("Briefing read failed: ${it.message}"); briefingMtime = 0 }
             }
         }
@@ -495,17 +563,6 @@ object Bridge {
         return BriefingParser.decode(f.readBytes())
     }
 
-    private fun boardNow(): Board? {
-        val s = _settings.value
-        val key = briefingMtime xor (dtcMtime shl 1) xor (s.EzBoardsDir?.hashCode()?.toLong() ?: 0L)
-        synchronized(boardLock) {
-            if (boardKey == key && board != null) return board
-            board = briefingFile?.let { EzBoardsRunner.readBoard(s.EzBoardsDir, it, callsignIni) }
-            boardKey = key
-            return board
-        }
-    }
-
     /** `GET /api/planner/settings`: the Planner's settings the PC keeps because it acts on them. */
     private fun plannerSettings() = _settings.value.leftoversChoice.let { c ->
         com.bmscompanion.app.data.mission.PlannerPcSettings(cleanOpened = c == com.bmscompanion.app.data.mission.PlannerPcSettings.CLEAN, openedLeftovers = c)
@@ -559,8 +616,9 @@ object Bridge {
                 hostilesChosen = s.ShowHostiles,
                 multiplayer = multiplayer(),
                 realTime = tacviewRealTime(),
+                launcherAcmi = LauncherSettings.acmi(),
             ),
-            // planModified moves with what /api/mission carries as `plan` — since 1.3.8 WDP mode's snapshot, and a
+            // planModified moves with what /api/mission carries as `plan` — since 1.3.8 Planner mode's snapshot, and a
             // switch of mode — which is what makes every client, an older one too, fetch the mission again
             briefing = BriefingStatus(
                 available = briefing != null, modified = briefingMtime, generated = briefing?.generated, dtcModified = dtcMtime,
@@ -569,9 +627,11 @@ object Bridge {
             media = shots.info(picturesDir),
             acmi = acmi.info(acmiDir),
             kneeboard = kneeboard.status(s, install, briefingMtime).copy(runSuspended = MissionSource.suspended),
-            ezBoards = EzStatus(
-                configured = EzBoardsRunner.isValidDir(s.EzBoardsDir), path = s.EzBoardsDir, autoOnPrint = s.AutoEzBoardsOnPrint,
-                running = ez.running, lastRun = ez.lastRun, suspended = MissionSource.suspended,
+            pages = PagesStatus(
+                configured = install.baseDir != null, autoOnPrint = s.PagesOnPrint, running = PageMaker.running, lastRun = PageMaker.lastRun,
+                suspended = MissionSource.suspended,
+                design = com.bmscompanion.app.data.mission.BriefDesign.of(s.BriefDesign).id, dark = s.BriefDark, nightAuto = s.BriefNightAuto, page = s.BriefPage,
+                night = MissionNight.now.night, nightWhy = MissionNight.now.why,
             ),
             mission = MissionSource.info(if (briefing != null) briefingMtime else 0L),
             radio = RadioLog.status(install),
@@ -599,7 +659,7 @@ object Bridge {
     /**
      * A developer run's refusal of a route that writes into a BMS folder, or null (see [DevGuard]: off in the pilot's
      * program). Every such route is here: the cartridge (and a TE's mission file), the weather maps, the config files
-     * (and the display export switch, which is one), EZBoards, deleting screenshots and recordings, and the kneeboard
+     * (and the display export switch, which is one), the briefing pages, deleting screenshots and recordings, and the kneeboard
      * pages. The answer is 409 with the sentence as `error`, which every state these routes answer carries.
      */
     private fun guardWrite(req: ApiRequest): ApiResponse? {
@@ -609,7 +669,7 @@ object Bridge {
             p.startsWith("/api/cartridge/") || p.startsWith("/api/weather/") || p.startsWith("/api/cfg/") ||
                 p == "/api/rtt/enable" || p == "/api/kbprint/file" || p == "/api/kbprint/shipped" ||
                 p == "/api/mission/source/undo" -> listOf(install.baseDir)
-            p == "/api/ezboards/generate" -> listOf(install.baseDir, _settings.value.EzBoardsDir)
+            p == "/api/pages/generate" -> listOf(install.baseDir)
             p == "/api/media/delete" -> listOf(install.baseDir, picturesDir)
             p == "/api/acmi/clear" -> listOf(install.baseDir, acmiDir?.path)
             // BMS's old debug logs (RadioLog.cleanup), in its logs folder wherever g_sLogsDirectory puts it
@@ -620,7 +680,7 @@ object Bridge {
         BridgeLog.warn("${req.method} $p refused: $why")
         val said = json.encodeToString(String.serializer(), why)
         val extra = when (p) {
-            "/api/ezboards/generate" -> ""","ok":false,"message":$said"""
+            "/api/pages/generate" -> ""","ok":false,"message":$said"""
             "/api/media/delete" -> ""","deleted":0"""
             "/api/acmi/clear" -> ""","deleted":0,"bytes":0"""
             else -> ""
@@ -629,7 +689,9 @@ object Bridge {
     }
 
     /** The mission API (GET /api/info, /api/live, … ; see docs/PROTOCOL.md). */
-    fun handle(req: ApiRequest): ApiResponse {
+    fun handle(call: ApiRequest): ApiResponse {
+        // the name these routes had up to 1.5.0, for a device that is not updated yet
+        val req = if (call.path.startsWith("/api/ezboards/")) ApiRequest(call.method, "/api/pages/" + call.path.removePrefix("/api/ezboards/"), call.query, call.body, call.remote) else call
         if (!running) return ApiResponse.json("""{"error":"Falcon BMS is not read on this PC"}""", 503)
         // a developer check never writes the real install (DevGuard); in the pilot's program this is one boolean
         guardWrite(req)?.let { return it }
@@ -639,7 +701,7 @@ object Bridge {
             path.startsWith("/api/campaign/") -> return CampaignRoutes.handle(req)
             path == "/api/plan" || path.startsWith("/api/plan/") -> return PlanStore.handle(req)
             path.startsWith("/api/kbprint/") -> return KneeboardPrint.handle(req)
-            // EZBoards mode or WDP mode, and WDP mode's Populate from Planner (MissionSource)
+            // BMS briefing mode or Planner mode, and Planner mode's Populate from Planner (MissionSource)
             path == "/api/mission/source" || path == "/api/mission/source/undo" || path == "/api/mission/populate" ||
                 path == "/api/mission/opened" -> return MissionSource.handle(req)
             // a file of the PC opened in the Files tab, read only (FileViewRoutes)
@@ -655,6 +717,7 @@ object Bridge {
             path == "/api/movingmap/info" -> return MapTiles.movingInfo()
             // pictures of the mission's targets drawn from BMS's own 3-D models (TargetPictures; read only)
             path.startsWith("/api/targets/") -> return TargetPictures.handle(req)
+            path == "/api/stores" -> return LiveStoresRoute.handle(req)
             path.startsWith("/api/hangar/") -> return com.bmscompanion.desktop.bridge.hangar.HangarRoutes.handle(req)
             // the pilot's noteboards, kept per mission in the settings folder, never in BMS's (NotesStore, 1.4.1)
             path == "/api/notes" -> return NotesStore.handle(req)
@@ -719,18 +782,18 @@ object Bridge {
                 }
                 encode(com.bmscompanion.app.data.mission.PlannerPcSettings.serializer(), plannerSettings())
             }
-            // The Mission section's data, in the mode it is in (MissionSource): EZBoards mode is Falcon BMS's own files
-            // as they are now; WDP mode is the snapshot Populate from Planner took (or, before one, only the mode).
+            // The Mission section's data, in the mode it is in (MissionSource): BMS briefing mode is Falcon BMS's own files
+            // as they are now; Planner mode is the snapshot Populate from Planner took (or, before one, only the mode).
             // `source=bms` asks for BMS's own files whatever the mode: the Planner plans from them.
             "GET" to "/api/mission" -> encode(
                 MissionData.serializer(),
                 if (req.query["source"] == "bms" || !MissionSource.wdp) bmsMission() else MissionSource.mission(),
             )
-            "POST" to "/api/ezboards/generate" -> {
-                // WDP mode: the button is greyed out on every device, and an older one that still presses it is told why
-                val r = if (MissionSource.suspended) EzRun(time = System.currentTimeMillis(), ok = false, message = com.bmscompanion.app.data.mission.MissionMode.EZ_SUSPENDED)
-                else ez.generate(_settings.value.EzBoardsDir, auto = false)
-                ApiResponse.json(json.encodeToString(EzRun.serializer(), r), if (r.ok) 200 else 409)
+            "POST" to "/api/pages/generate" -> {
+                // Planner mode: the button is greyed out on every device, and an older one that still presses it is told why
+                val r = if (MissionSource.suspended) PagesRun(time = System.currentTimeMillis(), ok = false, message = com.bmscompanion.app.data.mission.MissionMode.PAGES_SUSPENDED)
+                else makePages(auto = false)
+                ApiResponse.json(json.encodeToString(PagesRun.serializer(), r), if (r.ok) 200 else 409)
             }
             // What each VR board shows. The boards themselves only read it; the VR board page on the PC writes it.
             // What the Taxi page is showing. A VR board is a browser tab of its own, so it cannot see the app's
@@ -750,11 +813,30 @@ object Bridge {
              * a pilot who followed it got nothing and no reason why. Now the page can say which it is and turn it
              * on, without walking back to the PC.
              */
-            "POST" to "/api/ezboards/auto" -> {
+            "POST" to "/api/pages/auto" -> {
                 val on = req.query["on"]?.let { it == "1" || it.equals("true", true) }
                     ?: req.body.decodeToString().trim().let { it == "1" || it.equals("true", true) }
-                update { it.copy(AutoEzBoardsOnPrint = on) }
-                encode(EzStatus.serializer(), info().ezBoards)
+                update { it.copy(PagesOnPrint = on) }
+                encode(PagesStatus.serializer(), info().pages)
+            }
+            // how the two pages look and which page they are (1.5.1), any of the four at a time; made again when they stand
+            "POST" to "/api/pages/look" -> {
+                val design = req.query["design"]?.let { d -> com.bmscompanion.app.data.mission.BriefDesign.entries.firstOrNull { it.id == d } ?: return ApiResponse.json("""{"error":"There is no such design."}""", 400) }
+                val page = req.query["page"]?.let { p -> p.toIntOrNull()?.takeIf { it in 1..KneeboardPrint.PAGES } ?: return ApiResponse.json("""{"error":"The page is a number from 1 to ${KneeboardPrint.PAGES}."}""", 400) }
+                fun flag(name: String) = req.query[name]?.let { it == "1" || it.equals("true", true) }
+                val before = PageMaker.lookNow()
+                update(reapply = false) {
+                    it.copy(BriefDesign = design?.id ?: it.BriefDesign, BriefDark = flag("dark") ?: it.BriefDark, BriefNightAuto = flag("nightAuto") ?: it.BriefNightAuto, BriefPage = page ?: it.BriefPage)
+                }
+                val after = PageMaker.lookNow()
+                // a page number stepped with + and − is written once it rests, or every page on the way would be
+                if (after.page != before.page) pagesHold = System.currentTimeMillis() + PAGES_SETTLE_MS
+                // made again where they stand: choosing a look never puts them over what the Planner, HTML Briefing or
+                // another tool wrote on the page (PRINT and MAKE THE PAGES NOW do); a new page number moves them there
+                val standing = PageMaker.lookOf(briefingModified)
+                if (after != before && standing != null &&
+                    (after.page != before.page || PageMaker.ours(install.baseDir?.let(::File), install.theater, standing.page))) { pagesRetries = 0; pagesWanted.set(true) }
+                encode(PagesStatus.serializer(), info().pages)
             }
             "POST" to "/api/taxi" -> {
                 val sel = runCatching {
@@ -799,17 +881,35 @@ object Bridge {
                     encode(com.bmscompanion.app.data.mission.BoardConfig.serializer(), cfg)
                 }
             }
-            "GET" to "/api/ezboards/status" -> encode(EzStatus.serializer(), info().ezBoards)
+            // one of the two pages in any design, or both side by side (side=B), as a picture: what the Kneeboards page chooses by
+            "GET" to "/api/pages/preview" -> {
+                val design = com.bmscompanion.app.data.mission.BriefDesign.of(req.query["design"])
+                val kind = if (req.query["side"]?.uppercase() == "R") com.bmscompanion.app.data.mission.KbKind.ROUTE_SHEET else com.bmscompanion.app.data.mission.KbKind.PACKAGE
+                val w = (req.query["w"]?.toIntOrNull() ?: 360).coerceIn(120, KneeboardPrint.PAGE_W)
+                val b = currentBriefing()
+                try {
+                    val data = if (b == null) null else bmsMission()
+                    val key = (if (b == null) "sample" else "$briefingMtime-$dtcMtime-${install.theater}") + "-${PageMaker.fuelChanged()}"
+                    val dark = req.query["dark"] == "1"
+                    val png = if (req.query["side"]?.uppercase() == "B") PageMaker.previewPair(data, key, install.theater, design, dark, w)
+                    else PageMaker.preview(data, key, install.theater, kind, design, dark, w)
+                    ApiResponse(200, "image/png", png)
+                } catch (e: Throwable) {
+                    BridgeLog.warn("A preview of the briefing pages failed: ${e.message}")
+                    ApiResponse.json("""{"error":"The page could not be drawn."}""", 500)
+                }
+            }
+            "GET" to "/api/pages/status" -> encode(PagesStatus.serializer(), info().pages)
             // The kneeboard html_brief exported, a page at a time: rendered here so a tablet, a browser and a VR
             // board all get an image they can simply show.
             // Opens the exporter's own window on the BMS PC. It has no headless export — its switches are only
             // about ports and the tray — so this is a shortcut to the tool, not a way of driving it.
-            // WDP mode: html_brief's export writes cockpit pages 1-3 over the Planner's Upd Kneeboard pages, so it is not
+            // Planner mode: html_brief's export writes cockpit pages 1-3 over the Planner's Upd Kneeboard pages, so it is not
             // started from here (the button is greyed out on every device; an older one that still presses it is told
             // why). The pages it already exported are still served below.
             "POST" to "/api/kneeboard/open" -> if (MissionSource.suspended) {
                 val said = json.encodeToString(String.serializer(), com.bmscompanion.app.data.mission.MissionMode.HTML_BRIEF_SUSPENDED)
-                BridgeLog.info("HTML Briefing not started: WDP mode")
+                BridgeLog.info("HTML Briefing not started: Planner mode")
                 ApiResponse.json("""{"error":$said,"message":$said}""", 409)
             } else {
                 val root = kneeboard.root(_settings.value, install)

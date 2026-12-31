@@ -16,7 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * **Populate from Planner**: how the Mission section is filled in WDP mode, and only when the pilot presses it.
+ * **Populate from Planner**: how the Mission section is filled in Planner mode, and only when the pilot presses it.
  *
  * It sends the PC which flight the Planner has open (the save, the flight and the seat), the attack an attack page
  * worked out and whose cartridge it is; the PC reads the save, the cartridge **as saved**, the save's tanker and
@@ -156,7 +156,7 @@ object PlannerPopulate {
     /** One line for a button's foot: "Populated 22:51" or the refusal. */
     fun resultLine(r: Result): String = r.text.substringBefore("\n\n")
 
-    /** Whether the Mission section is in WDP mode, as the PC last said. */
+    /** Whether the Mission section is in Planner mode, as the PC last said. */
     val wdp: Boolean get() = MissionLink.info.value?.mission?.mode == MissionMode.WDP
 
     private fun snapshotAt(): Long = MissionLink.info.value?.mission?.populated?.at ?: 0L

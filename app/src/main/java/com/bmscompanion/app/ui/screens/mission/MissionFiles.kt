@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
@@ -363,7 +364,7 @@ private fun TextFile(v: PcFileView) {
         }
         Spacer(Modifier.height(6.dp))
         val hScroll = rememberScrollState()
-        SelectionContainer(Modifier.fillMaxSize().background(Hud.Surface)) {
+        SelectionContainer(Modifier.fillMaxSize().hudPlate()) {
             LazyColumn(
                 Modifier.fillMaxSize().then(if (TextPrefs.wrap) Modifier else Modifier.horizontalScroll(hScroll)).padding(horizontal = 10.dp, vertical = 6.dp),
                 state = list,
@@ -373,7 +374,7 @@ private fun TextFile(v: PcFileView) {
                     Text(
                         line.ifEmpty { " " }, fontFamily = Mono, fontSize = TextPrefs.size.sp, lineHeight = (TextPrefs.size * 1.35f).sp,
                         color = Hud.Text, softWrap = TextPrefs.wrap,
-                        modifier = Modifier.then(if (on) Modifier.background(Hud.Amber.copy(alpha = 0.25f)) else if (i in hits) Modifier.background(Hud.Amber.copy(alpha = 0.10f)) else Modifier),
+                        modifier = Modifier.then(if (on) Modifier.background(Hud.tint(Hud.Amber, 0.25f)) else if (i in hits) Modifier.background(Hud.Amber.copy(alpha = 0.10f)) else Modifier),
                     )
                 }
             }
@@ -402,7 +403,7 @@ private fun HtmlFile(v: PcFileView, onOpen: (String) -> Unit) {
     val title = remember(v, blocks) {
         FilesHtml.title(v.text.orEmpty())?.takeIf { t -> (blocks.firstOrNull() as? FilesHtml.Heading)?.text?.text?.trim() != t }
     }
-    LazyColumn(Modifier.fillMaxSize().background(Hud.Surface).padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().hudPlate().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp)) {
         title?.let { t -> item { Text(t, color = Hud.Text, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(bottom = 10.dp)) } }
         itemsIndexed(blocks) { _, b ->
             when (b) {

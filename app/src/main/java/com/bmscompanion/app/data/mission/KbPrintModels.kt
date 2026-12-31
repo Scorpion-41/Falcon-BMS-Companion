@@ -1,5 +1,6 @@
 package com.bmscompanion.app.data.mission
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // Upd Kneeboard: the Planner's pages written into Falcon BMS's own 3D-cockpit kneeboard textures
@@ -9,23 +10,22 @@ import kotlinx.serialization.Serializable
 // The F-16's pages are the sixteen files 7982.dds-7997.dds in the theater's `KoreaObj` folder: the left half of each
 // file is the left knee's page n, the right half the right knee's. The device running the Planner draws each half at
 // 1024x1536 and sends it as a PNG; the PC scales it into the file's half and writes the file in the format it already
-// has. A Picture half is sent as its file's path instead, and the PC draws it from the file ([KbHalf.picture]). The pages are written in place with no backup (they are made again by EZBoards, BMS's PRINT or this Print),
-// through a temporary file and an atomic move, and a page file that does not exist is never created.
+// has. A Picture half is sent as its file's path instead, and the PC draws it from the file ([KbHalf.picture]). The pages
+// are written in place with no backup (they are made again at every PRINT, or by this Print), through a temporary file and an atomic move, and a page file that does not exist is never created.
 
 /**
  * The kneeboard pages of the theater Falcon BMS is set to, for the Print window.
  *
- * [folder] is the page folder relative to the BMS folder ("Data\\Add-On Hellas\\Terrdata\\objects\\KoreaObj"), from the
- * theater definition's `3ddatadir`; [theater] the theater-definition name it was worked out for. [twin] is true when
+ * [folder] is the page folder relative to the BMS folder ("Data\\Add-On Hellas\\Terrdata\\objects\\KoreaObj"), the one
+ * the jet's pilot model reads its pages from; [theater] the theater-definition name it was worked out for. [twin] is true when
  * a `KoreaObj_HiRes` twin exists, which is written as well. [bmsIn3d] is true while the pilot is in the cockpit:
  * BMS reads the pages on entering it, so a print shows on the next entry. [shipped] is true when BMS's own shipped
- * pages are there to put back (`POST /api/kbprint/shipped`). [ezConfig] names the EZBoards config the claimed pages
- * were read from, null when EZBoards is not set up. [error] is a sentence when the folder could not be found or read.
- * [mode] is the Mission section's source on the PC ([MissionMode.EZBOARDS] or [MissionMode.WDP]; null from a PC
- * before 1.3.8): in WDP mode EZBoards does not run at PRINT, so its claims do not keep the Planner off its pages.
+ * pages are there to put back (`POST /api/kbprint/shipped`). [error] is a sentence when the folder could not be found or read.
+ * [mode] is the Mission section's source on the PC ([MissionMode.BRIEFING] or [MissionMode.WDP]; null from a PC
+ * before 1.3.8): in Planner mode PRINT makes no pages, so none is kept from the Planner.
  *
  * For the Kneeboards page's **In the cockpit** view (1.4.1, [KbCockpit]): [since] is when the mission now planned
- * began, on the PC's clock as the page files' times are — EZBoards mode: the first PRINT of the printed flight; WDP
+ * began, on the PC's clock as the page files' times are — BMS briefing mode: the first PRINT of the printed flight; Planner
  * mode: the earliest of the Planner's first open of its flight, the Populate of that flight and a PRINT of that same
  * flight — so a half written at or after it is this mission's, one written before is from an earlier mission; 0 when
  * no mission is known. [sinceFrom] says which it was ([SINCE_PRINTED], [SINCE_OPENED], [SINCE_POPULATED]) and
@@ -39,9 +39,8 @@ data class KbPrintState(
     val bmsIn3d: Boolean = false,
     val pages: List<KbSlot> = emptyList(),
     val shipped: Boolean = false,
-    val ezConfig: String? = null,
     val error: String? = null,
-    val mode: String? = null,
+    @Serializable(with = MissionModeWire::class) val mode: String? = null,
     val since: Long = 0,
     val sinceFrom: String? = null,
     val mission: String? = null,
@@ -51,6 +50,10 @@ data class KbPrintState(
      * leg only, so only the right half of each of its files is ever shown, printed or offered
      */
     val aircraft: String = KbAircraft.F16,
+    /** the theater whose page folder this is, when the jet's pilot model names another theater's (1.5.1): printing here changes that theater's pages too */
+    val sharedWith: String? = null,
+    /** why there is no page of BMS's own to put back, when [shipped] is false (1.5.1) */
+    val noShipped: String? = null,
 ) {
     companion object {
         const val SINCE_PRINTED = "printed"
@@ -64,8 +67,8 @@ data class KbPrintState(
  *
  * [n] is the page (1-16), [file] its name ("7983.dds"). [format] is "DXT1", "DXT5" or "BGRA" for a file this program
  * can write, anything else for one it refuses (and then never touches); [mips] its mip count, [size] its width in
- * pixels (the files are square). [left] and [right] say who made each half now ([KbOwner]); [ezLeft]/[ezRight] mark a
- * half EZBoards writes at every PRINT (its `SET KNEEBOARD[F16_<n><L|R>]` lines). [missing] is true when the theater has
+ * pixels (the files are square). [left] and [right] say who made each half now ([KbOwner]); [printLeft]/[printRight] mark a
+ * half the PC makes at every PRINT (the briefing pages, `PageMaker`; the wire names are the ones 1.4.2-1.5.0 read). [missing] is true when the theater has
  * no such page file, which is never created.
  */
 @Serializable
@@ -77,8 +80,8 @@ data class KbSlot(
     val size: Int = 0,
     val left: String = KbOwner.OTHER,
     val right: String = KbOwner.OTHER,
-    val ezLeft: Boolean = false,
-    val ezRight: Boolean = false,
+    @SerialName("ezLeft") val printLeft: Boolean = false,
+    @SerialName("ezRight") val printRight: Boolean = false,
     /** file time */
     val modified: Long = 0,
     val missing: Boolean = false,
@@ -100,13 +103,13 @@ data class KbSlot(
 object KbOwner {
     /** Falcon BMS's own page, as shipped */
     const val BMS = "bms"
-    const val EZBOARDS = "ezboards"
     /** UOAF's html_brief exporter */
     const val HTMLBRIEF = "htmlbrief"
     /** Falcas's Weapon Delivery Planner */
     const val WDP = "wdp"
-    /** this program's Upd Kneeboard */
+    /** this program: the pages made at PRINT and Upd Kneeboard's */
     const val COMPANION = "companion"
+    /** any other program */
     const val OTHER = "other"
     const val MISSING = "missing"
 }
@@ -144,7 +147,7 @@ data class KbFileSend(
  * Whose cockpit kneeboard pages Upd Kneeboard writes (1.4.2). Both live in the same `KoreaObj` folder of the theater's
  * 3D data folder: the F-16's sixteen files `7982.dds`-`7997.dds` (left half = left knee, right half = right knee) and
  * the F-15C's `1403.dds`-`1418.dds`, whose pilot model carries a kneeboard on its right leg only — the right half of
- * each file is the page (EZBoards writes it at x = 1024, `SET KNEEBOARD[F15_<n>]`), the left half is never seen.
+ * each file is the page (it starts at x = 1024), the left half is never seen.
  */
 object KbAircraft {
     const val F16 = "f16"
@@ -261,6 +264,15 @@ object KbKind {
      * to kneeboard** and drawn fitted to the half (1.4.2)
      */
     const val CHART = "chart"
+    /**
+     * the briefing pages (1.5.1, `BriefSheets`), made by the PC at every PRINT in the design the pilot chose ([BriefDesign]; "Package &
+     * comms": times, package, own flight, comm ladder), and offered as kinds of their own
+     */
+    const val PACKAGE = "package"
+    /** the other one: steerpoints with the minimum fuel, target steerpoints, weather, support */
+    const val ROUTE_SHEET = "stpts"
+    /** the two pages made at PRINT */
+    val AT_PRINT = setOf(PACKAGE, ROUTE_SHEET)
 }
 
 /**

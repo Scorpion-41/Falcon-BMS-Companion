@@ -79,6 +79,43 @@ object CommandObjectivesCheck {
             }
         }
 
+        // what a team attacks first: one value, a whole table reset to the start's, another team's table; every name known
+        (played ?: start)?.let { CommandSave.open(it, set) }?.takeIf { it.teams.size >= 3 }?.let { doc ->
+            for (which in listOf("objective", "unit", "mission")) {
+                val now = TeamOps.priorities(doc.teams[1].team, which)
+                val i = now.indices.last { TeamOps.priorityName(doc, which, it) != null }
+                val v = if (now[i] == 65) 35 else 65
+                TeamOps.priority(doc, 1, which, i, v)?.let { e -> edit(this, doc, "${doc.teamName(1)}'s $which priority \"${TeamOps.priorityName(doc, which, i)}\" ${now[i]} → $v in ${doc.file.name}", setOf("tea"), e) { back -> TeamOps.priorities(back.teams[1].team, which)[i] == v } }
+                val other = TeamOps.priorities(doc.teams[2].team, which)
+                TeamOps.setPriorities(doc, 1, which, other, "copied")?.let { e -> edit(this, doc, "every $which priority copied from ${doc.teamName(2)}", setOf("tea"), e) { back -> TeamOps.priorities(back.teams[1].team, which).contentEquals(other) } }
+                val r = TeamOps.resetValues(doc, 1, which)
+                if (r == null) appendLine("FAIL: no values to reset ${doc.teamName(1)}'s $which priorities to")
+                else {
+                    doc.edits.run(TeamOps.setPriorities(doc, 1, which, IntArray(now.size) { 7 }, "all 7")!!)
+                    edit(this, doc, "$which priorities reset to ${r.second}", setOf("tea"), TeamOps.setPriorities(doc, 1, which, r.first, "reset")!!) { back -> TeamOps.priorities(back.teams[1].team, which).contentEquals(r.first) }
+                    doc.edits.undo()
+                }
+            }
+        }
+
+        // the PAK priorities (.pol) of a played save and a start
+        for (f in listOfNotNull(played, start)) {
+            val doc = CommandSave.open(f, set)
+            val prim = PakOps.primaries(doc)
+            if (doc.pol == null || prim.size < 2) { appendLine("FAIL: ${f.name} has no PAKs"); continue }
+            val o = prim[1]
+            fun of(back: CommandSave, id: VuId, team: Int) = back.pol!!.entries.first { it.id == id }.let { it.flags[team] to it.priority[team] }
+            edit(this, doc, "${f.name}: ${PakOps.setPriority(doc, listOf(o), 2, PakOps.BY_PLAYER, 85).label}", setOf("pol"), PakOps.setPriority(doc, listOf(o), 2, PakOps.BY_PLAYER, 85)) { back -> of(back, o.id, 2) == (PakOps.BY_PLAYER to 85) }
+            edit(this, doc, "${f.name}: ${PakOps.setPriority(doc, prim, 2, PakOps.BY_EVENT, 40).label}", setOf("pol"), PakOps.setPriority(doc, prim, 2, PakOps.BY_EVENT, 40)) { back -> prim.all { of(back, it.id, 2) == (PakOps.BY_EVENT to 40) } }
+            doc.edits.run(PakOps.setPriority(doc, listOf(o), 2, PakOps.BY_PLAYER, 0))
+            edit(this, doc, "${f.name}: ${PakOps.setPriority(doc, listOf(o), 2, 0, 0).label}", setOf("pol"), PakOps.setPriority(doc, listOf(o), 2, 0, 0)) { back -> of(back, o.id, 2).first == 0 }
+            doc.edits.undo()
+            doc.edits.run(Edits.remove("drop one", "pol", doc.pol!!.entries, doc.pol!!.entries.first { it.id == o.id }))
+            edit(this, doc, "${f.name}: ${PakOps.matchList(doc).label}", setOf("pol"), PakOps.matchList(doc)) { back -> back.pol!!.entries.map { it.id } == prim.map { it.id } }
+            doc.edits.undo()
+            appendLine("  ${f.name}: ${prim.size} PAKs, ${doc.objectives.count { PakOps.pakOf(doc, it) != null }} of ${doc.objectives.size} objectives in one; ${PakOps.shown(doc).why}")
+        }
+
         if (te != null) {
             val doc = CommandSave.open(te, set)
             val clock = doc.cmp?.currentTime ?: 0

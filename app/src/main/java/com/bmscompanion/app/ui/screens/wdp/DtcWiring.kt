@@ -55,8 +55,6 @@ interface DtcSource {
     suspend fun bmsDefaults(): BmsDefaults? = BmsDefaults.fetch()
     /** The HARM tab's systems: the app's ALIC codes (`curated/harm.json`), as the lists show them. */
     suspend fun harmCodes(): List<DtcHarmCode> = DtcWiring.harmCodesOf(Repo.harm()?.alicCodes.orEmpty())
-    /** Runs EZBoards on the PC as the Kneeboards page's GENERATE NOW does; null where EZBoards is not set up. */
-    fun generateBoards(): (() -> Unit)? = null
 }
 
 /** The cartridge on the BMS PC — this one, or the one this device is linked to. */
@@ -68,9 +66,6 @@ object LinkDtcSource : DtcSource {
         PlannerLeftovers.saw(MissionLink.cartridgeSave(callsign, edits, mission = PlannerLeftovers.missionNow()))
     override suspend fun saveTe(callsign: String?, edits: List<CartridgeEdit>, te: CampRef) =
         PlannerLeftovers.saw(MissionLink.cartridgeSave(callsign, edits, te, PlannerLeftovers.missionNow()))
-    // WDP mode suspends EZBoards on the PC (the cockpit kneeboards come from Upd Kneeboard), so a save offers no run
-    override fun generateBoards(): (() -> Unit)? =
-        MissionLink.info.value?.ezBoards?.takeIf { it.configured && !it.suspended }?.let { { MissionLink.generateBoards() } }
 }
 
 /**
@@ -285,7 +280,6 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
     private suspend fun reloadNow(callsign: String?, quiet: Boolean = false): String {
         loading = true
         if (!quiet) status = "Loading the cartridge from the PC…"
-        WdpCartridge.generateBoards = null
         version++
         // a pilot named is that pilot's own cartridge; otherwise the file MAIN opened, when it opened one
         if (callsign != null) cartridgeFile = null
@@ -526,15 +520,17 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
         justSaved = true
         savedOk = true
         status = null
-        // the file really changed, so kneeboards EZBoards made from it are now behind: the answer offers to redo them
-        if (back.modified != st.modified) WdpCartridge.generateBoards = source.generateBoards()
         version++
         loadedText?.let { t -> runCatching { onSaved?.invoke(t) } }
         // the save's own mission file (A13, D46): written, or the PC's own sentence. A refusal ends "Only your cartridge was
         // saved."; "no mission file of its own", "already held" and "None of the changes…" are notes, not errors.
         val mission = back.mission?.let { r ->
-            if (r.written) "${r.file.ifBlank { "The mission's own file" }} was written too (its targets, lines and PPTs), as BMS's DTC window loads them from it."
-            else r.reason?.takeIf { it.isNotBlank() } ?: "The mission's own file was not written."
+            // every file written, by name: with a campaign saved under two names, BMS reads the one of the save it has loaded
+            val files = listOfNotNull(r, r.also).filter { it.written }.map { it.file.ifBlank { "the mission's own file" } }
+            val said = if (files.isEmpty()) null
+                else "Also written: ${files.joinToString(" and ")} (targets, lines and PPTs), where BMS's LOAD reads them from."
+            val not = if (r.written) null else r.reason?.takeIf { it.isNotBlank() } ?: "The mission's own file was not written."
+            listOfNotNull(said, not).joinToString("\n\n")
         }
         return listOfNotNull(back.message ?: "${st.file} saved.", mission).joinToString("\n\n")
     }
@@ -754,9 +750,6 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
             if (!asking) WdpCartridge.answer("Save to DTC", msg)
         }
     }
-
-    /** Runs EZBoards on the PC, as the Kneeboards page's GENERATE NOW does; null where EZBoards is not set up there. */
-    fun generateBoards(): (() -> Unit)? = source.generateBoards()
 
     /**
      * An attack page's Save to DTC (`cntDTC.Profiles` then `SaveCallsign_DTC`): its offset aim points become the

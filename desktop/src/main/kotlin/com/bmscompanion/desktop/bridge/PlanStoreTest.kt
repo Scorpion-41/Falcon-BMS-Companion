@@ -113,7 +113,7 @@ internal object PlanStoreTest {
             listOf(PlanStore.FILE_NAME, PlanStore.PREV_NAME).forEach { File(planDir, it).delete() }
             PlanStore.folderOverride = planDir
             PlanStore.forgetForCheck()
-            Bridge.update { it.copy(BmsDirOverride = root.path, EzBoardsDir = null, AutoEzBoardsOnPrint = false, TacviewEnabled = false) }
+            Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = false, TacviewEnabled = false) }
             Bridge.startForCheck()
             val base = Bridge.install.baseDir?.let(::File)
             if (base == null || Theaters.canonical(base) != Theaters.canonical(root)) ok(false, "the bridge reads the copy (it reads ${base?.path ?: "no folder"})")
@@ -291,7 +291,7 @@ internal object PlanStoreTest {
         fun mission() = runCatching { lenient.decodeFromString(MissionData.serializer(), req("GET", "/api/mission").second) }.getOrNull()
         fun info() = runCatching { lenient.decodeFromString(BridgeInfo.serializer(), req("GET", "/api/info").second) }.getOrNull()
         fun attack() = runCatching { lenient.decodeFromString(AttackOverlay.serializer(), req("GET", "/api/attack").second) }.getOrNull()
-        // Since 1.3.8 /api/mission carries no sent plan (Send to Mission is gone; WDP mode's Populate replaced it), but the
+        // Since 1.3.8 /api/mission carries no sent plan (Send to Mission is gone; Planner mode's Populate replaced it), but the
         // PC still keeps and answers one for older devices: the merge rules are checked on the plan GET /api/plan holds.
         fun kept() = planOf(req("GET", "/api/plan").second)
         fun merged() = PlanMerge.merge(mission()?.copy(plan = kept()))
@@ -314,7 +314,7 @@ internal object PlanStoreTest {
         ok(a.notInJet == listOf("STPT 16", "PPT 56", "UHF 3"), "not in the jet: ${a.notInJet}")
         val p56 = a.dtc.ppts.firstOrNull { it.n == 56 }
         ok(p56?.code == "SA3" && p56.name == "SA-3" && !p56.marker, "PPT 56 resolved through Korea's Ppt.ini: code ${p56?.code} -> '${p56?.name}', ${p56?.rangeFt} ft")
-        ok(a.attack == tossAttack && attack()?.cues.isNullOrEmpty(), "the attack went with it; GET /api/attack answers none in EZBoards mode (1.3.8: only WDP mode's populated attack)")
+        ok(a.attack == tossAttack && attack()?.cues.isNullOrEmpty(), "the attack went with it; GET /api/attack answers none in BMS briefing mode (1.3.8: only Planner mode's populated attack)")
         ok(planFile.isFile && !prevFile.exists(), "kept in ${planFile.name} (${planFile.length()} bytes), no Undo file yet")
         val stored = planFile.readText(Charsets.UTF_8)
         ok(!Regex("[A-Za-z]:\\\\").containsMatchIn(stored), "the stored plan holds no path")
@@ -393,7 +393,7 @@ internal object PlanStoreTest {
         ok(w?.attack?.page == "NAV OFFSETS" && at("VIP ${s3.n}", s3.x to s3.y) && at("TGT", tgt) && !at("OA1", oa) && cues.any { it.label == "PUP" } && w.notInJet.isEmpty(),
             "WDP's [NAV OFFSETS] laid out from BMS's route (no OA of another steerpoint): " + cues.joinToString { "${it.label} %.0f,%.0f".format(it.north, it.east) } + "; not in jet ${w?.notInJet}")
         val lineCount = w?.dtc?.lines?.count { it.line == 1 }
-        // the VR boards' map draws the cartridge's own attack in EZBoards mode (Bridge.boardAttack), never a sent plan's
+        // the VR boards' map draws the cartridge's own attack in BMS briefing mode (Bridge.boardAttack), never a sent plan's
         val boardCues = attack()?.cues.orEmpty()
         ok(lineCount == 3 && boardCues.map { it.label }.sorted() == cues.map { it.label }.sorted(),
             "the line came along ($lineCount points of line 1); the VR boards' map draws the cartridge's attack: ${boardCues.joinToString { it.label }}")

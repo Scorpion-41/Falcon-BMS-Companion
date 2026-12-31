@@ -9,18 +9,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
- * The Planner's pages filled for Upd Kneeboard when the window is opened outside the Planner in **WDP mode** (1.4.1:
+ * The Planner's pages filled for Upd Kneeboard when the window is opened outside the Planner in **Planner mode** (1.4.1:
  * from the Kneeboards page). The DataCard, the Coordination Card, the Briefing page, the target list, the route
  * map, the Airport Schedule and the ground charts are drawn from the Planner's own pages ([WdpSession]), which the
- * Planner fills when it is on screen. In WDP mode it may not have been yet: then they are filled here exactly as the
+ * Planner fills when it is on screen. In Planner mode it may not have been yet: then they are filled here exactly as the
  * Planner fills them — from Falcon BMS's own files
  * (`MissionLink.bmsFiles`: the printed briefing, the cartridge, BMS's route; [plannerMission]), in the theater BMS is
- * set to, with the save's flight Open mission… picked in WDP mode — and the Planner, shown later, finds them filled
- * for the same mission and leaves them as they are. **Never in EZBoards mode**: the window offers no page of the
- * Planner's there, and the pages it offers read the Mission section's own data ([KneeboardEzSource]).
+ * set to, with the save's flight Open mission… picked in Planner mode — and the Planner, shown later, finds them filled
+ * for the same mission and leaves them as they are. **Never in BMS briefing mode**: the window offers no page of the
+ * Planner's there, and the pages it offers read the Mission section's own data ([KneeboardBriefingSource]).
  *
  * Read only: nothing is written anywhere (the cartridge is read through the PC, as the Planner reads it). Pages the
- * Planner itself filled in this run (WDP mode, also after a switch to EZBoards mode) are what print, with whatever the
+ * Planner itself filled in this run (Planner mode, also after a switch to BMS briefing mode) are what print, with whatever the
  * pilot typed on them, and nothing here touches them; only pages filled here are filled again for a new briefing.
  */
 internal object KneeboardPlannerPrep {
@@ -33,9 +33,9 @@ internal object KneeboardPlannerPrep {
 
     suspend fun ensure() {
         val wdp = KneeboardPrintSession.wdpMode()
-        // EZBoards mode (1.4.1): no page of the Planner's is offered there, so nothing of it is filled
+        // BMS briefing mode (1.4.1): no page of the Planner's is offered there, so nothing of it is filled
         if (!wdp || WdpSession.started) return
-        // pages the Planner filled in this run (WDP mode, before a switch) are the pilot's work: printed as left
+        // pages the Planner filled in this run (Planner mode, before a switch) are the pilot's work: printed as left
         val cur = WdpSession.appliedMission
         if (cur != null && cur !== prepared) return
         try {
@@ -44,7 +44,7 @@ internal object KneeboardPlannerPrep {
             var waited = 0
             while (data == null && waited++ < 50) { delay(100); data = MissionLink.bmsFiles.value }
             val info = MissionLink.info.value
-            // a save's flight is planned in the save's own theater, as WdpPane does (WDP mode only)
+            // a save's flight is planned in the save's own theater, as WdpPane does (Planner mode only)
             val saveTheater = if (wdp) PlannerMissionState.theater?.takeIf { PlannerMissionState.fromSave && PlannerMissionState.flight != null } else null
             val name = saveTheater ?: info?.bms?.theater ?: MissionLink.live.value?.theater
             val theater = if (name != null && name == WdpSession.theaterName && WdpSession.theater != null) WdpSession.theater

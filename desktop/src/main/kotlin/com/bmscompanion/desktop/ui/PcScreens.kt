@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,9 +45,11 @@ import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.ui.components.Masonry
 import com.bmscompanion.app.ui.screens.mission.SmallButton
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import com.bmscompanion.desktop.AppIcon
 import com.bmscompanion.desktop.AppInfo
+import com.bmscompanion.desktop.LocalPcActions
 import com.bmscompanion.desktop.PcConfig
 import com.bmscompanion.desktop.PcServer
 
@@ -57,7 +61,7 @@ import com.bmscompanion.desktop.PcServer
 fun ServerScreen(onOpenApp: () -> Unit, onOpenAbout: () -> Unit, onUseAsClient: () -> Unit, onHide: () -> Unit) {
     val status = rememberPcStatus()
     val running = PcServer.running.collectAsState().value
-    BoxWithConstraints(Modifier.fillMaxSize().background(Hud.Bg)) {
+    BoxWithConstraints(Modifier.fillMaxSize().hudGround()) {
         val narrow = maxWidth < 760.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp)) {
             // header: who we are, and the one big switch to the full app
@@ -84,6 +88,10 @@ fun ServerScreen(onOpenApp: () -> Unit, onOpenAbout: () -> Unit, onUseAsClient: 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { header() }
                     SmallButton(if (PcConfig.closeToTray) "Hide to tray" else "Close", null, primary = false, onClick = onHide)
+                    if (PcConfig.closeToTray) {
+                        Spacer(Modifier.width(8.dp))
+                        SmallButton("Exit", null, primary = false, onClick = LocalPcActions.current.exit)
+                    }
                     Spacer(Modifier.width(12.dp))
                     OpenAppButton(onOpenApp, Modifier.width(390.dp))
                 }
@@ -108,7 +116,7 @@ fun ServerScreen(onOpenApp: () -> Unit, onOpenAbout: () -> Unit, onUseAsClient: 
             Masonry(minColumn = 420.dp, maxColumns = 3) {
                 // draws nothing at all when this is the newest version
                 UpdateCard(onOpenAbout = onOpenAbout)
-                PrerequisitesCard(status)
+                PrerequisitesCard()
                 ConnectDevicesCard(status)
                 // the Falcon BMS installs and which one is read, one click to switch (1.4.1)
                 PcInstallsCard()
@@ -121,7 +129,10 @@ fun ServerScreen(onOpenApp: () -> Unit, onOpenAbout: () -> Unit, onUseAsClient: 
             }
             if (narrow) {
                 Spacer(Modifier.height(12.dp))
-                SmallButton(if (PcConfig.closeToTray) "Hide to tray" else "Close", null, primary = false, onClick = onHide)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallButton(if (PcConfig.closeToTray) "Hide to tray" else "Close", null, primary = false, onClick = onHide)
+                    if (PcConfig.closeToTray) SmallButton("Exit", null, primary = false, onClick = LocalPcActions.current.exit)
+                }
             }
         }
     }
@@ -132,7 +143,7 @@ private fun OpenAppButton(onClick: () -> Unit, modifier: Modifier) {
     Row(
         // the overhaul: a quiet key (panel grey, brass edge), never a bright gradient
         modifier.clip(hudRound(14)).background(Hud.Surface2)
-            .border(1.dp, Hud.Amber.copy(alpha = 0.75f), hudRound(14))
+            .border(1.dp, Hud.Amber.ink(0.75f), hudRound(14))
             .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -150,11 +161,11 @@ private fun OpenAppButton(onClick: () -> Unit, modifier: Modifier) {
 @Composable
 private fun Tile(label: String, value: String, ok: Boolean, sub: String?, modifier: Modifier) {
     Column(
-        modifier.clip(hudRound(12)).background(Hud.Surface)
+        modifier.clip(hudRound(12)).hudPlate()
             .border(1.dp, (if (ok) Hud.Green else Hud.Outline).copy(alpha = 0.45f), hudRound(12))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(label, style = LocalExtra.current.overline, color = Hud.TextFaint, maxLines = 1)
+        Text(label, style = LocalExtra.current.overline, color = Hud.LabelFaint, maxLines = 1)
         Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (ok) Hud.Green else Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(sub ?: " ", fontSize = 11.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

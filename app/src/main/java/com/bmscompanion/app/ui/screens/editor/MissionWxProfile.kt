@@ -211,8 +211,11 @@ internal fun DrawScope.drawWxProfile(
     fun yOf(ft: Float) = top + h - (ft / topFt).coerceIn(0f, 1.02f) * h
     val n = path.samples.size
     val colW = w / (n - 1)
+    // the light looks draw it on pale sky: cloud darker than its ground there, not whiter
+    val lit = Hud.screenLight
+    val rule = if (lit) Color.Black else Color.White
     // the plot's ground
-    drawRect(Color(0xFF0E1620), Offset(left, top), Size(w, h))
+    drawRect(if (lit) Hud.Surface else Color(0xFF0E1620), Offset(left, top), Size(w, h))
     // columns: the weather type, the fog, the cloud, what falls from it
     for (k in 0 until n) {
         val i = cells[k]
@@ -228,8 +231,8 @@ internal fun DrawScope.drawWxProfile(
         val fog = m.fogFt.getOrNull(i)?.toFloat() ?: 0f
         if (fog > gnd) {
             // the fog layer: a violet haze from the ground to its height, its top a dotted line
-            drawRect(Color(0xFFB9AEE0).copy(alpha = 0.30f), Offset(x0, yOf(fog)), Size(cw, yOf(gnd) - yOf(fog)))
-            if (k % 2 == 0) drawLine(Color(0xFFCFC4F5), Offset(x0, yOf(fog)), Offset(x1, yOf(fog)), 1.5f)
+            drawRect((if (lit) Color(0xFF7A68B8) else Color(0xFFB9AEE0)).copy(alpha = 0.30f), Offset(x0, yOf(fog)), Size(cw, yOf(gnd) - yOf(fog)))
+            if (k % 2 == 0) drawLine(if (lit) Color(0xFF5E4AA0) else Color(0xFFCFC4F5), Offset(x0, yOf(fog)), Offset(x1, yOf(fog)), 1.5f)
         }
         if (WxRamps.cloudy(m, i)) {
             val base = m.cloudBaseFt[i].toFloat()
@@ -239,16 +242,16 @@ internal fun DrawScope.drawWxProfile(
             // what falls: rain, showers or snow, from the base to the ground
             val kind = WxRamps.precipKind(m, i)
             if (kind > 0 && k % 2 == 0) {
-                val ink = when (kind) { 3 -> WxRamps.SNOW_EDGE; 2 -> WxRamps.RAIN; else -> WxRamps.SHOWER }
+                val ink = when (kind) { 3 -> if (lit) Color(0xFF6A5A9A) else WxRamps.SNOW_EDGE; 2 -> WxRamps.RAIN; else -> WxRamps.SHOWER }
                 val xc = (x0 + x1) / 2
                 var y = yOf(base) + 3f
                 val end = yOf(gnd)
                 while (y < end) { drawLine(ink.copy(alpha = 0.85f), Offset(xc, y), Offset(xc - 1.5f, (y + 5f).coerceAtMost(end)), 1.2f); y += 9f }
             }
-            drawRect(Color(0xFFE9EEF4).copy(alpha = 0.22f + 0.6f * cover), Offset(x0, yOf(topOf)), Size(cw, yOf(base) - yOf(topOf)))
+            drawRect(if (lit) Color(0xFF6E7A88).copy(alpha = 0.16f + 0.5f * cover) else Color(0xFFE9EEF4).copy(alpha = 0.22f + 0.6f * cover), Offset(x0, yOf(topOf)), Size(cw, yOf(base) - yOf(topOf)))
             if (tcu) drawRect(WxRamps.TOWERING.copy(alpha = 0.30f), Offset(x0, yOf(topOf)), Size(cw, yOf(base) - yOf(topOf)))
             // the base, the one figure the map gives: a firm line
-            drawLine(Color.White, Offset(x0, yOf(base)), Offset(x1, yOf(base)), 2f)
+            drawLine(if (lit) Color(0xFF2F3841) else Color.White, Offset(x0, yOf(base)), Offset(x1, yOf(base)), 2f)
         }
     }
     // towering cumulus: a mark over the first column of each run
@@ -272,20 +275,20 @@ internal fun DrawScope.drawWxProfile(
         for (k in 0 until n) p.lineTo(xOf(path.sampleNm[k]), yOf((ground.getOrNull(k) ?: 0).toFloat().coerceAtLeast(0f)))
         p.lineTo(left + w, top + h)
         p.close()
-        drawPath(p, Color(0xFF6B5638))
+        drawPath(p, if (lit) Color(0xFFA38C66) else Color(0xFF6B5638))
         val edge = Path()
         for (k in 0 until n) {
             val pt = Offset(xOf(path.sampleNm[k]), yOf((ground.getOrNull(k) ?: 0).toFloat().coerceAtLeast(0f)))
             if (k == 0) edge.moveTo(pt.x, pt.y) else edge.lineTo(pt.x, pt.y)
         }
-        drawPath(edge, Color(0xFFB89A6A), style = Stroke(1.2f))
+        drawPath(edge, if (lit) Color(0xFF6B5638) else Color(0xFFB89A6A), style = Stroke(1.2f))
     }
     // the altitude grid and its figures
     val axis = TextStyle(color = Hud.TextDim, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
     var ft = 0
     while (ft <= topFt) {
         val y = yOf(ft.toFloat())
-        drawLine(Color.White.copy(alpha = if (ft == 0) 0.35f else 0.10f), Offset(left, y), Offset(left + w, y), 1f)
+        drawLine(rule.copy(alpha = if (ft == 0) 0.35f else 0.10f), Offset(left, y), Offset(left + w, y), 1f)
         val t = text.measure(if (ft == 0) "0" else "${ft / 1000}k", axis)
         drawText(t, topLeft = Offset(left - t.size.width - 4f, y - t.size.height / 2f))
         ft += if (topFt > 20_000f) 10_000 else 5_000
@@ -295,8 +298,8 @@ internal fun DrawScope.drawWxProfile(
     var lastRight = -1e9f
     path.points.forEachIndexed { j, p ->
         val x = xOf(path.pointNm[j])
-        drawLine(Color.White.copy(alpha = 0.16f), Offset(x, top), Offset(x, top + h), 1f)
-        val t = text.measure(p.label, if (p.target) stpt.copy(color = Color(0xFFFF6E6E)) else stpt)
+        drawLine(rule.copy(alpha = 0.16f), Offset(x, top), Offset(x, top + h), 1f)
+        val t = text.measure(p.label, if (p.target) stpt.copy(color = if (lit) Color(0xFFB3261E) else Color(0xFFFF6E6E)) else stpt)
         val lx = (x - t.size.width / 2f).coerceIn(0f, size.width - t.size.width)
         if (lx > lastRight + 3f) {
             drawText(t, topLeft = Offset(lx, top + h + 2f))
@@ -315,7 +318,7 @@ internal fun DrawScope.drawWxProfile(
     }
     if (path.points.any { it.altFt != null } && planned.size >= 2) {
         for (j in 1 until planned.size) {
-            drawLine(Color.Black.copy(alpha = 0.6f), planned[j - 1], planned[j], 4f)
+            drawLine((if (lit) Color.White else Color.Black).copy(alpha = 0.6f), planned[j - 1], planned[j], 4f)
             drawLine(Hud.Amber, planned[j - 1], planned[j], 2f)
         }
         planned.forEach { drawCircle(Hud.Amber, 3f, it) }
@@ -324,7 +327,7 @@ internal fun DrawScope.drawWxProfile(
         val x = xOf(c.coerceIn(0.0, path.totalNm))
         drawLine(Hud.Cyan, Offset(x, top), Offset(x, top + h), 1.5f)
     }
-    drawRect(Color.White.copy(alpha = 0.25f), Offset(left, top), Size(w, h), style = Stroke(1f))
+    drawRect(rule.copy(alpha = 0.25f), Offset(left, top), Size(w, h), style = Stroke(1f))
 }
 
 /** The pilot's line and the strip's cursor over the weather map. */
@@ -395,7 +398,7 @@ internal fun WxProfileStrip(
             Text(
                 "VERTICAL PROFILE " + if (open) "▾" else "▸",
                 Modifier.clip(RoundedCornerShape(4.dp)).clickable { WxProfile.setOpen(!open) }.padding(horizontal = 4.dp, vertical = 3.dp),
-                color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+                color = Hud.Label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
             )
             EditorChip("Route", selected = !WxProfile.useLine) { WxProfile.route() }
             if (WxProfile.drawing) {

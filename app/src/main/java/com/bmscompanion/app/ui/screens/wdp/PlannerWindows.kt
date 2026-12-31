@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -151,6 +152,8 @@ fun PlannerWindowHost(
     open: PlannerWindow? = PlannerWindows.open,
 ) {
     val w = open ?: return
+    // Android's Back is the window's ×; a WDP window over it takes Back first (WdpDialogHost)
+    androidx.activity.compose.BackHandler { PlannerWindows.close() }
     BoxWithConstraints(
         modifier.fillMaxSize()
             .background(Color(0x66000000))
@@ -239,7 +242,7 @@ fun PlannerWindowFrame(
                     )
                 }
             }
-            .clip(shape).background(Hud.Surface).border(1.dp, Hud.Outline, shape)
+            .clip(shape).hudPlate().border(1.dp, Hud.Outline, shape)
             .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { onClose(); true } else false }
             .focusRequester(focus).focusable()
             .plannerProbe(probe),
@@ -331,13 +334,13 @@ internal fun PlannerSearch(value: String, onChange: (String) -> Unit, hint: Stri
 
 /** A square button holding an icon, the tool row's height; its name is its tooltip ([plannerProbe]) and its description. */
 @Composable
-internal fun PlannerIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, probe: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun PlannerIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, probe: String, enabled: Boolean = true, onClick: () -> Unit) { com.bmscompanion.app.ui.theme.Steady {
     Box(
         Modifier.size(toolHeight).clip(RoundedCornerShape(6.dp)).background(Hud.Surface3).plannerPress(enabled) { onClick() }
             .alpha(if (enabled) 1f else 0.4f).plannerProbe(probe),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = Hud.Text, modifier = Modifier.size(if (WdpTouch.device) 20.dp else 17.dp)) }
-}
+} }
 
 /**
  * One choice of several as a joined strip (the list's order: Newest | Modified | Created | Name), the tool row's
@@ -372,7 +375,7 @@ internal fun Modifier.plannerPress(enabled: Boolean = true, onClick: () -> Unit)
     val hovered by src.collectIsHoveredAsState()
     val pressed by src.collectIsPressedAsState()
     return drawBehind {
-        if (enabled && (hovered || pressed)) drawRect(if (pressed) Color.Black.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f))
+        if (enabled && (hovered || pressed)) drawRect(if (pressed) Hud.Press else Hud.Hover)
     }.hoverable(src, enabled).clickable(src, indication = null, enabled = enabled) { onClick() }
 }
 

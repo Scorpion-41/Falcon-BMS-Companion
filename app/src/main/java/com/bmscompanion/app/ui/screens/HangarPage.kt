@@ -1,5 +1,9 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.markBar
+import com.bmscompanion.app.ui.components.bandHead
+import com.bmscompanion.app.ui.components.BandedRows
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +44,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.FlightLand
 import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -69,6 +74,7 @@ import com.bmscompanion.app.data.Aircraft
 import com.bmscompanion.app.data.AircraftVariant
 import com.bmscompanion.app.data.Platform
 import com.bmscompanion.app.data.Repo
+import com.bmscompanion.app.data.TheaterLabels
 import com.bmscompanion.app.data.Weapon
 import com.bmscompanion.app.data.hangar.HangarClient
 import com.bmscompanion.app.data.hangar.HangarFigures
@@ -89,34 +95,31 @@ import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.LocalExtra
 
 /**
- * Where the `hangar?aircraft=&load=` route lands: the aircraft and the loadout a link carried (the Arsenal's aircraft
- * page, the Planner's Loadout window, the Briefing's Loadout card), taken once by the page.
+ * Where the `hangar?aircraft=&load=&theater=&skin=` route lands: what a link carried (the Arsenal's aircraft page, the
+ * Planner's Loadout window, the Briefing's Loadout card; the Command section's flights with their file's theater and
+ * the jet's paint), taken once by the page.
  */
 object HangarEntry {
-    var aircraft: String? = null
-    var load: String? = null
+    class Link(val aircraft: String, val load: String?, val theater: String?, val skin: Int)
+
+    var link: Link? = null
 
     /** How a link outside a page's own navigation (the Planner's windows) goes to the Hangar: set by `AppRoot`. */
-    var opener: ((aircraft: String, load: String) -> Unit)? = null
+    var opener: ((aircraft: String, load: String, theater: String, skin: Int) -> Unit)? = null
 
     /** Each aircraft's last loadout on the page, for this run of the app only (never written anywhere). */
     val lastLoads = HashMap<String, String>()
 
-    fun open(aircraft: String, load: String) { opener?.invoke(aircraft, load) }
+    fun open(aircraft: String, load: String, theater: String = "", skin: Int = 0) { opener?.invoke(aircraft, load, theater, skin) }
 
-    fun take(): Pair<String, String?>? {
-        val a = aircraft ?: return null
-        val l = load
-        aircraft = null; load = null
-        return a to l
-    }
+    fun take(): Link? = link.also { link = null }
 }
 
-/** The `hangar` route: the Reference section on its Hangar page, on [aircraft] with [load] when the link carried them. */
+/** The `hangar` route: the Reference section on its Hangar page, on what the link carried. */
 @Composable
-fun HangarScreen(nav: NavHostController, aircraft: String, load: String) {
-    remember(aircraft, load) {
-        if (aircraft.isNotEmpty()) { HangarEntry.aircraft = aircraft; HangarEntry.load = load.ifEmpty { null } }
+fun HangarScreen(nav: NavHostController, aircraft: String, load: String, theater: String = "", skin: Int = 0) {
+    remember(aircraft, load, theater, skin) {
+        if (aircraft.isNotEmpty()) HangarEntry.link = HangarEntry.Link(aircraft, load.ifEmpty { null }, theater.ifEmpty { null }, skin)
         0
     }
     ReferenceScreen(nav, ReferenceTab.HANGAR)
@@ -154,14 +157,23 @@ internal fun defaultF16(theaterId: String, list: List<Aircraft>): Aircraft? {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HangarPage(nav: NavHostController) {
-    val theaterId = Repo.selectedTheater.value
-    val all by produceState<List<Aircraft>?>(null) { value = Repo.aircraft() }
-    val weapons by produceState<Map<String, Weapon>?>(null) { value = Repo.weaponMap() }
-    val racks by produceState<PerformanceLoadout.Racks?>(null) { value = PerformanceLoadout.loadRacks() }
-    val engines by produceState<Map<Int, com.bmscompanion.app.data.wdp.Engine>?>(null) { value = runCatching { Engines.load() }.getOrNull() ?: emptyMap() }
     val entry = remember { HangarEntry.take() }
+    // the theater a link named holds until another is picked in the section's bar
+    val section = Repo.selectedTheater.value
+    var linked by rememberSaveable { mutableStateOf(entry?.theater) }
+    var sectionThen by rememberSaveable { mutableStateOf(section) }
+    if (section != sectionThen) { sectionThen = section; linked = null }
+    val theaterId = linked ?: section
+    // from the pilot's own BMS where the PC answers (LiveStores), else the bundled data
+    val tables by produceState<com.bmscompanion.app.data.wdp.StoreTables?>(null, theaterId, com.bmscompanion.app.data.wdp.LiveStores.version) {
+        value = com.bmscompanion.app.data.wdp.LiveStores.tables(theaterId)
+    }
+    val all = tables?.aircraft
+    val weapons = tables?.weapons
+    val racks = tables?.racks
+    val engines by produceState<Map<Int, com.bmscompanion.app.data.wdp.Engine>?>(null) { value = runCatching { Engines.load() }.getOrNull() ?: emptyMap() }
     // null: the theater's own F-16 ([defaultF16]); a theater change starts again from its own pick
-    var key by rememberSaveable(theaterId) { mutableStateOf(entry?.first ?: Repo.getString(prefAircraft(theaterId))) }
+    var key by rememberSaveable(theaterId) { mutableStateOf(entry?.takeIf { it.theater == linked }?.aircraft ?: Repo.getString(prefAircraft(theaterId))) }
     // the loadout a link carried, for its aircraft, once
     val pendingLoad = remember { arrayOf(entry) }
     val everything = all
@@ -180,14 +192,14 @@ internal fun HangarPage(nav: NavHostController) {
             // a link's loadout (the Planner's window, the Briefing's card, hangar?load=), else the one this aircraft
             // had last in this run of the app, else none: an aircraft picked here starts clean
             val p = pendingLoad[0]
-            val text = if (p != null && p.first == a.key) { pendingLoad[0] = null; p.second } else HangarEntry.lastLoads[a.key]
+            val text = if (p != null && p.aircraft == a.key) { pendingLoad[0] = null; p.load } else HangarEntry.lastLoads[a.key]
             for (ld in HangarClient.parseLoad(text)) l.set(0, ld.n, ld.key, ld.count)
         }
     }
     // bumped by every change of the loadout: what reads it draws again
     var rev by remember(lo) { mutableIntStateOf(0) }
     var selected by remember(a.key) { mutableIntStateOf(0) }
-    var skin by remember(a.key) { mutableIntStateOf(0) }
+    var skin by remember(a.key) { mutableIntStateOf(entry?.takeIf { it.aircraft == a.key }?.skin ?: 0) }
     var gearDown by remember(a.key) { mutableStateOf(true) }
     val camera = rememberHangarCamera()
     val loadText = remember(lo, rev) {
@@ -206,17 +218,19 @@ internal fun HangarPage(nav: NavHostController) {
 
     CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified, letterSpacing = 0.sp)) {
         Column(Modifier.fillMaxSize()) {
-            HangarBar(list, a, hangar, skin, { skin = it }, gearDown, { gearDown = it }, camera, pick)
+            // from the Command section: the file's theater named, and the way back to its flight
+            val theaterName by produceState("", linked) { value = linked?.let { Repo.theater(it) }?.let { TheaterLabels.of(it.name) }.orEmpty() }
+            HangarBar(if (linked != null) { { nav.popBackStack(); Unit } } else null, theaterName, list, a, hangar, skin, { skin = it }, gearDown, { gearDown = it }, camera, pick)
             val view: @Composable (Modifier) -> Unit = { m ->
                 HangarViewArea(a, lo, rev, hangar, camera, selected, m) { hp -> selected = if (hp == selected) 0 else hp }
             }
             val panel: @Composable (Modifier) -> Unit = { m ->
-                HangarPanel(nav, a, v, lo, rev, changed, selected, { selected = it }, racks, engines, theaterId, m)
+                HangarPanel(nav, a, v, lo, rev, changed, selected, { selected = it }, racks, engines, theaterId, tables?.source.orEmpty(), m)
             }
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     view(Modifier.weight(1f).fillMaxHeight())
-                    panel(Modifier.width(370.dp).fillMaxHeight().background(Hud.Bg))
+                    panel(Modifier.width(370.dp).fillMaxHeight().hudGround())
                 }
             } else {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -239,11 +253,11 @@ internal fun HangarPage(nav: NavHostController) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HangarBar(
-    list: List<Aircraft>, a: Aircraft, hangar: HangarHolder, skin: Int, onSkin: (Int) -> Unit,
+    onBack: (() -> Unit)?, theaterName: String, list: List<Aircraft>, a: Aircraft, hangar: HangarHolder, skin: Int, onSkin: (Int) -> Unit,
     gearDown: Boolean, onGear: (Boolean) -> Unit, camera: HangarCamera, onPick: (String) -> Unit,
 ) {
     val info = hangar.info
-    BoxWithConstraints(Modifier.fillMaxWidth().background(Hud.Bg)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().hudGround()) {
         val narrow = maxWidth < 600.dp
         val room = maxWidth
         Row(
@@ -251,16 +265,20 @@ private fun HangarBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onBack != null) HangarChip("‹ Back", false, onBack)
             AircraftPicker(list, a, onPick, if (narrow) Modifier.weight(1f) else Modifier, fill = narrow)
+            if (onBack != null && !narrow) Text(theaterName, color = Hud.TextDim, fontSize = 13.sp, maxLines = 1, softWrap = false)
             val skins = info?.skins ?: 1
             if (skins > 1) {
-                if (narrow || skins > 6 || room < (440 + skins * 84).dp) SkinPicker(skins, skin, onSkin)
+                if (narrow || skins > 6 || room < (560 + (if (onBack != null) 200 else 0) + skins * 84).dp) SkinPicker(skins, skin, onSkin)
                 else for (i in 0 until skins) HangarChip("Skin ${i + 1}", skin == i) { onSkin(i) }
             }
             if (info != null && info.gearDown) {
                 if (narrow) IconKey(if (gearDown) Icons.Default.FlightLand else Icons.Default.FlightTakeoff, if (gearDown) "Gear down: put it up" else "Gear up: put it down", gearDown) { onGear(!gearDown) }
                 else HangarChip(if (gearDown) "Gear down" else "Gear up", gearDown) { onGear(!gearDown) }
             }
+            if (narrow) IconKey(Icons.Default.SwapVert, if (camera.invert) "View axis inverted: put it back" else "Invert view axis", camera.invert) { camera.chooseInvert(!camera.invert) }
+            else HangarChip("Invert view axis", camera.invert) { camera.chooseInvert(!camera.invert) }
             if (narrow) IconKey(Icons.Default.CenterFocusStrong, "Put the view back", false) { camera.reset() }
             else Row(
                 Modifier.height(chipHeight()).clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp))
@@ -360,7 +378,7 @@ private fun AircraftSearch(list: List<Aircraft>, a: Aircraft, onDismiss: () -> U
         Surface(color = Hud.Surface, shape = RoundedCornerShape(10.dp), modifier = Modifier.widthIn(max = 520.dp).heightIn(max = 680.dp)) {
             Column(Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("AIRCRAFT · ${list.size}", style = LocalExtra.current.overline, color = Hud.Amber, modifier = Modifier.weight(1f))
+                    Text("AIRCRAFT · ${list.size}", style = LocalExtra.current.overline, color = Hud.Head, modifier = Modifier.weight(1f))
                     Icon(Icons.Default.Close, "Close", tint = Hud.TextDim, modifier = Modifier.size(if (finger) 32.dp else 22.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onDismiss))
                 }
                 Spacer(Modifier.height(8.dp))
@@ -392,7 +410,7 @@ private fun AircraftSearch(list: List<Aircraft>, a: Aircraft, onDismiss: () -> U
                     for ((family, acs) in groups) {
                         item(key = "h|$family") {
                             Text(
-                                family.ifBlank { "Other" }.uppercase(), style = LocalExtra.current.overline, color = Hud.TextFaint,
+                                family.ifBlank { "Other" }.uppercase(), style = LocalExtra.current.overline, color = Hud.LabelFaint,
                                 modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp),
                             )
                         }
@@ -423,7 +441,7 @@ private fun HangarViewArea(
     a: Aircraft, lo: PerformanceLoadout, rev: Int, hangar: HangarHolder, camera: HangarCamera, selected: Int,
     modifier: Modifier, onTap: (Int) -> Unit,
 ) {
-    Box(modifier.background(Hud.Bg).clip(RoundedCornerShape(0.dp))) {
+    Box(modifier.hudGround().clip(RoundedCornerShape(0.dp))) {
         val scene = hangar.scene
         if (scene != null && hangar.missing == null) {
             HangarView(scene, hangar.atlas, Modifier.fillMaxSize(), camera, selected) { hp -> onTap(hp) }
@@ -438,7 +456,7 @@ private fun HangarViewArea(
             @Suppress("UNUSED_VARIABLE") val r = rev
             if (a.name.contains("F-16", ignoreCase = true) && lo.stations.isNotEmpty()) {
                 Column(Modifier.fillMaxSize().padding(12.dp)) {
-                    LoadoutPreview(lo, 0, Modifier.fillMaxWidth().weight(1f), inks = LoadoutInks.DARK) { hp -> onTap(hp) }
+                    LoadoutPreview(lo, 0, Modifier.fillMaxWidth().weight(1f), inks = if (Hud.screenLight) LoadoutInks.LIGHT else LoadoutInks.DARK) { hp -> onTap(hp) }
                     if (why.isNotEmpty()) Text(why, fontSize = 12.sp, color = Hud.TextDim, modifier = Modifier.padding(top = 6.dp))
                 }
             } else {
@@ -466,7 +484,7 @@ private fun HangarViewArea(
 private fun HangarPanel(
     nav: NavHostController, a: Aircraft, v: AircraftVariant, lo: PerformanceLoadout, rev: Int, changed: () -> Unit,
     selected: Int, onSelect: (Int) -> Unit, racks: PerformanceLoadout.Racks?, engines: Map<Int, com.bmscompanion.app.data.wdp.Engine>?,
-    theaterId: String, modifier: Modifier,
+    theaterId: String, source: String, modifier: Modifier,
 ) {
     val scroll = rememberScrollState()
     Column(modifier.verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -478,17 +496,20 @@ private fun HangarPanel(
             Link("ARSENAL PAGE ›") { nav.go(Routes.aircraft(a.key)) }
         }
         Head("Loadout")
+        if (source.isNotEmpty()) Note(source)
         val f16 = a.name.contains("F-16", ignoreCase = true)
         @Suppress("UNUSED_VARIABLE") val r = rev
         if (lo.stations.isEmpty()) Text("Falcon BMS's data gives no hardpoints for this aircraft.", fontSize = 12.sp, color = Hud.TextDim)
-        lo.stations.sortedBy { if (f16) PerformanceLoadout.ORDER.indexOf(it.n).let { i -> if (i < 0) 100 + it.n else i } else it.n }.forEach { s ->
-            StationRow(nav, lo, s, f16, selected == s.n, { onSelect(if (selected == s.n) 0 else s.n) }, changed)
+        BandedRows {
+            lo.stations.sortedBy { if (f16) PerformanceLoadout.ORDER.indexOf(it.n).let { i -> if (i < 0) 100 + it.n else i } else it.n }.forEach { s ->
+                StationRow(nav, lo, s, f16, selected == s.n, { onSelect(if (selected == s.n) 0 else s.n) }, changed)
+            }
         }
         if (lo.stations.isNotEmpty()) Row(Modifier.padding(top = 6.dp)) {
             Link("CLEAR ALL") { lo.clear(); changed() }
         }
         Head("Weight & drag")
-        HangarFigures.weights(a, v, lo).forEach { FigureRow(it) }
+        BandedRows { HangarFigures.weights(a, v, lo).forEach { FigureRow(it) } }
         if (lo.mounts.isEmpty() && lo.stations.isNotEmpty()) {
             Note("Pylons and racks are counted for the F-16s only (the Planner's data); this is the stores alone.")
         }
@@ -497,9 +518,9 @@ private fun HangarPanel(
         val perf = if (eng == null) null else remember(a.key, v, lo, rev, eng) { runCatching { HangarFigures.performance(eng, a, v, lo, racks, theaterId) }.getOrNull() }
         if (perf != null) {
             Note("Weapon Delivery Planner's figures: standard day at sea level, calm, a 12,000 ft runway, full internal and external fuel at brake release, full afterburner.")
-            perf.forEach { FigureRow(it) }
+            BandedRows { perf.forEach { FigureRow(it) } }
         } else {
-            HangarFigures.specLines(v).forEach { FigureRow(it) }
+            BandedRows { HangarFigures.specLines(v).forEach { FigureRow(it) } }
             Note("Weapon Delivery Planner's take-off, climb and ceiling figures exist for the F-16 only; these are Falcon BMS's aircraft data.")
         }
         Spacer(Modifier.height(24.dp))
@@ -520,7 +541,7 @@ private fun StationRow(
     var menu by remember { mutableStateOf(false) }
     val rowH = if (Platform.touchFirst) 48.dp else 40.dp
     Row(
-        Modifier.fillMaxWidth().heightIn(min = rowH).bringIntoViewRequester(req).ruledRow(marked = picked)
+        Modifier.fillMaxWidth().heightIn(min = rowH).bringIntoViewRequester(req).markBar(picked)
             .background(if (picked) Hud.Amber.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent)
             // the whole row picks the station and opens what it takes (a tap on the row did nothing on a tablet)
             .clickable(onClickLabel = "Choose the store") { onPick(); if (!s.fixed && s.weapons.isNotEmpty()) menu = true }.padding(start = 8.dp, end = 2.dp),
@@ -634,7 +655,7 @@ private fun StepKey(text: String, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Head(text: String) {
     Text(
-        text.uppercase(), style = LocalExtra.current.overline, color = Hud.Amber,
+        text.uppercase(), style = LocalExtra.current.overline, color = Hud.Head,
         modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
     )
 }
@@ -654,7 +675,7 @@ private fun Link(text: String, onClick: () -> Unit) {
 
 @Composable
 private fun FigureRow(l: HangarFigures.Line) {
-    Row(Modifier.fillMaxWidth().ruledRow().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
         Text(l.label, fontSize = 13.sp, color = Hud.TextDim, modifier = Modifier.weight(0.46f))
         Text(
             l.value, style = LocalExtra.current.mono.copy(fontSize = 13.sp), color = if (l.warn) Hud.Red else Hud.Text,

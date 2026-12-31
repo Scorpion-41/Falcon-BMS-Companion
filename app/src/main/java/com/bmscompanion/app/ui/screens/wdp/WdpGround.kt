@@ -32,6 +32,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.data.wdp.AttackGeometry
+import com.bmscompanion.app.ui.theme.Hud
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -105,11 +106,12 @@ internal enum class GroundSource(val words: String) {
  * own text); a tap or click goes on to the label, which opens the ELEV window.
  */
 @Composable
-internal fun ElevMark(typed: Boolean) {
+internal fun ElevMark(typed: Boolean, onPanel: Boolean = false) {
     val hover = remember { MutableInteractionSource() }
     val over by hover.collectIsHoveredAsState()
     Canvas(Modifier.fillMaxSize().hoverable(hover).pointerHoverIcon(PointerIcon.Hand)) {
-        val ink = if (typed) TYPED_INK else DED_YELLOW
+        // the DED boxes stay black in every look; the target's ground stands on the page's own panel
+        val ink = if (typed) (if (onPanel) typedInk() else TYPED_INK) else if (onPanel) markInk() else DED_YELLOW
         val a = if (over) 1f else 0.7f
         val w = size.width
         val h = size.height
@@ -144,14 +146,14 @@ internal fun DedElevHint(typed: List<String>, ground: String, onGround: (() -> U
             )
         }
         Canvas(Modifier.fillMaxSize()) {
-            val style = TextStyle(color = DED_YELLOW, fontSize = (12f * k / (density * fontScale)).sp)
+            val style = TextStyle(color = markInk(), fontSize = (12f * k / (density * fontScale)).sp)
             val left = 60f * k
-            pencil(Offset(left, 578f * k), 14f * k, DED_YELLOW)
+            pencil(Offset(left, 578f * k), 14f * k, markInk())
             drawText(tm.measure("Every ELEV can be typed: tap or click the figure", style), topLeft = Offset(left + 14f * k, 570f * k))
-            drawText(tm.measure("feet above sea level · 0 = ground level · clear it for WDP's own", style.copy(color = Color(0xFFBFBFBF))), topLeft = Offset(left + 14f * k, 587f * k))
-            drawText(tm.measure(ground, style.copy(color = Color(0xFFBFBFBF))), topLeft = Offset(left + 14f * k, 604f * k))
+            drawText(tm.measure("feet above sea level · 0 = ground level · clear it for WDP's own", style.copy(color = noteInk())), topLeft = Offset(left + 14f * k, 587f * k))
+            drawText(tm.measure(ground, style.copy(color = noteInk())), topLeft = Offset(left + 14f * k, 604f * k))
             if (typed.isNotEmpty()) {
-                drawText(tm.measure("Typed: " + typed.joinToString(", "), style.copy(color = TYPED_INK)), topLeft = Offset(left + 14f * k, 621f * k))
+                drawText(tm.measure("Typed: " + typed.joinToString(", "), style.copy(color = typedInk())), topLeft = Offset(left + 14f * k, 621f * k))
             }
         }
     }
@@ -176,6 +178,11 @@ private fun DrawScope.pencil(c: Offset, len: Float, ink: Color) {
 internal val DED_YELLOW = Color(0xFFFFFF00)
 internal val TYPED_INK = Color(0xFF00FFFF)
 internal const val TYPED_INK_NAME = "#00FFFF"
+
+// The same three on the light looks' pale panels, where yellow, cyan and pale grey cannot be read.
+private fun markInk() = if (Hud.screenLight) Color(0xFF7A5200) else DED_YELLOW
+private fun typedInk() = if (Hud.screenLight) Color(0xFF006478) else TYPED_INK
+private fun noteInk() = if (Hud.screenLight) Hud.TextDim else Color(0xFFBFBFBF)
 
 /** The ELEV labels of each attack page's DED panel, and the nav-offset line each belongs to in [vip] mode or VRP mode. */
 internal fun elevKey(label: String, vip: Boolean): String? = when (label) {

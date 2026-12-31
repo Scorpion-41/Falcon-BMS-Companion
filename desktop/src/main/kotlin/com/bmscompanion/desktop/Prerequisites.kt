@@ -9,11 +9,10 @@ import java.io.File
 /**
  * What else this PC needs, and whether it has it.
  *
- * BMS Companion brings its own Java runtime, so the program itself needs nothing installed. Two of the things it
- * *does* — running EZBoards, and putting boards in a headset through OpenKneeboard — lean on runtimes Windows may
- * or may not already have, and the failure without them is confusing: a button that does nothing, or a kneeboard
- * tab that stays blank. So they are checked once, named plainly, and each one comes with the page its own makers
- * publish it on. Nothing is installed by us and nothing is downloaded in the background.
+ * BMS Companion brings its own Java runtime, so the program itself needs nothing installed. One thing it
+ * *does* — putting boards in a headset through OpenKneeboard — leans on a program and a runtime Windows may or may
+ * not already have, and the failure without them is confusing: a kneeboard tab that stays blank. So they are checked
+ * once, named plainly, and each one comes with the page its own makers publish it on. Nothing is installed by us and nothing is downloaded in the background.
  */
 object Prerequisites {
     /** One thing this PC may need, and where to get it. */
@@ -30,20 +29,13 @@ object Prerequisites {
     private const val SEEN_KEY = "prereq_seen"
 
     /** Everything worth checking, in the order a new pilot meets it. */
-    fun check(status: () -> Boolean): List<Need> = listOf(
+    fun check(): List<Need> = listOf(
         Need(
             name = "Microsoft Edge WebView2 runtime",
             forWhat = "the VR kneeboards: OpenKneeboard draws a board in a WebView2 window",
             installed = hasWebView2(),
             required = false,
             url = "https://developer.microsoft.com/microsoft-edge/webview2/",
-        ),
-        Need(
-            name = ".NET 8 runtime",
-            forWhat = "generating kneeboards with EZBoards (a separate tool by Logic)",
-            installed = status(),
-            required = false,
-            url = "https://dotnet.microsoft.com/en-us/download/dotnet/8.0",
         ),
         Need(
             name = "OpenKneeboard",

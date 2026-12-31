@@ -5,8 +5,7 @@ import kotlin.math.hypot
 
 /**
  * The Command section's campaign-wide edits on an open save, as undoable [CommandEdit]s: shifting every time of the
- * file, the header's squadron list ([SquadInfo]) against the units, the occupation map, the primary objective list,
- * the event flags, and the pilots' and callsigns' usage counts.
+ * file, the header's squadron list ([SquadInfo]) against the units, the occupation map, the event flags, and the pilots' and callsigns' usage counts.
  */
 object CampaignOps {
     const val DAY_MS = 86_400_000L
@@ -41,7 +40,7 @@ object CampaignOps {
      * Every time of the file moved by [deltaMs]: the clock (and the start time where it is the clock, as a TE has it;
      * the current day with it), the time limit, every route's arrival and departure, flights' time on target and
      * mission end, packages' take-off, turn point and requested time on target, every team's ground and air action
-     * times. A time of 0 (unset) stays 0. Refused when a time would fall before day 1.
+     * times, and when each unit was last moved, checked, spotted and in combat. A time of 0 (unset) stays 0. Refused when a time would fall before day 1.
      */
     fun shiftTimes(doc: CommandSave, deltaMs: Long): CommandEdit {
         val label = "Shift every time by ${shiftText(deltaMs)}"
@@ -56,6 +55,11 @@ object CampaignOps {
             if (n < 0 || n > 0xFFFFFFFFL) { if (tooEarly == null) tooEarly = what; return }
             edits += Edits.set(label, part, get, set, n)
         }
+        // when BMS last moved or looked at something: moved along, or it would fly the difference in one step
+        fun stamp(get: () -> Long, set: (Long) -> Unit) {
+            val v = get()
+            if (v != 0L) edits += Edits.set(label, "uni", get, set, (v + deltaMs).coerceIn(1, 0xFFFFFFFFL))
+        }
         val clock = h.currentTime
         shift("cmp", "the clock", { h.currentTime }, { h.currentTime = it })
         if (h.startTime == clock) shift("cmp", "the start time", { h.startTime }, { h.startTime = it })
@@ -68,8 +72,12 @@ object CampaignOps {
                 shift("uni", "a waypoint of unit ${u.campId}", { w.arrive }, { w.arrive = it })
                 if (hadDepart) shift("uni", "a waypoint of unit ${u.campId}", { w.departTime }, { w.departTime = it })
             }
+            stamp({ u.lastCheck }, { u.lastCheck = it })
+            stamp({ u.spotTime }, { u.spotTime = it })
             when (u) {
+                is CmdBattalion -> { stamp({ u.lastMove }, { u.lastMove = it }); stamp({ u.lastCombat }, { u.lastCombat = it }) }
                 is CmdFlight -> {
+                    stamp({ u.lastMove }, { u.lastMove = it }); stamp({ u.lastCombat }, { u.lastCombat = it })
                     shift("uni", "flight ${u.campId}'s time on target", { u.timeOnTarget }, { u.timeOnTarget = it })
                     shift("uni", "flight ${u.campId}'s mission end", { u.missionOverTime }, { u.missionOverTime = it })
                 }
@@ -226,27 +234,6 @@ object CampaignOps {
             if (best != null && bd <= maxKm) m.set(out, cx, cy, doc.ownerNow(best!!))
         }
         return out
-    }
-
-    // ---------------------------------------------------------------- the primary objective list
-
-    /**
-     * The primary objective list made again from the start's priority cities: every city (type 8) of priority 80 and
-     * above, most important first, each team's priority left to BMS (−1) and no flags, for the teams the list had.
-     */
-    fun rebuildPol(doc: CommandSave, minPriority: Int = 80): CommandEdit {
-        val label = "Rebuild the primary objective list"
-        val pol = doc.pol ?: return Edits.failing(label, "pol", "the file has no primary objective part")
-        val cities = doc.objectives.filter { ObjectiveOps.typeOf(doc, it) == 8 && it.priority >= minPriority }
-            .sortedWith(compareByDescending<CmdObjective> { it.priority }.thenBy { it.campId })
-        val entries = cities.map { PolEntry(it.id, IntArray(8) { -1 }, IntArray(8)) }
-        val old = pol.entries.toList()
-        return object : CommandEdit {
-            override val label = label
-            override val parts = setOf("pol")
-            override fun apply(doc: CommandSave) { pol.entries.clear(); pol.entries.addAll(entries) }
-            override fun undo(doc: CommandSave) { pol.entries.clear(); pol.entries.addAll(old) }
-        }
     }
 
     // ---------------------------------------------------------------- events, pilots, callsigns

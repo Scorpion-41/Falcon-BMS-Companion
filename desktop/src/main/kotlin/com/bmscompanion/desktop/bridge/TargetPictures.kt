@@ -18,7 +18,7 @@ import java.security.MessageDigest
  *   a unit's vehicles, an objective's buildings), **only those an enemy team holds** ([flightTargetsOf]: never the
  *   flight's take-off, landing or alternate field, nor anything of its own or an allied side), and the mission's threats — the air defences of `MissionData.ground`
  *   (the printed briefing's Threat Analysis placed in the save, or the spotted ones along the route; [MissionGrounds],
- *   in WDP mode the snapshot's), each as its battalion ([TargetModels.battalion]: the launcher, its radars and the rest
+ *   in Planner mode the snapshot's), each as its battalion ([TargetModels.battalion]: the launcher, its radars and the rest
  *   of the unit from BMS's unit table), and the spotted ships. Read only.
  * - **Each picture** ([picture]): the thing's class-table entry → its model folder → `Model_0.bml` ([BmlModel]) with the
  *   missiles it shows on its slots → [TargetRender], two views and two looks, a JPEG.
@@ -82,7 +82,7 @@ object TargetPictures {
 
     private fun theaterSet(): Theaters.TheaterSet? = setOverride ?: Theaters.of(Bridge.install)
 
-    /** The theater the mission is in: WDP mode's snapshot's, else the one BMS's mission file is in, else BMS's current. */
+    /** The theater the mission is in: Planner mode's snapshot's, else the one BMS's mission file is in, else BMS's current. */
     private fun missionTheater(set: Theaters.TheaterSet): Theaters.Theater? {
         if (MissionSource.wdp) MissionSource.populated()?.theater?.let { set.byName(it) }?.let { return it }
         runCatching { MissionDtcFile.verdict().theater }.getOrNull()?.let { set.byName(it) }?.let { return it }
@@ -130,10 +130,10 @@ object TargetPictures {
      *
      * The Planner asks for **its own flight** (1.4.1, so Upd Kneeboard's Target pictures need neither a visit to the
      * Briefing card nor a Populate): [save] and [flight] (with its [theater]) name a save's flight opened with Open
-     * mission… or Pick a flight — read from that save as WDP mode's snapshot would read it, keyed `plan-…`, unless WDP
+     * mission… or Pick a flight — read from that save as Planner mode's snapshot would read it, keyed `plan-…`, unless Planner
      * mode's snapshot is that very flight (then the snapshot's answer, so the Briefing card's additions are the same);
-     * [printed] asks for the printed briefing's flight (the Planner planning from the briefing), which is EZBoards
-     * mode's answer unless WDP mode's snapshot was populated from that same print. Without either, the Mission
+     * [printed] asks for the printed briefing's flight (the Planner planning from the briefing), which is BMS briefing
+     * mode's answer unless Planner mode's snapshot was populated from that same print. Without either, the Mission
      * section's own mode decides, as before.
      */
     fun missionSet(theater: String? = null, save: String? = null, flight: String? = null, printed: Boolean = false): TargetSet {
@@ -152,7 +152,7 @@ object TargetPictures {
         val data = if (wdp) MissionSource.mission() else null
         val briefing: Briefing? = if (wdp) data?.briefing else Bridge.currentBriefing()
         val ground = if (wdp) data?.ground else MissionGrounds.forBriefing()
-        val missionKey = if (wdp) "wdp-${MissionSource.populated()?.at ?: 0}" else "ez-${Bridge.briefingModified}"
+        val missionKey = if (wdp) "wdp-${MissionSource.populated()?.at ?: 0}" else "bms-${Bridge.briefingModified}"
         if (wdp && MissionSource.populated() == null) return TargetSet(theater = t?.name.orEmpty(), mission = missionKey, error = "Populate from Planner first.")
         if (!wdp && briefing == null) return TargetSet(theater = t?.name.orEmpty(), mission = missionKey, error = "Print the briefing in Falcon BMS first.")
         return assemble(t, tables, missionKey, flightTargets(set, t, tables, wdp, briefing), briefing, ground)
@@ -160,7 +160,7 @@ object TargetPictures {
 
     /**
      * The targets of [flightId] in the save [saveName] of [theaterName] — the Planner's flight, whether or not it was
-     * populated: its own enemy targets ([flightTargetsOf]), the threat picture WDP mode's snapshot would carry for it
+     * populated: its own enemy targets ([flightTargetsOf]), the threat picture Planner mode's snapshot would carry for it
      * ([MissionGrounds.forFlight], with the printed briefing when it is this flight's) and its spotted ships.
      */
     private fun plannerSet(set: Theaters.TheaterSet, theaterName: String?, saveName: String, flightId: String): TargetSet {
@@ -188,7 +188,7 @@ object TargetPictures {
                     b.overview.flight?.trim().equals(c.row.callsign.trim(), ignoreCase = true)
             }
         }
-        // (MissionGrounds' own lock: forBriefing reads what forFlight leaves behind; wdp = false leaves WDP mode's live filter alone)
+        // (MissionGrounds' own lock: forBriefing reads what forFlight leaves behind; wdp = false leaves Planner mode's live filter alone)
         val ground = camp?.let { c -> synchronized(MissionGrounds) { MissionGrounds.forFlight(set, t, saveFile, flightId, c, printed, save, names, wdp = false) } }
         return assemble(t, tables, key, targets, printed, ground)
     }
@@ -228,8 +228,8 @@ object TargetPictures {
     }
 
     /**
-     * The flight's own targets: the save's flight (EZBoards mode: the save that provably holds the printed flight,
-     * [MissionDtcFile.briefedFlight]; WDP mode: the populated one) — each waypoint's target and each seat's designated
+     * The flight's own targets: the save's flight (BMS briefing mode: the save that provably holds the printed flight,
+     * [MissionDtcFile.briefedFlight]; Planner mode: the populated one) — each waypoint's target and each seat's designated
      * target, a unit as its vehicles, an objective as its buildings (the one building when the waypoint names one).
      */
     private fun flightTargets(set: Theaters.TheaterSet, t: Theaters.Theater?, tables: TargetModels.Tables, wdp: Boolean, briefing: Briefing?): List<TargetGroup> = try {

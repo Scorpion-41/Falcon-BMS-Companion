@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +26,8 @@ import com.bmscompanion.app.data.Platform
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.mission.BridgeInfo
 import com.bmscompanion.app.data.mission.BriefingStatus
-import com.bmscompanion.app.data.mission.EzRun
-import com.bmscompanion.app.data.mission.EzStatus
+import com.bmscompanion.app.data.mission.PagesRun
+import com.bmscompanion.app.data.mission.PagesStatus
 import com.bmscompanion.app.data.mission.KbFileResult
 import com.bmscompanion.app.data.mission.KbKind
 import com.bmscompanion.app.data.mission.LinkState
@@ -42,11 +43,10 @@ import com.bmscompanion.app.data.mission.BoardSlot
 import com.bmscompanion.app.ui.board.BoardKind
 import com.bmscompanion.app.ui.screens.mission.MissionEnv
 import com.bmscompanion.app.ui.screens.mission.UpdKneeboardCard
-import com.bmscompanion.app.ui.screens.mission.UpdKneeboardGate
 import com.bmscompanion.app.ui.screens.wdp.KbPageKind
 import com.bmscompanion.app.ui.screens.wdp.KneeboardExtraPages
 import com.bmscompanion.app.ui.screens.wdp.KneeboardNotes
-import com.bmscompanion.app.ui.screens.wdp.KneeboardEzSource
+import com.bmscompanion.app.ui.screens.wdp.KneeboardBriefingSource
 import com.bmscompanion.app.data.mission.KbOwner
 import com.bmscompanion.app.ui.screens.wdp.KneeboardTargets
 import com.bmscompanion.app.ui.screens.wdp.KneeboardPageHost
@@ -83,16 +83,14 @@ import javax.imageio.ImageIO
  * 3. **Printed through the Print window** onto one page file of the copy, both halves, the owners read back.
  * 4. **The editor in the window** (a Noteboard half's Edit notes…): it opens in place of the table, a block is added by
  *    its button, Done closes it; pictures at PC, tablet and phone size.
- * 5. **The Kneeboards page's Upd Kneeboard in EZBoards mode** (with a stand-in EZBoards folder whose CONFIG_USER.BAT
- *    claims page 1 and whose EZBOARDS.BAT does nothing): greyed with its reason before EZBoards has run for the printed
- *    briefing, open after GENERATE NOW; the window then lays the EZBoards-mode Mission set off page 1. The gate's rules
- *    checked on made-up states too.
+ * 5. **The Kneeboards page's Upd Kneeboard in BMS briefing mode**: open as soon as the PC is linked; MAKE THE PAGES
+ *    NOW makes page 1, which the window marks as the briefing's and leaves alone; its default lies on the next pages.
  * 6. **The VR Notes board**, both noteboards, as the headset shows them.
  *
  * Pictures go to `<outDir>/notes/`. Only the copy's one page file and the scratch notes folder are written.
  */
 object NoteboardOutcome {
-    /** The Planner's pages, never offered in EZBoards mode (1.4.1). */
+    /** The Planner's pages, never offered in BMS briefing mode (1.4.1). */
     private val PLANNER_KINDS = setOf(
         KbKind.DATACARD_LEFT, KbKind.DATACARD_RIGHT, KbKind.COORDINATION_LEFT, KbKind.COORDINATION_RIGHT, KbKind.BRIEFING,
         KbKind.WEATHER, KbKind.TARGETS_LEFT, KbKind.TARGETS_RIGHT, KbKind.SCHEDULE, KbKind.ATTACK,
@@ -116,7 +114,7 @@ object NoteboardOutcome {
         if (Platform.encodePng == null) Platform.encodePng = { img -> com.bmscompanion.desktop.skiaPng(img) }
         WdpProbe.on = true
         try {
-            Bridge.update { it.copy(BmsDirOverride = root.path, AutoEzBoardsOnPrint = false, EzBoardsDir = null) }
+            Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = true, BriefPage = 1) }
             Bridge.startForCheck()
             MissionLink.useThisPc()
             MissionLink.acquire(); acquired++
@@ -150,7 +148,6 @@ object NoteboardOutcome {
         NotesStore.folderOverride = store
         NotesStore.reset()
         Noteboards.forget()
-        val oldEz = Bridge.settings.value.EzBoardsDir
         val json = Json { ignoreUnknownKeys = true }
         try {
             // ------------------------------------------------------------ 1. the PC keeps the notes
@@ -296,74 +293,42 @@ object NoteboardOutcome {
             PlannerWindows.close()
             line("")
 
-            // ------------------------------------------------------------ 5. EZBoards mode, from the Kneeboards page
-            line("== Noteboard 5. Upd Kneeboard from the Kneeboards page in EZBoards mode")
-            fun info(configured: Boolean = true, printedAt: Long = 1000, run: EzRun? = null, running: Boolean = false, auto: Boolean = true, wdp: Boolean = false) =
-                BridgeInfo(
-                    briefing = BriefingStatus(available = printedAt > 0, modified = printedAt),
-                    ezBoards = EzStatus(configured = configured, autoOnPrint = auto, running = running, lastRun = run),
-                    mission = MissionSourceInfo(mode = if (wdp) com.bmscompanion.app.data.mission.MissionMode.WDP else com.bmscompanion.app.data.mission.MissionMode.EZBOARDS),
-                )
-            val g = UpdKneeboardGate
-            check(g.reason(info(run = null), true) != null, "gate: EZBoards set up, PRINT seen, no run yet: greyed", g.reason(info(), true) ?: "")
-            check(g.reason(info(run = EzRun(time = 500, ok = true)), true) != null, "gate: EZBoards' last run was for an earlier PRINT: greyed")
-            check(g.reason(info(run = EzRun(time = 2000, ok = true)), true) == null, "gate: EZBoards ran after this PRINT: open")
-            check(g.reason(info(run = EzRun(time = 2000, ok = false)), true) != null, "gate: EZBoards' run failed: greyed, GENERATE NOW said")
-            check(g.reason(info(run = EzRun(time = 2000, ok = true), running = true), true) != null, "gate: EZBoards running: greyed")
-            check(g.reason(info(configured = false), true) == null, "gate: EZBoards not set up: open, nothing to wait for")
-            check(g.reason(info(wdp = true), true) == null, "gate: WDP mode: open, as in the Planner")
-            check(g.reason(info(printedAt = 0, run = null), true)?.contains("PRINT") == true, "gate: no briefing printed: greyed, PRINT said")
-            check(g.reason(info(run = EzRun(time = 2000, ok = true)), false) != null, "gate: no link: greyed")
-
-            // a stand-in EZBoards: its config claims page 1 both knees, its EZBOARDS.BAT writes page 1 of the copy as
-            // EZBoards does (the file with ImageMagick's mark in its header, which is how the owner is read) and succeeds
-            val ez = File(outDir, "ezboards-standin").apply { deleteRecursively(); mkdirs() }
+            // ------------------------------------------------------------ 5. BMS briefing mode, from the Kneeboards page
+            line("== Noteboard 5. Upd Kneeboard from the Kneeboards page in BMS briefing mode")
+            // page 1 is the briefing's in BMS briefing mode: made at PRINT, never this window's. The printer opens as soon as the
+            // PC is linked, a PRINT or not.
             val page1 = KneeboardPrint.place(root, Bridge.install.theater).page(1)
             val page1Bytes = page1?.readBytes()
-            if (page1 != null && page1Bytes != null && page1Bytes.size > 128) {
-                val made = page1Bytes.copyOf()
-                for (i in 32 until 76) made[i] = 0
-                "IMAGEMAGICK".toByteArray(Charsets.US_ASCII).copyInto(made, 32)
-                File(ez, "page1.dds").writeBytes(made)
-                File(ez, "EZBOARDS.BAT").writeText("@echo off\r\ncopy /Y \"${File(ez, "page1.dds").path}\" \"${page1.path}\" >nul\r\nexit /b 0\r\n")
-            } else File(ez, "EZBOARDS.BAT").writeText("@echo off\r\nexit /b 0\r\n")
-            File(ez, "CONFIG_USER.BAT").writeText("@echo off\r\nSET KNEEBOARD[F16_1L]=BRIEFING\r\nSET KNEEBOARD[F16_1R]=COMMS\r\n")
-            Bridge.update(reapply = false) { it.copy(EzBoardsDir = ez.path, AutoEzBoardsOnPrint = false) }
             val card = CardStage(1100, 900)
             try {
-                card.until(15_000) { MissionLink.info.value?.ezBoards?.configured == true }
+                card.until(15_000) { MissionLink.info.value?.pages?.configured == true }
                 card.frames(10, 30)
                 val inf = MissionLink.info.value
-                line("  the PC: EZBoards ${if (inf?.ezBoards?.configured == true) "set up (stand-in)" else "not set up"}, briefing ${if (inf?.briefing?.available == true) "printed" else "not printed"}, last run ${inf?.ezBoards?.lastRun?.let { "${it.ok} at ${it.time}" } ?: "none"}")
-                val greyed = WdpProbe.rects.containsKey("planner/Kneeboards/UpdWhy")
-                check(greyed, "before EZBoards has run for this PRINT: Upd Kneeboard is greyed with its reason", UpdKneeboardGate.reason(inf, true, null) ?: "no reason")
-                card.shot(File(pics, "kneeboards-greyed.png"))
-                card.click("Kneeboards/UpdKneeboard")
-                check(PlannerWindows.open == null, "a press while greyed opens nothing")
-                // GENERATE NOW, as the page's button sends it: the stand-in runs and finishes
-                val gen = Bridge.handle(ApiRequest("POST", "/api/ezboards/generate"))
-                check(gen.status == 200, "GENERATE NOW runs EZBoards (the stand-in)", gen.body.decodeToString().take(200))
-                check(card.until(15_000) { MissionLink.info.value?.ezBoards?.lastRun?.ok == true && !WdpProbe.rects.containsKey("planner/Kneeboards/UpdWhy") },
-                    "after it: Upd Kneeboard is open", UpdKneeboardGate.reason(MissionLink.info.value, true, null) ?: "")
+                line("  the PC: briefing ${if (inf?.briefing?.available == true) "printed" else "not printed"}, last pages ${inf?.pages?.lastRun?.let { "${it.ok} at ${it.time}" } ?: "none"}")
+                check(!WdpProbe.rects.containsKey("planner/Kneeboards/UpdWhy"), "Upd Kneeboard is open as soon as the PC is linked")
+                // MAKE THE PAGES NOW, as the page's button sends it
+                val gen = Bridge.handle(ApiRequest("POST", "/api/pages/generate"))
+                check(gen.status == 200, "MAKE THE PAGES NOW makes the briefing's pages", gen.body.decodeToString().take(200))
+                check(card.until(20_000) { MissionLink.info.value?.pages?.lastRun?.ok == true && MissionLink.info.value?.pages?.running == false }, "and says so", "${MissionLink.info.value?.pages?.lastRun}")
                 card.shot(File(pics, "kneeboards-open.png"))
                 card.onUi { KneeboardPrintSession.forget() }
                 check(card.click("Kneeboards/UpdKneeboard") && PlannerWindows.open == PlannerWindow.PRINT, "a press opens Upd Kneeboard over the Kneeboards page", "${PlannerWindows.open}")
-                check(card.until(20_000) { s.state != null && !s.loading && s.planned }, "the window reads the pages and lays its EZBoards-mode default")
+                check(card.until(20_000) { s.state != null && !s.loading && s.planned }, "the window reads the pages and lays its default")
                 card.frames(20, 30)
                 card.shot(File(pics, "kneeboards-updkneeboard.png"))
-                card.shot(File(pics, "ez-window-pc.png"))
+                card.shot(File(pics, "briefing-window-pc.png"))
                 val st = s.state
                 val p1 = st?.pages?.firstOrNull { it.n == 1 }
-                check(p1?.let { it.ezLeft && it.ezRight } == true, "page 1 is marked EZBoards' (its CONFIG_USER.BAT)")
-                // EZBoards' halves are EZBoards' pages: written by it (the file says so), never a kind of ours
-                check(page1Bytes == null || (p1?.left == KbOwner.EZBOARDS && p1.right == KbOwner.EZBOARDS),
-                    "after GENERATE NOW page 1's halves are EZBoards' own pages, read from the file", "${p1?.left}/${p1?.right}")
-                check(s.kind(1, 'L') == KbKind.LEAVE && s.kind(1, 'R') == KbKind.LEAVE && s.ezClaimed(1, 'L') && s.ezClaimed(1, 'R'),
-                    "page 1 left and right are EZBoards' page, nothing of ours planned on them")
+                check(p1?.let { it.printLeft && it.printRight } == true, "page 1 is marked as made at PRINT")
+                // the briefing's halves: written at PRINT (the file says which page each is), never a kind of this window's
+                check(page1Bytes == null || (p1?.leftKind == KbKind.PACKAGE && p1.rightKind == KbKind.ROUTE_SHEET),
+                    "then page 1's halves are the briefing's two pages, read from the file", "${p1?.leftKind}/${p1?.rightKind}")
+                check(s.kind(1, 'L') == KbKind.LEAVE && s.kind(1, 'R') == KbKind.LEAVE && s.madeAtPrint(1, 'L') && s.madeAtPrint(1, 'R'),
+                    "page 1 left and right are the briefing's pages, nothing else planned on them")
                 card.click("Print/Pick/1L")
                 check(!WdpProbe.rects.keys.any { it.startsWith("planner/Print/Kind/") }, "page 1's halves open no kind menu")
                 val first = s.defaultPages(st)
-                check(first.isNotEmpty() && 1 !in first, "EZBoards mode's default leaves page 1 to EZBoards (pages ${first.joinToString()})")
+                check(first.isNotEmpty() && 1 !in first, "BMS briefing mode's default leaves page 1 to the briefing (pages ${first.joinToString()})")
                 val p = first.firstOrNull()
                 // beside it the target pictures where the PC can draw a target of the mission, else left as it is
                 val drawable = KneeboardTargets.set?.let { KneeboardTargets.entries(it).isNotEmpty() } == true
@@ -376,54 +341,58 @@ object NoteboardOutcome {
                     card.click("Print/Pick/${p}L")
                     val offeredNow = WdpProbe.rects.keys.filter { it.startsWith("planner/Print/Kind/") }.map { it.substringAfterLast('/') }
                     check(offeredNow.isNotEmpty() && offeredNow.none { it in PLANNER_KINDS } && KbKind.NOTES in offeredNow,
-                        "EZBoards mode's kind menu offers no page of the Planner's: ${offeredNow.joinToString()}")
+                        "BMS briefing mode's kind menu offers no page of the Planner's: ${offeredNow.joinToString()}")
                     card.click("Print/Preview"); card.frames(6)
                 }
-                check(PLANNER_KINDS.none { s.offered(it) } && PLANNER_KINDS.all { s.unavailable(it) != null }, "no page of the Planner's is offered or printed in EZBoards mode")
-                // nothing of the Planner's is filled in EZBoards mode; the pages read the Mission section's own mission
-                check(card.until(20_000) { KneeboardEzSource.mission != null }, "the route map and charts read the Mission section's own mission (KneeboardEzSource)",
-                    "${KneeboardEzSource.mission?.briefing?.overview?.flight}")
-                // a plan of WDP mode's (the Mission set, the Planner's pages on pages 1-3), then EZBoards mode again
-                val ezPlan = s.plan.toMap()
+                check(PLANNER_KINDS.none { s.offered(it) } && PLANNER_KINDS.all { s.unavailable(it) != null }, "no page of the Planner's is offered or printed in BMS briefing mode")
+                // nothing of the Planner's is filled in BMS briefing mode; the pages read the Mission section's own mission
+                check(card.until(20_000) { KneeboardBriefingSource.mission != null }, "the route map and charts read the Mission section's own mission (KneeboardBriefingSource)",
+                    "${KneeboardBriefingSource.mission?.briefing?.overview?.flight}")
+                // a plan of Planner mode's (the Mission set, the Planner's pages on pages 1-3), then BMS briefing mode again
+                val briefingPlan = s.plan.toMap()
                 Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.WDP) }
                 card.onUi { runBlocking { s.load() } }
                 val wdpPlan = s.plan.toMap()
-                check(s.kind(1, 'L') == KbKind.BRIEFING && s.kind(1, 'R') == KbKind.WEATHER, "WDP mode: its own plan, the Mission set from page 1", "$wdpPlan")
-                Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.EZBOARDS) }
+                check(s.kind(1, 'L') == KbKind.BRIEFING && s.kind(1, 'R') == KbKind.WEATHER, "Planner mode: its own plan, the Mission set from page 1", "$wdpPlan")
+                Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.BRIEFING) }
                 card.onUi { runBlocking { s.load() } }
                 card.frames(20, 30)
                 val back = s.state?.pages?.firstOrNull { it.n == 1 }
-                check(s.plan.toMap() == ezPlan && s.kind(1, 'L') == KbKind.LEAVE && s.kind(1, 'R') == KbKind.LEAVE &&
-                    (page1Bytes == null || (back?.left == KbOwner.EZBOARDS && back.right == KbOwner.EZBOARDS)) &&
+                check(s.plan.toMap() == briefingPlan && s.kind(1, 'L') == KbKind.LEAVE && s.kind(1, 'R') == KbKind.LEAVE &&
+                    (page1Bytes == null || (back?.leftKind == KbKind.PACKAGE && back.rightKind == KbKind.ROUTE_SHEET)) &&
                     (1..16).none { n -> listOf('L', 'R').any { side -> s.kind(n, side) in PLANNER_KINDS } },
-                    "back in EZBoards mode after a WDP-mode plan: EZBoards mode's own plan, page 1 EZBoards' pages, no page of the Planner's", "${s.plan}")
-                card.shot(File(pics, "ez-window-after-wdp.png"))
+                    "back in BMS briefing mode after a plan of Planner mode's: BMS briefing mode's own plan, page 1 the briefing's pages, no page of the Planner's", "${s.plan}")
+                card.shot(File(pics, "briefing-window-after-wdp.png"))
                 Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.WDP) }
                 card.onUi { runBlocking { s.load() } }
-                check(s.plan.toMap() == wdpPlan, "back in WDP mode: the WDP-mode plan comes back as it was", "${s.plan}")
-                Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.EZBOARDS) }
+                check(s.plan.toMap() == wdpPlan, "back in Planner mode: its plan comes back as it was", "${s.plan}")
+                Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.BRIEFING) }
                 card.onUi { runBlocking { s.load() } }
-                // printed in EZBoards mode: nothing on page 1
+                // printed in BMS briefing mode: nothing on page 1
                 if (page1 != null) {
                     val before1 = page1.readBytes()
                     card.onUi { s.results = emptyList() }
-                    check(card.click("Print/Print"), "Print is pressed in EZBoards mode")
+                    check(card.click("Print/Print"), "Print is pressed in BMS briefing mode")
                     val done = card.until(180_000) { !s.busy && s.results.isNotEmpty() && s.progress == null }
                     line("  printed: " + s.results.joinToString { "${it.file} ${it.status}" })
                     check(done && s.results.none { it.file.startsWith(KneeboardPrint.pageName(1)) } && page1.readBytes().contentEquals(before1),
-                        "the print leaves page 1 (EZBoards') exactly as it was", s.results.joinToString { "${it.file} ${it.status}" })
-                    // EZBoards runs again while the window is open: the pages are read again by themselves
+                        "the print leaves page 1 (the briefing's) exactly as it was", s.results.joinToString { "${it.file} ${it.status}" })
+                    // the briefing's pages made again while the window is open (another design, so the file changes): the pages
+                    // are read again by themselves
                     val stamp0 = s.stamp
-                    Bridge.handle(ApiRequest("POST", "/api/ezboards/generate"))
-                    check(card.until(15_000) { s.stamp > stamp0 && !s.loading }, "EZBoards ran with the window open: the pages are read again (owners and pictures)")
-                    check(s.state?.pages?.firstOrNull { it.n == 1 }?.left == KbOwner.EZBOARDS, "and page 1 is EZBoards' page")
+                    val look0 = Bridge.settings.value.BriefDesign
+                    Bridge.update(reapply = false) { it.copy(BriefDesign = if (look0 == "plain") "classic" else "plain") }
+                    Bridge.handle(ApiRequest("POST", "/api/pages/generate"))
+                    check(card.until(15_000) { s.stamp > stamp0 && !s.loading }, "made again with the window open: the pages are read again (owners and pictures)")
+                    Bridge.update(reapply = false) { it.copy(BriefDesign = look0) }
+                    check(s.state?.pages?.firstOrNull { it.n == 1 }?.leftKind == KbKind.PACKAGE, "and page 1 is the briefing's page")
                 }
                 card.onUi { s.selN = first.firstOrNull() ?: 2; s.selSide = 'L' }
                 card.frames(20, 30)
-                card.shot(File(pics, "ez-window-pc-printed.png"))
+                card.shot(File(pics, "briefing-window-pc-printed.png"))
             } finally { card.close() }
-            // the window in EZBoards mode on a tablet and a phone
-            for ((name, w, h, d) in listOf(Quad("ez-window-tablet", 1000, 740, 1.5f), Quad("ez-window-phone", 400, 820, 2.5f))) {
+            // the window in BMS briefing mode on a tablet and a phone
+            for ((name, w, h, d) in listOf(Quad("briefing-window-tablet", 1000, 740, 1.5f), Quad("briefing-window-phone", 400, 820, 2.5f))) {
                 val st2 = Stage(w, h, d)
                 try {
                     st2.onUi { PlannerWindows.show(PlannerWindow.PRINT) }
@@ -459,7 +428,6 @@ object NoteboardOutcome {
             line("FAIL: the Noteboard check threw ${e::class.java.simpleName}: ${e.message}")
             e.stackTrace.take(12).forEach { line("    at $it") }
         } finally {
-            runCatching { Bridge.update(reapply = false) { it.copy(EzBoardsDir = oldEz) } }
             KneeboardNotes.editing = null
             NotesStore.folderOverride = oldFolder
             NotesStore.reset()
@@ -542,7 +510,7 @@ object NoteboardOutcome {
 
     /** The Planner's window host over a dark page, in the app's theme. */
     private class Stage(w: Int, h: Int, density: Float = 1f) : Scene(w, h, density) {
-        init { start { BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { PlannerWindowHost() } } } }
+        init { start { BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { PlannerWindowHost() } } } }
     }
 
     /** The Kneeboards page's Upd Kneeboard card, with the windows it opens over it. */
@@ -550,7 +518,7 @@ object NoteboardOutcome {
         init {
             start {
                 BmsTheme {
-                    Box(Modifier.fillMaxSize().background(Hud.Bg)) {
+                    Box(Modifier.fillMaxSize().hudGround()) {
                         Column(Modifier.padding(12.dp)) { UpdKneeboardCard() }
                         PlannerWindowHost()
                     }
@@ -571,7 +539,7 @@ object NoteboardOutcome {
                 val l = rememberGraphicsLayer()
                 layer = l
                 scope = androidx.compose.runtime.rememberCoroutineScope()
-                BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { KneeboardPageHost(kind, 7, 'L', Modifier.size(200.dp, 300.dp), l) } }
+                BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { KneeboardPageHost(kind, 7, 'L', Modifier.size(200.dp, 300.dp), l) } }
             }
         }
 

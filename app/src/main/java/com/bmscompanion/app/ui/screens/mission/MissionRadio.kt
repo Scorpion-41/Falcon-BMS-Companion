@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.border
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
@@ -52,6 +53,7 @@ import com.bmscompanion.app.ui.components.HudChip
 import com.bmscompanion.app.ui.components.SearchField
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlinx.coroutines.launch
 
@@ -200,7 +202,7 @@ private fun RadioRow(m: RadioMessage) {
                     Text(who, color = Hud.TextDim, fontSize = 11.sp, maxLines = 1)
                 }
             }
-            Text(m.text, color = if (m.mine) Hud.Text else Hud.Text.copy(alpha = 0.88f), fontSize = 13.sp)
+            Text(m.text, color = if (m.mine) Hud.Text else Hud.Text.ink(0.88f), fontSize = 13.sp)
         }
     }
 }
@@ -294,7 +296,7 @@ fun RadioLogCard() {
         val mb = (c.bytes / 1024.0 / 1024.0)
         Text(
             "Delete old logs now (${c.files} files, ${((mb * 10).toLong() / 10.0)} MB)",
-            Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, if (c.files > 0) Hud.Amber.copy(alpha = 0.8f) else Hud.Outline, RoundedCornerShape(3.dp))
+            Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, if (c.files > 0) Hud.Amber.ink(0.8f) else Hud.Outline, RoundedCornerShape(3.dp))
                 .clickable(enabled = c.files > 0) { scope.launch { said = MissionLink.radioCleanup("", now = true).let { a -> a.error ?: a.value?.cleanup?.error } } }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             color = if (c.files > 0) Hud.Amber else Hud.TextFaint, fontWeight = FontWeight.Bold, fontSize = 13.sp,
@@ -337,7 +339,7 @@ fun RadioStrip(onOpen: () -> Unit) {
     RadioPolling(on = status.state != RadioLogStatus.OFF || RadioFeed.log.messages.isNotEmpty())
     val last = RadioFeed.log.messages.takeLast(n)
     Column(
-        Modifier.fillMaxWidth().background(Hud.Surface).clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().hudPlate().clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.5f)))
         Spacer(Modifier.height(3.dp))
@@ -352,7 +354,7 @@ fun RadioStrip(onOpen: () -> Unit) {
                 Box(Modifier.size(width = 3.dp, height = 12.dp).background(c, RoundedCornerShape(2.dp)))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    m.text, color = if (m.mine) Hud.Text else Hud.Text.copy(alpha = 0.85f), fontSize = 12.5.sp, maxLines = 1,
+                    m.text, color = if (m.mine) Hud.Text else Hud.Text.ink(0.85f), fontSize = 12.5.sp, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }

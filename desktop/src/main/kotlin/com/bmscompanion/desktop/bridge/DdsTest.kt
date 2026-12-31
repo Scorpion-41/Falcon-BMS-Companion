@@ -304,7 +304,7 @@ object DdsTest {
         line("  layouts found: ${layouts.size}")
         layouts.keys.forEach { line("    $it") }
         val want = listOf("DXT5 12", "DXT1 1 level(s) flags=81007", "BGRA 1", "DXT1 12", "DXT1 1 level(s) flags=a1007")
-        for (w in want) check(layouts.keys.any { it.startsWith(w) }, "the fixture has a '$w…' page (BMS DXT5, EZBoards, html_brief, Balkans, Hellas)")
+        for (w in want) check(layouts.keys.any { it.startsWith(w) }, "the fixture has a '$w…' page (BMS DXT5, ImageMagick's DXT1, html_brief, Balkans, Hellas)")
 
         // texconv, BMS's own converter, reads each layout the same way (±2)
         val texconv = listOf("Tools\\Textureconverter\\texconv.exe", "Tools\\EZBoards\\bin\\texconv.exe").map { File(fixture, it) }.firstOrNull { it.isFile }

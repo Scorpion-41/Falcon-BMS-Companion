@@ -201,7 +201,7 @@ object PcServer {
     /**
      * Refuses an API call that a web page of another site makes through a browser on this PC or the network
      * (GitHub #1, after ethanrich's pull request): with no login it could read the mission and the screenshots, and
-     * post — delete screenshots, write the cartridge, run EZBoards. The apps and a linked PC send no `Origin`; the
+     * post — delete screenshots, write the cartridge, make the kneeboard pages. The apps and a linked PC send no `Origin`; the
      * browser version and the VR boards (OpenKneeboard loads `http://localhost:<port>/kneeboard/<n>`) are this
      * address, so their `Origin` is the `Host` they called. A `Host` that is no IP address and no local network name
      * means another site pointed a name of its own at this PC (DNS rebinding).
@@ -353,7 +353,7 @@ object PcServer {
         try {
             c.requestMethod = method
             c.connectTimeout = 2500
-            c.readTimeout = if (pathAndQuery.contains("ezboards/generate")) 95_000 else 15_000
+            c.readTimeout = if (pathAndQuery.startsWith("/api/pages/")) 95_000 else 15_000
             if (method == "POST") {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")

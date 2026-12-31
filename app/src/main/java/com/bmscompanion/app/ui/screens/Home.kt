@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -131,6 +133,7 @@ fun HomeScreen(nav: NavHostController) {
                 LaunchedEffect(linked) { if (linked && !started) { Repo.putInt(HOME_STARTED, 1); started = true } }
                 if (!started && !linked) GetStarted(link, info, go) { Repo.putInt(HOME_STARTED, 1); started = true }
                 Modules(go, minTile = 170.dp)
+                DisplayRow(go)
                 AboutRow(go)
                 Text(
                     "Data extracted from your Falcon BMS ${AppVersion.BMS} install (Objects DB, TacRefDB, Stations+ILS, ATC, BmsRack, theater terrain) and the BMS manuals. Not affiliated with BMS.",
@@ -171,12 +174,14 @@ private fun HomeHero(index: DataIndex?, go: HomeGo, height: androidx.compose.ui.
     // an add-on theater is drawn as the terrain it flies on
     val focus = theaters.firstOrNull { it.id == sel }?.let { t -> if (t.listed) t.id else (t.mainTheater ?: t.id) } ?: sel
     val bg = Hud.Bg
+    // a fade runs through the colours between its ends: towards transparent black it smears a grey band over any look but Dark
+    val clear = if (Hud.screenLight || Hud.screenOlive) bg.copy(alpha = 0f) else Color.Transparent
     Box(Modifier.fillMaxWidth().height(height)) {
         WorldNetBackdrop(nodes, focus, Modifier.fillMaxSize(), animate = !com.bmscompanion.app.data.Perf.easy)
-        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to bg.copy(alpha = 0.92f), 0.42f to bg.copy(alpha = 0.25f), 0.7f to Color.Transparent)))
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to bg)))
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to bg.copy(alpha = 0.92f), 0.42f to bg.copy(alpha = 0.25f), 0.7f to clear)))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.55f to clear, 1f to bg)))
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("SITUATION", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Text("SITUATION", style = LocalExtra.current.overline, color = Hud.LabelFaint)
             Spacer(Modifier.width(10.dp))
             ZuluNow()
             Spacer(Modifier.weight(1f))
@@ -261,7 +266,7 @@ private fun SearchAndTheater(go: HomeGo, wide: Boolean) {
 @Composable
 private fun SearchKey(go: HomeGo) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Surface)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(3.dp)).hudPlate()
             .border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)).clickable { go.route(Routes.search()) }.padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -360,6 +365,29 @@ private fun Modules(go: HomeGo, minTile: androidx.compose.ui.unit.Dp) {
     )
     HomeHeading("Handbook", Icons.Default.Checklist, Hud.Amber, "OPEN ›") { openAt(ReferenceTab.COCKPIT); go.route(Routes.REFERENCE) }
     TileGrid(cockpitTiles(Repo.getInt("bullseye_best", 0)), go.nav, minTile = minTile, code = "HBK")
+}
+
+/** The look and the text size, one press from Home (Setup › Display). */
+@Composable
+private fun DisplayRow(go: HomeGo) {
+    Column(Modifier.padding(top = 6.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(3.dp)).clickable { go.setup(SetupPage.DISPLAY) }.padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Contrast, null, tint = Hud.Amber, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Display", style = MaterialTheme.typography.titleSmall, color = Hud.Text)
+                Text(
+                    "${com.bmscompanion.app.ui.theme.AppLook.mode.label} look · text ${com.bmscompanion.app.ui.theme.TextSize.percent} % · Dark, Olive, Sand or Light",
+                    style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
+                )
+            }
+            Text("›", color = Hud.TextDim, fontSize = 18.sp)
+        }
+    }
 }
 
 @Composable

@@ -21,7 +21,7 @@ import kotlin.math.hypot
  * four days after its `.cam`), a mission file with no printed briefing to hold it against — is left out, and reaches
  * the app only through the Planner's Send to Mission ("Files on the PC"). In its place `MissionData.route` then carries
  * the printed flight's own flight plan in the save ([fromSave], [shown]) when the save provably holds that flight —
- * what WDP mode's snapshot places — so both modes show the same steerpoints and tracks before 3D.
+ * what Planner mode's snapshot places — so both modes show the same steerpoints and tracks before 3D.
  *
  * **Which file.** The save is [Theaters.TheaterSet.newestSave] of the theater BMS is set to (settled, never a start).
  * The mission file is named by that save's own campaign header (`SaveFile`, as WDP does: `campaigndir + SaveFile +
@@ -95,7 +95,7 @@ object MissionDtcFile {
     fun current(): MissionRoute? = look().believedRoute
 
     /**
-     * What `MissionData.route` carries before 3D in EZBoards mode: the believed mission file's route, else the printed
+     * What `MissionData.route` carries before 3D in BMS briefing mode: the believed mission file's route, else the printed
      * flight's own flight plan in the save ([fromSave]), else null. Cheap to call: `/api/mission` asks on every fetch.
      */
     fun shown(): MissionRoute? = look().shownRoute
@@ -286,7 +286,7 @@ object MissionDtcFile {
     /**
      * The fallback when the mission file is not believed: the printed flight's own flight plan in [save], as a
      * [MissionRoute] with `fromSave` — each waypoint at its cell's middle (what BMS writes into the mission file, and
-     * what WDP mode's snapshot places), the action as the save has it, the header's bullseye. Only when [save]
+     * what Planner mode's snapshot places), the action as the save has it, the header's bullseye. Only when [save]
      * **provably holds the printed flight**:
      * 1. the briefing names it three ways — callsign, package number and flight number (as [MissionGrounds] asks) —
      *    and [save] holds a flight with all three ([briefedFlight]);

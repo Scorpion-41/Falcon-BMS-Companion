@@ -471,6 +471,7 @@
  "chbKias": "While ticked, Load DataCard brings back the flight plan's Mach / GS (speed) column; unticked, that column keeps what the mission gives.",
  "grpTime": "Current Time: your save's campaign clock (day, time), as WDP shows it. With a printed briefing, the clock of the save that holds your flight; without either, the sim's time of day while BMS runs.",
  "btnATIS": "Writes the ATIS in the military colour code or in civil wording, in turn. Remembered on this device; the first start is Civil, as in WDP.",
+ "lblHdgHead": "Tap to switch the headings between true (HDG T) and magnetic (HDG M) (magnetic: 084M, with BMS's own variation at the start of each leg). Remembered on every device; the printed card follows it.",
  "btnKmSm": "Visibility in metres or statute miles, and the standard QNH in hPa (1013) or inches (29.92), in turn. Remembered on this device.",
  "btnDatacardLocation": "Opens your flight's DataCards folder on the BMS PC: File Explorer on the PC itself, the Planner's file window elsewhere (a .bdc or .ini picked there is loaded onto the card).",
  "chbAlt": "While ticked, Load DataCard brings back the flight plan's Altitude column; unticked, that column keeps what the mission gives.",

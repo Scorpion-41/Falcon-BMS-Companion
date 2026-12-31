@@ -51,6 +51,8 @@ data class UpdateState(
     val progress: Progress? = null,
     /** The version whose installer is downloaded and waiting to be run, if there is one. */
     val downloaded: String? = null,
+    /** What the update before this start came to, said once. */
+    val last: UpdateResult? = null,
 ) {
     val latest: Release? get() = newer.firstOrNull()
     val available: Boolean get() = latest != null
@@ -58,6 +60,9 @@ data class UpdateState(
     /** True when the newest release is the one already sitting on this disk. */
     val latestDownloaded: Boolean get() = downloaded != null && downloaded == latest?.version
 }
+
+/** How an update ended: a sentence for the card, whether the new version is in place, and which one it was. */
+data class UpdateResult(val text: String, val ok: Boolean, val version: String = "")
 
 /** Where a download or an install has got to. */
 data class Progress(
@@ -128,8 +133,22 @@ interface Installer {
      */
     suspend fun download(url: String, name: String, size: Long, onProgress: (done: Long, total: Long) -> Unit): String
 
-    /** Hands the file to the system installer. Returns a message to show, or null when the app is about to close. */
+    /**
+     * Hands the file to the system installer. Returns a message to show, or null when the app is about to close.
+     * [progress] is called with what it is doing, where that takes a while.
+     */
+    suspend fun install(name: String, progress: (String) -> Unit): String? = install(name)
     suspend fun install(name: String): String?
+
+    /** What an update does to this copy, in a line of the card; null where nothing needs saying. */
+    val how: String? get() = null
+
+    /** What to do with the downloaded [name] where this copy cannot put it in place itself; null where it can. */
+    fun byHand(name: String): String? = null
+
+    /** True where [showFile] can show a downloaded file in its folder. */
+    val canShowFile: Boolean get() = false
+    fun showFile(name: String) {}
 
     /** Throws away anything cached except [keep] — after an install, and at start-up. */
     fun clearCache(keep: String? = null)
@@ -205,21 +224,37 @@ object Updates {
             Progress(
                 Progress.Stage.DOWNLOADED,
                 fraction = 1f,
-                text = "Version ${release.version} is downloaded and waiting — press Install when you are ready.",
+                text = byHand(release) ?: "Version ${release.version} is downloaded and waiting — press Install when you are ready.",
             ),
         )
     }
+
+    /** What to do with the downloaded release where this copy cannot install it itself, else null. */
+    fun byHand(release: Release): String? = assetFor(release)?.let { installer?.byHand(cacheName(release, it)) }
+
+    /** Shows the downloaded release in its folder. */
+    fun showFile(release: Release) {
+        assetFor(release)?.let { installer?.showFile(cacheName(release, it)) }
+    }
+
+    /** What the last update came to, for the card to say once ([UpdateState.last]); null takes it away. */
+    fun sayLast(result: UpdateResult?) { _state.value = _state.value.copy(last = result) }
 
     /** Hands the downloaded file to the system installer. The program closes while it runs. */
     suspend fun install(release: Release) {
         val install = installer ?: return
         val asset = assetFor(release) ?: return
         val file = cacheName(release, asset)
+        if (install.byHand(file) != null) return
+        sayLast(null)
         runCatching {
             progress(Progress(Progress.Stage.INSTALLING, text = "Starting the installer…"))
-            val message = install.install(file)
+            val message = install.install(file) { progress(Progress(Progress.Stage.INSTALLING, text = it)) }
             progress(Progress(Progress.Stage.READY, text = message ?: "The installer is running."))
-        }.onFailure { progress(Progress(Progress.Stage.FAILED, text = reason(it))) }
+        }.onFailure {
+            progress(Progress(Progress.Stage.FAILED, text = reason(it)))
+            noteDownloaded()
+        }
     }
 
     /** Downloads and installs in one go — the developer check's path, not a button. */

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.bandRow
 import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
@@ -92,6 +93,7 @@ import com.bmscompanion.app.ui.components.isMedium
 import com.bmscompanion.app.ui.Kneeboard
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import java.util.Locale
 import kotlin.math.ceil
@@ -129,7 +131,7 @@ enum class DashCard(val title: String, val desc: String, val icon: ImageVector, 
     MISSION("Mission", "Callsign, task, T/O, push and TOT", Icons.Default.Description),
     AIRBASES("Airbases", "Home, recovery and alternate: TACAN, approach, tower, ILS", Icons.Default.FlightLand),
     COMMS("Comm ladder", "Frequencies with the tuned one highlighted", Icons.Default.Headset),
-    WEATHER("Weather", "Cloud, visibility, wind and temperature at take-off, target and landing; the QNH in WDP mode", Icons.Default.Cloud),
+    WEATHER("Weather", "Cloud, visibility, wind and temperature at take-off, target and landing; the QNH in Planner mode", Icons.Default.Cloud),
     SUPPORT("Tankers & support", "Tankers with TACAN and UHF, AWACS, JSTARS; airborne position from bullseye", Icons.Default.Hub),
     PRESETS("Radio presets", "DTC UHF/VHF presets", Icons.Default.Radio),
     BOARDS("Kneeboards", "The cockpit kneeboard pages, as BMS will show them in 3D", Icons.Default.Assignment),
@@ -317,7 +319,7 @@ fun MissionDashboardPane(env: MissionEnv, mapState: MapState, mapSel: MapSel?, o
                         Spacer(Modifier.width(8.dp))
                         Text("NOT IN 3D · LIVE FIGURES START AT TAKEOFF", style = LocalExtra.current.legend.copy(fontSize = 13.sp), color = Hud.TextDim, maxLines = 2)
                     }
-                }
+                } else if (flying && !editing) SpotLine(env, d.live) { onOpenTab(MissionTab.TAXI) }
             }
             if (items.isEmpty() && !editing) {
                 PaneEmpty("Page ${page + 1} is empty", "Put the cards you want on this page.", "Add cards") { editing = true }
@@ -365,7 +367,7 @@ fun MissionDashboardPane(env: MissionEnv, mapState: MapState, mapSel: MapSel?, o
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("PRESETS", style = LocalExtra.current.overline, color = Hud.TextFaint)
+                    Text("PRESETS", style = LocalExtra.current.overline, color = Hud.LabelFaint)
                     Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DashLayouts.presets.forEach { (name, preset) -> SmallButton(name, null, primary = false) { update(preset) } }
@@ -413,7 +415,7 @@ fun LiveCardIdle(title: String) {
 private fun DashEditKey(editing: Boolean, iconOnly: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.height(40.dp).then(if (iconOnly) Modifier.requiredWidth(40.dp) else Modifier).clip(RoundedCornerShape(3.dp))
-            .border(1.dp, if (editing) Hud.Amber.copy(alpha = 0.75f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
+            .border(1.dp, if (editing) Hud.Amber.ink(0.75f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = if (iconOnly) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -447,7 +449,7 @@ object FlyTextSize {
 @Composable
 private fun FlyTextSizeRow(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text("FLY TEXT SIZE", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("FLY TEXT SIZE", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         Spacer(Modifier.width(10.dp))
         val bar = Hud.Amber
         FlyTextSize.CHOICES.forEach { p ->
@@ -630,12 +632,12 @@ private fun EditBar(item: DashItem, cols: Int, onUp: (() -> Unit)?, onDown: (() 
 }
 
 @Composable
-private fun IconBox(icon: ImageVector, desc: String, onClick: (() -> Unit)?, tint: Color = Hud.Text) {
+private fun IconBox(icon: ImageVector, desc: String, onClick: (() -> Unit)?, tint: Color = Hud.Text) { com.bmscompanion.app.ui.theme.Steady {
     Box(
         Modifier.size(34.dp).clip(hudRound(8)).clickable(enabled = onClick != null) { onClick?.invoke() },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, desc, tint = if (onClick != null) tint else Hud.TextFaint, modifier = Modifier.size(18.dp)) }
-}
+} }
 
 /**
  * Compact segmented control (e.g. S/M/L). On screen a hairline frame of keys, the chosen one lit with a thin brass bar
@@ -668,7 +670,7 @@ fun SmallButton(text: String, icon: ImageVector?, primary: Boolean, onClick: () 
     // the primary one), 48 dp high by finger; paper keeps the filled key.
     val paper = Hud.onPaper
     val fill = if (paper) { if (primary) Hud.Amber else Hud.Surface2 } else Color.Transparent
-    val edge = if (paper) { if (primary) Color.Transparent else Hud.Amber.copy(alpha = 0.55f) } else if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong
+    val edge = if (paper) { if (primary) Color.Transparent else Hud.Amber.ink(0.55f) } else if (primary) Hud.Amber.ink(0.8f) else Hud.OutlineStrong
     val ink = if (paper) { if (primary) Hud.Bg else Hud.Amber } else if (primary) Hud.Amber else Hud.Text
     val shape = if (paper) hudRound(10) else RoundedCornerShape(3.dp)
     Row(
@@ -731,7 +733,7 @@ private fun DashCardContent(item: DashItem, env: MissionEnv, d: MapData, mapStat
         DashCard.MISSION -> brief?.let {
             Column {
                 OverviewCard(it, l?.voice?.flight)
-                // WDP mode's flight is the save's too, but the source line says so: nothing to mark
+                // Planner mode's flight is the save's too, but the source line says so: nothing to mark
                 if (merged.fromSave && merged.plan?.source != com.bmscompanion.app.data.mission.PlanSource.POPULATED) SaveNote(merged)
             }
         } ?: EmptyCard(item.card, fillHint("Press PRINT on the BMS briefing screen."))
@@ -770,7 +772,7 @@ private fun SaveNote(merged: com.bmscompanion.app.data.mission.MergedMission) {
 /**
  * The DTC settings card on the Dashboard: what the cartridge carries besides points (the Briefing page's own card),
  * and — where a PC still serves a plan laid over the briefing — what of it the jet does not have yet. Since 1.3.8
- * nothing is laid over a printed briefing (Send to Mission is gone), and WDP mode's populated flight marks nothing as
+ * nothing is laid over a printed briefing (Send to Mission is gone), and Planner mode's populated flight marks nothing as
  * the plan's, so in either mode this is the cartridge's settings.
  */
 @Composable
@@ -817,7 +819,7 @@ fun SmallLink(text: String, onClick: () -> Unit) {
 @Composable
 fun BigStat(label: String, value: String, modifier: Modifier = Modifier, color: Color = Hud.Text, sub: String? = null) {
     Column(modifier.then(if (Hud.onPaper) Modifier.clip(hudRound(10)).background(Hud.Surface2) else Modifier.ruledRow()).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Text(label, fontSize = 10.sp, color = Hud.TextDim, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, fontSize = 10.sp, color = Hud.Label, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Text(value, style = LocalExtra.current.mono.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), color = color, maxLines = 1)
         if (sub != null) Text(sub, fontSize = 11.sp, color = Hud.TextFaint, maxLines = 1)
     }
@@ -905,9 +907,9 @@ private fun TimeCard(l: Live?, b: com.bmscompanion.app.data.mission.Briefing?) {
         events.forEach { (label, t) ->
             val sec = zuluSeconds(t)
             val delta = if (now != null && sec != null) ((sec - now + 43200).mod(86400)) - 43200 else null
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.width(52.dp), fontSize = 12.sp, color = Hud.TextDim, fontWeight = FontWeight.SemiBold)
-                Text(t.removeSuffix("z").removeSuffix("Z"), style = LocalExtra.current.mono, color = Hud.Text, modifier = Modifier.weight(1f))
+            Row(Modifier.bandRow().fillMaxWidth().then(if (Hud.onPaper) Modifier.padding(top = 6.dp) else Modifier.padding(vertical = 4.dp)), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.width(52.dp), fontSize = 12.sp, color = Hud.Label, fontWeight = FontWeight.SemiBold)
+                Text(t.removeSuffix("z").removeSuffix("Z"), style = LocalExtra.current.mono, color = Hud.Text, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), modifier = Modifier.weight(1f))
                 if (delta != null) {
                     val abs = kotlin.math.abs(delta)
                     val txt = (if (delta >= 0) "in " else "+") + String.format(Locale.US, "%d:%02d", abs / 60, abs % 60)
@@ -932,7 +934,7 @@ private fun BullseyeCard(d: MapData) {
             .minByOrNull { c -> own?.let { rangeNm(it.first, it.second, c.x, c.y) } ?: rangeNm(bull.first, bull.second, c.x, c.y) }
         if (nearest != null) {
             Spacer(Modifier.height(8.dp))
-            Text("NEAREST BANDIT", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Text("NEAREST BANDIT", style = LocalExtra.current.overline, color = Hud.LabelFaint)
             Text(
                 "${nearest.group ?: nearest.name ?: "Group"} · BULLS ${bra(bull.first, bull.second, nearest.x, nearest.y)} · ${flightLevel(nearest.altFt)}" +
                     (own?.let { " · BRAA ${bra(it.first, it.second, nearest.x, nearest.y)} ${aspect(nearest.hdg, nearest.x, nearest.y, it.first, it.second)}" } ?: ""),
@@ -956,7 +958,7 @@ private fun ThreatRingsCard(d: MapData, merged: com.bmscompanion.app.data.missio
         rows.take(8).forEach { (t, r) ->
             val inside = r != null && r < t.rangeNm
             val entry = threatGuideEntry(t.name, reference)
-            Row(Modifier.fillMaxWidth().clickable(enabled = entry != null) { entry?.let(onThreat) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.bandRow().fillMaxWidth().clickable(enabled = entry != null) { entry?.let(onThreat) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the name takes what the figures leave, and its marks sit right after it
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Text(t.name + if (entry != null) " ›" else "", Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, color = if (inside) Hostile else if (t.cleared) Hud.TextFaint else Hud.Text, maxLines = 1)

@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,7 @@ internal object InstallsRender {
                         LocalViewModelStoreOwner provides owner,
                         LocalConfiguration provides Configuration(w, h),
                     ) {
-                        BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { content() } }
+                        BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { content() } }
                     }
                 }
             }

@@ -75,6 +75,7 @@ import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.components.isMedium
 import com.bmscompanion.app.ui.components.rememberRttState
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.Mono
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1066,7 +1067,7 @@ private fun LiveChip(on: Boolean, onChange: (Boolean) -> Unit) {
 private fun FullExit(onExit: (() -> Unit)?) {
     Row(
         Modifier.clip(RoundedCornerShape(3.dp))
-            .border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
+            .border(1.dp, Hud.Amber.ink(0.8f), RoundedCornerShape(3.dp))
             .clickable { onExit?.invoke() ?: run { MfdFull.on = false } }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -67,11 +67,6 @@ object SystemTools {
             .distinct()
     }.getOrDefault(emptyList())
 
-    /** EZBoards (xbrief.exe) needs the .NET 8 runtime. */
-    fun dotNet8Installed(): Boolean = listOfNotNull(System.getenv("DOTNET_ROOT"), System.getenv("ProgramFiles")?.let { "$it\\dotnet" }).any { root ->
-        File(root, "shared\\Microsoft.NETCore.App").listFiles()?.any { it.isDirectory && it.name.startsWith("8.") } == true
-    }
-
     fun openUrl(url: String) {
         runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) }
     }

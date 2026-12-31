@@ -10,14 +10,14 @@ import java.io.File
  * (docs/DATA-STORES.md, "One mission picture"): only the mission's threats, and only sites the side has spotted.
  * Read only; nothing here throws.
  *
- * - **EZBoards mode** ([forBriefing]): the sites the printed briefing's Threat Analysis names ([BriefedThreats]),
+ * - **BMS briefing mode** ([forBriefing]): the sites the printed briefing's Threat Analysis names ([BriefedThreats]),
  *   placed in the save BMS is flying (the newest save of the current theater, the one [MissionDtcFile] checks the
  *   mission file against). When that save **provably holds the printed flight** — BMS's mission file beside it is
  *   believed for that flight ([MissionDtcFile.Verdict.believed]), or the save holds a flight with the briefing's
  *   callsign, package number and flight number all three — the picture also has the save's bullseye and spotted
  *   ships near the route, and a print with no Threat Analysis section falls back on the spotted sites near the route.
- * - **WDP mode** ([forFlight], `wdp`): when the printed briefing is the populated flight's, the sites its Threat
- *   Analysis names, exactly as EZBoards mode places them; else the populated flight's spotted sites whose ring reaches
+ * - **Planner mode** ([forFlight], `wdp`): when the printed briefing is the populated flight's, the sites its Threat
+ *   Analysis names, exactly as BMS briefing mode places them; else the populated flight's spotted sites whose ring reaches
  *   its route ([MissionPicture.alongRoute]) — a save's briefing has no threat section.
  *
  * The flight comes through [CampaignFiles.flight] (the Planner's own answer) and the sites through [MapIntel.build];
@@ -32,15 +32,15 @@ object MissionGrounds {
     /**
      * The tanker and AWACS the printed flight's package was given (lower-case callsigns), from the save that provably
      * holds it — what makes a track "yours" before 3D, when the sim has not named them yet ([Bridge.supportTracks]),
-     * as WDP mode's snapshot and the Planner's Map page take them. Empty when [forBriefing] has nothing.
+     * as Planner mode's snapshot and the Planner's Map page take them. Empty when [forBriefing] has nothing.
      */
     @Synchronized
     fun assigned(): List<String> = if (last != null) lastAssigned else emptyList()
 
     /**
      * Every enemy air-defence site the current mission's side is known to have seen, and the briefed ones — what a live
-     * air defence of the Tacview feed is checked against ([KnownSams]); never sent to a device as such. EZBoards mode's
-     * from [forBriefing], WDP mode's from the last [forFlight] of this run.
+     * air defence of the Tacview feed is checked against ([KnownSams]); never sent to a device as such. BMS briefing mode's
+     * from [forBriefing], Planner mode's from the last [forFlight] of this run.
      */
     @Volatile var knownEz: List<com.bmscompanion.app.data.mission.CampSite> = emptyList()
         private set
@@ -48,7 +48,7 @@ object MissionGrounds {
         private set
 
     /**
-     * EZBoards mode's threat picture for the printed briefing: the save's, when it provably holds the printed flight;
+     * BMS briefing mode's threat picture for the printed briefing: the save's, when it provably holds the printed flight;
      * else, when the briefing names threats, only those, placed in the newest save of the theater (towns do not move);
      * null when there is nothing to draw.
      */
@@ -135,12 +135,12 @@ object MissionGrounds {
     /**
      * The threat picture of [flight] ([flightId], "num/creator") of [saveFile] in theater [t]; null when nothing can be
      * read. [printed]: the printed briefing when it is this flight's — its Threat Analysis names the sites (placed in
-     * [save]); without one (WDP mode: a save's briefing has no threat section) the spotted sites near the route.
+     * [save]); without one (Planner mode: a save's briefing has no threat section) the spotted sites near the route.
      */
     fun forFlight(
         set: Theaters.TheaterSet, t: Theaters.Theater, saveFile: File, flightId: String, flight: CampFlight,
         printed: com.bmscompanion.app.data.mission.Briefing? = null, save: CampaignArchive.Save? = null, names: CampaignArchive.Names? = null,
-        /** WDP mode's snapshot (its spotted sites are what the live filter checks against, [knownWdp]) */
+        /** Planner mode's snapshot (its spotted sites are what the live filter checks against, [knownWdp]) */
         wdp: Boolean = printed == null,
     ): MissionGround? = try {
         val id = CampaignArchive.VuId.parse(flightId)

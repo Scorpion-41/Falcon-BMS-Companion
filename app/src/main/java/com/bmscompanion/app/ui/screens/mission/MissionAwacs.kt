@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.bandRow
+import com.bmscompanion.app.ui.theme.hudGround
 import com.bmscompanion.app.ui.components.markRow
 import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.screens.goSetup
@@ -70,6 +72,7 @@ import com.bmscompanion.app.ui.components.safeText
 import com.bmscompanion.app.ui.screens.bearingRange
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -188,7 +191,9 @@ private fun AwacsMap(
     }
     val ppts = remember(mission) { preplannedThreats(mission, null) }
     val label = remember { TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, shadow = MapShadow) }
-    val small = remember { TextStyle(color = Hud.Cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, shadow = MapShadow) }
+    // the map's cyan, not the page's: in the light look this label still lies on the map, which is drawn as in the dark one
+    val mapInks = com.bmscompanion.app.ui.theme.HudSkin.glass
+    val small = remember(mapInks) { TextStyle(color = mapInks.cyan, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, shadow = MapShadow) }
 
     Box(modifier) {
         TheaterMap(
@@ -215,8 +220,8 @@ private fun AwacsMap(
             if (AwacsSettings.fields) airports.forEach { a ->
                 val p = pr.toScreen(a.x, a.y)
                 if (!on(p)) return@forEach
-                drawCircle(Hud.Green.copy(alpha = 0.6f), 3.5f, p)
-                if (pr.scale >= 3f) placeText(tm, a.icao ?: a.name, p + Offset(6f, 2f), small.copy(color = Hud.Green.copy(alpha = 0.8f)), placed)
+                drawCircle(Hud.Green.ink(0.6f), 3.5f, p)
+                if (pr.scale >= 3f) placeText(tm, a.icao ?: a.name, p + Offset(6f, 2f), small.copy(color = Hud.Green.ink(0.8f)), placed)
             }
             if (AwacsSettings.threats) ppts.forEach { t ->
                 val c = pr.toScreen(t.x, t.y)
@@ -261,7 +266,7 @@ private fun AwacsMap(
 
             // commit range around the controlled flight
             if (AwacsSettings.commitRings && ref != null) byId[ref.id]?.let { t ->
-                drawCircle(Hud.Amber.copy(alpha = 0.5f), AwacsSettings.commitNm * pr.pxPerNm, pr.toScreen(t.x, t.y), style = Stroke(1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))))
+                drawCircle(Hud.Amber.ink(0.5f), AwacsSettings.commitNm * pr.pxPerNm, pr.toScreen(t.x, t.y), style = Stroke(1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))))
             }
 
             // radar locks
@@ -309,7 +314,7 @@ private fun AwacsMap(
 
         // quick toggles
         Row(
-            Modifier.align(Alignment.TopStart).padding(8.dp).clip(hudRound(12)).background(Hud.Bg.copy(alpha = 0.84f))
+            Modifier.align(Alignment.TopStart).padding(8.dp).clip(hudRound(12)).background(Hud.veil(Hud.Bg, 0.84f))
                 .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -378,7 +383,7 @@ private fun AwacsSide(
     alerts: List<AwAlert>, airports: List<Airport>, modifier: Modifier,
 ) {
     val focus: (Contact) -> Unit = { c -> aw.selA = AwPick.Ctc(c.id); aw.mapState.flyTo(c.x, c.y, maxOf(aw.mapState.scale, 4f)) }
-    Column(modifier.background(Hud.Bg)) {
+    Column(modifier.hudGround()) {
         if (alerts.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 alerts.take(3).forEach { a ->
@@ -414,7 +419,7 @@ private fun AwacsSide(
 
 @Composable
 private fun CallBox(title: String, text: String, accent: Color = Hud.Amber) {
-    Column(Modifier.fillMaxWidth().clip(hudRound(10)).background(Color(0xFF05090C)).border(1.dp, accent.copy(alpha = 0.45f), hudRound(10)).padding(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(hudRound(10)).background(Hud.inset(Color(0xFF05090C))).border(1.dp, accent.copy(alpha = 0.45f), hudRound(10)).padding(10.dp)) {
         Text(title, style = LocalExtra.current.overline, color = accent)
         Spacer(Modifier.height(4.dp))
         Text(text, style = LocalExtra.current.mono.copy(fontSize = 14.sp, lineHeight = 20.sp), color = Hud.Text)
@@ -430,7 +435,7 @@ private fun PicturePanel(aw: AwacsState, all: List<Contact>, groups: List<AwGrou
     SectionCard("Hostile groups", accent = Hostile, trailing = { Text("${groups.size} · within ${AwacsSettings.groupNm} nm", fontSize = 11.sp, color = Hud.TextDim) }) {
         if (sorted.isEmpty()) Text("Picture clean", color = Hud.Green, style = LocalExtra.current.mono)
         sorted.forEach { g ->
-            Column(Modifier.fillMaxWidth().clip(hudRound(8)).clickable { focus(g.lead) }.padding(vertical = 6.dp)) {
+            Column(Modifier.bandRow().fillMaxWidth().clip(hudRound(8)).clickable { focus(g.lead) }.padding(vertical = 6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${g.name}${if (g.size > 1) " ×${g.size}" else ""}", fontWeight = FontWeight.SemiBold, color = Hostile, modifier = Modifier.weight(1f), maxLines = 1)
                     Text(if (g.maxAlt - g.minAlt >= 4000) "${flightLevel(g.minAlt)}-${flightLevel(g.maxAlt)}" else flightLevel(g.maxAlt), style = LocalExtra.current.mono, color = Hostile)
@@ -452,7 +457,7 @@ private fun PicturePanel(aw: AwacsState, all: List<Contact>, groups: List<AwGrou
         if (friends.isEmpty()) Text("No friendly aircraft in the live traffic.", color = Hud.TextDim, fontSize = 13.sp)
         friends.forEach { f ->
             Row(
-                Modifier.fillMaxWidth().markRow(f.id == aw.reference)
+                Modifier.bandRow().fillMaxWidth().markRow(f.id == aw.reference)
                     .clickable { aw.reference = f.id; focus(f); aw.panel = AwPanel.CONTROL }.padding(vertical = 5.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -564,7 +569,7 @@ private fun ControlPanel(aw: AwacsState, all: List<Contact>, groups: List<AwGrou
         threats.take(8).forEach { (g, r) ->
             val closure = closureKts(ref.x, ref.y, ref.hdg, ref.gsKts, g.x, g.y, g.hdg, g.gs)
             val merge = if (closure > 30) r / closure * 60 else null
-            Column(Modifier.fillMaxWidth().clip(hudRound(8)).clickable { focus(g.lead) }.padding(vertical = 5.dp)) {
+            Column(Modifier.bandRow().fillMaxWidth().clip(hudRound(8)).clickable { focus(g.lead) }.padding(vertical = 5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${g.name}${if (g.size > 1) " ×${g.size}" else ""}", fontWeight = FontWeight.SemiBold, color = if (r <= AwacsSettings.commitNm) Hud.Red else Hostile, modifier = Modifier.weight(1f))
                     Text("${bra(ref.x, ref.y, g.x, g.y)} ${aspect(g.hdg, g.x, g.y, ref.x, ref.y)}", style = LocalExtra.current.mono, color = Hud.Text)

@@ -37,7 +37,7 @@ fun MenuLine(text: String, enabled: Boolean = true, tip: String? = null, lead: (
 
 @Composable
 fun MenuHead(text: String) =
-    Text(text, color = Hud.TextDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+    Text(text, color = Hud.Label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 
 @Composable
 fun MenuRule() = HorizontalDivider(color = Hud.Outline.copy(alpha = 0.5f))

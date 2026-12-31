@@ -43,7 +43,7 @@ data class MissionRoute(
      * flight (callsign, package number and flight number, and the steerpoint table's words and times). [steerpoints]
      * are then the flight's waypoints, each at its cell's middle (n = waypoint number, the action as the save has it),
      * [file] is empty, and there are no PPTs, lines or weapon targets. A device marks such points as the save's
-     * ([PlanItemSource.SAVE]), as WDP mode marks the populated flight's. Older devices ignore the field.
+     * ([PlanItemSource.SAVE]), as Planner mode marks the populated flight's. Older devices ignore the field.
      */
     val fromSave: Boolean = false,
 )
@@ -98,7 +98,7 @@ object PlanSource {
     /** a snapshot of the files on the PC: the pilot's cartridge, the mission file and the save's bullseye (WDP or BMS) */
     const val FILES = "files"
     /**
-     * WDP mode's snapshot (`POST /api/mission/populate`, 1.3.8): the Planner's flight of a save, its seat and attack.
+     * Planner mode's snapshot (`POST /api/mission/populate`, 1.3.8): the Planner's flight of a save, its seat and attack.
      * Its `dtc` is empty — the cartridge as saved is `MissionData.dtc` — so nothing is marked as the plan's.
      */
     const val POPULATED = "populated"
@@ -175,6 +175,8 @@ data class MissionIniResult(
     val file: String = "",
     val written: Boolean = false,
     val reason: String? = null,
+    /** the mission file of the other save that holds the same flight, written as well (1.5.1); null when there is none */
+    val also: MissionIniResult? = null,
 )
 
 /**

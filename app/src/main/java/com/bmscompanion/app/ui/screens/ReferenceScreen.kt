@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -132,7 +133,7 @@ fun ReferenceScreen(nav: NavHostController, initial: ReferenceTab = ReferenceTab
 private fun ReferenceBar(
     current: ReferenceTab, theaterId: String, onTab: (ReferenceTab) -> Unit, onTheater: (String) -> Unit, onSearch: () -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth().background(Hud.Bg)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().hudGround()) {
         val oneRow = maxWidth >= 900.dp
         val equal = maxWidth >= 560.dp
         val keys = ReferenceTab.entries.map { t -> PageKey(t.label, null, t == current) { onTab(t) } }

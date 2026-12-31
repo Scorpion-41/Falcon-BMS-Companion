@@ -64,7 +64,7 @@ internal object KneeboardWeather {
     val mapErrors = mutableStateMapOf<String, String>()
 
     /**
-     * The query the weather was read for, Target pictures' own ([KneeboardTargets.query]): in WDP mode the save and
+     * The query the weather was read for, Target pictures' own ([KneeboardTargets.query]): in Planner mode the save and
      * flight open in the Planner, populated or not; else `printed=1`, the populated mission and then the printed
      * briefing (1.4.1: the page said "nothing is populated" until Populate).
      */
@@ -122,7 +122,7 @@ private const val WX_MIN_SPAN_NM = 140.0
 
 @Composable
 internal fun WeatherMapPage(scope: KbPageScope) {
-    val d = remember(KneeboardEzSource.mission) { planData() }
+    val d = remember(KneeboardBriefingSource.mission) { planData() }
     val theater = d.mission.theater
     val style = MapLook.style
     LaunchedEffect(theater, style) { KneeboardExtraPages.mapExtras(theater, style) }
@@ -162,8 +162,11 @@ internal fun WeatherMapPage(scope: KbPageScope) {
             Canvas(Modifier.fillMaxSize().clipToBounds()) {
                 drawRect(inks.map)
                 drawFrameMap(f)
-                geo?.let { drawLandmarks(f.projection, it, tm, mission = true, styleOverride = f.style) }
-                MissionWxShare.draw(this, f.projection, w, map, layers, picture, tm)
+                // a printed page is the same in the dark and the light look: the dark panel's inks, as it always had
+                com.bmscompanion.app.ui.theme.onGlass {
+                    geo?.let { drawLandmarks(f.projection, it, tm, mission = true, styleOverride = f.style) }
+                    MissionWxShare.draw(this, f.projection, w, map, layers, picture, tm)
+                }
             }
             // the key cannot be folded on paper: it goes in the corner that hides the fewest of the plan's points
             // (top left first), so it never sits over the target the way a fixed corner did

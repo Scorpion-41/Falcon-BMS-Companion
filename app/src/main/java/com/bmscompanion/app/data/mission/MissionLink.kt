@@ -8,7 +8,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -58,16 +60,16 @@ object MissionLink {
     val mission: StateFlow<MissionData?> = _mission
     private val _bmsFiles = MutableStateFlow<MissionData?>(null)
     /**
-     * Falcon BMS's own files as they are now (the printed briefing, the cartridge, EZBoards' board, BMS's believed route),
-     * whatever mode the Mission section is in: what the **Planner** plans from. In EZBoards mode it is [mission] itself;
-     * in WDP mode, where [mission] is the snapshot Populate from Planner took, it is fetched on its own
+     * Falcon BMS's own files as they are now (the printed briefing, the cartridge, BMS's believed route),
+     * whatever mode the Mission section is in: what the **Planner** plans from. In BMS briefing mode it is [mission] itself;
+     * in Planner mode, where [mission] is the snapshot Populate from Planner took, it is fetched on its own
      * (`/api/mission?source=bms`) whenever those files change.
      */
     val bmsFiles: StateFlow<MissionData?> = _bmsFiles
-    private val _ez = MutableStateFlow<EzUi>(EzUi())
-    val ez: StateFlow<EzUi> = _ez
+    private val _pagesRun = MutableStateFlow<PagesUi>(PagesUi())
+    val pagesRun: StateFlow<PagesUi> = _pagesRun
 
-    data class EzUi(val running: Boolean = false, val result: EzRun? = null)
+    data class PagesUi(val running: Boolean = false, val result: PagesRun? = null)
 
     val host: String? get() = Repo.getString("bridge_host")
     val port: Int get() = Repo.getInt("bridge_port", 47474)
@@ -117,6 +119,8 @@ object MissionLink {
         var bmsVersion = ""
         while (scope.isActive) {
             val info = runCatching { get<BridgeInfo>("/api/info") }
+            // a poll that was stopped (the page closed) is no lost link: its cancellation must not become the state's reason
+            currentCoroutineContext().ensureActive()
             if (info.isFailure) {
                 failures++
                 if (failures >= 2 || _state.value is LinkState.Connecting) _state.value = LinkState.Offline(h, reasonOf(info.exceptionOrNull()))
@@ -129,14 +133,14 @@ object MissionLink {
             _state.value = LinkState.Online(h)
             // the plan and BMS's mission-file route are part of the mission too (MissionData.plan / .route), and so is
             // the mode the Mission section is in (1.3.8): a switch, a Populate or "changed since" fetches it again
-            val files = "${i.briefing.modified}-${i.briefing.dtcModified}-${i.ezBoards.lastRun?.time ?: 0}-${i.briefing.routeModified}"
+            val files = "${i.briefing.modified}-${i.briefing.dtcModified}-${i.pages.lastRun?.time ?: 0}-${i.briefing.routeModified}"
             val want = "$files-${i.briefing.planModified}-${modeKey(i)}"
             // a mission of the other mode (a fetch that crossed a switch, or one that failed after it) is never kept
             if (want != missionVersion || _mission.value == null || (_mission.value?.mode == MissionMode.WDP) != i.mission.wdp) {
                 runCatching { get<MissionData>("/api/mission") }.onSuccess { _mission.value = it; missionVersion = want }
             }
-            // what the Planner plans from: BMS's own files, whatever the mode (in EZBoards mode that is the mission itself,
-            // but never a WDP-mode snapshot still held from before a switch: docs/DATA-STORES.md, "Switching modes")
+            // what the Planner plans from: BMS's own files, whatever the mode (in BMS briefing mode that is the mission itself,
+            // but never a Planner-mode snapshot still held from before a switch: docs/DATA-STORES.md, "Switching modes")
             if (!i.mission.wdp) {
                 val m = _mission.value
                 if (m != null && m.mode != MissionMode.WDP && _bmsFiles.value !== m) _bmsFiles.value = m
@@ -203,9 +207,12 @@ object MissionLink {
     /** The radio calls BMS's debug log holds after [since] (`GET /api/radio`); null when the PC cannot be reached. */
     suspend fun radio(since: Long): RadioLog? = runCatching { get<RadioLog>("/api/radio?since=$since") }.getOrNull()
 
-    /** Deleting BMS's old debug logs: the settings (`query` "?on=1&keep=5&days=0"), or `now` to run it (`POST /api/radio/cleanup…`). */
-    suspend fun radioCleanup(query: String, now: Boolean = false): PcAnswer<RadioLogStatus> =
-        answer("POST", "/api/radio/cleanup" + (if (now) "/now" else query), RadioLogStatus.serializer(), timeoutMs = 30_000)
+    /** Deleting BMS's old debug logs: the settings (`query` "?on=1&keep=5&days=0"), or `now` to run it (`POST /api/radio/cleanup…`); its answer is shown at once. */
+    suspend fun radioCleanup(query: String, now: Boolean = false): PcAnswer<RadioLogStatus> {
+        val a = answer("POST", "/api/radio/cleanup" + (if (now) "/now" else query), RadioLogStatus.serializer(), timeoutMs = 30_000)
+        a.value?.let { st -> _info.value = _info.value?.copy(radio = st) }
+        return a
+    }
 
     /**
      * What the Taxi page is showing, so a VR board can show the same field, runway and spot.
@@ -264,14 +271,27 @@ object MissionLink {
     }
 
     /**
-     * Turn "generate the kneeboards when the briefing is printed" on or off.
+     * Turn "make the briefing pages when the briefing is printed" on or off.
      *
      * The setting lives on the BMS PC, but the page that explains it is read on a tablet as often as on the PC, so
      * it can be set from either.
      */
-    fun setBoardsOnPrint(on: Boolean) {
+    fun setPagesOnPrint(on: Boolean) {
         scope.launch {
-            runCatching { request("POST", "/api/ezboards/auto?on=" + (if (on) "1" else "0"), timeoutMs = 8_000) }
+            runCatching { request("POST", "/api/pages/auto?on=" + (if (on) "1" else "0"), timeoutMs = 8_000) }
+            runCatching { get<BridgeInfo>("/api/info") }.onSuccess { _info.value = it }
+        }
+    }
+
+    /** How the briefing pages look and where they go, on the PC for every device: only what is given changes (1.5.1). */
+    fun setPagesLook(design: String? = null, dark: Boolean? = null, nightAuto: Boolean? = null, page: Int? = null) {
+        val q = listOfNotNull(design?.let { "design=$it" }, dark?.let { "dark=" + if (it) "1" else "0" }, nightAuto?.let { "nightAuto=" + if (it) "1" else "0" }, page?.let { "page=$it" }).joinToString("&")
+        // shown at once; the PC's answer follows
+        _info.value?.let { i ->
+            _info.value = i.copy(pages = i.pages.copy(design = design ?: i.pages.design, dark = dark ?: i.pages.dark, nightAuto = nightAuto ?: i.pages.nightAuto, page = page ?: i.pages.page))
+        }
+        scope.launch {
+            runCatching { request("POST", "/api/pages/look?$q", timeoutMs = 8_000) }
             runCatching { get<BridgeInfo>("/api/info") }.onSuccess { _info.value = it }
         }
     }
@@ -285,16 +305,16 @@ object MissionLink {
         }
     }
 
-    /** Asks the bridge to run EZBoards; the result also refreshes the board data. */
-    fun generateBoards() {
-        if (_ez.value.running) return
-        _ez.value = EzUi(running = true, result = _ez.value.result)
+    /** Asks the PC to make the briefing pages of the cockpit kneeboard now ([PagesRun]). */
+    fun makePages() {
+        if (_pagesRun.value.running) return
+        _pagesRun.value = PagesUi(running = true, result = _pagesRun.value.result)
         scope.launch {
             val r = runCatching {
-                val text = request("POST", "/api/ezboards/generate", timeoutMs = 95_000)
-                Repo.json.decodeFromString<EzRun>(text)
-            }.getOrElse { EzRun(time = System.currentTimeMillis(), ok = false, message = "Could not reach the PC: ${reasonOf(it)}") }
-            _ez.value = EzUi(running = false, result = r)
+                val text = request("POST", "/api/pages/generate", timeoutMs = 95_000)
+                Repo.json.decodeFromString<PagesRun>(text)
+            }.getOrElse { PagesRun(time = System.currentTimeMillis(), ok = false, message = "Could not reach the PC: ${reasonOf(it)}") }
+            _pagesRun.value = PagesUi(running = false, result = r)
             runCatching { get<MissionData>("/api/mission") }.onSuccess { _mission.value = it }
         }
     }
@@ -397,7 +417,7 @@ object MissionLink {
         )
 
     /**
-     * The Planner on this device opened [mission] (Open mission… or Pick a flight): in WDP mode another flight than the
+     * The Planner on this device opened [mission] (Open mission… or Pick a flight): in Planner mode another flight than the
      * last one opened is a new mission, and the PC clears what the Planner saved for an earlier flight by itself
      * (`POST /api/mission/opened`). The answer is the source with what was done (`reset`), shown on every device.
      */
@@ -413,7 +433,7 @@ object MissionLink {
 
     // ---- the Planner's integration: campaign files, Upd Kneeboard (docs/PROTOCOL.md) ----
     //
-    // (Send to Mission and its /api/plan… calls are gone since 1.3.8: WDP mode's Populate from Planner fills the Mission
+    // (Send to Mission and its /api/plan… calls are gone since 1.3.8: Planner mode's Populate from Planner fills the Mission
     // section instead. The PC still answers those routes for older devices.)
     //
     // Every one of these needs the PC, and each answers a PcAnswer: the value, or the sentence the PC refused with
@@ -501,20 +521,20 @@ object MissionLink {
         return answer("GET", "/api/campaign/stations" + (if (q.isEmpty()) "" else "?$q"), CampStations.serializer(), timeoutMs = 15_000)
     }
 
-    // ---- the Mission section's source: EZBoards mode or WDP mode (docs/PROTOCOL.md, "Mission source") ----
+    // ---- the Mission section's source: BMS briefing mode or Planner mode (docs/PROTOCOL.md, "Mission source") ----
 
-    /** The mode and WDP mode's snapshot as the PC has them now; [info] carries the same (`BridgeInfo.mission`) on every poll. */
+    /** The mode and Planner mode's snapshot as the PC has them now; [info] carries the same (`BridgeInfo.mission`) on every poll. */
     suspend fun missionSource(): PcAnswer<MissionSourceInfo> =
         answer("GET", "/api/mission/source", MissionSourceInfo.serializer(), timeoutMs = 8_000)
 
     /**
-     * Switches the Mission section to [mode] ([MissionMode.EZBOARDS] or [MissionMode.WDP]) on every device at once. It
+     * Switches the Mission section to [mode] ([MissionMode.BRIEFING] or [MissionMode.WDP]) on every device at once. It
      * asks nothing; the PC resets what the other mode left from an earlier flight than the current one ([planner]: the
      * flight this device's Planner has open, if any) and says what in `reset`. [info] and [mission] follow at once.
      */
     suspend fun setMissionMode(mode: String, planner: LedgerMission? = null): PcAnswer<MissionSourceInfo> =
         answer(
-            "POST", "/api/mission/source" + query("mode=" + enc(mode), planner?.let { "for=" + enc(Repo.json.encodeToString(LedgerMission.serializer(), it)) }),
+            "POST", "/api/mission/source" + query("mode=" + enc(MissionMode.wire(mode)), planner?.let { "for=" + enc(Repo.json.encodeToString(LedgerMission.serializer(), it)) }),
             MissionSourceInfo.serializer(), timeoutMs = 30_000,
         ).alsoRefreshAll()
 
@@ -523,9 +543,9 @@ object MissionLink {
         answer("POST", "/api/mission/source/undo?at=$at", MissionSourceInfo.serializer(), timeoutMs = 15_000).alsoRefreshAll()
 
     /**
-     * **Populate from Planner** (WDP mode): the flight the Planner has open ([PopulateSend.ref] and seat) and its attack;
+     * **Populate from Planner** (Planner mode): the flight the Planner has open ([PopulateSend.ref] and seat) and its attack;
      * the PC takes the cartridge as **saved** — a page with unsaved edits asks first. [PopulateSend.from] is filled in with
-     * [platform] when empty. Refused in words ([PcAnswer.error]) in EZBoards mode, with no flight open, or when the save
+     * [platform] when empty. Refused in words ([PcAnswer.error]) in BMS briefing mode, with no flight open, or when the save
      * cannot be read; the snapshot on the PC is then as it was. [info] and [mission] follow at once.
      */
     suspend fun populateFromPlanner(send: PopulateSend): PcAnswer<MissionSourceInfo> {
@@ -533,7 +553,7 @@ object MissionLink {
         return answer("POST", "/api/mission/populate", MissionSourceInfo.serializer(), body, timeoutMs = 60_000).alsoRefreshAll()
     }
 
-    /** The part of the poll's key that moves with the mode and WDP mode's snapshot. */
+    /** The part of the poll's key that moves with the mode and Planner mode's snapshot. */
     private fun modeKey(i: BridgeInfo): String =
         "${i.mission.mode}-${i.mission.populated?.at ?: 0}-${i.mission.populated?.changed?.joinToString(",").orEmpty()}"
 

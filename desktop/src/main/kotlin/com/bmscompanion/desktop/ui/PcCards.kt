@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui
 
+import com.bmscompanion.app.ui.components.bandRow
+import com.bmscompanion.app.ui.theme.hudGround
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -62,6 +65,7 @@ import com.bmscompanion.app.data.mission.LinkState
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.data.update.Progress
 import com.bmscompanion.app.data.update.formatBytes
+import com.bmscompanion.app.data.update.UpdateResult
 import com.bmscompanion.app.data.update.Updates
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.components.ruledRow
@@ -70,6 +74,7 @@ import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.LocalExtra
 import com.bmscompanion.desktop.AutoStart
 import com.bmscompanion.desktop.Device
+import com.bmscompanion.desktop.LocalPcActions
 import com.bmscompanion.desktop.PcConfig
 import com.bmscompanion.desktop.PcRenderer
 import com.bmscompanion.desktop.PcServer
@@ -79,7 +84,6 @@ import com.bmscompanion.desktop.Prerequisites
 import com.bmscompanion.desktop.serverPort
 import com.bmscompanion.desktop.bridge.Bridge
 import com.bmscompanion.desktop.bridge.BridgeLog
-import com.bmscompanion.desktop.bridge.EzBoardsRunner
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -100,23 +104,21 @@ class PcStatus(
     val info: BridgeInfo?,
     val devices: List<Device>,
     val firewallRule: Boolean,
-    val dotNet8: Boolean,
     val cfg: Map<String, String?>,
 )
 
 @Composable
 fun rememberPcStatus(): PcStatus {
-    var status by remember { mutableStateOf(PcStatus(null, emptyList(), false, true, emptyMap())) }
+    var status by remember { mutableStateOf(PcStatus(null, emptyList(), false, emptyMap())) }
     val ticks by Bridge.ticks.collectAsState()
     LaunchedEffect(Unit) {
         var fwCheckedAt = 0L
         var fw = false
-        val dotNet = withContext(Dispatchers.IO) { SystemTools.dotNet8Installed() }
         while (true) {
             status = withContext(Dispatchers.IO) {
                 if (System.currentTimeMillis() - fwCheckedAt > 15_000) { fw = SystemTools.firewallRuleExists(); fwCheckedAt = System.currentTimeMillis() }
                 val cfg = listOf("g_nPrintToFile", "g_bBriefHTML", "g_bTacviewRealTime", "g_bTacviewAcmi").associateWith { Bridge.install.cfgValue(it) }
-                PcStatus(if (Bridge.running) Bridge.info() else null, PcServer.recentDevices(), fw, dotNet, cfg)
+                PcStatus(if (Bridge.running) Bridge.info() else null, PcServer.recentDevices(), fw, cfg)
             }
             delay(2000)
         }
@@ -129,12 +131,12 @@ fun rememberPcStatus(): PcStatus {
 
 @Composable
 fun StatusRow(label: String, value: String, ok: Boolean, labelWidth: Int = 104) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.bandRow().fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         // green when it is so, grey otherwise (the review, 2.3: a lamp is never brass)
         com.bmscompanion.app.ui.components.Lamp(if (ok) Hud.Green else Hud.TextFaint, on = ok)
         Spacer(Modifier.width(8.dp))
-        Text(label, Modifier.width(labelWidth.dp), fontSize = 13.sp, color = Hud.TextDim)
-        Text(value, fontSize = 13.sp, color = Hud.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, Modifier.width(labelWidth.dp), fontSize = 13.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight())
+        Text(value, fontSize = 13.sp, color = Hud.Text, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -169,7 +171,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, modi
 }
 
 @Composable
-private fun Overline(text: String) = Text(text, style = LocalExtra.current.overline, color = Hud.TextFaint, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+private fun Overline(text: String) = Text(text, style = LocalExtra.current.overline, color = Hud.LabelFaint, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
 
 @Composable
 fun FirewallButton() {
@@ -249,8 +251,7 @@ private fun AcmiRow() {
  * Under the Windows look and feel Swing's chooser walks the Windows shell (`sun.awt.shell.Win32ShellFolder2`) for the
  * places list and the folder icons, and that throws on plenty of ordinary machines — a OneDrive folder, a mapped or
  * removable drive, an entry under "This PC". The throw lands on the UI thread, which is Compose's thread here, and the
- * window goes with it. Two pilots hit exactly that: EZBoards anywhere but `BMS\Tools` means browsing for it, and
- * browsing crashed the app, while EZBoards inside `Tools` is found on its own and never opens a chooser at all.
+ * window goes with it. Two pilots hit exactly that, browsing for a tool kept outside `BMS\Tools`.
  *
  * So the chooser is kept off the shell, it opens where the answer probably is instead of at "This PC", and anything
  * that still goes wrong is written to the log and answered with a null — every folder here can also be typed into the
@@ -494,6 +495,18 @@ fun SetupChecklistCard(status: PcStatus) {
         )
         val rt = cfg["g_bTacviewRealTime"]
         val acmi = cfg["g_bTacviewAcmi"]
+        val launcher = status.info?.tacview?.launcherAcmi
+        val tvLamps: @Composable () -> Unit = {
+            com.bmscompanion.app.ui.components.BandedRows(bleed = 0.dp) {
+                StatusRow("g_bTacviewRealTime 1", if (rt == "1") "in the cfg" else "not in the cfg", rt == "1", labelWidth = 210)
+                StatusRow("g_bTacviewAcmi 1", if (acmi == "1") "in the cfg" else "not in the cfg", acmi == "1", labelWidth = 210)
+                StatusRow(
+                    "ACMI Recording in the Launcher",
+                    when (launcher) { true -> "on: records in 3D"; false -> "off: press F in 3D"; null -> "not known: press F in 3D if it is off" },
+                    launcher == true, labelWidth = 210,
+                )
+            }
+        }
         val tvActions = listOfNotNull(userCfg?.let { f -> "Edit Falcon BMS User.cfg" to { if (f.isFile) SystemTools.openInNotepad(f.path) else SystemTools.open(f.parent) } })
         add(
             when {
@@ -502,8 +515,9 @@ fun SetupChecklistCard(status: PcStatus) {
                 rt != "1" -> Step("Live traffic", Check.TODO, "Add these lines to Falcon BMS User.cfg, then restart BMS:", tvActions, "set g_bTacviewRealTime 1\nset g_bTacviewAcmi 1")
                 acmi == "0" -> Step("Live traffic", Check.PROBLEM, "g_bTacviewAcmi is 0: set it to 1 (the real-time stream needs ACMI recording).", tvActions)
                 info?.bms?.flying == true -> Step("Live traffic", Check.TODO, "Config is right. Start ACMI recording in 3D (default key F).")
-                else -> Step("Live traffic", Check.OK, "Config is right. The feed connects in 3D while ACMI recording is on.")
-            }.copy(required = false, anchor = com.bmscompanion.app.ui.screens.SetupAnchor.LIVE_TRAFFIC)
+                launcher == true -> Step("Live traffic", Check.OK, "All set. The feed connects when you enter 3D.")
+                else -> Step("Live traffic", Check.OK, "Config is right. The feed connects in 3D while ACMI recording is on: switch on ACMI Recording in the Launcher (Display & Output), or press F in 3D.")
+            }.copy(required = false, content = if (s.TacviewEnabled) tvLamps else null, anchor = com.bmscompanion.app.ui.screens.SetupAnchor.LIVE_TRAFFIC)
         )
         val kb = info?.kneeboard
         val kbPick = "Choose HTML Briefing folder…" to {
@@ -522,17 +536,11 @@ fun SetupChecklistCard(status: PcStatus) {
                 else -> Step("HTML Briefing kneeboard", Check.OK, "${kb.pages} pages, ready: ${kb.path}", listOf(kbPick))
             }.copy(required = false)
         )
-        val last = info?.ezBoards?.lastRun
-        val ezPick = "Choose EZBoards folder…" to {
-            pickFolder("Select the EZBoards folder (contains EZBOARDS.BAT)", s.EzBoardsDir ?: install.defaultEzBoardsDir()) { p -> if (EzBoardsRunner.isValidDir(p)) Bridge.update { it.copy(EzBoardsDir = p) } }
-        }
+        val last = info?.pages?.lastRun
         add(
             when {
-                !EzBoardsRunner.isValidDir(s.EzBoardsDir) -> Step("EZBoards kneeboards", Check.TODO, "EZBoards folder not set (a separate download from the Falcon BMS forum).", listOf(ezPick))
-                !status.dotNet8 -> Step("EZBoards kneeboards", Check.PROBLEM, "Folder OK, but the .NET 8 runtime was not found. EZBoards will not run without it.",
-                    listOf("Get .NET 8 runtime" to { SystemTools.openUrl("https://dotnet.microsoft.com/en-us/download/dotnet/8.0") }))
-                last != null && !last.ok -> Step("EZBoards kneeboards", Check.PROBLEM, "Last run failed: ${last.message}", listOf(ezPick))
-                else -> Step("EZBoards kneeboards", Check.OK, "Ready: ${s.EzBoardsDir}")
+                last != null && !last.ok -> Step("Briefing kneeboards", Check.PROBLEM, "The last pages were not made: ${last.message}")
+                else -> Step("Briefing kneeboards", Check.OK, if (s.PagesOnPrint) "Made by BMS Companion when you press PRINT. Their look is chosen on Plan › Kneeboards." else "Made from Plan › Kneeboards (not at PRINT: switched off).")
             }.copy(required = false)
         )
     }
@@ -572,7 +580,7 @@ fun SetupChecklistCard(status: PcStatus) {
                     }
                     Text(st.text, fontSize = 12.sp, color = if (st.state == Check.PROBLEM) Hud.Red else Hud.TextDim, lineHeight = 16.sp)
                     st.code?.let {
-                        Text(it, Modifier.border(1.dp, Hud.Outline, RoundedCornerShape(2.dp)).background(Hud.Bg).padding(horizontal = 8.dp, vertical = 5.dp),
+                        Text(it, Modifier.border(1.dp, Hud.Outline, RoundedCornerShape(2.dp)).hudGround().padding(horizontal = 8.dp, vertical = 5.dp),
                             style = LocalExtra.current.monoSmall, color = Hud.Text)
                     }
                     if (st.actions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -596,9 +604,9 @@ private fun SmallButton(text: String, icon: androidx.compose.ui.graphics.vector.
 /**
  * What else this PC needs for the parts of BMS Companion that lean on something Windows may not have.
  *
- * The program itself brings its own Java runtime and needs nothing. Two things it does are different: EZBoards is
- * a .NET program, and a board in a headset is drawn by OpenKneeboard inside a WebView2 window. Without those, the
- * failure is silent and baffling — a button that does nothing, a kneeboard tab that stays white — so they are
+ * The program itself brings its own Java runtime and needs nothing. One thing it does is different:
+ * a board in a headset is drawn by OpenKneeboard inside a WebView2 window. Without those, the failure is silent and
+ * baffling — a kneeboard tab that stays white — so they are
  * checked here, named, and each one links to the page its own makers publish it on. Nothing is downloaded or
  * installed by BMS Companion.
  *
@@ -606,9 +614,9 @@ private fun SmallButton(text: String, icon: androidx.compose.ui.graphics.vector.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PrerequisitesCard(status: PcStatus) {
+fun PrerequisitesCard() {
     var dismissed by remember { mutableStateOf(false) }
-    val needs = remember(status.dotNet8, dismissed) { Prerequisites.check { status.dotNet8 } }
+    val needs = remember(dismissed) { Prerequisites.check() }
     val missing = needs.filter { !it.installed }
     val firstRun = remember { Prerequisites.firstRunOfThisVersion() }
     if (dismissed || (missing.isEmpty() && !firstRun)) return
@@ -637,12 +645,11 @@ fun PrerequisitesCard(status: PcStatus) {
     }
 }
 
-/** Settings of the part that reads Falcon BMS: folders, live traffic, EZBoards, port. */
+/** Settings of the part that reads Falcon BMS: folders, live traffic, kneeboards, port. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BmsSettingsCard() {
     val s by Bridge.settings.collectAsState()
-    var ez by remember(s.EzBoardsDir) { mutableStateOf(s.EzBoardsDir.orEmpty()) }
     var exporter by remember(s.KneeboardExporterDir) { mutableStateOf(s.KneeboardExporterDir.orEmpty()) }
     var bmsDir by remember(s.BmsDirOverride) { mutableStateOf(s.BmsDirOverride.orEmpty()) }
     var picsDir by remember(s.PicturesDirOverride) { mutableStateOf(s.PicturesDirOverride.orEmpty()) }
@@ -652,13 +659,8 @@ fun BmsSettingsCard() {
     var port by remember(s.Port) { mutableStateOf(s.Port.toString()) }
 
     SectionCard("Falcon BMS settings", accent = Hud.Green) {
-        Overline("EZBOARDS")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field("EZBoards folder", ez, { ez = it }, Modifier.weight(1f))
-            SmallButton("Browse…", null, primary = false) { pickFolder("Select the EZBoards folder (contains EZBOARDS.BAT)", ez.ifBlank { null }) { p -> Bridge.update { it.copy(EzBoardsDir = p) } } }
-        }
-        if (ez != s.EzBoardsDir.orEmpty()) SmallButton("Save folder", null, primary = true) { Bridge.update { it.copy(EzBoardsDir = ez.trim().ifEmpty { null }) } }
-        Toggle("Generate kneeboards automatically when the briefing is printed", null, s.AutoEzBoardsOnPrint) { on -> Bridge.update { it.copy(AutoEzBoardsOnPrint = on) } }
+        Overline("KNEEBOARDS")
+        Toggle("Make the kneeboard pages when the briefing is printed", null, s.PagesOnPrint) { on -> Bridge.update { it.copy(PagesOnPrint = on) } }
 
         Overline("LIVE TRAFFIC (BMS'S ACMI STREAM)")
         Toggle("Read other aircraft from BMS's Tacview stream", "Needs set g_bTacviewRealTime 1 and ACMI recording in 3D", s.TacviewEnabled) { on -> Bridge.update { it.copy(TacviewEnabled = on) } }
@@ -764,7 +766,7 @@ fun StartupCard() {
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { withWindows = withContext(Dispatchers.IO) { AutoStart.state() } }
     SectionCard("Start-up and closing", accent = Hud.TextDim) {
-        Toggle("Keep running in the tray when the window is closed", "Phones, tablets and browsers stay connected. Exit from the tray icon.", PcConfig.closeToTray) { PcConfig.keepInTray(it) }
+        Toggle("Keep running in the tray when the window is closed", "Phones, tablets and browsers stay connected. Exit is below, and in the tray icon's menu.", PcConfig.closeToTray) { PcConfig.keepInTray(it) }
         Toggle(
             "Start with Windows",
             when {
@@ -785,7 +787,39 @@ fun StartupCard() {
             PcConfig.startMinimized,
         ) { PcConfig.setStartMinimized(it) }
         problem?.let { Text(it, fontSize = 12.sp, color = Hud.Red) }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Exit BMS Companion", fontSize = 14.sp, color = Hud.Text)
+                Text("Stops the program and its server. Phones, tablets and VR boards lose this PC until it is started again.", fontSize = 12.sp, color = Hud.TextDim)
+            }
+            Spacer(Modifier.width(12.dp))
+            SmallButton("Exit", Icons.Default.PowerSettingsNew, primary = false, onClick = LocalPcActions.current.exit)
+        }
     }
+}
+
+/** What an exit now would cost, in a line to ask with; null when nobody would notice. */
+suspend fun exitCosts(): String? = withContext(Dispatchers.IO) {
+    val devices = PcServer.recentDevices().size
+    val bms = Bridge.running && Bridge.info().bms.running
+    val now = listOfNotNull(
+        if (devices == 1) "1 device is connected" else if (devices > 1) "$devices devices are connected" else null,
+        if (bms) "Falcon BMS is running" else null,
+    )
+    if (now.isEmpty()) null else now.joinToString(" and ") + ". Tablets, browsers and VR boards lose this PC until BMS Companion is started again."
+}
+
+@Composable
+fun ExitDialog(costs: String, onExit: () -> Unit, onCancel: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onCancel,
+        confirmButton = { SmallButton("Exit", null, primary = true, onClick = onExit) },
+        dismissButton = { SmallButton("Cancel", null, primary = false, onClick = onCancel) },
+        title = { Text("Exit BMS Companion?", color = Hud.Text, fontSize = 16.sp) },
+        text = { Text(costs, color = Hud.TextDim, fontSize = 13.sp, lineHeight = 18.sp) },
+        containerColor = Hud.Surface,
+    )
 }
 
 /**
@@ -858,6 +892,12 @@ fun PcStatusCard(status: PcStatus) {
     }
 }
 
+/** How the last update ended, one quiet line. */
+@Composable
+private fun LastUpdate(r: UpdateResult) {
+    Text(r.text, fontSize = 13.sp, color = if (r.ok) Hud.TextDim else Hud.Caution)
+}
+
 /**
  * Whether a newer BMS Companion is out, on the server page.
  *
@@ -865,12 +905,18 @@ fun PcStatusCard(status: PcStatus) {
  * see for months. The full About page has the release notes and does the installing; this says there is something
  * to read, and gets out of the way when there is not.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdateCard(onOpenAbout: (() -> Unit)? = null) {
     val state by Updates.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { Updates.check() }
-    val latest = state.latest ?: return
+    val latest = state.latest
+    val last = state.last
+    if (latest == null) {
+        if (last != null) SectionCard("Updates", accent = if (last.ok) Hud.Green else Hud.Caution) { LastUpdate(last) }
+        return
+    }
     val progress = state.progress
     val busy = progress != null && progress.stage in setOf(Progress.Stage.DOWNLOADING, Progress.Stage.VERIFYING, Progress.Stage.INSTALLING)
 
@@ -892,9 +938,16 @@ fun UpdateCard(onOpenAbout: (() -> Unit)? = null) {
             }
             Text(it.text, fontSize = 12.sp, color = if (it.stage == Progress.Stage.FAILED) Hud.Red else Hud.Cyan)
         }
+        last?.let { Spacer(Modifier.height(6.dp)); LastUpdate(it) }
+        val byHand = Updates.byHand(latest)
+        Updates.installer?.how?.let { Spacer(Modifier.height(6.dp)); Text(it, fontSize = 12.sp, color = Hud.TextDim) }
+        if (byHand != null && state.latestDownloaded && progress == null) { Spacer(Modifier.height(6.dp)); Text("Downloaded. $byHand", fontSize = 12.sp, color = Hud.TextDim) }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!busy) SmallButton("Download and install", null, primary = true) { scope.launch { Updates.update(latest) } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!busy && !(byHand != null && state.latestDownloaded))
+                SmallButton(if (byHand == null) "Download and install" else "Download", null, primary = true) { scope.launch { Updates.update(latest) } }
+            if (!busy && state.latestDownloaded && (byHand != null || progress?.stage == Progress.Stage.FAILED))
+                SmallButton("Open folder", null, primary = byHand != null) { Updates.showFile(latest) }
             if (onOpenAbout != null) SmallButton("What's new", null, primary = false, onClick = onOpenAbout)
             SmallButton("Release page", null, primary = false) { SystemTools.openUrl(AppVersion.RELEASES) }
         }

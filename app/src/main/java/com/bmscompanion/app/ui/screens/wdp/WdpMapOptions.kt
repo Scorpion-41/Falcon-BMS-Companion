@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.headBand
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,6 +53,7 @@ import com.bmscompanion.app.data.wdp.PlannerIntel
 import com.bmscompanion.app.ui.components.MapLook
 import com.bmscompanion.app.ui.components.drawUnitSymbol
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 
 /**
  * The Planner's **Map** page's options, laid out as WDP's MAP tab lays its panel out beside the map (map and grouped
@@ -227,8 +229,12 @@ internal fun MapOptions(d: WdpMapData, actions: MapActions, tools: MapTools, tou
     // ---------------------------------------------------------------- 1. MAP
     OptSection("map", "Map", defaultOpen = true) {
         OptLabel("Style")
-        Segmented("Style", MapLook.styles.map { if (it.first == "topo") "Topo" else it.second }, MapLook.styles.indexOfFirst { it.first == p.style }.coerceAtLeast(0), touch) {
-            p.chooseStyle(MapLook.styles[it].first)
+        // BMS's own charts make up to nine: one row of keys cut every name to two letters, so past five they wrap
+        val styles = MapLook.styles
+        if (styles.size <= 5) Segmented("Style", styles.map { if (it.first == "topo") "Topo" else it.second }, styles.indexOfFirst { it.first == p.style }.coerceAtLeast(0), touch) {
+            p.chooseStyle(styles[it].first)
+        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            styles.forEach { (id, name) -> SmallChip(name, id == p.style, touch, "Style/$id") { p.chooseStyle(id) } }
         }
         // Off: the mission as the Mission map and the VR map board draw it; on: as WDP draws it
         OptSwitch("WdpLook", "WDP's look (Falcas)", p.wdpLook.on, rowH) { p.wdpLook.set(it) }
@@ -342,7 +348,7 @@ internal fun MapOptions(d: WdpMapData, actions: MapActions, tools: MapTools, tou
             Slider(
                 value = p.fill.toFloat(), onValueChange = { p.chooseFill(it.toInt()) }, valueRange = 0f..100f,
                 modifier = Modifier.weight(1f).height(if (touch) 40.dp else 26.dp),
-                colors = SliderDefaults.colors(thumbColor = Hud.Amber, activeTrackColor = Hud.Amber.copy(alpha = 0.65f), inactiveTrackColor = Hud.Outline.copy(alpha = 0.7f)),
+                colors = SliderDefaults.colors(thumbColor = Hud.Amber, activeTrackColor = Hud.Amber.ink(0.65f), inactiveTrackColor = Hud.Outline.copy(alpha = 0.7f)),
             )
             Spacer(Modifier.width(6.dp))
             Text("${p.fill}%", color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.width(38.dp))
@@ -507,15 +513,16 @@ internal fun OptSection(
 ) {
     val open = WdpMapPrefs.open(key, defaultOpen)
     Column(Modifier.fillMaxWidth()) {
-        if (!nested) Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.45f)))
+        if (!nested) Spacer(Modifier.height(4.dp))
         Row(
             Modifier.fillMaxWidth().heightIn(min = if (WdpTouch.device) 44.dp else 28.dp).clip(RoundedCornerShape(4.dp))
-                .clickable { WdpMapPrefs.setOpen(key, !open) }.mapControl("Section/$key").padding(top = if (nested) 2.dp else 6.dp, bottom = 2.dp),
+                .then(if (nested) Modifier else Modifier.headBand())
+                .clickable { WdpMapPrefs.setOpen(key, !open) }.mapControl("Section/$key").padding(horizontal = if (nested) 0.dp else 6.dp).padding(top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(if (open) "▾" else "▸", color = Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.width(14.dp))
             Text(
-                if (nested) title else title.uppercase(), color = if (nested) Hud.TextDim else Hud.TextFaint,
+                if (nested) title else title.uppercase(), color = if (nested) Hud.Label else Hud.Head,
                 fontSize = if (nested) 12.sp else 11.sp, fontWeight = FontWeight.Bold, letterSpacing = if (nested) 0.sp else 0.8.sp,
                 modifier = Modifier.weight(1f),
             )
@@ -526,7 +533,7 @@ internal fun OptSection(
 }
 
 @Composable
-internal fun OptLabel(text: String) = Text(text, color = Hud.TextDim, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+internal fun OptLabel(text: String) = Text(text, color = Hud.Label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
 
 @Composable
 internal fun OptNote(text: String) = Text(text, color = Hud.TextFaint, fontSize = 11.5.sp, lineHeight = 15.sp, modifier = Modifier.padding(vertical = 2.dp))
@@ -570,6 +577,8 @@ private val KEY_SHAPE = RoundedCornerShape(3.dp)
 
 /** A chosen key: a thin brass bar along its foot, never a fill (the review, 2.6). */
 private fun Modifier.selectedBar(on: Boolean): Modifier = if (!on) this else drawBehind {
+    // the light panel's plate under the bar, as the two-way switches have (Components.kt, SwitchPosition)
+    if (Hud.screenLight) drawRect(Hud.Surface3)
     val h = 2.dp.toPx()
     drawRect(Hud.Amber, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
 }
@@ -616,13 +625,13 @@ private fun Stepper(name: String, text: String, touch: Boolean, minus: () -> Uni
 
 /** A small square key with a glyph ("⟳", "+", "×"). */
 @Composable
-internal fun IconKey(name: String?, glyph: String, touch: Boolean, onClick: () -> Unit) {
+internal fun IconKey(name: String?, glyph: String, touch: Boolean, onClick: () -> Unit) { com.bmscompanion.app.ui.theme.Steady {
     Box(
         Modifier.size(if (touch) 40.dp else 24.dp).clip(KEY_SHAPE).border(1.dp, Hud.OutlineStrong, KEY_SHAPE).clickable(onClick = onClick)
             .then(if (name != null) Modifier.mapControl(name) else Modifier),
         contentAlignment = Alignment.Center,
     ) { Text(glyph, color = Hud.Text, fontSize = if (touch) 17.sp else 14.sp) }
-}
+} }
 
 @Composable
 private fun Lamp(ink: Color) {
@@ -649,7 +658,7 @@ private fun OptButtonBox(name: String, text: String, touch: Boolean, enabled: Bo
     // a key as KeyButton/KeyOutlinedButton draw it: no fill, a hairline edge; the lit one (Measure on) in brass
     val edge = when {
         !enabled -> Hud.Outline
-        primary -> Hud.Amber.copy(alpha = 0.8f)
+        primary -> Hud.Amber.ink(0.8f)
         else -> Hud.OutlineStrong
     }
     Box(

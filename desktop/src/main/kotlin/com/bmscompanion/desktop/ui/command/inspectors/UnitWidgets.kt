@@ -1,5 +1,8 @@
 package com.bmscompanion.desktop.ui.command.inspectors
 
+import com.bmscompanion.app.ui.components.bandRow
+import com.bmscompanion.app.ui.components.rowBand
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,7 +82,7 @@ fun InspectorHead(title: String, kind: String, facts: String? = null, ink: Color
             flag?.invoke()
             Text(title, color = ink, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Text(kind.uppercase(), color = Hud.TextFaint, fontSize = 10.sp, letterSpacing = 1.sp)
+        Text(kind.uppercase(), color = Hud.Label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
         if (facts != null) Text(facts, color = Hud.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
     }
     Rule()
@@ -88,12 +91,12 @@ fun InspectorHead(title: String, kind: String, facts: String? = null, ink: Color
 /** A ruled row: [label] in the label column, [content] beside it. */
 @Composable
 fun Line(label: String, tip: String? = null, content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = 6.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-        val l: @Composable () -> Unit = { Text(label, color = Hud.TextDim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(LABEL_W)) }
+    Row(Modifier.bandRow().fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = 6.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        val l: @Composable () -> Unit = { Text(label, color = Hud.Label, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(LABEL_W)) }
         if (tip != null) Tip(tip) { l() } else l()
         content()
     }
-    Rule(0.14f)
+    if (!com.bmscompanion.desktop.ui.command.LocalFactBands.current) Rule(0.14f)
 }
 
 /**
@@ -151,15 +154,21 @@ fun NumLine(label: String, value: Long, range: LongRange, tip: String? = null, u
 fun TextLine(label: String, value: String, tip: String? = null, commit: (String) -> String?) =
     Line(label, tip) { EditBox(value, Modifier.weight(1f), commit = commit) }
 
-/** A drop-down of [options] (value, text); [searchable] adds a filter box for long lists. */
+/**
+ * A drop-down of [options] (value, text); [searchable] adds a filter box for long lists. An option [taken] gives a
+ * reason for is greyed with it and cannot be picked; [head] titles a group on its first option (not while filtering).
+ */
 @Composable
-fun <T> Choice(current: T, options: List<Pair<T, String>>, modifier: Modifier = Modifier, enabled: Boolean = true, searchable: Boolean = options.size > 14, lead: ((T) -> (@Composable () -> Unit)?)? = null, onPick: (T) -> Unit) {
+fun <T> Choice(
+    current: T, options: List<Pair<T, String>>, modifier: Modifier = Modifier, enabled: Boolean = true, searchable: Boolean = options.size > 14,
+    lead: ((T) -> (@Composable () -> Unit)?)? = null, taken: ((T) -> String?)? = null, head: ((T) -> String?)? = null, onPick: (T) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("") }
     val label = options.firstOrNull { it.first == current }?.second ?: current?.toString() ?: "—"
     Box(modifier) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(Hud.Surface)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).hudPlate()
                 .border(1.dp, Hud.Outline.copy(alpha = 0.55f), RoundedCornerShape(3.dp))
                 .clickable(enabled = enabled) { open = true; filter = "" }.padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -167,7 +176,7 @@ fun <T> Choice(current: T, options: List<Pair<T, String>>, modifier: Modifier = 
             lead?.invoke(current)?.invoke()
             Text("$label  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (enabled) Hud.Text else Hud.TextFaint, fontSize = 12.sp)
         }
-        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface).widthIn(min = 200.dp, max = 420.dp).heightIn(max = 460.dp)) {
+        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.hudPlate().widthIn(min = 200.dp, max = 420.dp).heightIn(max = 460.dp)) {
             if (searchable) {
                 BasicTextField(
                     filter, { filter = it }, singleLine = true,
@@ -178,8 +187,16 @@ fun <T> Choice(current: T, options: List<Pair<T, String>>, modifier: Modifier = 
             }
             val shown = if (filter.isBlank()) options else options.filter { it.second.contains(filter.trim(), ignoreCase = true) }
             shown.take(400).forEach { (v, t) ->
+                if (filter.isBlank()) head?.invoke(v)?.let { Text(it.uppercase(), color = Hud.TextFaint, fontSize = 10.sp, letterSpacing = 1.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp)) }
+                val why = if (v == current) null else taken?.invoke(v)
                 DropdownMenuItem(
-                    text = { Row(verticalAlignment = Alignment.CenterVertically) { lead?.invoke(v)?.invoke(); Text(t, fontSize = 12.sp, color = if (v == current) Hud.Amber else Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            lead?.invoke(v)?.invoke()
+                            Text(if (why == null) t else "$t  ·  $why", fontSize = 12.sp, color = if (v == current) Hud.Amber else if (why != null) Hud.TextFaint else Hud.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    },
+                    enabled = why == null,
                     onClick = { open = false; if (v != current) onPick(v) }, modifier = Modifier.height(26.dp),
                 )
             }
@@ -203,7 +220,7 @@ fun Buttons(content: @Composable RowScope.() -> Unit) {
 fun SmallButton(text: String, enabled: Boolean = true, danger: Boolean = false, tip: String? = null, onClick: () -> Unit) {
     val body: @Composable () -> Unit = {
         Text(
-            text, Modifier.clip(RoundedCornerShape(3.dp)).background(Hud.Surface)
+            text, Modifier.clip(RoundedCornerShape(3.dp)).hudPlate()
                 .border(1.dp, if (enabled) (if (danger) Hud.Red.copy(alpha = 0.7f) else Hud.Outline) else Hud.Outline.copy(alpha = 0.35f), RoundedCornerShape(3.dp))
                 .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 7.dp, vertical = 3.dp),
             color = if (!enabled) Hud.TextFaint else if (danger) Hud.Red else Hud.Text, fontSize = 11.5.sp, maxLines = 1,
@@ -222,12 +239,12 @@ fun LinkText(text: String, onClick: () -> Unit) =
 fun MiniTable(heads: List<Pair<String, Dp>>, rows: List<List<String>>, selected: Int = -1, maxHeight: Dp = 240.dp, inks: List<Color?> = emptyList(), onRow: ((Int) -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         Row(Modifier.fillMaxWidth().background(Hud.Surface.copy(alpha = 0.6f)).height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            heads.forEach { (h, w) -> Text(h.uppercase(), color = Hud.TextFaint, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.width(w).padding(horizontal = 3.dp)) }
+            heads.forEach { (h, w) -> Text(h.uppercase(), color = Hud.LabelFaint, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.width(w).padding(horizontal = 3.dp)) }
         }
         Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
             rows.forEachIndexed { i, r ->
                 Row(
-                    Modifier.fillMaxWidth().height(21.dp).background(if (i == selected) Hud.Amber.copy(alpha = 0.16f) else Color.Transparent)
+                    Modifier.fillMaxWidth().height(21.dp).then(if (i == selected) Modifier.background(Hud.Amber.copy(alpha = 0.16f)) else Modifier.rowBand(i))
                         .then(if (onRow != null) Modifier.clickable { onRow(i) } else Modifier),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -236,7 +253,6 @@ fun MiniTable(heads: List<Pair<String, Dp>>, rows: List<List<String>>, selected:
                             modifier = Modifier.width(heads.getOrNull(j)?.second ?: 60.dp).padding(horizontal = 3.dp))
                     }
                 }
-                Rule(0.1f)
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -73,6 +74,7 @@ import com.bmscompanion.app.ui.components.TheaterMap
 import com.bmscompanion.app.ui.components.rememberMapState
 import com.bmscompanion.app.ui.components.safeText
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import com.bmscompanion.app.ui.theme.Mono
 import kotlinx.coroutines.delay
@@ -245,11 +247,11 @@ private fun GameMenu(level: Level, onLevel: (Level) -> Unit, onBack: () -> Unit,
                 GameMode.values().forEach { gm ->
                     val best = Repo.getInt("bullseye_best_${gm.name}_${level.name}", 0)
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Hud.Surface).border(1.dp, Hud.Outline, RoundedCornerShape(16.dp))
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).hudPlate().border(1.dp, Hud.Outline, RoundedCornerShape(16.dp))
                             .clickable { onStart(gm) }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF06140C)).border(1.5.dp, Hud.Green, CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(54.dp).clip(CircleShape).background(Hud.inset(Color(0xFF06140C))).border(1.5.dp, Hud.Green, CircleShape), contentAlignment = Alignment.Center) {
                             MiniScopeIcon(gm)
                         }
                         Spacer(Modifier.width(14.dp))
@@ -258,7 +260,7 @@ private fun GameMenu(level: Level, onLevel: (Level) -> Unit, onBack: () -> Unit,
                             Text(gm.blurb, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("BEST", style = LocalExtra.current.overline, color = Hud.TextFaint)
+                            Text("BEST", style = LocalExtra.current.overline, color = Hud.LabelFaint)
                             Text(if (best > 0) "$best" else "—", style = LocalExtra.current.mono, color = Hud.Amber)
                         }
                     }
@@ -278,8 +280,8 @@ private fun GameMenu(level: Level, onLevel: (Level) -> Unit, onBack: () -> Unit,
 private fun MiniScopeIcon(gm: GameMode) {
     Canvas(Modifier.size(36.dp)) {
         val c = center; val r = size.minDimension / 2
-        drawCircle(Hud.Green.copy(alpha = 0.6f), r * 0.95f, c, style = Stroke(2f))
-        drawCircle(Hud.Green.copy(alpha = 0.4f), r * 0.5f, c, style = Stroke(1.5f))
+        drawCircle(Hud.Green.ink(0.6f), r * 0.95f, c, style = Stroke(2f))
+        drawCircle(Hud.Green.ink(0.4f), r * 0.5f, c, style = Stroke(1.5f))
         when (gm) {
             GameMode.CLOCK -> for (i in 0 until 12) { val a = Math.toRadians(i * 30.0); drawLine(Hud.Green, Offset(c.x + (r * 0.75f * sin(a)).toFloat(), c.y - (r * 0.75f * cos(a)).toFloat()), Offset(c.x + (r * 0.95f * sin(a)).toFloat(), c.y - (r * 0.95f * cos(a)).toFloat()), 2f) }
             else -> { drawCircle(Hud.Cyan, 3f, c); drawCircle(Hud.Red, 4f, Offset(c.x + r * 0.5f, c.y - r * 0.4f)) }
@@ -392,7 +394,7 @@ private fun GamePlay(mode: GameMode, level: Level, onExit: () -> Unit) {
 
 @Composable
 private fun CallBox(r: Round) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF06140C)).border(1.dp, Hud.Green.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Hud.inset(Color(0xFF06140C))).border(1.dp, Hud.Green.ink(0.5f), RoundedCornerShape(14.dp)).padding(14.dp)) {
         Text(r.prompt, fontFamily = Mono, color = Hud.Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         if (r.subPrompt.isNotBlank()) Text(r.subPrompt, color = Hud.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
     }
@@ -411,7 +413,7 @@ private fun ResultBox(r: Result, onNext: () -> Unit) {
         LinearProgressIndicator(progress = { anim }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)), color = color, trackColor = Hud.Surface3)
         Text(r.detail, fontFamily = Mono, fontSize = 13.sp, color = Hud.Text)
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(3.dp)).clickable(onClick = onNext).padding(14.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Amber.ink(0.8f), RoundedCornerShape(3.dp)).clickable(onClick = onNext).padding(14.dp), contentAlignment = Alignment.Center) {
             Text("NEXT CALL", color = Hud.Amber, fontWeight = FontWeight.Bold)
         }
     }
@@ -431,7 +433,7 @@ private fun Keypad(brg: String, rng: String, active: Int, single: Boolean, onFie
                     val special = k == "RCL" || k == "ENTR"
                     Box(
                         Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (k == "ENTR") Hud.Green.copy(alpha = 0.25f) else Hud.Surface3)
+                            .background(if (k == "ENTR") Hud.tint(Hud.Green, 0.25f) else Hud.Surface3)
                             .border(1.dp, if (k == "ENTR") Hud.Green else Hud.Outline, RoundedCornerShape(10.dp))
                             .clickable { when (k) { "RCL" -> onClear(); "ENTR" -> onEnter(); else -> onDigit(k) } },
                         contentAlignment = Alignment.Center,
@@ -445,7 +447,7 @@ private fun Keypad(brg: String, rng: String, active: Int, single: Boolean, onFie
 @Composable
 private fun DedField(label: String, value: String, unit: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B1A0F)).border(if (active) 2.dp else 1.dp, if (active) Hud.Green else Hud.Outline, RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(10.dp)).background(Hud.inset(Color(0xFF0B1A0F))).border(if (active) 2.dp else 1.dp, if (active) Hud.Green else Hud.Outline, RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, fontFamily = Mono, color = Hud.TextDim, fontSize = 12.sp)
@@ -458,12 +460,12 @@ private fun DedField(label: String, value: String, unit: String, active: Boolean
 @Composable
 private fun DrillCard(r: Round, result: Result?, modifier: Modifier) {
     val tm = rememberTextMeasurer()
-    Canvas(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF040A06))) {
+    Canvas(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF040A06))) { com.bmscompanion.app.ui.theme.onGlass {
         val c = center; val rad = size.minDimension * 0.42f
         // compass rose rotated heading-up
         val hdg = r.ownHdg.toFloat()
         rotate(-hdg, c) {
-            drawCircle(Hud.Green.copy(alpha = 0.5f), rad, c, style = Stroke(2f))
+            drawCircle(Hud.Green.ink(0.5f), rad, c, style = Stroke(2f))
             for (d in 0 until 360 step 10) {
                 val a = Math.toRadians(d.toDouble()); val len = if (d % 30 == 0) 18f else 8f
                 drawLine(Hud.Green.copy(alpha = if (d % 30 == 0) 0.9f else 0.4f), Offset(c.x + ((rad - len) * sin(a)).toFloat(), c.y - ((rad - len) * cos(a)).toFloat()), Offset(c.x + (rad * sin(a)).toFloat(), c.y - (rad * cos(a)).toFloat()), 2f)
@@ -481,7 +483,7 @@ private fun DrillCard(r: Round, result: Result?, modifier: Modifier) {
             val rel = Math.toRadians(brg - r.ownHdg)
             drawLine(Hud.Amber, c, Offset(c.x + (rad * sin(rel)).toFloat(), c.y - (rad * cos(rel)).toFloat()), 4f)
         }
-    }
+    } }
 }
 
 @Composable
@@ -498,7 +500,7 @@ private fun HsdScope(r: Round, level: Level, result: Result?, tapEnabled: Boolea
                         onTap(north, east)
                     }
                 },
-        ) {
+        ) { com.bmscompanion.app.ui.theme.onGlass {
             val c = center; val rad = size.minDimension * 0.38f
             val rot = if (headingUp) -r.ownHdg.toFloat() else 0f
             fun pt(n: Double, e: Double) = Offset(c.x + (e / scopeRange * rad).toFloat(), c.y - (n / scopeRange * rad).toFloat())
@@ -506,8 +508,8 @@ private fun HsdScope(r: Round, level: Level, result: Result?, tapEnabled: Boolea
                 // rings every 20 nm from bullseye
                 var ring = 20
                 while (ring <= scopeRange) {
-                    drawCircle(Hud.Cyan.copy(alpha = 0.55f), (ring / scopeRange * rad).toFloat(), c, style = Stroke(2.5f))
-                    if (level.labels) centeredText(tm, "$ring", Offset(c.x + 4f, c.y - (ring / scopeRange * rad).toFloat() + 10f), Hud.Cyan.copy(alpha = 0.7f), 10f)
+                    drawCircle(Hud.Cyan.ink(0.55f), (ring / scopeRange * rad).toFloat(), c, style = Stroke(2.5f))
+                    if (level.labels) centeredText(tm, "$ring", Offset(c.x + 4f, c.y - (ring / scopeRange * rad).toFloat() + 10f), Hud.Cyan.ink(0.7f), 10f)
                     ring += 20
                 }
                 // bearing spokes
@@ -532,7 +534,7 @@ private fun HsdScope(r: Round, level: Level, result: Result?, tapEnabled: Boolea
                     when {
                         res.userX != null -> {
                             val truth = pt(r.tx, r.ty); val user = pt(res.userX, res.userY!!)
-                            res.zoneNm?.let { z -> drawCircle(Hud.Green.copy(alpha = 0.18f), (z / scopeRange * rad).toFloat(), truth); drawCircle(Hud.Green.copy(alpha = 0.7f), (z / scopeRange * rad).toFloat(), truth, style = Stroke(2f)) }
+                            res.zoneNm?.let { z -> drawCircle(Hud.Green.copy(alpha = 0.18f), (z / scopeRange * rad).toFloat(), truth); drawCircle(Hud.Green.ink(0.7f), (z / scopeRange * rad).toFloat(), truth, style = Stroke(2f)) }
                             drawLine(Hud.Amber, c, truth, 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
                             drawLine(Hud.Red, user, truth, 2f)
                             drawCircle(Hud.Magenta, 9f, user, style = Stroke(3f))
@@ -544,7 +546,7 @@ private fun HsdScope(r: Round, level: Level, result: Result?, tapEnabled: Boolea
                 }
             }
             centeredText(tm, "${scopeRange.roundToInt()} NM", Offset(size.width - 60f, size.height - 20f), Hud.TextFaint, 10f)
-        }
+        } }
     }
 }
 
@@ -577,7 +579,7 @@ private fun TheaterBoard(th: Theater, r: Round, level: Level, result: Result?, m
             for (d in 0 until 360 step 30) {
                 val a = Math.toRadians(d.toDouble())
                 val tip = Offset(b.x + (outer * sin(a)).toFloat(), b.y - (outer * cos(a)).toFloat())
-                drawLine(Hud.Cyan.copy(alpha = 0.45f), b, tip, 1.5f)
+                drawLine(Hud.Cyan.ink(0.45f), b, tip, 1.5f)
                 val lp = Offset(b.x + ((outer + 18f) * sin(a)).toFloat(), b.y - ((outer + 18f) * cos(a)).toFloat())
                 val label = if (d == 0) "N" else String.format("%03d", d)
                 val lay = tm.measure(label, labelStyle)
@@ -588,14 +590,14 @@ private fun TheaterBoard(th: Theater, r: Round, level: Level, result: Result?, m
             r.bullseyeName?.let { safeText(tm, it, b + Offset(16f, -24f), TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 5f))) }
             result?.userX?.let { ux ->
                 val t = pr.toScreen(r.tx, r.ty); val u = pr.toScreen(ux, result.userY!!)
-                result.zoneNm?.let { z -> drawCircle(Hud.Green.copy(alpha = 0.18f), pr.pxPerNm * z.toFloat(), t); drawCircle(Hud.Green.copy(alpha = 0.7f), pr.pxPerNm * z.toFloat(), t, style = Stroke(2f)) }
+                result.zoneNm?.let { z -> drawCircle(Hud.Green.copy(alpha = 0.18f), pr.pxPerNm * z.toFloat(), t); drawCircle(Hud.Green.ink(0.7f), pr.pxPerNm * z.toFloat(), t, style = Stroke(2f)) }
                 drawLine(Hud.Amber, b, t, 2.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
                 drawLine(Hud.Red, u, t, 2.5f)
                 drawCircle(Hud.Magenta, 10f, u, style = Stroke(3f))
                 drawHostile(t)
             }
         }
-        Text("$step nm rings", Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Hud.Bg.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 10.sp, color = Hud.TextDim)
+        Text("$step nm rings", Modifier.align(Alignment.TopEnd).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Hud.veil(Hud.Bg, 0.7f)).padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 10.sp, color = Hud.TextDim)
     }
 }
 
@@ -615,7 +617,7 @@ private fun GameOver(mode: GameMode, level: Level, results: List<Int>, onRetry: 
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(3.dp)).clickable(onClick = onRetry).padding(horizontal = 28.dp, vertical = 14.dp)) { Text("FLY AGAIN", color = Hud.Amber, fontWeight = FontWeight.Bold) }
+            Box(Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Amber.ink(0.8f), RoundedCornerShape(3.dp)).clickable(onClick = onRetry).padding(horizontal = 28.dp, vertical = 14.dp)) { Text("FLY AGAIN", color = Hud.Amber, fontWeight = FontWeight.Bold) }
             Box(Modifier.clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)).clickable(onClick = onExit).padding(horizontal = 28.dp, vertical = 14.dp)) { Text("MENU", color = Hud.Text) }
         }
         SectionCard("How to improve", accent = Hud.Cyan) { Paragraph(mode.how) }

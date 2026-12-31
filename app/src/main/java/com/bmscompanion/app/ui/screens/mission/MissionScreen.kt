@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudGround
 import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,7 +77,7 @@ fun MissionScreen(nav: NavHostController) {
     androidx.compose.runtime.LaunchedEffect(group) { MissionNav.noteGroup(group) }
     DisposableEffect(Unit) { onDispose { MissionNav.clearTrail() } }
     androidx.activity.compose.BackHandler(enabled = !MfdFull.on && MissionNav.canGoBack) { MissionNav.back(info.wdpMode) }
-    Column(Modifier.fillMaxSize().background(Hud.Bg)) {
+    Column(Modifier.fillMaxSize().hudGround()) {
         // one bar above every page (MissionBar.kt): group, pages, lamps, source, clock, search
         if (!focused) MissionBar(
             tab, onTab, badge = null,

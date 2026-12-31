@@ -25,7 +25,10 @@
 #    behind (its lock and port files, and the update cache) while keeping every setting the pilot made, and one clears
 #    any BMS Companion shortcut already sitting on a desktop so installing again cannot leave a second icon behind.
 #
-# 4. The version on every page. WiX's dialogs name the product as [ProductName] ("Welcome to the [ProductName] Setup
+# 4. The folder. INSTALLDIR on msiexec's command line is let through to the elevated half (SecureCustomProperties), so the
+#    program can update itself where it is.
+#
+# 5. The version on every page. WiX's dialogs name the product as [ProductName] ("Welcome to the [ProductName] Setup
 #    Wizard", "[ProductName] Setup" in every title bar) and jpackage sets it to the bare name, so nothing said which
 #    version was being installed. ProductName becomes "BMS Companion <ProductVersion>" (the version jpackage wrote,
 #    which is AppVersion.kt's NAME), which is also the name Installed apps shows. Nothing else in the package reads
@@ -185,7 +188,7 @@ function Add-Action($id, $target, $sequence) {
 }
 
 Add-Action 'JpCloseRunningApp' "cmd.exe /c taskkill /F /IM `"$App.exe`"" 1450
-# What a pilot set up is theirs, and an upgrade keeps it: the folders (BMS, EZBoards, HTML Briefing, screenshots),
+# What a pilot set up is theirs, and an upgrade keeps it: the folders (BMS, HTML Briefing, screenshots),
 # the VR boards, the Dashboard layouts, the network port. Only what belongs to the copy being replaced is cleared —
 # the lock and port files of the instance just closed. The update cache is NOT touched here: this installer is very
 # often the file sitting in it, and deleting it mid-install left a pilot whose install was interrupted downloading
@@ -199,7 +202,6 @@ Add-Action 'JpTidyRuntimeFiles' "cmd.exe /c del /q /f `"%APPDATA%\$App\app.lock`
 # a profile whose desktop OneDrive has taken over — is cleared here, and the install then puts exactly one back.
 Add-Action 'JpRemoveOldShortcuts' "cmd.exe /c del /q `"%PUBLIC%\Desktop\$App.lnk`" `"%USERPROFILE%\Desktop\$App.lnk`" `"%OneDrive%\Desktop\$App.lnk`"" 1470
 
-# ---------------- 5. the version in the installer's own words ----------------
 function Get-Property($name) {
     $view = Invoke-Sql "SELECT Value FROM Property WHERE Property = '$name'" $null
     $rec = Invoke-Com $view 'Fetch' 'InvokeMethod' $null
@@ -207,6 +209,15 @@ function Get-Property($name) {
     Invoke-Com $view 'Close' 'InvokeMethod' $null | Out-Null
     return $value
 }
+
+# ---------------- 5. an update stays in the folder it is in ----------------
+# The program updates itself with INSTALLDIR=<its folder> on msiexec's command line (PcUpdate.kt), so a folder the pilot
+# chose is kept. Windows Installer passes a public property on to its elevated half only when it is listed here; unlisted,
+# the folder would be dropped for an account that needs the permission prompt.
+$secure = @((Get-Property 'SecureCustomProperties') -split ';' | Where-Object { $_ })
+if ($secure -notcontains 'INSTALLDIR') { Set-Property 'SecureCustomProperties' (($secure + 'INSTALLDIR') -join ';') }
+
+# ---------------- 6. the version in the installer's own words ----------------
 $productVersion = Get-Property 'ProductVersion'
 if ($productVersion -notmatch '^\d+\.\d+\.\d+$') { throw "the installer's ProductVersion is not a version: $productVersion" }
 $productName = Get-Property 'ProductName'
@@ -278,6 +289,13 @@ $si = Invoke-Com $db 'SummaryInformation' 'GetProperty' @(0)   # through the ope
 $wordCount = Invoke-Com $si 'Property' 'GetProperty' @(15)
 if ($wordCount -band 8) { throw "the package is built per user (Word Count $wordCount) and cannot install for the machine: set perUserInstall = false" }
 Write-Host "installer upgrade: installs for the machine (ALLUSERS=1), and asks for consent by itself"
+
+# the folder given on the command line reaches the install
+if (((Get-Property 'SecureCustomProperties') -split ';') -notcontains 'INSTALLDIR') { throw "INSTALLDIR is not a secure property: an update would leave a folder the pilot chose" }
+$view = Invoke-Sql "SELECT Directory FROM Directory WHERE Directory = 'INSTALLDIR'" $null
+if ($null -eq (Invoke-Com $view 'Fetch' 'InvokeMethod' $null)) { throw "the installer has no INSTALLDIR directory: PcUpdate.kt passes the folder by that name" }
+Invoke-Com $view 'Close' 'InvokeMethod' $null | Out-Null
+Write-Host "installer upgrade: takes INSTALLDIR from the command line"
 
 # the version the dialogs show: ProductName, and the welcome page that quotes it
 $shownName = Get-Property 'ProductName'

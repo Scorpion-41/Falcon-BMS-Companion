@@ -91,6 +91,38 @@ object CommandReadTest {
             val same = b != null && runCatching { e.file.readBytes() }.getOrNull()?.contentEquals(b) == true
             if (t.problems.isNotEmpty() || !same) { dbFails++; appendLine("FAIL database file ${d.name}/${e.file.name}: ${t.problems.firstOrNull() ?: why ?: "does not put together byte for byte"}") }
         }
+        pakReport(set, dirs)
         appendLine("${if (dbFails == 0) "PASS" else "FAIL"}: $dbFiles campaign database files (Stations+Ils, RadioMap, TE lists, InvalidAcTypes, MissionData, CampObjData) read whole and put together byte for byte ($dbFails failing)")
+    }
+
+    /** Every theater's `.pak` against its starts: the numbers it holds, and how it agrees with the areas worked out by BMS's rule. */
+    private fun StringBuilder.pakReport(set: Theaters.TheaterSet, dirs: List<File>) {
+        val unread = ArrayList<String>()
+        val unfit = ArrayList<String>()
+        var files = 0
+        for (d in dirs) {
+            val f = PakFile.fileOf(d) ?: continue
+            files++
+            var fits = 0
+            for (s in d.listFiles().orEmpty().filter { it.name.matches(Regex("(?i)(save\\d+|te_new)\\.(cam|tac)")) }.sortedBy { it.name.lowercase() }) {
+                val doc = CommandSave.open(s, set)
+                val size = doc.cmp?.theaterSizeX ?: continue
+                val (m, why) = PakFile.read(f, size)
+                val prim = PakOps.primaries(doc)
+                val pol = doc.pol?.entries.orEmpty().map { it.id }
+                val polText = "pol ${pol.size}, ${if (pol.toSet() == prim.map { it.id }.toSet()) "the same primaries" else "DIFFERENT: ${pol.count { i -> prim.none { it.id == i } }} not primary, ${prim.count { it.id !in pol }} missing"}"
+                if (m == null) { unread += "${d.path} ${f.name}: $why"; appendLine("PAK ${d.path} ${f.name} x ${s.name}: $why; ${prim.size} primaries, $polText"); continue }
+                val a = PakOps.areas(doc)
+                var same = 0; var both = 0; var set0 = 0
+                if (a != null) for (i in m.cells.indices) { if (m.cells[i] != 0.toByte()) set0++; if (m.cells[i] != 0.toByte() && a.cells[i] != 0.toByte()) { both++; if (m.cells[i] == a.cells[i]) same++ } }
+                var own = 0
+                prim.forEachIndexed { k, o -> if (m.at(o.x / PakFile.CELL_KM, o.y / PakFile.CELL_KM) == k + 1) own++ }
+                appendLine("PAK ${d.path} ${f.name} x ${s.name}: ${prim.size} primaries, highest ${m.cells.maxOf { it.toInt() and 0xFF }}, cells set $set0/${m.cells.size}, primaries under their own number $own, cells as BMS's rule $same/$both; $polText")
+                if (PakOps.shown(doc).fits) fits++
+            }
+            if (fits == 0) unfit += "${d.name} of ${d.parentFile?.name} (${f.name})"
+        }
+        appendLine("${if (unread.isEmpty()) "PASS" else "FAIL"}: $files .pak files hold one byte a 4 km cell of their theater, ${files - unfit.size} numbered for at least one start of their folder" +
+            (if (unfit.isEmpty()) "" else "; for none of its starts: ${unfit.joinToString()}") + unread.distinct().joinToString("; ", prefix = if (unread.isEmpty()) "" else " — "))
     }
 }

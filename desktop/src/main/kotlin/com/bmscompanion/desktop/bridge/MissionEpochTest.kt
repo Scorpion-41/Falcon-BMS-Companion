@@ -35,10 +35,10 @@ import com.bmscompanion.app.ui.screens.wdp.WdpSession
  * 1. The first mission seen is taken quietly.
  * 2. The Planner's Map page has a selection, a move, Measure and an HSD centre; Pop-up and TOSS have a typed ELEV and a
  *    target ground; TOSS's ingress speed is not its default; the DataCard has a profile chosen.
- * 3. **A PRINT of another flight** (EZBoards mode): all of it starts afresh — the map's view cleared, the attack pages
+ * 3. **A PRINT of another flight** (BMS briefing mode): all of it starts afresh — the map's view cleared, the attack pages
  *    on WDP's defaults with no typed ELEV, the card with no profile; the map layers (a pilot's preference) kept.
  * 4. The same flight printed again: nothing.
- * 5. **A switch of mode**: started afresh again; into EZBoards mode the Briefing tab is asked for ([MissionTabRequest]).
+ * 5. **A switch of mode**: started afresh again; into BMS briefing mode the Briefing tab is asked for ([MissionTabRequest]).
  */
 internal object MissionEpochTest {
     fun run(ok: (Boolean, String) -> Unit, line: (String) -> Unit) {
@@ -51,7 +51,7 @@ internal object MissionEpochTest {
             fun brief(cs: String, pkg: String) = MissionData(briefing = Briefing(overview = BriefOverview(flight = cs, packageId = pkg)), briefingModified = 1)
             fun info(mode: String) = BridgeInfo(bms = BmsStatus(theater = "Korea KTO"), mission = MissionSourceInfo(mode = mode))
             val n0 = MissionEpoch.n
-            MissionEpoch.observe(info(MissionMode.EZBOARDS), brief("Cobra1", "1234"))
+            MissionEpoch.observe(info(MissionMode.BRIEFING), brief("Cobra1", "1234"))
             ok(MissionEpoch.n == n0 && Repo.getString("mission_epoch")?.contains("Cobra1") == true, "the first mission seen is taken quietly")
 
             // ---- the last mission's state on this device
@@ -73,7 +73,7 @@ internal object MissionEpochTest {
                 "the last mission's state: map selection, move, Measure, HSD centre, typed ELEVs, TOSS ingress 350, card profile ${WdpSession.dataCard.attackProfile}")
 
             // ---- a PRINT of another flight
-            MissionEpoch.observe(info(MissionMode.EZBOARDS), brief("Viper2", "2001"))
+            MissionEpoch.observe(info(MissionMode.BRIEFING), brief("Viper2", "2001"))
             val fresh = TossPlan()
             ok(MissionEpoch.n == n0 + 1, "a PRINT of another flight is a new mission (epoch ${MissionEpoch.n})")
             ok(WdpMapView.sel == null && WdpMapView.moving == null && !WdpMapView.measureOn && WdpMapView.m1 == null &&
@@ -93,18 +93,19 @@ internal object MissionEpochTest {
 
             // ---- the same flight again; a switch of mode
             dirty()
-            MissionEpoch.observe(info(MissionMode.EZBOARDS), brief("Viper2", "2001").copy(briefingModified = 2))
+            MissionEpoch.observe(info(MissionMode.BRIEFING), brief("Viper2", "2001").copy(briefingModified = 2))
             ok(MissionEpoch.n == n0 + 1 && WdpMapView.hsdCentre == 4, "the same flight printed again: nothing started afresh")
             MissionEpoch.observe(info(MissionMode.WDP), brief("Viper2", "2001"))
             ok(MissionEpoch.n == n0 + 2 && WdpMapView.hsdCentre == null && !WdpSession.popup.plan.elev.isTyped(AttackGeometry.TGT),
                 "a switch of mode starts it afresh too")
-            ok(MissionTabRequest.pending == null, "into WDP mode: no tab is asked for")
+            ok(MissionTabRequest.pending == null, "into Planner mode: no tab is asked for")
 
-            // ---- back to EZBoards mode: the Mission section opens on the Briefing (the Planner is greyed out there)
-            MissionEpoch.observe(info(MissionMode.EZBOARDS), brief("Viper2", "2001"))
-            ok(MissionEpoch.n == n0 + 3 && MissionTabRequest.pending == MissionTab.BRIEF && Repo.getString("mission_tab") == MissionTab.BRIEF.name,
-                "into EZBoards mode: started afresh, and the Briefing tab asked for (and kept for the next time the section opens)")
-            ok(MissionTabRequest.take() == MissionTab.BRIEF && MissionTabRequest.pending == null, "…taken once")
+            // ---- back to BMS briefing mode: a device on the Planner goes to Kneeboards (the Planner is not offered there)
+            com.bmscompanion.app.ui.screens.mission.MissionNav.state().value = MissionTab.PLANNER
+            MissionEpoch.observe(info(MissionMode.BRIEFING), brief("Viper2", "2001"))
+            ok(MissionEpoch.n == n0 + 3 && MissionTabRequest.pending == MissionTab.BOARDS && Repo.getString("mission_tab") == MissionTab.BOARDS.name,
+                "into BMS briefing mode: started afresh, and the Kneeboards page asked for (and kept for the next time the section opens)")
+            ok(MissionTabRequest.take() == MissionTab.BOARDS && MissionTabRequest.pending == null, "…taken once")
 
             // ---- the DTC page's delivery data: an earlier mission's [NAV OFFSETS] (no ledger), and a VIP typed here
             val cartText = Bridge.callsignIni?.let(::File)?.takeIf { it.isFile }?.readText(Charsets.ISO_8859_1)

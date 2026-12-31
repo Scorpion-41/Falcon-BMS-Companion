@@ -118,6 +118,8 @@ internal class PerfLoadoutWindow(
     /** the app's aircraft and the theater, for the preview's 3-D view (Reference → Hangar); null draws the schematic */
     private val aircraftKey: String? = null,
     private val theaterId: String? = null,
+    /** where the stores and their figures come from ("From your BMS"), said over the list; empty for none */
+    private val source: String = "",
     /** OK: the seat shown, and whether the tanks are fitted */
     private val onOk: (Int, Boolean) -> Unit,
 ) : WdpWiring, WdpControlContent {
@@ -213,7 +215,7 @@ internal class PerfLoadoutWindow(
         val w = WdpPanelWindow("Choose stores — $type", maxW = 1100f, maxH = 900f, onDismiss = { picker = null }) {
             val density = LocalDensity.current
             val finger = WdpTouch.device
-            Picker(Units(density.density), if (finger) Dims.FINGER else Dims.MOUSE, overlay = true, modifier = Modifier.fillMaxSize())
+            Picker(Units(density.density), if (finger) Dims.FINGER else Dims.MOUSE, overlay = true, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp))
         }
         picker = w
         WdpDialogs.show(w)
@@ -744,6 +746,7 @@ internal class PerfLoadoutWindow(
                     }
                 }
             }
+            if (source.isNotEmpty()) Text(source, color = MUTED, fontSize = u.sp(d.small), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.plannerProbe("Loadout/Source"))
             StoreList(shown(), u, d, Modifier.fillMaxWidth().weight(1f))
             Totals(u, d, buttons = true, modifier = Modifier.fillMaxWidth().height(u.dp(d.bar + 6f)))
         }

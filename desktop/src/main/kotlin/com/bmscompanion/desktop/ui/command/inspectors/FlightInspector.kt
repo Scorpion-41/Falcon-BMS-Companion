@@ -8,20 +8,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bmscompanion.app.data.Repo
+import com.bmscompanion.app.data.hangar.HangarClient
+import com.bmscompanion.app.ui.screens.HangarEntry
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.desktop.bridge.CampaignArchive
+import com.bmscompanion.desktop.bridge.Theaters
 import com.bmscompanion.desktop.bridge.command.AirOps
 import com.bmscompanion.desktop.bridge.command.CmdFlight
 import com.bmscompanion.desktop.bridge.command.CmdPackage
 import com.bmscompanion.desktop.bridge.command.CmdSquadron
+import com.bmscompanion.desktop.bridge.command.CommandIds
+import com.bmscompanion.desktop.bridge.command.FlightState
 import com.bmscompanion.desktop.bridge.command.Loadout
 import com.bmscompanion.desktop.bridge.command.UnitClasses
+import com.bmscompanion.desktop.bridge.command.UnitNames
 import com.bmscompanion.desktop.ui.command.CheckLine
 import com.bmscompanion.desktop.ui.command.CmdContext
 import com.bmscompanion.desktop.ui.command.CmdInspector
@@ -31,7 +39,6 @@ import com.bmscompanion.desktop.ui.command.Fold
 import com.bmscompanion.desktop.ui.command.MiniChip
 import com.bmscompanion.desktop.ui.command.MiniWrap
 import com.bmscompanion.desktop.ui.command.teamInk
-import kotlin.math.roundToInt
 
 /** Plane states (a seat's aircraft). */
 private val PLANE_STATES = listOf(0 to "No aircraft", 1 to "Missing", 2 to "Lost", 3 to "Returning", 4 to "Available")
@@ -69,16 +76,7 @@ object FlightInspector : CmdInspector {
             }
 
             Fold("Flight", "u_flight", startOpen = true) {
-                val range = cls.callsignRange(f.type)?.toList().orEmpty()
-                val ids = (listOf(f.callsignId) + range).distinct()
-                Line("Callsign", tip = "The callsign word and number (1-9), unique among the flights") {
-                    Choice(f.callsignId, ids.map { it to (doc.string(CampaignArchive.CALLSIGN_STRINGS + it)?.trim() ?: "Callsign $it") }, Modifier.weight(1f)) { id ->
-                        val num = com.bmscompanion.desktop.bridge.command.CommandIds.callsignNumber(doc, id, except = f) ?: f.callsignNum
-                        ctx.apply(AirOps.setCallsign(doc, f, id, num))
-                    }
-                    Text(" ", fontSize = 11.sp)
-                    NumBox(f.callsignNum.toLong(), 1L..9L, width = 40.dp) { n -> ctx.apply(AirOps.setCallsign(doc, f, f.callsignId, n.toInt())) }
-                }
+                CallsignLine(ctx, f)
                 ChoiceLine("Mission", f.mission, (0 until 50).mapNotNull { m -> doc.string(CampaignArchive.MISSION_STRINGS + m)?.trim()?.takeIf { it.isNotEmpty() }?.let { m to it } }) { m -> ctx.apply(AirOps.setMission(doc, f, m)) }
                 ChoiceLine("Owner", f.owner, ctx.teamOptions(), lead = { ctx.teamFlag(it) }) { t -> ctx.apply(AirOps.field(doc, f, "Owner of ${doc.callsign(f)}") { owner = t }) }
                 Line("Aircraft") { MiniWrap { (1..4).forEach { n -> MiniChip("$n", f.aircraft == n) { ctx.apply(AirOps.setAircraft(doc, f, n)) } } } }
@@ -106,14 +104,15 @@ object FlightInspector : CmdInspector {
             }
 
             Fold("Position", "u_fpos", startOpen = false) {
+                Hint(FlightState.words(doc, f) + ".")
                 Line("Cell (x, y)") {
                     NumBox(f.x.toLong(), 0L..4000L, width = 60.dp) { v -> ctx.apply(AirOps.field(doc, f, "Position of ${doc.callsign(f)}") { x = v.toInt() }) }
                     Text("  ", fontSize = 11.sp)
                     NumBox(f.y.toLong(), 0L..4000L, width = 60.dp) { v -> ctx.apply(AirOps.field(doc, f, "Position of ${doc.callsign(f)}") { y = v.toInt() }) }
                 }
-                NumLine("Altitude", (-f.z).roundToInt().toLong(), 0L..80_000L, unit = "ft") { v -> ctx.apply(AirOps.field(doc, f, "Altitude of ${doc.callsign(f)}") { z = -v.toFloat() }) }
-                NumLine("Flying to", f.currentWp + 1L, 1L..maxOf(1, f.waypoints.size).toLong(), tip = "The waypoint it is flying to") { v -> ctx.apply(AirOps.field(doc, f, "Waypoint of ${doc.callsign(f)}") { currentWp = (v - 1).toInt() }) }
-                Buttons { SmallButton("Place by the clock", tip = "Where the route puts it at the campaign's time") { ctx.apply(AirOps.field(doc, f, "Place ${doc.callsign(f)} by the clock") { AirOps.placeByClock(this, doc.cmp?.currentTime ?: 0) }) } }
+                NumLine("Altitude", FlightState.altitudeFt(f).toLong(), 0L..80_000L, tip = "Where it starts; from there BMS flies it to its next waypoint's altitude", unit = "ft") { v -> ctx.apply(AirOps.field(doc, f, "Altitude of ${doc.callsign(f)}") { FlightState.setAltitude(this, v.toDouble()) }) }
+                NumLine("Flying to", f.currentWp.toLong(), 1L..maxOf(1, f.waypoints.size).toLong(), tip = "The waypoint it is flying to; 1 is the take-off") { v -> ctx.apply(AirOps.field(doc, f, "Waypoint of ${doc.callsign(f)}") { currentWp = v.toInt() }) }
+                Buttons { SmallButton("Place by the clock", tip = "Position, altitude, waypoint and fuel where the route has it at the campaign's time, or parked at its base before take-off") { ctx.apply(AirOps.placeByClock(doc, f)) } }
             }
 
             RouteBlock(ctx, f, air = true)
@@ -130,6 +129,28 @@ object FlightInspector : CmdInspector {
                     tip = "Its pilots, base and paint follow; another aircraft clears the loadout") { s -> if (s != null) ctx.apply(AirOps.assignSquadron(doc, f, s)) }
             }
             LifeBlock(ctx, f)
+        }
+    }
+
+    /** The callsign: any of the theater's words, the aircraft's usual ones first, and a number no other flight flies. */
+    @Composable
+    private fun CallsignLine(ctx: CmdContext, f: CmdFlight) {
+        val doc = ctx.core
+        val words = remember(doc) { CommandIds.callsignWords(doc) }
+        val range = UnitClasses.of(doc).callsignRange(f.type)
+        val usual = words.filter { range != null && it.first in range }
+        val rest = (words - usual.toSet()).sortedBy { it.second.lowercase() }
+        val here = if (words.none { it.first == f.callsignId }) listOf(f.callsignId to (doc.string(CampaignArchive.CALLSIGN_STRINGS + f.callsignId)?.trim() ?: "Callsign ${f.callsignId}")) else emptyList()
+        Line("Callsign", tip = "The callsign word and number (1-9), unique among the flights") {
+            Choice(
+                f.callsignId, here + usual + rest, Modifier.weight(1f),
+                taken = { id -> if (CommandIds.callsignNumber(doc, id, except = f) == null) "all nine flown" else null },
+                head = { id -> when (id) { usual.firstOrNull()?.first -> "Usual for this aircraft"; rest.firstOrNull()?.first -> "All the others"; else -> null } },
+            ) { id -> CommandIds.callsignNumber(doc, id, except = f)?.let { num -> ctx.apply(AirOps.setCallsign(doc, f, id, num)) } }
+            Text(" ", fontSize = 11.sp)
+            Choice(f.callsignNum, (1..9).map { it to "$it" }, Modifier.width(44.dp), taken = { n ->
+                CommandIds.callsignTaken(doc, f.callsignId, n, except = f)?.let { o -> "flown by ${UnitNames.type(doc, o) ?: "another flight"}" }
+            }) { n -> ctx.apply(AirOps.setCallsign(doc, f, f.callsignId, n)) }
         }
     }
 
@@ -168,6 +189,7 @@ object FlightInspector : CmdInspector {
         var seats by remember(f.id) { mutableStateOf((0 until n).toSet()) }
         val shown = seats.minOrNull() ?: 0
         val l: Loadout? = AirOps.loadoutOf(f, shown)
+        val none = AirOps.outOfStock(doc, f)
         Fold("Loadout${if (f.loadouts.size > 1) " · one per aircraft" else ""}", "u_loadout", startOpen = false) {
             if (hps.isEmpty()) { Hint("The aircraft's hardpoints were not found in the class tables."); return@Fold }
             Line("Aircraft") {
@@ -185,6 +207,7 @@ object FlightInspector : CmdInspector {
                 Line("HP ${h.n}", tip = h.listName) {
                     Choice(if (cnt > 0) wid else 0, opts, Modifier.weight(1f)) { id -> ctx.apply(AirOps.setStore(doc, f, seats, h.n, id, if (id == 0) 0 else h.max(id))) }
                     if (cnt > 0) { Text(" ×", color = Hud.TextFaint, fontSize = 11.sp); NumBox(cnt.toLong(), 0L..h.max(wid).toLong().coerceAtLeast(0), width = 36.dp) { c -> ctx.apply(AirOps.setStore(doc, f, seats, h.n, wid, c.toInt())) } }
+                    if (cnt > 0 && wid in none) Text(" none in stock", color = Hud.Amber, fontSize = 10.5.sp, maxLines = 1, softWrap = false)
                 }
             }
             val wt = cls.weights(f.type, l)
@@ -193,7 +216,23 @@ object FlightInspector : CmdInspector {
             Buttons {
                 SmallButton("Clear", tip = "Only the aircraft's own gun") { ctx.apply(AirOps.clearLoadout(doc, f)) }
                 SmallButton("Same for all", enabled = f.loadouts.size > 1, tip = "Aircraft ${shown + 1}'s loadout for every aircraft") { ctx.apply(AirOps.loadoutToAll(doc, f, shown)) }
+                HangarButton(ctx, f, sq, shown)
             }
+        }
+    }
+
+    /** The aircraft of seat [seat] with its loadout and paint in the Hangar, in the open file's theater. */
+    @Composable
+    private fun HangarButton(ctx: CmdContext, f: CmdFlight, sq: CmdSquadron?, seat: Int) {
+        val cls = UnitClasses.of(ctx.core)
+        // the Hangar's keys are the slugs of the class tables' names
+        val key = cls.leadVcd(f.type)?.name?.let { Theaters.slug(it) }
+        val known by produceState(false, key) { value = key != null && Repo.aircraft().any { it.key == key } }
+        SmallButton("View in 3D", enabled = known, tip = if (known) "Aircraft ${seat + 1} in the Hangar with this loadout" else "The Hangar does not have this aircraft") {
+            val l = AirOps.loadoutOf(f, seat)
+            val own = cls.hardpoints(f.type).filter { it.fixed != null }.map { it.n }
+            val load = HangarClient.loadText((1 until 16).filter { it !in own && l != null && l.weapons[it] > 0 }.map { HangarClient.Load(it, Theaters.slug(cls.weaponName(l!!.weapons[it])), l.counts[it]) })
+            HangarEntry.open(key!!, load, ctx.doc.theaterId, (f.texSet[seat].takeIf { it >= 0 } ?: sq?.texSet ?: 0).coerceAtLeast(0))
         }
     }
 }

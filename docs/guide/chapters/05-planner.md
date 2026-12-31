@@ -2,13 +2,13 @@
 
 The Planner, Plan → [[PLANNER]], is Falcas's Weapon Delivery Planner (WDP) ported to Falcon BMS {{bms}}. The pages, attack geometry, ballistics and performance planning are his work and keep their places; the data is BMS {{bms}}'s own (airports, runways, ILS, TACAN, charts, HARM codes, PPT types, radios, theaters, aircraft, stores, pylons and racks). The figures agree with WDP's except where WDP was wrong; the project's records list those fixes.
 
-It runs on the PC, on Android and in the browser, in WDP mode only. In EZBoards mode Plan does not offer it: the Plan bar has no Planner key until you switch the source.
+It runs on the PC, on Android and in the browser, in Planner mode only. In BMS briefing mode Plan does not offer it: the Plan bar has no Planner key until you switch the source.
 
 > NOTE: On a phone, a tablet or in a browser the Planner works through the PC, where your saves, cartridge and cockpit pages are: the device must be linked. On the BMS PC's own window it works straight away.
 
 ## From BMS to the cockpit {#plannersteps}
 
-1. Switch the source to the Planner: on the Plan bar press [[SOURCE]] → [[PLANNER]], then [[PRESS AGAIN]] (or Setup → Preferences → [[MISSION SOURCE]]). The Planner becomes Plan's first page; EZBoards and HTML Briefing pause ({{ref:modes}}).
+1. Switch the source to the Planner: on the Plan bar press [[SOURCE]] → [[PLANNER]], then [[PRESS AGAIN]] (or Setup → Preferences → [[MISSION SOURCE]]). The Planner becomes Plan's first page; the briefing pages made at PRINT and HTML Briefing pause ({{ref:modes}}).
 2. **In BMS:** open the campaign or TE, pick your flight and seat, set the loadout.
 3. **In BMS:** open the DTC, set what you want, SAVE; then save the campaign or TE.
 4. **In BMS:** PRINT the briefing.
@@ -30,7 +30,7 @@ The toolbar is the same on every page:
 |---|---|
 | [[Open mission…]] | your saves, grouped by theater, newest first ({{ref:openmission}}) |
 | [[Save to DTC]] | writes your cartridge; shows how many edits are not saved yet. Its menu has [[Re-read DTC from BMS]] and [[Save to DTC and populate]] |
-| [[Populate from Planner]] | fills the mission pages in WDP mode with the flight open in the Planner |
+| [[Populate from Planner]] | fills the mission pages in Planner mode with the flight open in the Planner |
 | [[Upd Kneeboard]] | the Kneeboard printer: writes the cockpit kneeboard pages ({{ref:updkb}}) |
 | [[Steps]] | the mission's ten steps, beside the page or as a sheet ({{ref:plannersteps}}) |
 | [[Guide]] | the Planner's own guide |
@@ -76,7 +76,7 @@ The first time you open another campaign flight, the Planner asks once what to d
 
 ### DataCard
 
-The DataCard stays on the flight you plan: the package's other flights are greyed, your own callsign opens the Loadout window, and another flight is planned with [[Pick a flight]] (the card's [[Different Flight]] opens it). The Briefing page's prose wraps as you type. Weather comes from the save's weather file, or from the printed briefing of the same flight when that is newer. The card's own [[Get DTC File]] and [[Save DTC]] buttons and its "Callsign.ini saved" lamp stay where WDP has them.
+The DataCard stays on the flight you plan: the package's other flights are greyed, your own callsign opens the Loadout window, and another flight is planned with [[Pick a flight]] (the card's [[Different Flight]] opens it). The Briefing page's prose wraps as you type. **Headings, true or magnetic:** the heading column's title is a switch. It reads [[HDG T]] or [[HDG M]]; press it to turn the whole column, on screen and on the printed card (a magnetic heading reads 084M). The variation is BMS's own for the place, so magnetic needs the link to the PC. A saved card always holds the true headings. Weather comes from the save's weather file, or from the printed briefing of the same flight when that is newer. The card's own [[Get DTC File]] and [[Save DTC]] buttons and its "Callsign.ini saved" lamp stay where WDP has them.
 
 ### DTC page
 
@@ -95,6 +95,8 @@ Pop-up, HADB and TOSS share one Attack tab with a slim rail to switch between th
 ### Performance and the Loadout window
 
 Pick any F-16 [[Type]] and load it in the [[Loadout]] window: a card per hardpoint, every store in a grouped list with search, then a station (or a station, then a store), [[Mirror]], [[Preview]] (the jet in 3D with the window's stores, as in the Hangar, {{ref:hangar}}), the totals, [[Cancel]] and [[Apply]]. A store goes on a free hardpoint first, in the order 1, 9, 2, 8, 3, 7, 4, 6, 5, and onto a rack beside another only when no free station takes it: two Mk-84s go on stations 3 and 7. Its OK fills the DataCard's Config rows.
+
+Stores, weights, drag, pylons and racks are read from your own Falcon BMS through the PC, so a theater update or a change you made there counts at once, and the page says **From your BMS**. Without the PC the list built into the app is used, and the page says that instead.
 
 ![The Performance page](images/planner-performance.jpg)
 
@@ -126,4 +128,4 @@ Options → [[Settings…]] holds the folders the Planner uses, [[Show tooltips]
 
 The file buttons (Load and Save DataCard, Callsign.ini, codewords, timing, the DTC's backups, saved pictures) always work on the BMS PC: Windows' own Open or Save dialog in the PC's window, a folder browser on a phone, tablet or browser. Files use WDP's formats, so either program opens the other's files. They are kept in `User\BMS Companion Planner` inside the BMS folder, laid out like WDP's program folder. The DataCards folder can be moved.
 
-> WRITES: [[Save to DTC]] writes your cartridge, `User\Config\<callsign>.ini`, the way WDP does: straight away, with no question and no backup, touching only the keys you changed. With a save open it also writes the save's own mission file (`<save>.ini`) for targets, lines and PPTs, because BMS's DTC window loads them from there. A mission file that does not exist is never created, and BMS's campaign starts are never written. Chapter {{chap:writes}} has the full list.
+> WRITES: [[Save to DTC]] writes your cartridge, `User\Config\<callsign>.ini`, the way WDP does: straight away, with no question and no backup, touching only the keys you changed. With a save open it also writes the save's own mission file (`<save>.ini`) for targets, lines and PPTs, because BMS's DTC window loads them from there. When the flight is in two saves, a named one and BMS's `Auto Save`, both mission files are written and the message names both. A mission file that does not exist is never created, and BMS's campaign starts are never written. Chapter {{chap:writes}} has the full list.

@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.ui.components.KeyboardLift
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 
 /**
  * **A Planner box typed by finger: one bar on the keyboard.** A tap on a box or a number box opens this in place of a
@@ -124,8 +127,8 @@ internal fun WdpEditBarHost(s: WdpSheet, modifier: Modifier = Modifier) {
                     translationY = -over.coerceIn(0f, (c?.size?.height ?: 0).toFloat())
                 }
                 .fillMaxWidth()
-                .background(Hud.Surface)
-                .drawBehind { drawLine(Hud.Amber.copy(alpha = 0.6f), Offset(0f, 0f), Offset(size.width, 0f), 1.5.dp.toPx()) }
+                .hudPlate()
+                .drawBehind { drawLine(Hud.Amber.ink(0.6f), Offset(0f, 0f), Offset(size.width, 0f), 1.5.dp.toPx()) }
                 // a press on the bar is the bar's, never the page's
                 .pointerInput(Unit) { detectTapGestures { } }
                 .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { WdpTouch.close(); true } else false }
@@ -216,7 +219,7 @@ private fun BarRow(s: WdpSheet, narrow: Boolean, onNext: () -> Unit, onDone: () 
 private fun BarButton(label: String, probe: String, wide: Boolean, primary: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(3.dp)
     Box(
-        Modifier.height(44.dp).widthIn(min = if (wide) 72.dp else 48.dp).clip(shape).border(1.dp, if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, shape)
+        Modifier.height(44.dp).widthIn(min = if (wide) 72.dp else 48.dp).clip(shape).border(1.dp, if (primary) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, shape)
             .plannerPress { onClick() }.plannerProbe(probe).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -254,7 +257,7 @@ private fun BarInput(
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }, onNext = { onNext() }),
         modifier = modifier.heightIn(min = 44.dp, max = if (multiline) 96.dp else 44.dp)
-            .clip(shape).background(Hud.Bg).border(1.5.dp, Hud.Amber.copy(alpha = 0.7f), shape)
+            .clip(shape).hudGround().border(1.5.dp, Hud.Amber.ink(0.7f), shape)
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
                 if (!multiline && e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) { onDone(); true }

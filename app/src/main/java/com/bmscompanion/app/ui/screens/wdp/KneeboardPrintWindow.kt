@@ -74,7 +74,9 @@ import com.bmscompanion.app.data.mission.KbSlot
 import com.bmscompanion.app.data.mission.LinkState
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.data.mission.MissionMode
+import com.bmscompanion.app.data.mission.MissionModeWire
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -89,13 +91,13 @@ import kotlinx.serialization.Serializable
  * The first time the PC's pages are known the plan is the **Mission set** ([MISSION_SET], 1.3.9: three page pairs —
  * Briefing on the left and Weather on the right, then the DataCard's two halves, then the Coordination Card's), laid
  * for the Mission section's mode on the PC ([KbPrintState.mode]):
- * - **WDP mode** (where the Planner is used): pages 1, 2 and 3 — the first three that can be printed. EZBoards does not
- *   run at PRINT in WDP mode, so its pages are the Planner's.
- * - **EZBoards mode** (1.4.1: Upd Kneeboard opens from the Kneeboards page in either mode): not the Mission set but the
- *   window's EZBoards-mode default, [EZ_SET] — Noteboard 1 and the Target pictures (the Briefing page where the PC can
- *   draw no target, [ezDefault]), the route map and the departure chart — on the first two pages EZBoards does not
- *   claim (2 and 3 on a stock install, beside EZBoards' page 1, which is left as EZBoards wrote it). The **Mission set**
- *   button lays the Mission set itself in either mode (pages 2, 3 and 4 in EZBoards mode), and an untouched plan is
+ * - **Planner mode** (where the Planner is used): pages 1, 2 and 3 — the first three that can be printed. PRINT makes no
+ *   pages in Planner mode, so they are all the Planner's.
+ * - **BMS briefing mode** (1.4.1: Upd Kneeboard opens from the Kneeboards page in either mode): not the Mission set but the
+ *   window's default there, [BRIEFING_SET] — Noteboard 1 and the Target pictures (the Briefing page where the PC can
+ *   draw no target, [briefingDefault]), the route map and the departure chart — on the first two pages PRINT does not
+ *   write (2 and 3 beside the briefing's page 1, which is left as it was made). The **Mission set**
+ *   button lays the Mission set itself in either mode (pages 2, 3 and 4 in BMS briefing mode), and an untouched plan is
  *   laid again as what laid it ([byButton]).
  * A theater with fewer such pages gets the first pairs that fit.
  *
@@ -124,48 +126,50 @@ object KneeboardPrintSession {
     )
 
     /**
-     * The window's **default plan in EZBoards mode** (1.4.1, when Upd Kneeboard opened from the Kneeboards page): Noteboard
-     * 1 beside the Target pictures, then the route map beside the departure ground chart, on the first pages EZBoards
-     * does not claim. EZBoards' own page already carries the briefing, the comm ladder, the steerpoints and the weather
-     * from the same printed briefing, so the default brings what EZBoards cannot make — the pilot's own notes and laser
+     * The window's **default plan in BMS briefing mode** (1.4.1, when Upd Kneeboard opened from the Kneeboards page): Noteboard
+     * 1 beside the Target pictures, then the route map beside the departure ground chart, on the first pages PRINT
+     * does not write. The briefing's own page already carries the briefing, the comm ladder, the steerpoints and the weather
+     * from the same printed briefing, so the default brings what is not on it — the pilot's own notes and laser
      * codes, pictures of the targets, a map and the field — rather than the same briefing twice. Where the mission has no
      * target the PC can draw (an install without the models, no target known), the Target pictures' half is left as it
-     * is ([ezDefault]), so the default never holds a half the PC would refuse. In EZBoards mode the **Mission set** button
-     * lays this default (never a page of the Planner's); in WDP mode the [MISSION_SET].
+     * is ([briefingDefault]), so the default never holds a half the PC would refuse. In BMS briefing mode the **Mission set** button
+     * lays this default (never a page of the Planner's); in Planner mode the [MISSION_SET].
      */
-    val EZ_SET: List<Pair<String, String>> = listOf(
+    val BRIEFING_SET: List<Pair<String, String>> = listOf(
         KbKind.NOTES to KbKind.TARGET_PICTURES,
         KbKind.ROUTE_MAP to KbKind.DEPARTURE,
     )
 
-    /** [EZ_SET] as laid now: Target pictures only while the mission's list holds a target the PC can draw, else left as it is. */
-    fun ezDefault(): List<Pair<String, String>> {
+    /** [BRIEFING_SET] as laid now: Target pictures only while the mission's list holds a target the PC can draw, else left as it is. */
+    fun briefingDefault(): List<Pair<String, String>> {
         val drawable = KneeboardTargets.set?.let { KneeboardTargets.entries(it).isNotEmpty() } == true
-        return EZ_SET.map { (l, r) ->
+        return BRIEFING_SET.map { (l, r) ->
             (if (l == KbKind.TARGET_PICTURES && !drawable) KbKind.LEAVE else l) to (if (r == KbKind.TARGET_PICTURES && !drawable) KbKind.LEAVE else r)
         }
     }
 
     /**
-     * The kinds the window offers **in EZBoards mode** (1.4.1): nothing of the Planner's (the DataCard, the Coordination
+     * The kinds the window offers **in BMS briefing mode** (1.4.1): nothing of the Planner's (the DataCard, the Coordination
      * Card, its Briefing and Weather pages, the target list, the Airport Schedule, the attack profile), only what is drawn
-     * from the Mission section's own data ([KneeboardEzSource]), the PC or the pilot: the Noteboards, the Target pictures,
+     * from the Mission section's own data ([KneeboardBriefingSource]), the PC or the pilot: the Noteboards, the Target pictures,
      * the route maps, the ground charts, a picture, Blank, Test and Leave as it is.
      */
-    val EZ_KINDS: Set<String> = setOf(
+    val BRIEFING_KINDS: Set<String> = setOf(
         KbKind.LEAVE, KbKind.PICTURE, KbKind.NOTES, KbKind.NOTES_2, KbKind.BLANK, KbKind.TEST, KbKind.TARGET_PICTURES,
         KbKind.ROUTE_MAP, KbKind.ROUTE_MAP_DARK, KbKind.WEATHER_MAP, KbKind.DEPARTURE, KbKind.ARRIVAL, KbKind.ALTERNATE,
         // 1.4.2: the radio presets (the Comms page's) and a chart page from the chart viewer
         KbKind.RADIO, KbKind.CHART,
+        // 1.5.1: the app's own briefing pages
+        KbKind.PACKAGE, KbKind.ROUTE_SHEET,
     )
 
     /**
-     * The F-15C's default plans (1.4.2): its kneeboard is the right leg's alone, so each page is one half. WDP mode: the
-     * Briefing, the Weather and the Radio presets on the first three pages; EZBoards mode: the Noteboard, the route map
-     * and the departure chart on the first pages EZBoards does not claim (it writes F-15 pages 1 and 2 as it ships).
+     * The F-15C's default plans (1.4.2): its kneeboard is the right leg's alone, so each page is one half. Planner mode: the
+     * Briefing, the Weather and the Radio presets on the first three pages; BMS briefing mode: the Noteboard, the route map
+     * and the departure chart on the first pages PRINT does not write (it writes two of them).
      */
     val F15_WDP_SET: List<Pair<String, String>> = listOf(KbKind.LEAVE to KbKind.BRIEFING, KbKind.LEAVE to KbKind.WEATHER, KbKind.LEAVE to KbKind.RADIO)
-    val F15_EZ_SET: List<Pair<String, String>> = listOf(KbKind.LEAVE to KbKind.NOTES, KbKind.LEAVE to KbKind.ROUTE_MAP, KbKind.LEAVE to KbKind.DEPARTURE)
+    val F15_BRIEFING_SET: List<Pair<String, String>> = listOf(KbKind.LEAVE to KbKind.NOTES, KbKind.LEAVE to KbKind.ROUTE_MAP, KbKind.LEAVE to KbKind.DEPARTURE)
 
     /**
      * Whose cockpit pages the window plans and prints ([KbAircraft], 1.4.2): the F-16's (the default) or the F-15C's,
@@ -207,30 +211,30 @@ object KneeboardPrintSession {
     /** Where the last chart inserted went, until the plan is next changed. */
     var chartNotice by mutableStateOf<String?>(null)
 
-    /** A kind the window offers in the mode of [st]: every kind in WDP mode, [EZ_KINDS] in EZBoards mode. */
-    fun offered(kind: String, st: KbPrintState? = state): Boolean = wdpMode(st) || kind in EZ_KINDS
+    /** A kind the window offers in the mode of [st]: every kind in Planner mode, [BRIEFING_KINDS] in BMS briefing mode. */
+    fun offered(kind: String, st: KbPrintState? = state): Boolean = wdpMode(st) || kind in BRIEFING_KINDS
 
     /**
-     * EZBoards mode: a half EZBoards writes at every PRINT (its `CONFIG_USER.BAT` claims): it is EZBoards' page, shown as
+     * BMS briefing mode: a half PRINT writes every time ([KbSlot.printLeft]): it is the briefing's page, shown as
      * the file holds it, never planned or printed by this window, whatever a saved plan says.
      */
-    fun ezClaimed(n: Int, side: Char, st: KbPrintState? = state): Boolean =
-        !wdpMode(st) && st?.pages?.firstOrNull { it.n == n }?.let { if (side == 'L') it.ezLeft else it.ezRight } == true
+    fun madeAtPrint(n: Int, side: Char, st: KbPrintState? = state): Boolean =
+        !wdpMode(st) && st?.pages?.firstOrNull { it.n == n }?.let { if (side == 'L') it.printLeft else it.printRight } == true
 
-    /** The window's default plan for [mode]: the Mission set in WDP mode, [ezDefault] in EZBoards mode; the F-15C's own sets. */
+    /** The window's default plan for [mode]: the Mission set in Planner mode, [briefingDefault] in BMS briefing mode; the F-15C's own sets. */
     fun setFor(mode: String): List<Pair<String, String>> =
-        if (f15) (if (mode == MissionMode.WDP) F15_WDP_SET else F15_EZ_SET)
-        else if (mode == MissionMode.WDP) MISSION_SET else ezDefault()
+        if (f15) (if (mode == MissionMode.WDP) F15_WDP_SET else F15_BRIEFING_SET)
+        else if (mode == MissionMode.WDP) MISSION_SET else briefingDefault()
 
     /**
      * The untouched plan was laid by the **Mission set** button ([missionSet]) rather than as the window's default
-     * ([layDefault]): it is laid again as the Mission set, not as the default of the mode now. The same in WDP mode.
+     * ([layDefault]): it is laid again as the Mission set, not as the default of the mode now. The same in Planner mode.
      */
     var byButton by mutableStateOf(false)
 
-    /** Why a kind cannot be printed now, or null: in EZBoards mode a page of the Planner's ([offered]). */
+    /** Why a kind cannot be printed now, or null: in BMS briefing mode a page of the Planner's ([offered]). */
     fun unavailable(kind: String, st: KbPrintState? = state): String? =
-        if (offered(kind, st)) null else "A page of the Planner's: printed in WDP mode only."
+        if (offered(kind, st)) null else "A page of the Planner's: printed in Planner mode only."
 
     /** The Mission set's layout this build lays; an untouched set kept with an older one is laid again. */
     const val LAYOUT = 2
@@ -247,8 +251,8 @@ object KneeboardPrintSession {
         val plan: Map<String, String> = emptyMap(),
         val pictures: Map<String, String> = emptyMap(),
         val planned: Boolean = false,
-        val laidFor: String? = null,
-        val madeIn: String? = null,
+        @Serializable(with = MissionModeWire::class) val laidFor: String? = null,
+        @Serializable(with = MissionModeWire::class) val madeIn: String? = null,
         /** the Mission set's layout ([LAYOUT]) an untouched set was laid in; absent (0) from a build before 1.3.9 */
         val layout: Int = 0,
         /** the Target pictures halves' own choices ([KneeboardTargets.choices], 1.4.0); absent from an earlier build */
@@ -256,9 +260,9 @@ object KneeboardPrintSession {
         /** the untouched plan was laid by the Mission set button ([byButton], 1.4.1); absent (false) from an earlier build */
         val byButton: Boolean = false,
         /** the mode ([MissionMode]) the plan above is of (1.4.1); absent from an earlier build: its laidFor, else madeIn */
-        val planMode: String? = null,
+        @Serializable(with = MissionModeWire::class) val planMode: String? = null,
         /** the other mode's plan, kept for when the PC is switched back to it (1.4.1, one plan per mode) */
-        val other: Map<String, ModePlan> = emptyMap(),
+        val other: Map<@Serializable(with = MissionModeWire::class) String, ModePlan> = emptyMap(),
         /** the halves' chart pages ([charts], 1.4.2); absent from an earlier build */
         val charts: Map<String, KbChartPick> = emptyMap(),
         /**
@@ -276,8 +280,8 @@ object KneeboardPrintSession {
     internal class ModePlan(
         val plan: Map<String, String> = emptyMap(),
         val planned: Boolean = false,
-        val laidFor: String? = null,
-        val madeIn: String? = null,
+        @Serializable(with = MissionModeWire::class) val laidFor: String? = null,
+        @Serializable(with = MissionModeWire::class) val madeIn: String? = null,
         val layout: Int = 0,
         val byButton: Boolean = false,
     )
@@ -290,8 +294,8 @@ object KneeboardPrintSession {
 
     /**
      * The PC is in [now]: the plan of the mode it was in is put aside and [now]'s own comes back (none yet: the window
-     * lays [now]'s default), so a WDP-mode plan of the Planner's pages never prints in EZBoards mode and comes back
-     * with WDP mode.
+     * lays [now]'s default), so a Planner-mode plan of the Planner's pages never prints in BMS briefing mode and comes back
+     * with Planner mode.
      */
     private fun planFor(now: String) {
         val was = planMode
@@ -493,21 +497,21 @@ object KneeboardPrintSession {
     init { restore() }
 
     /**
-     * What half [n] [side] gets: in EZBoards mode a half EZBoards claims is always EZBoards' page ([ezClaimed]: left as
+     * What half [n] [side] gets: in BMS briefing mode a half PRINT writes is always the briefing's page ([madeAtPrint]: left as
      * it is), and a page of the Planner's left in a plan is never printed ([offered]).
      */
     fun kind(n: Int, side: Char): String {
-        if (!hasSide(side) || ezClaimed(n, side)) return KbKind.LEAVE
+        if (!hasSide(side) || madeAtPrint(n, side)) return KbKind.LEAVE
         val k = plan["$n$side"] ?: return KbKind.LEAVE
         return if (offered(k)) k else KbKind.LEAVE
     }
 
     /**
-     * Plans [kind] on half [n] [side]. Refused, the plan left as it is, for a half EZBoards claims in EZBoards mode (the
-     * simpler and safe choice: EZBoards would write it again at the next PRINT) and for a kind the mode does not offer.
+     * Plans [kind] on half [n] [side]. Refused, the plan left as it is, for a half PRINT writes in BMS briefing mode (the
+     * simpler and safe choice: the next PRINT would write it again) and for a kind the mode does not offer.
      */
     fun set(n: Int, side: Char, kind: String) {
-        if (!hasSide(side) || ezClaimed(n, side) || !offered(kind)) return
+        if (!hasSide(side) || madeAtPrint(n, side) || !offered(kind)) return
         if (kind == KbKind.LEAVE) plan.remove("$n$side") else plan["$n$side"] = kind
         touched()
     }
@@ -533,35 +537,32 @@ object KneeboardPrintSession {
     fun printable(s: KbSlot?) = s != null && !s.missing && s.problem == null
 
     /**
-     * The Mission section's mode the pages are planned for ([MissionMode.WDP] or [MissionMode.EZBOARDS]): the PC's, as
+     * The Mission section's mode the pages are planned for ([MissionMode.WDP] or [MissionMode.BRIEFING]): the PC's, as
      * the pages came with it ([KbPrintState.mode]); from a PC that does not say, what its `/api/info` said.
      */
     fun mode(st: KbPrintState? = state): String =
-        st?.mode?.let { MissionMode.of(it) } ?: MissionLink.info.value?.mission?.mode?.let { MissionMode.of(it) } ?: MissionMode.EZBOARDS
+        st?.mode?.let { MissionMode.of(it) } ?: MissionLink.info.value?.mission?.mode?.let { MissionMode.of(it) } ?: MissionMode.BRIEFING
 
-    /** WDP mode: EZBoards does not run at PRINT, so its claims leave the pages to the Planner. */
+    /** Planner mode: PRINT makes no pages, so every one is the Planner's. */
     fun wdpMode(st: KbPrintState? = state): Boolean = mode(st) == MissionMode.WDP
 
     /**
      * The pages the Mission set uses ([MISSION_SET]: three).
-     * - **WDP mode**: the first three pages that exist and can be written (1, 2 and 3 on a stock install): EZBoards is
-     *   paused in WDP mode (`EzStatus.suspended`), so the halves it claims are not kept from the Planner.
-     * - **EZBoards mode**: the first three page pairs EZBoards does not claim, that exist and can be written. When BMS
-     *   Companion does not know EZBoards' configuration (its folder is not set), page 1 is left out all the same:
-     *   EZBoards as it ships writes page 1 at every PRINT, so the Planner's pages are 2, 3 and 4 there.
+     * - **Planner mode**: the first three pages that exist and can be written (1, 2 and 3 on a stock install): the
+     *   making at PRINT is paused there (`PagesStatus.suspended`).
+     * - **BMS briefing mode**: the first three page pairs PRINT does not write, that exist and can be written.
      */
     fun missionPages(st: KbPrintState? = state): List<Int> = freePages(st).take(MISSION_SET.size)
 
-    /** The pages the window's default plan uses ([setFor] the mode): the Mission set's in WDP mode, two in EZBoards mode. */
+    /** The pages the window's default plan uses ([setFor] the mode): the Mission set's in Planner mode, two in BMS briefing mode. */
     fun defaultPages(st: KbPrintState? = state): List<Int> = freePages(st).take(setFor(mode(st)).size)
 
-    /** The pages that can be printed and, in EZBoards mode, are not EZBoards' ([missionPages]), in order. */
+    /** The pages that can be printed and, in BMS briefing mode, are not made at PRINT ([missionPages]), in order. */
     private fun freePages(st: KbPrintState?): List<Int> {
         val usable = st?.pages.orEmpty().filter { printable(it) }
-        // the F-15C: EZBoards as it ships writes its pages 1 and 2 (`KNEEBOARD[F15_1]`, `[F15_2]`)
         val free = if (wdpMode(st)) usable
-        else if (f15) usable.filter { !it.ezRight && !(st?.ezConfig == null && it.n <= 2) }
-        else usable.filter { !it.ezLeft && !it.ezRight && !(st?.ezConfig == null && it.n == 1) }
+        else if (f15) usable.filter { !it.printRight }
+        else usable.filter { !it.printLeft && !it.printRight }
         return free.map { it.n }.sorted()
     }
 
@@ -579,12 +580,12 @@ object KneeboardPrintSession {
     /** The window's default plan for the mode in force ([setFor] on [defaultPages]). */
     fun defaultPlan(): Map<String, String> = planOf(defaultPages(), setFor(mode()))
 
-    /** What the untouched plan would be laid as now: the Mission set when its button laid it (WDP mode), else the default. */
+    /** What the untouched plan would be laid as now: the Mission set when its button laid it (Planner mode), else the default. */
     private fun untouchedPlan(): Map<String, String> = if (byButton && wdpMode() && !f15) missionPlan(missionPages()) else defaultPlan()
 
     /**
-     * The **Mission set** button: in WDP mode [MISSION_SET] (Briefing + Weather, the DataCard, the Coordination Card) on
-     * pages 1, 2 and 3; in EZBoards mode the window's EZBoards-mode default ([layDefault]), never a page of the Planner's.
+     * The **Mission set** button: in Planner mode [MISSION_SET] (Briefing + Weather, the DataCard, the Coordination Card) on
+     * pages 1, 2 and 3; in BMS briefing mode the window's default there ([layDefault]), never a page of the Planner's.
      * In place of whatever was planned. Answers the pages it used.
      */
     /** [missionSet] from its button: the pilot's choice, which every device takes (PlannerSync, 1.4.2). */
@@ -601,7 +602,7 @@ object KneeboardPrintSession {
         return pages
     }
 
-    /** The window's default plan, in place of whatever was planned: the Mission set in WDP mode, [ezDefault] in EZBoards mode. */
+    /** The window's default plan, in place of whatever was planned: the Mission set in Planner mode, [briefingDefault] in BMS briefing mode. */
     fun layDefault(): List<Int> {
         val pages = defaultPages()
         lay(planOf(pages, setFor(mode())), button = false)
@@ -666,7 +667,7 @@ object KneeboardPrintSession {
     /** The chooser's Insert: the picture on page [PictureBrowse.page]'s [side] half (WDP's `<- Insert` / `Insert ->`). */
     fun insertPicture(side: Char): Boolean {
         val b = browse ?: return false
-        if (!hasSide(side) || !printable(slot(b.page)) || ezClaimed(b.page, side) || KneeboardPictures.cached(b.path)?.image == null) return false
+        if (!hasSide(side) || !printable(slot(b.page)) || madeAtPrint(b.page, side) || KneeboardPictures.cached(b.path)?.image == null) return false
         pictures["${b.page}$side"] = b.path
         set(b.page, side, KbKind.PICTURE)
         selN = b.page; selSide = side
@@ -678,7 +679,7 @@ object KneeboardPrintSession {
 
     /**
      * The untouched Mission set [missionSet] would lay now differs from the plan: the pages that can be printed changed
-     * (another theater with fewer page files, EZBoards' claims). A plan changed by hand is never laid again. Halves
+     * (another theater with fewer page files, the briefing's page moved). A plan changed by hand is never laid again. Halves
      * planned onto a page file that cannot take them now are kept, not dropped — [jobs] and the table leave them out —
      * so a theater without the pages, or a page held open for a moment, does not cost the pilot the plan (WDP keeps its
      * sixteen pages whatever the theater).
@@ -719,28 +720,28 @@ object KneeboardPrintSession {
             val now = mode(a.value)
             // one plan per mode (1.4.1): the other mode's put aside, this mode's own back
             planFor(now)
-            // EZBoards mode's default holds the Target pictures only where the mission has a target the PC can draw:
-            // the list is read before the default is laid or compared (ezDefault)
+            // BMS briefing mode's default holds the Target pictures only where the mission has a target the PC can draw:
+            // the list is read before the default is laid or compared (briefingDefault)
             if (now != MissionMode.WDP && (!planned || laidFor != null)) {
                 try { KneeboardTargets.load(force = true) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
             }
-            val ezWords = "your Noteboard" + (if (ezDefault().any { it.second == KbKind.TARGET_PICTURES }) ", the target pictures" else "") +
-                ", the route map and the departure chart, on pages EZBoards leaves free."
+            val what = "your Noteboard" + (if (briefingDefault().any { it.second == KbKind.TARGET_PICTURES }) ", the target pictures" else "") +
+                ", the route map and the departure chart, on the pages PRINT leaves free."
             when {
                 !planned -> layDefault()
-                // an untouched plan of the other mode is laid again: page 1 is the Planner's in WDP mode
+                // an untouched plan of the other mode is laid again: page 1 is the Planner's in Planner mode
                 laidFor != null && laidFor != now -> {
                     layAgain()
-                    relaid = if (now == MissionMode.WDP) "Mission set laid again for WDP mode: the Planner's pages start at page 1."
-                    else "Laid again for EZBoards mode: $ezWords"
+                    relaid = if (now == MissionMode.WDP) "Mission set laid again for Planner mode: the Planner's pages start at page 1."
+                    else "Laid again for the BMS briefing: $what"
                 }
                 // an untouched plan an earlier build laid in its older layout (1.3.8: the two cards alone)
                 laidFor != null && layout < LAYOUT -> {
                     layAgain()
                     relaid = if (now == MissionMode.WDP) "Mission set laid again: Briefing and Weather first, then the DataCard and the Coordination Card."
-                    else "Laid again: $ezWords"
+                    else "Laid again: $what"
                 }
-                // an untouched plan whose pages moved (another theater, EZBoards' claims): laid on the pages now
+                // an untouched plan whose pages moved (another theater, the briefing's page moved): laid on the pages now
                 missionSetMoved() -> layAgain()
                 // anything else is the pilot's plan, kept as it is
                 else -> Unit
@@ -751,24 +752,42 @@ object KneeboardPrintSession {
 
     /**
      * The half the chart chooser offers first: the first that can be printed and has nothing planned — on the pages
-     * the default plan uses first (in EZBoards mode never a half EZBoards writes), then any other — so a second chart
+     * the default plan uses first (in BMS briefing mode never a half PRINT writes), then any other — so a second chart
      * never takes the first one's place unless the pilot picks that page. With every half planned, the first page that
      * can be printed, its planned half named in the chooser.
      */
     fun suggestChart(b: ChartBrowse) {
+        val at = freeHalf()
+        b.page = at.first; b.side = at.second
+    }
+
+    /** The next half with nothing planned, on a page that can be printed; else the first that can. */
+    private fun freeHalf(): Pair<Int, Char> {
         val sides = KbAircraft.sides(aircraft)
         val first = freePages(state)
         val order = first + (1..16).filter { it !in first }
         val halves = order.asSequence().flatMap { n -> sides.asSequence().map { n to it } }
-            .filter { (n, side) -> printable(slot(n)) && !ezClaimed(n, side) }
-        val at = halves.firstOrNull { (n, side) -> plan["$n$side"] == null } ?: halves.firstOrNull() ?: (1 to sides.first())
-        b.page = at.first; b.side = at.second
+            .filter { (n, side) -> printable(slot(n)) && !madeAtPrint(n, side) }
+        return halves.firstOrNull { (n, side) -> plan["$n$side"] == null } ?: halves.firstOrNull() ?: (1 to sides.first())
+    }
+
+    /** The Briefing's **Put on kneeboard** (1.5.1): the window opens with the target picker, once its pages are read. */
+    var targetsWanted by mutableStateOf(false)
+
+    /** The picker on the half already planned for the target pictures, else on the next free one; it is planned by the picker's Done. */
+    fun pickTargets() {
+        targetsWanted = false
+        val at = (1..16).firstNotNullOfOrNull { n ->
+            KbAircraft.sides(aircraft).firstOrNull { kind(n, it) == KbKind.TARGET_PICTURES }?.let { n to it }
+        } ?: freeHalf()
+        selN = at.first; selSide = at.second
+        KneeboardTargets.pick(at.first, at.second)
     }
 
     /** The chart chooser's Insert: the chart on its page's [side] half, which shows in the preview; then the table. */
     fun insertChart(side: Char): Boolean {
         val b = chartBrowse ?: return false
-        if (b.page !in 1..16 || !hasSide(side) || !printable(slot(b.page)) || ezClaimed(b.page, side)) return false
+        if (b.page !in 1..16 || !hasSide(side) || !printable(slot(b.page)) || madeAtPrint(b.page, side)) return false
         charts["${b.page}$side"] = b.pick
         set(b.page, side, KbKind.CHART)
         selN = b.page; selSide = side
@@ -923,10 +942,10 @@ object KneeboardPrintSession {
  * knee in its right half. The window lists the sixteen pages with, for each half, what is on it now (a picture from the
  * PC and who made it) and what to put there; **Print** draws every chosen half on this device ([KneeboardPages]) and
  * sends it to the PC, which writes it into the page file in the file's own format, with no backup: a page is made
- * again at will, by EZBoards, BMS's PRINT or here. **Put BMS's page back** restores BMS's own page where BMS ships one.
+ * again at will, by a PRINT in BMS or here. **Put BMS's page back** restores BMS's own page where BMS ships one.
  *
- * It needs the PC: not linked, it says so and does nothing else. In EZBoards mode EZBoards' pages (its `SET KNEEBOARD`
- * lines) are marked, since its next PRINT replaces them; in WDP mode EZBoards is paused and its pages are the Planner's.
+ * It needs the PC: not linked, it says so and does nothing else. In BMS briefing mode the pages PRINT makes
+ * are marked and left alone, since the next PRINT writes them again; in Planner mode every page is the Planner's.
  *
  * **Browse picture…** (WDP's Browse Picture) opens the Open picture window on the BMS PC, then a chooser in place of the
  * table: the picture as it will fill the half, a page number, **← Insert left** and **Insert right →**, and Cancel.
@@ -943,20 +962,24 @@ fun ColumnScope.KneeboardPrintWindow(onClose: () -> Unit) {
     val modeNow = info?.mission?.mode
     LaunchedEffect(linked, modeNow) { if (linked && !s.busy) s.load() }
     // the Planner's pages (the DataCard, the target list, the route map, the charts…) filled from BMS's own files when
-    // the window is opened outside the Planner: in EZBoards mode, or before the Planner was first shown (1.4.1)
+    // the window is opened outside the Planner: in BMS briefing mode, or before the Planner was first shown (1.4.1)
     val bms by MissionLink.bmsFiles.collectAsState()
-    // (WDP mode only: in EZBoards mode the window offers no page of the Planner's and never fills its pages; the
-    // pages it offers read the Mission section's own mission and fields, KneeboardEzSource)
+    // (Planner mode only: in BMS briefing mode the window offers no page of the Planner's and never fills its pages; the
+    // pages it offers read the Mission section's own mission and fields, KneeboardBriefingSource)
     val missionNow by MissionLink.mission.collectAsState()
     LaunchedEffect(linked, modeNow, bms, missionNow?.version) {
         if (!linked || s.busy) return@LaunchedEffect
-        if (modeNow?.let { MissionMode.of(it) } == MissionMode.WDP) KneeboardPlannerPrep.ensure() else KneeboardEzSource.prepare()
+        if (modeNow?.let { MissionMode.of(it) } == MissionMode.WDP) KneeboardPlannerPrep.ensure() else KneeboardBriefingSource.prepare()
     }
-    // EZBoards ran (at PRINT or GENERATE NOW) while the window is open: the pages are read again, so the halves it
-    // claims show the pages it has just written, their owner read from the files
-    val ezRun = info?.ezBoards?.lastRun?.time
-    val ezRunning = info?.ezBoards?.running
-    LaunchedEffect(ezRun, ezRunning) { if (linked && !s.busy && s.state != null) { s.load(); s.stamp++ } }
+    // the briefing pages were made while the window is open: the pages are read again, so their halves show what has just
+    // been written, their owner read from the files
+    val lastMade = info?.pages?.lastRun?.time
+    val pagesRunning = info?.pages?.running
+    LaunchedEffect(lastMade, pagesRunning, info?.pages?.page) { if (linked && !s.busy && s.state != null) { s.load(); s.stamp++ } }
+    // the Briefing's Put on kneeboard: the target picker, when the pages and the mission's list have been read
+    LaunchedEffect(linked, s.targetsWanted, s.loading, s.state) {
+        if (linked && s.targetsWanted && !s.loading && s.state != null) { KneeboardTargets.load(force = true); s.pickTargets() }
+    }
     // the window always opens on its page table: a Noteboard editor left open when it closed closes with it, and opens
     // again only when the pilot chooses a Noteboard for a half or presses Edit notes…
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { KneeboardNotes.editing = null } }
@@ -1059,15 +1082,16 @@ private fun StatusLine(st: KbPrintState?, error: String?, loading: Boolean) {
     // one muted line (where the pages are, then the quiet notes; the whole of it is its tooltip and a tap's), and an
     // amber line only for what needs saying
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        val where = listOfNotNull(st?.theater?.trim()?.ifBlank { null }, st?.folder?.ifBlank { null }).joinToString(" · ")
+        val where = listOfNotNull(
+            st?.theater?.trim()?.ifBlank { null },
+            st?.folder?.ifBlank { null }?.let { f -> "Pages folder: $f" + (st.sharedWith?.let { " (shared with ${it.trim()})" } ?: "") },
+        ).joinToString(" · ")
         val s = KneeboardPrintSession
         val wdp = s.wdpMode(st)
         val notes = buildList {
             s.chartNotice?.let { add(it) }
             if (st?.bmsIn3d == true) add("Falcon BMS is in the cockpit now: a page printed now shows the next time you enter it.")
             if (st?.twin == true) add("The high-resolution copies (KoreaObj_HiRes) are written too.")
-            if (!wdp && st != null && st.error == null && st.ezConfig == null && st.pages.isNotEmpty())
-                add("EZBoards is not set up in BMS Companion, so no page is marked as one EZBoards writes; the Mission set leaves page 1 to it all the same.")
             // the card prints its own profile, the attack page the Planner's latest attack (AttackFocus): say when they differ
             val kinds = s.plan.values.toSet()
             if (KbKind.ATTACK in kinds && (KbKind.DATACARD_LEFT in kinds || KbKind.DATACARD_RIGHT in kinds))
@@ -1077,10 +1101,9 @@ private fun StatusLine(st: KbPrintState?, error: String?, loading: Boolean) {
         val quiet = buildList {
             if (KbAircraft.rightOnly(s.aircraft)) add("F-15C: its kneeboard is on the right leg only, so each page is the right half of ${KbAircraft.fileOf(s.aircraft, 1)}-${KbAircraft.fileOf(s.aircraft, 16)}.")
             s.relaid?.let { add(it) }
-            // (WDP mode says nothing of EZBoards' claims: it is paused there, and one mode shows nothing of the other's)
             val made = s.madeIn
             if (st != null && s.planned && s.laidFor == null && made != null && made != s.mode(st))
-                add("This plan was made in ${if (made == MissionMode.WDP) MissionMode.WDP_NAME else MissionMode.EZBOARDS_NAME}: Mission set lays it out for ${if (wdp) MissionMode.WDP_NAME else MissionMode.EZBOARDS_NAME}.")
+                add("This plan was made in ${if (made == MissionMode.WDP) MissionMode.WDP_NAME else MissionMode.BRIEFING_NAME}: Mission set lays it out for ${if (wdp) MissionMode.WDP_NAME else MissionMode.BRIEFING_NAME}.")
         }
         val first = when {
             where.isNotEmpty() -> where
@@ -1174,15 +1197,14 @@ private fun HalfCell(slot: KbSlot, side: Char, modifier: Modifier, browse: (Int,
     val s = KneeboardPrintSession
     val kind = s.kind(slot.n, side)
     val selected = s.selN == slot.n && s.selSide == side
-    // in WDP mode EZBoards does not run at PRINT: its claim is not marked (the status line says it is paused)
-    // in EZBoards mode a half EZBoards claims is EZBoards' page: shown as the file holds it, no kind to choose (1.4.1)
-    val claimed = s.ezClaimed(slot.n, side)
+    // in BMS briefing mode a half PRINT writes is the briefing's page: shown as the file holds it, no kind to choose (1.4.1)
+    val claimed = s.madeAtPrint(slot.n, side)
     val owner = if (side == 'L') slot.left else slot.right
     val ownerKind = if (side == 'L') slot.leftKind else slot.rightKind
     var open by remember { mutableStateOf(false) }
     Row(
         modifier.clip(RoundedCornerShape(3.dp))
-            .border(1.dp, if (selected) Hud.Amber.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(3.dp))
+            .border(1.dp, if (selected) Hud.Amber.ink(0.7f) else Color.Transparent, RoundedCornerShape(3.dp))
             .clickable(enabled = !s.busy) { s.selN = slot.n; s.selSide = side }
             .padding(2.dp)
             .plannerProbe("Print/Half/${slot.n}$side"),
@@ -1195,7 +1217,7 @@ private fun HalfCell(slot: KbSlot, side: Char, modifier: Modifier, browse: (Int,
             // what goes on the half (the choice) over who wrote what is on it now, in one box a finger's height
             Row(
                 Modifier.fillMaxWidth().height(if (WdpTouch.device) 40.dp else 34.dp).clip(RoundedCornerShape(4.dp))
-                    .background(if (leave) Hud.Surface3 else Hud.Amber.copy(alpha = 0.18f))
+                    .background(if (leave) Hud.Surface3 else Hud.tint(Hud.Amber, 0.18f))
                     .clickable(enabled = !s.busy) { s.selN = slot.n; s.selSide = side; open = !claimed }
                     .padding(horizontal = 6.dp)
                     .plannerProbe("Print/Pick/${slot.n}$side"),
@@ -1203,7 +1225,7 @@ private fun HalfCell(slot: KbSlot, side: Char, modifier: Modifier, browse: (Int,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (claimed) "EZBoards' page"
+                        if (claimed) "Made at PRINT"
                         else if (kind == KbKind.PICTURE) KneeboardPictures.nameOf(s.picture(slot.n, side)).ifEmpty { "Picture" }
                         else if (kind == KbKind.TARGET_PICTURES) targetsCell(slot.n, side)
                         else if (kind == KbKind.CHART) s.charts["${slot.n}$side"]?.title ?: "Chart"
@@ -1212,7 +1234,7 @@ private fun HalfCell(slot: KbSlot, side: Char, modifier: Modifier, browse: (Int,
                         fontWeight = if (leave) FontWeight.Normal else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (claimed) "EZBoards writes it at every PRINT · now: " + ownerText(owner, ownerKind) else "now: " + ownerText(owner, ownerKind),
+                        if (claimed) "made at every PRINT · now: " + ownerText(owner, ownerKind) else "now: " + ownerText(owner, ownerKind),
                         color = if (claimed) Hud.Amber else Hud.TextFaint, fontSize = fingerSp(9.5f), lineHeight = 11.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -1220,7 +1242,7 @@ private fun HalfCell(slot: KbSlot, side: Char, modifier: Modifier, browse: (Int,
                 if (!claimed) Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = Hud.TextDim, modifier = Modifier.size(16.dp))
             }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    // only the kinds this mode offers: in EZBoards mode none of the Planner's pages (1.4.1)
+                    // only the kinds this mode offers: in BMS briefing mode none of the Planner's pages (1.4.1)
                     // a chart page is offered on a half that has had one (the chart viewer's Add to kneeboard puts it there)
                     for (k in KneeboardPages.kinds.filter { s.offered(it.id) && (it.id != KbKind.CHART || s.charts.containsKey("${slot.n}$side")) }) {
                         val why = s.unavailable(k.id)
@@ -1265,7 +1287,6 @@ private fun KbThumb(n: Int, side: Char, modified: Long, modifier: Modifier, widt
 
 private fun ownerText(owner: String, kind: String?): String = when (owner) {
     KbOwner.BMS -> "BMS's own page"
-    KbOwner.EZBOARDS -> "EZBoards"
     KbOwner.HTMLBRIEF -> "html_brief"
     KbOwner.WDP -> "Weapon Delivery Planner"
     KbOwner.COMPANION -> "BMS Companion" + (kind?.let { ": " + (KneeboardPages.of(it)?.short ?: it) } ?: "")
@@ -1328,21 +1349,21 @@ private fun Preview(layer: GraphicsLayer, modifier: Modifier, across: Boolean = 
 private fun Warnings(st: KbPrintState?) {
     val s = KneeboardPrintSession
     val wdp = s.wdpMode(st)
-    // in WDP mode EZBoards does not run at PRINT: nothing it claims is replaced
-    val onEz = if (wdp) emptyList() else (1..16).flatMap { n ->
+    // in Planner mode PRINT makes no pages: nothing is replaced
+    val atPrint = if (wdp) emptyList() else (1..16).flatMap { n ->
         val slot = s.slot(n) ?: return@flatMap emptyList()
         listOfNotNull(
-            "${n} left".takeIf { slot.ezLeft && s.kind(n, 'L') != KbKind.LEAVE },
-            "${n} right".takeIf { slot.ezRight && s.kind(n, 'R') != KbKind.LEAVE },
+            "${n} left".takeIf { slot.printLeft && s.kind(n, 'L') != KbKind.LEAVE },
+            "${n} right".takeIf { slot.printRight && s.kind(n, 'R') != KbKind.LEAVE },
         )
     }
-    if (onEz.isNotEmpty()) {
-        OneLine("EZBoards writes page ${onEz.joinToString(", ")} at every PRINT: PRINT in BMS after this and it replaces what you print there.", Hud.Amber, "Print/OnEz")
+    if (atPrint.isNotEmpty()) {
+        OneLine("PRINT in BMS makes page ${atPrint.joinToString(", ")} again and replaces what you print there.", Hud.Amber, "Print/AtPrint")
     }
     if (st != null && st.error == null && st.pages.isNotEmpty() && s.defaultPages(st).size < s.setFor(s.mode(st)).size && s.jobs().isEmpty()) {
         OneLine(
             if (wdp) "Fewer pages here can be printed than the Mission set needs: choose the pages yourself."
-            else "Fewer pages here are free of EZBoards than the Mission set needs: choose the pages yourself.",
+            else "Fewer pages here are free than the Mission set needs: choose the pages yourself.",
             Hud.TextDim, "Print/Few",
         )
     }
@@ -1430,6 +1451,16 @@ private fun Buttons(st: KbPrintState?, layer: GraphicsLayer, scope: CoroutineSco
             primary = true, probe = "Print/Print",
         ) { scope.launch { s.print(layer) } }
     }
+    // a dark button says why, right under the bar
+    val why = when {
+        s.busy || st == null || st.error != null -> null
+        st.pages.isEmpty() -> "Nothing can be printed: no kneeboard page files were found in ${st.folder ?: "the theater's folder"}."
+        else -> listOfNotNull(
+            "Print: no page is planned. Choose a page above, or press Mission set.".takeIf { jobs.isEmpty() },
+            (st.noShipped ?: "Falcon BMS ships no copy of these pages.").takeIf { !st.shipped }?.let { "Put BMS's page back: $it" },
+        ).joinToString("  ·  ").ifEmpty { null }
+    }
+    why?.let { OneLine(it, Hud.TextDim, "Print/Why") }
 }
 
 /**
@@ -1450,7 +1481,7 @@ private fun ChartChooser(b: KneeboardPrintSession.ChartBrowse, modifier: Modifie
     val ready = b.page in 1..16
     val slot = if (ready) s.slot(b.page) else null
     val usable = s.printable(slot)
-    fun canInsert(side: Char) = ready && usable && !s.busy && !s.ezClaimed(b.page, side)
+    fun canInsert(side: Char) = ready && usable && !s.busy && !s.madeAtPrint(b.page, side)
     fun taken(side: Char) = s.kind(b.page, side) != KbKind.LEAVE
     Column(modifier.plannerProbe("Print/Chart"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -1488,15 +1519,15 @@ private fun ChartChooser(b: KneeboardPrintSession.ChartBrowse, modifier: Modifie
                         },
                         color = if (usable || !ready) Hud.TextDim else Hud.Amber, fontSize = 11.sp, lineHeight = 14.sp,
                     )
-                    val replaced = KbAircraft.sides(s.aircraft).filter { ready && usable && taken(it) && !s.ezClaimed(b.page, it) }
+                    val replaced = KbAircraft.sides(s.aircraft).filter { ready && usable && taken(it) && !s.madeAtPrint(b.page, it) }
                     if (replaced.isNotEmpty()) Text(
                         replaced.joinToString(" ") { "Insert ${if (it == 'L') "left" else "right"} replaces ${planned(b.page, it)}." } +
                             " Pick another page to keep it.",
                         color = Hud.Amber, fontSize = 11.sp, lineHeight = 14.sp,
                     )
-                    val claimed = KbAircraft.sides(s.aircraft).filter { ready && s.ezClaimed(b.page, it) }
+                    val claimed = KbAircraft.sides(s.aircraft).filter { ready && s.madeAtPrint(b.page, it) }
                     if (claimed.isNotEmpty()) Text(
-                        "EZBoards writes the ${claimed.joinToString(" and ") { KneeboardPages.knee(it) }} of this page at every PRINT.",
+                        "BMS Companion makes the ${claimed.joinToString(" and ") { KneeboardPages.knee(it) }} of this page again at every PRINT.",
                         color = Hud.TextDim, fontSize = 11.sp, lineHeight = 14.sp,
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1627,7 +1658,7 @@ private fun planned(n: Int, side: Char): String {
 internal fun Btn(text: String, enabled: Boolean = true, primary: Boolean = false, probe: String, onClick: () -> Unit) {
     Box(
         Modifier.heightIn(min = toolHeight).clip(RoundedCornerShape(3.dp))
-            .border(1.dp, if (primary && enabled) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
+            .border(1.dp, if (primary && enabled) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .plannerPress(enabled) { onClick() }
             .padding(horizontal = 11.dp, vertical = 4.dp)
             .alpha(if (enabled) 1f else 0.45f)

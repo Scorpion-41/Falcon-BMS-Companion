@@ -1,5 +1,8 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.components.rowBand
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -95,7 +98,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AtoTargetsPage(modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().background(Hud.Bg).padding(horizontal = 8.dp, vertical = 4.dp).plannerProbe("AtoTargets/Page"),
+        modifier.fillMaxSize().hudGround().padding(horizontal = 8.dp, vertical = 4.dp).plannerProbe("AtoTargets/Page"),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) { AtoTargetListBody() }
 }
@@ -415,7 +418,7 @@ private fun AtoGrid(k: Int, rows: List<CampAtoTarget>, clock: Long, coords: Popu
     val headH = if (finger) 30.dp else 26.dp
     val fs = fingerSp(12f)
     val h = rememberScrollState()
-    Column(modifier.clip(shape).border(1.dp, Hud.Outline, shape).background(Hud.Surface)) {
+    Column(modifier.clip(shape).border(1.dp, Hud.Outline, shape).hudPlate()) {
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val cols = AtoCol.entries
             fun base(c: AtoCol): Dp = ((if (narrow) c.narrow else c.wide) * grow).dp
@@ -449,20 +452,18 @@ private fun AtoGrid(k: Int, rows: List<CampAtoTarget>, clock: Long, coords: Popu
                             ) {
                                 Row(
                                     Modifier.width(frozenW).fillMaxHeight().zIndex(1f).graphicsLayer { translationX = h.value.toFloat() }
-                                        .background(Hud.Surface).background(tint).markBar(picked),
+                                        .hudPlate().rowBand(i).background(tint).markBar(picked),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     for (c in cols.filter { it.frozen }) Cell(s.cell(c, r, ll[r]), width(c), fs, bold = c == AtoCol.TARGET)
                                 }
-                                Row(Modifier.fillMaxHeight().background(tint), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxHeight().rowBand(i).background(tint), verticalAlignment = Alignment.CenterVertically) {
                                     for (c in cols.filter { !it.frozen }) {
                                         if (c == AtoCol.TOT && passed) Cell(s.cell(c, r, ll[r]), width(c), fs, fill = AtoTargetList.passed(), ink = Hud.Text, bold = true)
                                         else Cell(s.cell(c, r, ll[r]), width(c), fs)
                                     }
                                 }
                             }
-                            // a hairline between rows
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline.copy(alpha = 0.45f)))
                         }
                     }
                 }

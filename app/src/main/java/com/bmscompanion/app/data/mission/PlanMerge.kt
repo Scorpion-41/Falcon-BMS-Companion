@@ -27,8 +27,8 @@ import kotlin.math.hypot
  * It is the mission when there is no printed briefing, or when the printed one is for another flight and the PC still
  * applied the plan (the printed briefing is older than the save, R3-PLAN A12). A parked plan merges nothing.
  *
- * **WDP mode** (`MissionData.mode`, 1.3.8): the data is the snapshot Populate from Planner took. Its briefing is BMS's
- * printed one when that is the populated flight's (origin [ORIGIN_PRINTED]: merged as EZBoards mode merges it, so both
+ * **Planner mode** (`MissionData.mode`, 1.3.8): the data is the snapshot Populate from Planner took. Its briefing is BMS's
+ * printed one when that is the populated flight's (origin [ORIGIN_PRINTED]: merged as BMS briefing mode merges it, so both
  * modes show the same mission), else the save's own (origin "save", nothing printed under it: [MergedMission.printed]
  * is null); its plan carries the flight and the attack but no cartridge of its own (so nothing is marked as the
  * plan's), and there is no banner: the page's source line says where the mission came from.
@@ -63,7 +63,7 @@ object PlanMerge {
         val present = data?.plan?.takeIf { it.present }
         val plan = present?.takeIf { it.applied }
         val parked = present?.takeIf { !it.applied }
-        // WDP mode: the snapshot carries BMS's printed briefing (origin "printed") when it is the populated flight's
+        // Planner mode: the snapshot carries BMS's printed briefing (origin "printed") when it is the populated flight's
         val printed = if (wdp) (plan?.flight?.briefing ?: data?.briefing)?.takeIf { it.origin == ORIGIN_PRINTED } else data?.briefing
         val saveBriefing = (plan?.flight?.briefing ?: data?.briefing?.takeIf { wdp })?.let { if (it.origin == null) it.copy(origin = ORIGIN_SAVE) else it }
         val otherFlight = printed != null && plan != null && printed.origin != ORIGIN_SAVE && !sameFlight(printed, plan)
@@ -114,7 +114,7 @@ object PlanMerge {
             ppts = ppts,
             lines = lines,
             presets = presets,
-            // WDP mode: the attack Populate took; EZBoards mode: the cartridge's own, laid out as every map lays it
+            // Planner mode: the attack Populate took; BMS briefing mode: the cartridge's own, laid out as every map lays it
             // (1.3.8: both modes draw the attack the jet will load the same way)
             attack = plan?.attack?.takeIf { it.cues.isNotEmpty() } ?: if (!wdp) cartridgeAttack(data) else null,
             notInJet = notInJet,
@@ -134,8 +134,8 @@ object PlanMerge {
     const val ORIGIN_SAVE = "save"
 
     /**
-     * "printed": BMS's printed briefing carried in WDP mode's snapshot, because it is the populated flight's
-     * (`Populated.briefingFrom`); merged exactly as EZBoards mode merges the printed briefing.
+     * "printed": BMS's printed briefing carried in Planner mode's snapshot, because it is the populated flight's
+     * (`Populated.briefingFrom`); merged exactly as BMS briefing mode merges the printed briefing.
      */
     const val ORIGIN_PRINTED = "printed"
 
@@ -535,7 +535,7 @@ object PlanMerge {
     /** The applied banner after its dash: how much of the plan the jet does not have yet, and what to do about it. */
     fun appliedDetail(notInJet: List<String>, reprinted: Boolean): String = when {
         notInJet.isEmpty() -> "all of it is in the jet."
-        else -> "${notInJet.size} ${if (notInJet.size == 1) "item" else "items"} not in the jet (${notInJet.take(4).joinToString(", ")}${if (notInJet.size > 4) " …" else ""}): Save to DTC in the Planner, then LOAD in BMS's DTC window. Save DTC, then PRINT/Generate, for the in-game kneeboards."
+        else -> "${notInJet.size} ${if (notInJet.size == 1) "item" else "items"} not in the jet (${notInJet.take(4).joinToString(", ")}${if (notInJet.size > 4) " …" else ""}): Save to DTC in the Planner, then LOAD in BMS's DTC window. Save DTC, then PRINT, for the in-game kneeboards."
     } + if (reprinted) " Briefing re-printed after the plan." else ""
 
     /** "PC", "Android", "Browser" as a sentence says them. */

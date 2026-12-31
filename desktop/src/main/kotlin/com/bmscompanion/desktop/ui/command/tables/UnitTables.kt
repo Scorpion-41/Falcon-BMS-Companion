@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui.command.tables
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.bmscompanion.app.ui.components.rowBand
 import com.bmscompanion.desktop.ui.command.teamLead
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +23,6 @@ import com.bmscompanion.desktop.ui.command.CmdHBar
 import com.bmscompanion.desktop.ui.command.CmdVBar
 import com.bmscompanion.desktop.ui.command.shiftWheel
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -308,7 +309,7 @@ object AtoTable : CmdTable {
         val hscroll = rememberScrollState()
         Column(Modifier.fillMaxSize().shiftWheel(hscroll)) {
             Strip {
-                Text("AIR TASKING ORDER", color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Text("AIR TASKING ORDER", color = Hud.Label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 VRule()
                 FilterBox(text, "Callsign, mission, package") { text = it }
                 MiniChip("Open all", false) { open.clear(); doc.packages.forEach { open.add(it.id.toString()); open.add("t${it.owner}") } }
@@ -318,7 +319,7 @@ object AtoTable : CmdTable {
             }
             val heads = listOf("Team / package / flight", "Mission", "Aircraft", "Take-off", "TOT", "Landing", "Squadron")
             @Composable
-            fun head(i: Int) = Text(heads[i].uppercase(), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.width(widths[i]).padding(horizontal = 6.dp))
+            fun head(i: Int) = Text(heads[i].uppercase(), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.width(widths[i]).padding(horizontal = 6.dp))
             // the tree column stays in place, the others scroll sideways together (bar at the foot, Shift + wheel)
             Row(Modifier.fillMaxWidth().background(Hud.Surface.copy(alpha = 0.7f)).height(22.dp).padding(end = CMD_BAR), verticalAlignment = Alignment.CenterVertically) {
                 head(0)
@@ -327,7 +328,7 @@ object AtoTable : CmdTable {
             Rule(0.5f)
             Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize().padding(end = CMD_BAR), state = list) {
-                items(rows, key = { it.key }) { r ->
+                itemsIndexed(rows, key = { _, it -> it.key }) { row, r ->
                     val on = r.ref == sel
                     @Composable
                     fun cell(i: Int, c: String) {
@@ -344,7 +345,7 @@ object AtoTable : CmdTable {
                             modifier = Modifier.width(w).padding(start = if (i == 0) (6 + r.depth * 14).dp else 6.dp, end = 6.dp))
                     }
                     Row(
-                        Modifier.fillMaxWidth().height(22.dp).background(if (on) Hud.Amber.copy(alpha = 0.16f) else if (r.depth == 0) Hud.Surface.copy(alpha = 0.35f) else Color.Transparent)
+                        Modifier.fillMaxWidth().height(22.dp).then(if (on) Modifier.background(Hud.Amber.copy(alpha = 0.16f)) else Modifier.rowBand(row))
                             .clickable {
                                 r.folder?.let { k -> if (k in open) open.remove(k) else open.add(k) }
                                 if (r.ref.kind != CmdKind.TEAM) ctx.focus(r.ref)
@@ -354,7 +355,6 @@ object AtoTable : CmdTable {
                         cell(0, r.cells[0])
                         Row(Modifier.weight(1f).horizontalScroll(hscroll)) { for (i in 1 until r.cells.size) cell(i, r.cells[i]) }
                     }
-                    Rule(0.1f)
                 }
             }
                 CmdVBar(rememberScrollbarAdapter(list), Modifier.align(Alignment.CenterEnd).fillMaxHeight())

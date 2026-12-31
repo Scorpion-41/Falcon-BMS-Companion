@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,7 +80,7 @@ import javax.imageio.ImageIO
  * 3. **Target pictures** (1.4.0, [targetPictures]): two halves of the mission's targets, a choice made in the picker and
  *    kept across a launch, every picture inked, and a half the PC cannot draw refused. The copy's mission must name
  *    targets that have models (its `Data\TerrData\Objects\Models`), or only the refusal is checked.
- * 3b. **Target pictures from the Planner's flight** (1.4.1, [plannerTargets]): WDP mode, nothing populated, no Briefing
+ * 3b. **Target pictures from the Planner's flight** (1.4.1, [plannerTargets]): Planner mode, nothing populated, no Briefing
  *    card — the picker lists the flight's targets, Add… adds one, a print draws them (a copy with models, as 3; run a
  *    copy whose briefing is another theater's with `BMSC_DEV_THEATER` set, and its KoreaObj pages in that theater).
  *
@@ -166,7 +167,7 @@ object PrintPagesOutcome {
                 dtc = plus?.let { runCatching { DtcParser.parse(it) }.getOrNull() },
                 route = route,
             )
-            val theater = runBlocking { plannerTheater(Repo.index().theaters, "Korea KTO") }
+            val theater = runBlocking { plannerTheater(Repo.index().theaters, System.getenv("BMSC_DEV_THEATER")?.takeIf { it.isNotBlank() } ?: "Korea KTO") }
             val mission = plannerMission(data, theater, null)
             // the DTC page reads the cartridge from the fixture, as the headless renders make it (before it is first made)
             WdpDtcFixture.file = plus
@@ -307,13 +308,13 @@ object PrintPagesOutcome {
                     else check(dark >= 30, "routemap on satellite: the dark page with light inks ($dark% dark)", "$dark%")
                 }
             } finally { com.bmscompanion.app.ui.screens.wdp.WdpMapPrefs.chooseStyle("chart") }
-            // the Weather map reads the PC: the bridge on the copy, in EZBoards mode (the printed flight's weather)
+            // the Weather map reads the PC: the bridge on the copy, in BMS briefing mode (the printed flight's weather)
             try {
-                Bridge.update { it.copy(BmsDirOverride = root.path, AutoEzBoardsOnPrint = false, MissionSource = com.bmscompanion.app.data.mission.MissionMode.EZBOARDS) }
+                Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = false, MissionSource = com.bmscompanion.app.data.mission.MissionMode.BRIEFING) }
                 Bridge.startForCheck()
                 MissionLink.useThisPc()
                 MissionLink.acquire(); acquired++
-                waitFor(20_000) { MissionLink.state.value is LinkState.Online && MissionLink.info.value?.mission?.mode == com.bmscompanion.app.data.mission.MissionMode.EZBOARDS && MissionLink.mission.value?.briefing != null }
+                waitFor(20_000) { MissionLink.state.value is LinkState.Online && MissionLink.info.value?.mission?.mode == com.bmscompanion.app.data.mission.MissionMode.BRIEFING && MissionLink.mission.value?.briefing != null }
                 val img = spike2.let { _ ->
                     val k = KneeboardPages.of(KbKind.WEATHER_MAP)
                     check(k != null, "weather map: the kind is offered", KneeboardPages.kinds.joinToString { it.id })
@@ -324,19 +325,19 @@ object PrintPagesOutcome {
                 check(img != null && img.width == 1024, "weather map: drawn at 1024 x 1536", said)
                 check(said.startsWith("model ") && Regex("(\\d+) of (\\d+) pictures").find(said)?.let { it.groupValues[1] == it.groupValues[2] } == true,
                     "weather map: the mission's weather over the map, every picture there", said)
-                check(KneeboardPrintSession.EZ_KINDS.contains(KbKind.WEATHER_MAP), "weather map: offered in EZBoards mode too")
-                // the Route map in EZBoards mode: the Mission map's style
+                check(KneeboardPrintSession.BRIEFING_KINDS.contains(KbKind.WEATHER_MAP), "weather map: offered in BMS briefing mode too")
+                // the Route map in BMS briefing mode: the Mission map's style
                 val k = KneeboardPages.of(KbKind.ROUTE_MAP)
                 if (k != null) {
-                    k.let { spike2.capture(it) }?.let { File(pics, "drawn-routemap-ez.png").writeBytes(it) }
+                    k.let { spike2.capture(it) }?.let { File(pics, "drawn-routemap-briefing-mode.png").writeBytes(it) }
                     val s = KneeboardExtraPages.drawn[KbKind.ROUTE_MAP].orEmpty()
-                    line("    routemap (EZBoards mode): $s")
+                    line("    routemap (BMS briefing mode): $s")
                     val st = com.bmscompanion.app.ui.components.MapLook.style
-                    check(s.contains("/${if (com.bmscompanion.app.ui.components.BmsChart.isChart(st)) "" else st}"), "routemap in EZBoards mode: on the Mission map's style ($st)", s)
+                    check(s.contains("/${if (com.bmscompanion.app.ui.components.BmsChart.isChart(st)) "" else st}"), "routemap in BMS briefing mode: on the Mission map's style ($st)", s)
                 }
                 // 1.4.2: the Radio presets (the Comms page's) and a chart page put on a half by the chart viewer
                 line("== 1c. The Radio presets and a chart page (1.4.2)")
-                check(KneeboardPrintSession.EZ_KINDS.containsAll(listOf(KbKind.RADIO, KbKind.CHART)), "radio and chart: offered in EZBoards mode too")
+                check(KneeboardPrintSession.BRIEFING_KINDS.containsAll(listOf(KbKind.RADIO, KbKind.CHART)), "radio and chart: offered in BMS briefing mode too")
                 KneeboardPages.of(KbKind.RADIO)?.let { spike2.capture(it) }?.also { File(pics, "drawn-radio.png").writeBytes(it) }
                 val radioSaid = KneeboardExtraPages.drawn[KbKind.RADIO].orEmpty()
                 val radioRows = KneeboardExtraPages.rows[KbKind.RADIO].orEmpty()
@@ -358,9 +359,8 @@ object PrintPagesOutcome {
 
             // ---------------------------------------------------------------- 2. each kind printed
             line("== 2. Each kind printed through the Print window (This PC, the bridge on the copy)")
-            val ez = File(root, "Tools/EZBoards")
-            // in WDP mode: the Planner's pages are printed there only (1.4.1: EZBoards mode offers none of them)
-            Bridge.update { it.copy(BmsDirOverride = root.path, AutoEzBoardsOnPrint = false, EzBoardsDir = ez.takeIf { d -> d.isDirectory }?.path, MissionSource = com.bmscompanion.app.data.mission.MissionMode.WDP) }
+            // in Planner mode: the Planner's pages are printed there only (1.4.1: BMS briefing mode offers none of them)
+            Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = false, MissionSource = com.bmscompanion.app.data.mission.MissionMode.WDP) }
             Bridge.startForCheck()
             MissionLink.useThisPc()
             MissionLink.acquire(); acquired++
@@ -416,7 +416,9 @@ object PrintPagesOutcome {
                         val a = KneeboardPrint.raster(alone, 512, 768)
                         val b = KneeboardPrint.raster(cap, 512, 768)
                         val same = Dds.psnr(a, b)
-                        check(same >= 24.0, "$kind: the window's print draws the page as it was drawn alone (%.1f dB)".format(same), "%.1f dB".format(same))
+                        // the schedule drawn alone has the briefing only; printed, the PC's save lists every flight from the field
+                        if (kind == KbKind.SCHEDULE) line("  schedule: alone from the briefing, printed from the PC's save (%.1f dB apart)".format(same))
+                        else check(same >= 24.0, "$kind: the window's print draws the page as it was drawn alone (%.1f dB)".format(same), "%.1f dB".format(same))
                     }
                 }
                 for (n in pages) {
@@ -435,8 +437,8 @@ object PrintPagesOutcome {
                 stage.shot(File(pics, "window-printed.png"))
             } finally {
                 stage.close()
-                // the parts after this one read the printed briefing's mission, in EZBoards mode
-                Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.EZBOARDS) }
+                // the parts after this one read the printed briefing's mission, in BMS briefing mode
+                Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.BRIEFING) }
             }
             line("")
             fails += targetPictures(root, outDir, pics, captures, ::line)
@@ -445,6 +447,7 @@ object PrintPagesOutcome {
             line("")
             // 4. the Noteboard and Upd Kneeboard from the Kneeboards page (1.4.1; alone: --planneroutcome notes), last:
             // it fills the Planner's pages from the printed briefing as the window does outside the Planner
+            Bridge.update { it.copy(PagesOnPrint = true, BriefPage = 1) }
             fails += NoteboardOutcome.checks(root, outDir, File(pics, "notes").apply { mkdirs() }, ::line)
         } catch (e: Throwable) {
             fails++
@@ -491,6 +494,14 @@ object PrintPagesOutcome {
             val mission = set?.mission.orEmpty()
             TargetPics.saveAdded(mission, emptyList()); TargetPics.saveRemoved(mission, emptyList())
             stage.onUi { t.choices.clear(); s.leaveAll() }
+            // a mission of a target or two leaves nothing to choose between: the Add list fills it up to six
+            if (t.entries().size in 1..5) {
+                val have = t.entries().map { it.item.key }.toSet()
+                val catalog = runBlocking { TargetPics.json("/api/targets/catalog?theater=${TargetPics.enc(set?.theater.orEmpty())}", com.bmscompanion.app.data.mission.TargetCatalog.serializer()) }
+                val extra = catalog?.categories?.flatMap { it.items }?.filter { it.key !in have }?.distinctBy { it.key }?.take(6 - have.size).orEmpty()
+                stage.onUi { extra.forEach { t.add(it) } }
+                line("  ${have.size} of the mission's own, ${extra.size} added from the Add list: ${extra.joinToString { it.name }}")
+            }
             val all = t.entries()
             line("  the mission's list: ${set?.groups?.size ?: 0} groups, ${all.size} entries" + (set?.error?.let { " — $it" } ?: t.error?.let { " — $it" } ?: ""))
             check(KneeboardPages.of(KbKind.TARGET_PICTURES) != null, "the Print window offers Target pictures")
@@ -598,7 +609,7 @@ object PrintPagesOutcome {
 
     /**
      * 3b. **Target pictures from the Planner's own flight** (1.4.1, a pilot's report: "you must first add target pictures
-     * from the main Briefing"): WDP mode, nothing populated, the Briefing card never opened, and the flight of the save
+     * from the main Briefing"): Planner mode, nothing populated, the Briefing card never opened, and the flight of the save
      * that holds the printed one open in the Planner (as Open mission… → Pick a flight leaves it). The PC's old answer
      * for the Mission section ("Populate from Planner first.") is shown, then the picker lists the Planner flight's
      * targets, its **Add…** opens the Add list and a target added there lands on the list and on the half, and a print
@@ -610,7 +621,7 @@ object PrintPagesOutcome {
             if (!ok) fails++
             line((if (ok) "PASS " else "FAIL ") + what + if (!ok && detail.isNotEmpty()) " — $detail" else if (detail.isNotEmpty()) " ($detail)" else "")
         }
-        line("== 3b. Target pictures from the flight open in the Planner (WDP mode, not populated, no Briefing card)")
+        line("== 3b. Target pictures from the flight open in the Planner (Planner mode, not populated, no Briefing card)")
         val s = KneeboardPrintSession
         val t = KneeboardTargets
         val p = com.bmscompanion.app.ui.screens.wdp.PlannerMissionState
@@ -620,7 +631,7 @@ object PrintPagesOutcome {
         val old = listOf(p.source, p.theater, p.ref, p.kind, p.flight)
         val stage = Stage(SCENE_W, SCENE_H)
         try {
-            // the flight: the save that provably holds the printed one (EZBoards mode's own proof), as the Planner opens it
+            // the flight: the save that provably holds the printed one (BMS briefing mode's own proof), as the Planner opens it
             val set = Theaters.of(Bridge.install)
             val v = MissionDtcFile.verdict()
             val th = v.theater?.let { set?.byName(it) } ?: set?.current(Bridge.install.theater)
@@ -635,7 +646,7 @@ object PrintPagesOutcome {
             val ref = com.bmscompanion.app.data.mission.CampRef(th.name, saveFile.name, fid)
             val flight = (CampaignFiles.flight(CampaignFiles.context(), th.name, saveFile.name, fid) as? CampaignFiles.Answer.Ok)?.value
             check(flight != null, "the Planner's flight is read: ${th.name} › ${saveFile.name} › ${flight?.row?.callsign ?: fid}")
-            // WDP mode, nothing populated, nothing added or removed on any Briefing card of this device
+            // Planner mode, nothing populated, nothing added or removed on any Briefing card of this device
             Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.WDP) }
             MissionSource.discardSnapshot()
             TargetPics.saveAdded("none", emptyList()); TargetPics.saveRemoved("none", emptyList())
@@ -646,14 +657,16 @@ object PrintPagesOutcome {
                 }
                 t.choices.clear(); s.leaveAll()
             }
-            check(MissionSource.wdp && MissionSource.populated() == null, "WDP mode, not populated")
+            check(MissionSource.wdp && MissionSource.populated() == null, "Planner mode, not populated")
             // the Print window up (a part before this one may have closed it)
             stage.onUi { if (PlannerWindows.open != PlannerWindow.PRINT) PlannerWindows.show(PlannerWindow.PRINT) }
             check(stage.until(30_000) { MissionLink.state.value is LinkState.Online && s.state != null && !s.loading }, "the Print window is up with the link")
-            // the pages read again in WDP mode (the window holds one plan per mode and asks for the Planner's flight's
-            // targets in WDP mode only, 1.4.1): the state it had was read in EZBoards mode
+            // the pages read again in Planner mode (the window holds one plan per mode and asks for the Planner's flight's
+            // targets in Planner mode only, 1.4.1): the state it had was read in BMS briefing mode
             stage.onUi { runBlocking { s.load() } }
-            check(s.wdpMode(), "the window has the pages of WDP mode", "${s.state?.mode}")
+            // the Planner mode's own plan (one per mode) still holds part 1's pages: only page 10 is printed here
+            stage.onUi { s.leaveAll() }
+            check(s.wdpMode(), "the window has the pages of Planner mode", "${s.state?.mode}")
             val section = TargetPictures.missionSet()
             line("  the Mission section's answer (the Briefing card's): ${section.groups.size} groups" + (section.error?.let { " — $it" } ?: ""))
             check(section.error != null && section.groups.isEmpty(), "the Mission section has no targets before a Populate (what the pilot ran into)", "${section.groups.size} groups")
@@ -856,7 +869,7 @@ object PrintPagesOutcome {
     private class Stage(w: Int, h: Int, density: Float = 1f) : Scene(w, h, density) {
         init {
             // inside the app's theme, as the Planner is
-            start { com.bmscompanion.app.ui.theme.BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { PlannerWindowHost() } } }
+            start { com.bmscompanion.app.ui.theme.BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { PlannerWindowHost() } } }
         }
 
         fun click(probe: String): Boolean {
@@ -889,7 +902,7 @@ object PrintPagesOutcome {
                 // inside the app's theme, as the Print window draws its pages: the theme's text style is what once
                 // emptied the target list's rows (1.4.0), and a page drawn without it hid that
                 com.bmscompanion.app.ui.theme.BmsTheme {
-                    Box(Modifier.fillMaxSize().background(Hud.Bg)) {
+                    Box(Modifier.fillMaxSize().hudGround()) {
                         KneeboardPageHost(kind, 7, 'L', Modifier.size(200.dp, 300.dp), l)
                     }
                 }
@@ -904,6 +917,8 @@ object PrintPagesOutcome {
                     KneeboardPages.preload(k.id)
                     KneeboardExtraPages.preload(k.id)
                     KneeboardPages.settle()
+                    // as the Print window waits: a page still loading its picture is not captured (a busy machine)
+                    check(KneeboardPages.awaitDrawn(layer!!, k.id, 7, 'L')) { "the page never came" }
                     KneeboardPages.capturePng(layer!!)
                 }
             }

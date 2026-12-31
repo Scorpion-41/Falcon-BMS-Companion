@@ -1,5 +1,8 @@
 package com.bmscompanion.desktop.ui.command
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.bmscompanion.app.ui.components.rowBand
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.data.FileFilter
 import com.bmscompanion.app.data.PcFiles
+import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.ui.screens.editor.Rule
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.desktop.bridge.Bridge
@@ -52,6 +55,15 @@ import java.util.Date
 
 /** One file of a theater's campaign folder, as the Open list shows it. */
 private class OpenRow(val file: File, val kind: String, val start: String?, val shipped: Boolean, val modified: Long)
+
+/** What the Open list shows (kept in the prefs as [key]); a quick save is BMS's own `Auto Save`, a campaign's or a TE's. */
+private enum class OpenKind(val key: String, val label: String, val shows: (OpenRow) -> Boolean) {
+    ALL("all", "All", { true }),
+    CAMPAIGN("campaign", "Campaign", { it.kind == "campaign" }),
+    TE("te", "TE", { it.kind == "te" }),
+    TRAINING("training", "Training", { it.kind == "training" }),
+    QUICK("quick", "Quick save", { it.file.nameWithoutExtension.equals("Auto Save", ignoreCase = true) }),
+}
 
 /** One theater's files. */
 private class OpenTheater(val t: Theaters.Theater, val current: Boolean, val rows: List<OpenRow>)
@@ -87,7 +99,7 @@ internal fun OpenWindow(onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Hud.Bg.copy(alpha = 0.6f)).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 1100.dp).fillMaxWidth(0.86f).fillMaxHeight(0.84f).clip(RoundedCornerShape(6.dp))
-                .background(Hud.Surface).border(1.dp, Hud.Outline, RoundedCornerShape(6.dp)).clickable(enabled = false) {},
+                .hudPlate().border(1.dp, Hud.Outline, RoundedCornerShape(6.dp)).clickable(enabled = false) {},
         ) {
             Strip(Hud.Surface2) {
                 Text("Open a campaign, TE or training", color = Hud.Text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -105,6 +117,7 @@ internal fun OpenPanel(modifier: Modifier, inline: Boolean) {
     val theaters by produceState<List<OpenTheater>?>(null) { value = withContext(Dispatchers.IO) { runCatching { listTheaters() }.getOrDefault(emptyList()) } }
     var chosen by remember { mutableStateOf<String?>(null) }
     var showShipped by remember { mutableStateOf(true) }
+    var kind by remember { mutableStateOf(OpenKind.entries.firstOrNull { it.key == Repo.getString("cmd_open_kind") } ?: OpenKind.ALL) }
     val list = theaters
     fun open(f: File) { scope.launch { openFile(f) } }
     Column(modifier) {
@@ -126,13 +139,13 @@ internal fun OpenPanel(modifier: Modifier, inline: Boolean) {
             Column(Modifier.width(260.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(6.dp)) {
                 val recent = CommandSession.recent.map(::File).filter { it.isFile }
                 if (recent.isNotEmpty()) {
-                    Text("RECENT", color = Hud.TextFaint, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(4.dp))
+                    Text("RECENT", color = Hud.LabelFaint, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(4.dp))
                     recent.forEach { f ->
                         Text(f.name, color = Hud.Text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.fillMaxWidth().clickable { open(f) }.padding(horizontal = 6.dp, vertical = 4.dp))
                     }
                     Spacer(Modifier.height(8.dp)); Rule()
                 }
-                Text("THEATERS", color = Hud.TextFaint, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(4.dp))
+                Text("THEATERS", color = Hud.LabelFaint, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(4.dp))
                 if (list == null) SmallNote("Reading the theaters…")
                 else if (list.isEmpty()) SmallNote("No campaign folder with files was found. Is Falcon BMS's folder set (Setup)?")
                 list?.forEach { ot ->
@@ -153,6 +166,13 @@ internal fun OpenPanel(modifier: Modifier, inline: Boolean) {
             // right: the chosen theater's files
             val ot = list?.firstOrNull { it.t.appId == (chosen ?: list.firstOrNull()?.t?.appId) }
             Column(Modifier.weight(1f).fillMaxHeight()) {
+                val offered = ot?.rows.orEmpty().filter { showShipped || !it.shipped }
+                Strip {
+                    OpenKind.entries.forEach { k ->
+                        MiniChip("${k.label}  ${offered.count(k.shows)}", kind == k) { kind = k; Repo.putString("cmd_open_kind", k.key) }
+                    }
+                }
+                Rule(0.4f)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)) {
                     Text("NAME", color = Hud.TextFaint, fontSize = 10.5.sp, modifier = Modifier.weight(1f))
                     Text("KIND", color = Hud.TextFaint, fontSize = 10.5.sp, modifier = Modifier.width(90.dp))
@@ -160,14 +180,15 @@ internal fun OpenPanel(modifier: Modifier, inline: Boolean) {
                     Text("MODIFIED", color = Hud.TextFaint, fontSize = 10.5.sp, modifier = Modifier.width(130.dp))
                 }
                 Rule()
-                val rows = ot?.rows.orEmpty().filter { showShipped || !it.shipped }
+                val rows = offered.filter(kind.shows)
+                if (ot != null && rows.isEmpty()) SmallNote("  No file of this kind in ${com.bmscompanion.app.data.TheaterLabels.of(ot.t.name)}'s campaign folder.")
                 val fmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm") }
                 val openList = androidx.compose.foundation.lazy.rememberLazyListState()
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(Modifier.fillMaxSize().padding(end = CMD_BAR), state = openList) {
-                    items(rows, key = { it.file.absolutePath }) { r ->
+                    itemsIndexed(rows, key = { _, it -> it.file.absolutePath }) { row, r ->
                         Row(
-                            Modifier.fillMaxWidth().clickable { open(r.file) }.padding(horizontal = 10.dp, vertical = 4.dp),
+                            Modifier.fillMaxWidth().rowBand(row).clickable { open(r.file) }.padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(r.file.name, color = if (r.shipped) Hud.TextDim else Hud.Text, fontSize = 12.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
@@ -180,7 +201,6 @@ internal fun OpenPanel(modifier: Modifier, inline: Boolean) {
                             }
                             Text(fmt.format(Date(r.modified)), color = Hud.TextDim, fontSize = 12.sp, modifier = Modifier.width(130.dp))
                         }
-                        Rule(0.15f)
                     }
                 }
                     CmdVBar(androidx.compose.foundation.rememberScrollbarAdapter(openList), Modifier.align(Alignment.CenterEnd).fillMaxHeight())

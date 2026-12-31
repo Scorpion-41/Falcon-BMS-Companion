@@ -1,22 +1,25 @@
 # The guide's pictures: <name>.jpg = <source> [crop=l,t,r,b] [blur=l,t,r,b[,radius]] [width=px]
 # <source> is relative to the shots folder given to make_images.py, laid out as README.md describes
-# (docshots/, docshots-b/, planner/, mfdrender/, taxirender/, airfieldcard/, wxviewrender/, cmdrender/, print/, browser/,
-# shell/, notes/, server/, weather-mission/, vr/, hangar/ = --hangarrender). Fractions of the source picture.
+# (docshots/, planner/, mfdrender/, taxirender/, airfieldcard/, wxviewrender/, cmdrender/, cmdprio/, gui/, print/, browser/, notes/,
+# server/, vr/, hangar/ = --hangarrender, made/ = compose.py). Fractions of the source picture.
 # Check every picture for personal data before adding it.
 
 # Getting started
 home.jpg = docshots/home.png
-setup.jpg = docshots-b/setup-connection-pc.png
-setup-theaters.jpg = docshots-b2/setup-bms-pc.png crop=0.06,0.125,1,0.385
-setup-optional.jpg = gui/setup-prefs.png crop=0.068,0.274,0.527,0.804
+setup.jpg = docshots/setup-connection-pc.png
+setup-theaters.jpg = docshots/setup-bms-pc.png crop=0.06,0.125,1,0.385
+setup-optional.jpg = docshots/setup-prefs-pc.png crop=0.062,0.475,0.53,0.925
+setup-display.jpg = docshots/setup-display-pc.png crop=0.06,0,1,0.86
+looks.jpg = made/looks.png
 server-page.jpg = server/server-page.png crop=0.005,0.037,0.995,0.783
 
 # Mission: the bar and the two modes
 mission-bar.jpg = docshots/group-plan-pc.png crop=0.06,0,1,0.057
-mission-wdp-notpopulated.jpg = docshots-b/mission-wdp-notpopulated.png crop=0,0,1,0.75
+mission-wdp-notpopulated.jpg = docshots/mission-wdp-notpopulated.png crop=0,0,1,0.75
 
 # Plan
-plan-kneeboards.jpg = docshots-b/kneeboards-ezboards-pc.png
+plan-kneeboards.jpg = gui/kneeboards.png crop=0.005,0.037,0.995,0.991
+brief-designs.jpg = made/brief-designs.png
 planner-upd-kneeboard.jpg = print/print/window-linked-default.png crop=0.125,0.04,0.875,0.96
 noteboard-editor.jpg = notes/notes/editor-pc.png crop=0.125,0.04,0.875,0.96
 weather-generator.jpg = docshots/plan-wxmaker.png
@@ -24,7 +27,7 @@ weather-generator.jpg = docshots/plan-wxmaker.png
 # The Planner
 planner-pick-flight.jpg = browser/browser/06-picker.png crop=0.125,0.04,0.875,0.96
 planner-datacard.jpg = planner/planner-datacard.png
-planner-dtc.jpg = gui/dtc-stpt.png crop=0.005,0.037,0.995,0.991
+planner-dtc.jpg = gui/dtc-stpt.png crop=0.068,0.037,0.995,0.991
 planner-popup.jpg = planner/planner-popup.png
 planner-performance.jpg = planner/planner-performance.png
 planner-map.jpg = planner/planner-map.png
@@ -34,7 +37,7 @@ mission-briefing.jpg = docshots/mission-briefing.png
 fuel-dash-pc.jpg = docshots/fuel-dash-pc.png crop=0,0,1,0.72
 mission-comms.jpg = docshots/mission-comms.png
 mission-weather.jpg = wxviewrender/wxview-mapmodel-pc.png crop=0,0.115,0.775,0.807
-mission-weather-type.jpg = weather-mission/route-mission.png
+mission-weather-type.jpg = docshots/mission-weather-pc.png
 brief-cockpit-pages.jpg = docshots/brief-cockpit-pc.png
 mission-files-pdf.jpg = docshots/mission-files-pdf.png
 brief-screenshots.jpg = docshots/route-media.png
@@ -56,16 +59,19 @@ route-airport-korea-kto-1784.jpg = docshots/route-airport-korea-kto-1784.png
 reference-threats.jpg = docshots/reference-threats.png
 reference-arsenal.jpg = docshots/reference-arsenal.png
 reference-hangar.jpg = hangar/real-f-16cm-52-pc.png
-reference-handbook.jpg = docshots/ref-cockpit-pc.png crop=0.06,0,1,0.4
+reference-handbook.jpg = docshots/ref-cockpit-pc.png crop=0.06,0,1,0.72
 route-hotas-f16.jpg = docshots/route-hotas-f16.png
 
 # Command
 command-open.jpg = docshots/route-command.png
-command-map.jpg = cmdrender/map-1600.png
+command-map.jpg = cmdrender/map-wide-1600.png
 command-units.jpg = cmdrender/units-1600.png
 command-checks.jpg = cmdrender/checks-1600.png
+command-priorities.jpg = cmdprio/priorities-at-560.png
+command-missiondata.jpg = cmdprio/missiondata-1600.png
+command-paks.jpg = cmdprio/map-paks-1600.png
 
 # Other
-route-config.jpg = docshots-c/route-config.png crop=0.06,0,1,0.62
-setup-about.jpg = weather-mission/route-about.png
+route-config.jpg = docshots/route-config.png crop=0.06,0,1,0.62
+setup-about.jpg = gui/about.png crop=0.068,0.037,0.995,0.991
 phone-briefing.jpg = docshots/phone-briefing.png

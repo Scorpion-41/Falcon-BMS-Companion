@@ -103,20 +103,20 @@ internal class MapExtras(
 internal object MapInk {
     /** a hostile air defence: the SAM red of every map (WDP drew its threats yellow, which sank into the relief) */
     val threat: Color get() = com.bmscompanion.app.ui.screens.mission.SamRed
-    val search: Color get() = if (Hud.onLightMap) Color(0xFF6A1B9A) else Color(0xFFC08BFF)
+    val search: Color get() = if (Hud.lightGround) Color(0xFF6A1B9A) else Color(0xFFC08BFF)
     val pptInDtc: Color get() = com.bmscompanion.app.ui.screens.mission.SamRed
-    val noRadar: Color get() = if (Hud.onLightMap) Color(0xFF2E7D32) else Color(0xFF6CE66C)
-    val ownSam: Color get() = if (Hud.onLightMap) Color(0xFF1565C0) else Color(0xFF4FA8FF)
-    val jstar: Color get() = if (Hud.onLightMap) Color(0xFFB0209A) else Color(0xFFFF5CE1)
-    val unspotted: Color get() = if (Hud.onLightMap) Color(0xFFAD1457) else Color(0xFFFF7AD9)
-    val moving: Color get() = if (Hud.onLightMap) Color(0xFF558B2F) else Color(0xFFB4F04A)
-    val dead: Color get() = if (Hud.onLightMap) Color(0xFF757575) else Color(0xFFB8BEC4)
+    val noRadar: Color get() = if (Hud.lightGround) Color(0xFF2E7D32) else Color(0xFF6CE66C)
+    val ownSam: Color get() = if (Hud.lightGround) Color(0xFF1565C0) else Color(0xFF4FA8FF)
+    val jstar: Color get() = if (Hud.lightGround) Color(0xFFB0209A) else Color(0xFFFF5CE1)
+    val unspotted: Color get() = if (Hud.lightGround) Color(0xFFAD1457) else Color(0xFFFF7AD9)
+    val moving: Color get() = if (Hud.lightGround) Color(0xFF558B2F) else Color(0xFFB4F04A)
+    val dead: Color get() = if (Hud.lightGround) Color(0xFF757575) else Color(0xFFB8BEC4)
     /** WDP's ONC purple: the grid, the navaids and their range */
-    val onc: Color get() = if (Hud.onLightMap) Color(0xFF4D367E) else Color(0xFFB9A8E8)
-    val bull: Color get() = if (Hud.onLightMap) Color(0xFF0D3C78) else Hud.Cyan
-    val pack: Color get() = if (Hud.onLightMap) Color(0xFF455A64) else Color(0xFF9FB3C6)
-    val neutral: Color get() = if (Hud.onLightMap) Color(0xFF616161) else Color(0xFFA7AFB7)
-    val measure: Color get() = if (Hud.onLightMap) Color(0xFF111111) else Color(0xFFFFFFFF)
+    val onc: Color get() = if (Hud.lightGround) Color(0xFF4D367E) else Color(0xFFB9A8E8)
+    val bull: Color get() = if (Hud.lightGround) Color(0xFF0D3C78) else Hud.Cyan
+    val pack: Color get() = if (Hud.lightGround) Color(0xFF455A64) else Color(0xFF9FB3C6)
+    val neutral: Color get() = if (Hud.lightGround) Color(0xFF616161) else Color(0xFFA7AFB7)
+    val measure: Color get() = if (Hud.lightGround) Color(0xFF111111) else Color(0xFFFFFFFF)
 
     /** The ink of an airfield of [side]. */
     fun side(side: String?, plain: Color): Color = when (side) {

@@ -193,10 +193,10 @@ internal fun WeatherPage(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (s != null && s.theaters.isNotEmpty() && theater != null) {
-                Text("THEATER", Modifier.align(Alignment.CenterVertically), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("THEATER", Modifier.align(Alignment.CenterVertically), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 TheaterPicker(s, theater.id, onPick)
             } else if (mapTheater != null) {
-                Text("THEATER", Modifier.align(Alignment.CenterVertically), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("THEATER", Modifier.align(Alignment.CenterVertically), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(
                     mapTheater.name, Modifier.align(Alignment.CenterVertically),
                     color = Hud.TextDim, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,

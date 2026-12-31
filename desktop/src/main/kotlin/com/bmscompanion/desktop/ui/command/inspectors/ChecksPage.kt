@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui.command.inspectors
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.bmscompanion.app.ui.components.rowBand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,7 +100,7 @@ object ChecksPage : CmdPageView {
                             }
                         }
                     }
-                    items(list, key = { "i:$g:${it.text}:${System.identityHashCode(it)}" }) { issue -> Line(ctx, issue) }
+                    itemsIndexed(list, key = { _, it -> "i:$g:${it.text}:${System.identityHashCode(it)}" }) { row, issue -> Line(ctx, issue, row) }
                 }
                 if (shown.isEmpty()) item { EdNote(if (issues.isEmpty()) "The file reads clean: no doubled ids, no references to missing units or objectives, the squadron list and the units agree, every objective change names an objective of the start." else "Nothing at this level.") }
             }
@@ -109,8 +110,8 @@ object ChecksPage : CmdPageView {
     }
 
     @Composable
-    private fun Line(ctx: CmdContext, issue: CheckIssue) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 26.dp).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    private fun Line(ctx: CmdContext, issue: CheckIssue, row: Int) {
+        Row(Modifier.fillMaxWidth().rowBand(row).heightIn(min = 26.dp).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(when (issue.severity) { CheckSeverity.ERROR -> Hud.Red; CheckSeverity.WARNING -> Hud.Amber; CheckSeverity.INFO -> Hud.TextFaint }))
             Text(issue.text, color = Hud.Text, fontSize = 12.sp, lineHeight = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
             val ref = issue.ref?.let { toRef(it) }
@@ -126,7 +127,6 @@ object ChecksPage : CmdPageView {
                 }
             }
         }
-        Rule(0.1f)
     }
 
     private fun toRef(r: CheckRef): CmdRef? = when (r.kind) {

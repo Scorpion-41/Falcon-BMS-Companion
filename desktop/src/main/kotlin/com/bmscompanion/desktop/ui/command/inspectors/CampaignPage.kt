@@ -1,16 +1,15 @@
 package com.bmscompanion.desktop.ui.command.inspectors
 
+import com.bmscompanion.app.ui.components.rowBand
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,7 +32,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,6 +57,7 @@ import com.bmscompanion.desktop.ui.command.CmdRef
 import com.bmscompanion.desktop.ui.command.CommandSession
 import com.bmscompanion.desktop.ui.command.DeskButton
 import com.bmscompanion.desktop.ui.command.FactRow
+import com.bmscompanion.desktop.ui.command.Facts
 import com.bmscompanion.desktop.ui.command.GridCol
 import com.bmscompanion.desktop.ui.command.MiniChip
 import com.bmscompanion.desktop.ui.command.MiniWrap
@@ -68,13 +67,13 @@ import com.bmscompanion.desktop.ui.command.teamInk
 /**
  * The Campaign page: the header's fields (names, clock and dates, the campaign period, TE settings, ratios, the
  * bullseye), **Shift Times** of the whole file, the header's squadron list against the units, the occupation map
- * (shown, built from the objectives, painted), the event flags, the primary objective list (rebuilt from the priority
- * cities) and the victory conditions' text. Every change is an undoable edit of the open file.
+ * (shown, built from the objectives, painted), the event flags, the PAKs ([PakPage]) and the victory conditions' text.
+ * Every change is an undoable edit of the open file.
  */
 object CampaignPage : CmdPageView {
     override val page = CmdPage.CAMPAIGN
 
-    internal enum class Tab(val label: String) { HEADER("Header and times"), SQUADRONS("Squadron list"), OCCUPATION("Occupation map"), EVENTS("Events"), POL("Primary objectives"), VICTORY("Victory conditions") }
+    internal enum class Tab(val label: String) { HEADER("Header and times"), SQUADRONS("Squadron list"), OCCUPATION("Occupation map"), EVENTS("Events"), POL("PAKs"), VICTORY("Victory conditions") }
 
     /** The sub-page shown (kept while the section is open; a render check sets it). */
     internal var tab by mutableStateOf(Tab.HEADER)
@@ -93,7 +92,7 @@ object CampaignPage : CmdPageView {
                 Tab.SQUADRONS -> Squadrons(ctx, h)
                 Tab.OCCUPATION -> Occupation(ctx, h)
                 Tab.EVENTS -> Events(ctx)
-                Tab.POL -> Pol(ctx)
+                Tab.POL -> PakPage.Content(ctx)
                 Tab.VICTORY -> Victory(ctx)
             }
         }
@@ -111,9 +110,11 @@ object CampaignPage : CmdPageView {
             EdColumn(340.dp) {
                 EdHeading("Names")
                 EdText("Shown as", h.uiName.text, tip = "The name BMS's screens give the campaign") { ctx.edit(cmp("Campaign name", { h.uiName }, { h.uiName = it }, h.uiName.copy().also { x -> x.text = it.take(39) })) }
-                FactRow("Theater", h.theaterName.text)
-                FactRow("Start file", h.scenario.text.ifBlank { "—" })
-                FactRow("Saved as", h.saveFile.text)
+                Facts {
+                    FactRow("Theater", h.theaterName.text)
+                    FactRow("Start file", h.scenario.text.ifBlank { "—" })
+                    FactRow("Saved as", h.saveFile.text)
+                }
                 EdNote("BMS takes the objectives from the start file named here; Save as… sets \"Saved as\" to the copy's name.")
                 EdHeading("Clock")
                 ClockField(ctx, "Clock now", { h.currentTime }, { h.currentTime = it })
@@ -123,10 +124,12 @@ object CampaignPage : CmdPageView {
                 EdInt("Day zero", h.dayZero, 0..255, tip = "The day of the year the campaign's day 1 is") { ctx.edit(cmp("Day zero", { h.dayZero }, { h.dayZero = it }, it)) }
                 h.campPeriodStart?.let { s -> EdInt("Period from", s, 0..9999, tip = "The first year of the campaign's period (0 = any)") { ctx.edit(cmp("Campaign period start", { h.campPeriodStart }, { h.campPeriodStart = it }, it)) } }
                 h.campPeriodEnd?.let { s -> EdInt("Period to", s, 0..9999, tip = "The last year (9999 = any)") { ctx.edit(cmp("Campaign period end", { h.campPeriodEnd }, { h.campPeriodEnd = it }, it)) } }
-                FactRow("Last major event", if (h.lastMajorEvent > 0) CampaignArchive.clock(h.lastMajorEvent) else "—")
-                FactRow("Last resupply", if (h.lastResupply > 0) CampaignArchive.clock(h.lastResupply) else "—")
-                FactRow("Last repair", if (h.lastRepair > 0) CampaignArchive.clock(h.lastRepair) else "—")
-                FactRow("Last reinforcement", if (h.lastReinforcement > 0) CampaignArchive.clock(h.lastReinforcement) else "—")
+                Facts {
+                    FactRow("Last major event", if (h.lastMajorEvent > 0) CampaignArchive.clock(h.lastMajorEvent) else "—")
+                    FactRow("Last resupply", if (h.lastResupply > 0) CampaignArchive.clock(h.lastResupply) else "—")
+                    FactRow("Last repair", if (h.lastRepair > 0) CampaignArchive.clock(h.lastRepair) else "—")
+                    FactRow("Last reinforcement", if (h.lastReinforcement > 0) CampaignArchive.clock(h.lastReinforcement) else "—")
+                }
                 EdHeading("Shift times")
                 ShiftTimes(ctx)
             }
@@ -140,7 +143,7 @@ object CampaignPage : CmdPageView {
                     listOf("TEAM" to 120, "POINTS" to 60, "AIRCRAFT" to 64, "F-16S" to 52).forEach { (t, w) -> Text(t, color = Hud.TextFaint, fontSize = 9.5.sp, modifier = Modifier.width(w.dp)) }
                 }
                 for (n in 0 until 8) {
-                    Row(Modifier.fillMaxWidth().height(23.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().rowBand(n).height(23.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.width(120.dp), verticalAlignment = Alignment.CenterVertically) {
                             com.bmscompanion.desktop.ui.command.TeamFlagLead(core.teamName(n), core.teams.getOrNull(n)?.team?.teamColor ?: n, 10.dp)
                             Text("$n ${core.teamName(n)}", color = ctx.teamInkOf(n) ?: Hud.Text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -149,7 +152,6 @@ object CampaignPage : CmdPageView {
                         ArrCell(ctx, "TE aircraft of team $n", { h.teNumberAircraft }, { h.teNumberAircraft = it }, n, 64)
                         ArrCell(ctx, "TE F-16s of team $n", { h.teNumberF16s }, { h.teNumberF16s = it }, n, 52)
                     }
-                    Rule(0.08f)
                 }
                 EdHeading("Situation")
                 EdInt("Situation", h.situation, 0..255) { ctx.edit(cmp("Situation", { h.situation }, { h.situation = it }, it)) }
@@ -178,12 +180,14 @@ object CampaignPage : CmdPageView {
                     } }
                 }
                 EdHeading("Other")
-                FactRow("Theater size", "${h.theaterSizeX} x ${h.theaterSizeY} km")
-                FactRow("Player's squadron", core.unit(h.playerSquadronId)?.let { com.bmscompanion.desktop.bridge.command.CommandChecks.unitName(core, it) } ?: if (h.playerSquadronId.isNone) "—" else h.playerSquadronId.toString())
-                FactRow("Time stamp", "${h.timeStamp}")
-                FactRow("Last index", "${h.lastIndexNum}")
-                if (h.hasCreation) FactRow("Created", "tempo ${h.tempo} · time ${h.creationTime} · number ${h.creationRand}", mono = true)
-                FactRow("News", "${h.recentEvents.size} recent, ${h.priorityEvents.size} priority events")
+                Facts {
+                    FactRow("Theater size", "${h.theaterSizeX} x ${h.theaterSizeY} km")
+                    FactRow("Player's squadron", core.unit(h.playerSquadronId)?.let { com.bmscompanion.desktop.bridge.command.CommandChecks.unitName(core, it) } ?: if (h.playerSquadronId.isNone) "—" else h.playerSquadronId.toString())
+                    FactRow("Time stamp", "${h.timeStamp}")
+                    FactRow("Last index", "${h.lastIndexNum}")
+                    if (h.hasCreation) FactRow("Created", "tempo ${h.tempo} · time ${h.creationTime} · number ${h.creationRand}", mono = true)
+                    FactRow("News", "${h.recentEvents.size} recent, ${h.priorityEvents.size} priority events")
+                }
             }
         }
             CmdVBar(androidx.compose.foundation.rememberScrollbarAdapter(vs), Modifier.align(Alignment.TopEnd).padding(bottom = CMD_BAR).fillMaxHeight())
@@ -358,49 +362,14 @@ object CampaignPage : CmdPageView {
                 listOf("NR" to 50, "EVENT" to 80, "ONE TIME ONLY" to 130, "HAS FIRED" to 110, "FLAGS" to 60).forEach { (t, w) -> Text(t, color = Hud.TextFaint, fontSize = 9.5.sp, modifier = Modifier.width(w.dp)) }
             }
             evt.events.forEachIndexed { i, e ->
-                Row(Modifier.height(23.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.rowBand(i).height(23.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("${i + 1}", color = Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.width(50.dp))
                     Text("${e.id}", color = Hud.Text, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(80.dp))
                     Column(Modifier.width(130.dp)) { com.bmscompanion.desktop.ui.command.CheckLine("", e.flags and 1 != 0, enabled = evt.editable) { ctx.edit(CampaignOps.eventFlag(core, e, 1, it)) } }
                     Column(Modifier.width(110.dp)) { com.bmscompanion.desktop.ui.command.CheckLine("", e.flags and 8 != 0, enabled = evt.editable) { ctx.edit(CampaignOps.eventFlag(core, e, 8, it)) } }
                     Text("0x" + e.flags.toString(16), color = Hud.TextDim, fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(60.dp))
                 }
-                Rule(0.08f)
             }
-        }
-    }
-
-    @Composable
-    private fun Pol(ctx: CmdContext) {
-        val core = ctx.core
-        val pol = core.pol
-        if (pol == null) { EdNote("This file has no primary objective part."); return }
-        var minPrio by remember { mutableIntStateOf(80) }
-        Column(Modifier.fillMaxSize()) {
-            Strip {
-                Text("${pol.entries.size} primary objectives · the teams the list keeps a priority for: ${(0 until 8).filter { pol.teamMask and (1 shl it) != 0 }.joinToString()}", color = Hud.TextDim, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
-                Text("cities of priority ≥", color = Hud.TextDim, fontSize = 11.5.sp)
-                EdField("$minPrio", mono = true, width = 50.dp) { s -> s.trim().toIntOrNull()?.let { minPrio = it.coerceIn(0, 255) } }
-                DeskButton("Rebuild the list", enabled = core.objectives.isNotEmpty(), tip = "Every city of that priority or more, most important first; each team's priority left to BMS") {
-                    EdDialogs.ask = EdAsk("Rebuild the primary objective list?", "The list is made again from the cities of priority $minPrio and more (${core.objectives.count { ObjectiveOps.typeOf(core, it) == 8 && it.priority >= minPrio }} of them); the per-team priorities set by hand are dropped.", "Rebuild", true) {
-                        core.edits.run(CampaignOps.rebuildPol(core, minPrio))
-                    }
-                }
-            }
-            CmdGrid(
-                rows = pol.entries.withIndex().toList(),
-                cols = listOf(
-                    GridCol<IndexedValue<com.bmscompanion.desktop.bridge.command.PolEntry>>("Nr", 44.dp, numeric = true, sort = { it.index }) { "${it.index + 1}" },
-                    GridCol("Objective", 220.dp) { e -> core.objective(e.value.id)?.let { ObjectiveOps.displayName(core, it) } ?: "${e.value.id} (missing)" },
-                    GridCol("CampId", 64.dp, numeric = true) { e -> core.objective(e.value.id)?.campId?.toString().orEmpty() },
-                    GridCol("Priority", 64.dp, numeric = true) { e -> core.objective(e.value.id)?.priority?.toString().orEmpty() },
-                    GridCol("Held by", 110.dp, ink = { e -> core.objective(e.value.id)?.let { ctx.teamInkOf(core.ownerNow(it)) } }, lead = { e -> core.objective(e.value.id)?.let { ctx.teamFlag(core.ownerNow(it)) } }) { e -> core.objective(e.value.id)?.let { core.teamName(core.ownerNow(it)) }.orEmpty() },
-                    GridCol("Team priorities", 260.dp) { e -> e.value.priority.joinToString(" ") { if (it < 0) "·" else "$it" } },
-                ),
-                key = { System.identityHashCode(it.value) },
-                selected = { e -> ctx.selection.primary?.id == e.value.id.toString() },
-                onClick = { e, _ -> if (core.objective(e.value.id) != null) ctx.selection.set(CmdRef(CmdKind.OBJECTIVE, e.value.id.toString())) },
-            )
         }
     }
 

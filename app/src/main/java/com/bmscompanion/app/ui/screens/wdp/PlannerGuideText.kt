@@ -10,7 +10,7 @@ package com.bmscompanion.app.ui.screens.wdp
  * ones on screen: **Open mission…**, **Save to DTC** (its menu: *Re-read DTC from BMS*, *Save to DTC and populate*),
  * **Populate from Planner**, **Upd Kneeboard**, **Steps**, **Guide**, **Full window**, **Back to BMS briefing**, the
  * **ATO Targets** tab; and the
- * Mission section's switch, **SOURCE**: **BMS BRIEFING | PLANNER** (the Planner works in WDP mode only).
+ * Mission section's switch, **SOURCE**: **BMS BRIEFING | PLANNER** (the Planner works in Planner mode only).
  * Change them here when they change there — `--planneroutcome guide` fails on the old names.
  *
  * Markup inside a text: `**bold**` for what is on screen or what matters, and backquotes for a file or a path.
@@ -41,16 +41,16 @@ internal object PlannerGuideText {
                     i("**Upd Kneeboard** puts your card on the kneeboard strapped to your leg in the 3D cockpit."),
                 ),
                 note("Nothing reaches BMS or the rest of the app until you press one of those three buttons."),
-                sub("WDP mode"),
+                sub("Planner mode"),
                 p(
-                    "The Planner works in **WDP mode**. The **SOURCE** switch on the Plan bar (and in Setup › Preferences) says " +
+                    "The Planner works in **Planner mode**. The **SOURCE** switch on the Plan bar (and in Setup › Preferences) says " +
                         "where the Mission section comes from, on every device at once:",
                 ),
                 bullets(
-                    i("**EZBoards mode** (the default): BMS's printed briefing, filled when you press PRINT in BMS. The Planner is not offered: the Plan bar has no Planner key until you switch."),
+                    i("**BMS briefing mode** (the default): BMS's printed briefing, filled when you press PRINT in BMS. The Planner is not offered: the Plan bar has no Planner key until you switch."),
                     i(
-                        "**WDP mode**: the Planner, filled from a save and your cartridge when you press **Populate from " +
-                            "Planner**. EZBoards' own kneeboards are paused; your cockpit kneeboards come from **Upd Kneeboard**.",
+                        "**Planner mode**: the Planner, filled from a save and your cartridge when you press **Populate from " +
+                            "Planner**. The pages made at PRINT are paused; your cockpit kneeboards come from **Upd Kneeboard**.",
                     ),
                 ),
                 p(
@@ -59,14 +59,14 @@ internal object PlannerGuideText {
                         "were for — and the other mode's cockpit kneeboard pages from an earlier flight (BMS's own page " +
                         "goes back). Anything BMS or you changed since the Planner saved it stays, and so do the lines, PPTs " +
                         "and Open 1/2 steerpoints if you chose **Keep them** for opened missions. LOAD the DTC in BMS " +
-                        "afterwards. Switching to EZBoards mode opens the Mission section on its Briefing.",
+                        "afterwards. Switching to BMS briefing mode opens the Mission section on its Briefing.",
                 ),
                 p(
                     "Every map shows the same mission by default — the Mission map, the VR map board and the Planner's " +
                         "Map page: the route, the tanker and AWACS boxes, the mission's air defences (those the briefing " +
                         "names, else the ones your side has spotted along your route — never one it has not), the PPTs, " +
-                        "the airfields and the bullseye — after PRINT in EZBoards " +
-                        "mode, and from the flight you open in WDP mode, where the Map page also lets you add, move and " +
+                        "the airfields and the bullseye — after PRINT in BMS briefing " +
+                        "mode, and from the flight you open in Planner mode, where the Map page also lets you add, move and " +
                         "take out what goes into the DTC.",
                 ),
                 sub("Two ways to start"),
@@ -101,7 +101,7 @@ internal object PlannerGuideText {
                         why = "without LOAD, TAKEOFF saves BMS's old copy of the cartridge over the Planner's.",
                     ),
                     i("**Planner:** **Populate from Planner**: the app's Mission section and the VR boards show your flight on every device."),
-                    i("**Planner:** **Upd Kneeboard**: the Briefing and Weather on page 1, your DataCard on page 2 and the Coordination Card on page 3 of the cockpit kneeboard (EZBoards is paused in WDP mode)."),
+                    i("**Planner:** **Upd Kneeboard**: the Briefing and Weather on page 1, your DataCard on page 2 and the Coordination Card on page 3 of the cockpit kneeboard."),
                     i(
                         "**In BMS:** **TAKEOFF** (the button at the bottom right; its tooltip says Fly). In the jet, from a cold ramp start, load the cartridge on the MFD **DTE** page " +
                             "with **LOAD**; from a taxi or runway start BMS has already loaded it.",
@@ -176,10 +176,10 @@ internal object PlannerGuideText {
                     ),
                     i(
                         "**BMS must print the briefing as a text file.** Setup, step 2, checks this for you. The app's " +
-                            "Briefing pages and EZBoards both read that file.",
+                            "Briefing pages and its kneeboards both read that file.",
                     ),
-                    i("**Switch the Mission section to WDP mode**: **SOURCE** › **PLANNER** on Plan's bar (press it twice), or in Setup › Preferences. The Planner works only there."),
-                    i("**If you use EZBoards,** set its folder in Setup and leave “kneeboards on PRINT” on. It runs in EZBoards mode; WDP mode pauses it."),
+                    i("**Switch the Mission section to Planner mode**: **SOURCE** › **PLANNER** on Plan's bar (press it twice), or in Setup › Preferences. The Planner works only there."),
+                    i("**No other program is needed for the kneeboards**: the app makes the briefing pages itself at PRINT. How they look is chosen on Plan › Kneeboards: five designs, on light or dark paper."),
                     i(
                         "**To see a kneeboard in the cockpit, the 3D pilot model must be on.** It is on by default; in the " +
                             "cockpit, **Alt+C then P** switches it on and off.",
@@ -241,8 +241,8 @@ internal object PlannerGuideText {
                             "across the theater.",
                     ),
                     i(
-                        "In **EZBoards mode**, PRINT again after the weather is saved (then **RUN EZBOARDS** if kneeboards are " +
-                            "not made at PRINT): the briefing, EZBoards' pages and the Mission section all come from that PRINT.",
+                        "In **BMS briefing mode**, PRINT again after the weather is saved: the briefing, " +
+                            "its kneeboard pages and the Mission section all come from that PRINT.",
                     ),
                 ),
             ),
@@ -304,8 +304,8 @@ internal object PlannerGuideText {
                     "**PRINT is optional when you plan from a save.** The Planner and Populate from Planner read your " +
                         "save, and make the situation, intel, rules of engagement and emergency procedures from it, and " +
                         "the weather from the save's own weather file; without a printed briefing only the comm ladder " +
-                        "is missing from the Planner's card. In WDP mode PRINT does not change the Mission section and " +
-                        "EZBoards makes no kneeboards.",
+                        "is missing from the Planner's card. In Planner mode PRINT does not change the Mission section and " +
+                        "no kneeboard pages are made at PRINT.",
                 ),
             ),
         ),
@@ -489,8 +489,8 @@ internal object PlannerGuideText {
                         "It takes a **save's** flight (**Open mission…**). While the Planner plans from BMS's printed " +
                             "briefing it offers Open mission…, or the flight populated last again.",
                     ),
-                    i("The Mission section keeps what was populated through a restart of the PC program, and while you switch to EZBoards mode and back — unless the flight current by then is another one (BMS printed another flight, or the Planner has another open), when the switch back clears it. Opening another flight in the Planner clears it at once: a new mission."),
-                    i("It works in WDP mode, the only mode the Planner opens in. The Kneeboards page and the Mission section's empty pages have the same button."),
+                    i("The Mission section keeps what was populated through a restart of the PC program, and while you switch to BMS briefing mode and back — unless the flight current by then is another one (BMS printed another flight, or the Planner has another open), when the switch back clears it. Opening another flight in the Planner clears it at once: a new mission."),
+                    i("It works in Planner mode, the only mode the Planner opens in. The Kneeboards page and the Mission section's empty pages have the same button."),
                 ),
                 go(GuideGo.Populate, "Populate from Planner"),
             ),
@@ -515,36 +515,34 @@ internal object PlannerGuideText {
 
         GuideSection(
             id = "step7", group = STEPS, title = "Step 7. Kneeboards", short = "7. Kneeboards",
-            aliases = listOf("print", "printtokneeboard", "kneeboard", "kneeboards", "ezboards"),
+            aliases = listOf("print", "printtokneeboard", "kneeboard", "kneeboards"),
             blocks = listOf(
                 p("Three things can put pages on your in-cockpit kneeboard, and they write the same page files. You can use them together."),
                 bullets(
                     i(
-                        "**EZBoards** runs when you PRINT in **EZBoards mode** (or press **RUN EZBOARDS** on the " +
-                            "Kneeboards page). **In WDP mode it is paused**, so it cannot overwrite the Planner's pages: " +
-                            "the Kneeboards page shows no EZBoards card then and nothing runs on PRINT, so the " +
-                            "cockpit's kneeboards are the Planner's **Upd Kneeboard**. Your EZBoards setting is kept " +
-                            "for when you switch back.",
+                        "**PRINT in BMS briefing mode** makes page 1 by itself (or the page you choose): the package, your flight and the comm ladder on " +
+                            "the left knee; steerpoints with minimum fuel, targets and weather on the right. **MAKE THE PAGES " +
+                            "NOW** on the Kneeboards page does it again. **In Planner mode this is paused**, so it cannot " +
+                            "overwrite the Planner's pages: the cockpit's kneeboards are the Planner's **Upd Kneeboard** then.",
                     ),
                     i(
-                        "EZBoards reads the briefing and your cartridge as they were when it ran, so in EZBoards mode " +
-                            "**after a new cartridge, run EZBoards again**, or its pages show " +
-                            "the old cartridge.",
+                        "**Save the DTC again after PRINT** and the pages are made again by themselves when it changes them. " +
+                            "**Plan › Kneeboards** also holds their look: five designs, light or dark paper, and dark paper by " +
+                            "itself on night missions.",
                     ),
-                    i("**Upd Kneeboard** in the Planner puts your DataCard, and any other pages you choose, on the kneeboard, and **Browse picture…** a picture of your own. The same window opens from **Plan › Kneeboards › OPEN THE PRINTER** in either mode; in EZBoards mode once EZBoards has made its pages for your PRINT."),
+                    i("**Upd Kneeboard** in the Planner puts your DataCard, and any other pages you choose, on the kneeboard, and **Browse picture…** a picture of your own. The same window opens from **Plan › Kneeboards › OPEN THE PRINTER** in either mode."),
                     i(
                         "The **HTML briefing** (html_brief, Plan › Kneeboards) writes pages 1 to 3 when it exports. " +
-                            "Its **RUN HTML BRIEFING** key is on that page **in EZBoards mode only**: in WDP mode it " +
+                            "Its **RUN HTML BRIEFING** key is on that page **in BMS briefing mode only**: in Planner mode it " +
                             "is not offered, for the same reason; the pages it already exported can still be read.",
                     ),
                 ),
                 p(
-                    "**In WDP mode Upd Kneeboard starts at page 1** (**Mission set**): the Briefing on the left and the " +
-                        "Weather on the right of page 1, the DataCard on page 2 and the Coordination Card on page 3. EZBoards " +
-                        "is paused in WDP mode, so the pages it writes in EZBoards mode are yours. (In EZBoards mode the " +
-                        "window leaves EZBoards its pages and opens on the first two it does not use, pages 2 and 3 on a " +
-                        "stock install: your **Noteboard** and the target pictures, then the route map and the departure " +
-                        "chart; there it offers no page of the Planner's, and the halves EZBoards writes stay EZBoards'.) " +
+                    "**In Planner mode Upd Kneeboard starts at page 1** (**Mission set**): the Briefing on the left and the " +
+                        "Weather on the right of page 1, the DataCard on page 2 and the Coordination Card on page 3. Nothing " +
+                        "is made at PRINT in Planner mode, so page 1 is yours. (In BMS briefing mode the " +
+                        "window leaves the briefing's page to PRINT and opens on the next free ones, pages 2 and 3 as it comes: your **Noteboard** and the target pictures, then the route map and the departure " +
+                        "chart; there it offers no page of the Planner's.) " +
                         "Whichever wrote " +
                         "a page last is what you see, so print after html_brief if you use it. The window shows who wrote " +
                         "each page last.",
@@ -1120,7 +1118,7 @@ internal object PlannerGuideText {
                 p(
                     "**The next mission:** Falcon BMS keeps lines, PPTs, targets and nav offsets in the cartridge until " +
                         "something overwrites them. The PC notes which flight every save was for, and when a new mission " +
-                        "begins (a PRINT of another flight in EZBoards mode, another flight opened or populated in WDP mode) " +
+                        "begins (a PRINT of another flight in BMS briefing mode, another flight opened or populated in Planner mode) " +
                         "it **clears by itself**, silently, everything the Planner saved for any other flight, wherever " +
                         "the cartridge still holds it, and the last attack's nav offsets; anything BMS or you changed " +
                         "since stays (a switch of mode clears " +
@@ -1277,14 +1275,14 @@ internal object PlannerGuideText {
                         "step7",
                     ),
                     row(
-                        "The EZBoards pages show an old mission",
-                        "In WDP mode EZBoards is paused: your cockpit kneeboards are **Upd Kneeboard**'s. In EZBoards " +
-                            "mode they were made before the cartridge last changed: press **RUN EZBOARDS** on the Kneeboards page.",
+                        "The kneeboards show an old mission",
+                        "In Planner mode nothing is made at PRINT: your cockpit kneeboards are **Upd Kneeboard**'s. In BMS briefing " +
+                            "mode press PRINT again, or **MAKE THE PAGES NOW** on the Kneeboards page.",
                         "step7",
                     ),
                     row(
                         "The Planner is greyed out",
-                        "The Mission section is in EZBoards mode. Press **SOURCE** › **PLANNER** twice on Plan's bar, or switch in Setup › Preferences.",
+                        "The Mission section is in BMS briefing mode. Press **SOURCE** › **PLANNER** twice on Plan's bar, or switch in Setup › Preferences.",
                         "start",
                     ),
                     row(

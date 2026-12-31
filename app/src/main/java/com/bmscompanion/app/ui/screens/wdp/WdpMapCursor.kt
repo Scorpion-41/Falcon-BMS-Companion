@@ -39,6 +39,7 @@ import com.bmscompanion.app.data.wdp.PlannerMap
 import com.bmscompanion.app.data.wdp.PopupCoords
 import com.bmscompanion.app.ui.components.MapProjection
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlin.math.roundToLong
 
 /**
@@ -172,7 +173,7 @@ internal fun ReadoutStrip(d: WdpMapData, coords: DtcCoords, w: Float, h: Float, 
     val style = androidx.compose.ui.text.TextStyle(color = Hud.Text, fontSize = if (phone) 11.5.sp else 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
     val sep = "  |  "
     Column(
-        modifier.clip(RoundedCornerShape(8.dp)).background(Hud.Bg.copy(alpha = 0.78f)).border(1.dp, Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+        modifier.clip(RoundedCornerShape(8.dp)).background(Hud.veil(Hud.Bg, 0.78f)).border(1.dp, Hud.Outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
             .then(if (phone) Modifier.clickable { WdpMapView.readoutOpen = !open } else Modifier)
             .mapControl("Readout").padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
@@ -204,7 +205,7 @@ internal fun HoverBox(lines: List<String>, at: Offset, modifier: Modifier) {
                     if (y + p.height > c.maxHeight - 8) y = at.y.toInt() - p.height - 8.dp.roundToPx()
                     layout(c.maxWidth, c.maxHeight) { p.place(x.coerceAtLeast(4), y.coerceAtLeast(4)) }
                 }
-                .clip(RoundedCornerShape(6.dp)).background(Hud.Surface.copy(alpha = 0.96f)).border(1.dp, Hud.Amber.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(6.dp)).background(Hud.Surface.copy(alpha = 0.96f)).border(1.dp, Hud.Amber.ink(0.5f), RoundedCornerShape(6.dp))
                 .padding(horizontal = 9.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
@@ -223,7 +224,7 @@ internal fun CursorBulls(text: String, at: Offset, modifier: Modifier) {
             Modifier.layout { m, c ->
                 val p = m.measure(Constraints())
                 layout(c.maxWidth, c.maxHeight) { p.place(at.x.toInt() + 14.dp.roundToPx(), at.y.toInt() - p.height - 6.dp.roundToPx()) }
-            }.clip(RoundedCornerShape(4.dp)).background(Hud.Bg.copy(alpha = 0.75f)).padding(horizontal = 5.dp, vertical = 1.dp),
+            }.clip(RoundedCornerShape(4.dp)).background(Hud.veil(Hud.Bg, 0.75f)).padding(horizontal = 5.dp, vertical = 1.dp),
         ) { Text(text, color = Hud.Cyan, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold) }
     }
 }
@@ -234,7 +235,7 @@ internal fun MeasureBanner(d: WdpMapData, coords: DtcCoords, touch: Boolean) {
     val a = WdpMapView.m1
     val b = WdpMapView.m2
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Hud.Surface.copy(alpha = 0.97f)).border(1.dp, Hud.Cyan.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Hud.Surface.copy(alpha = 0.97f)).border(1.dp, Hud.Cyan.ink(0.6f), RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row {

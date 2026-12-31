@@ -22,8 +22,9 @@ data class LoadoutFigures(val drag: Int, val loadLb: Int, val loadout: Performan
 /** The tables the figures are read from, loaded once per page. */
 class LoadoutTables(val aircraft: List<Aircraft>, val weapons: Map<String, Weapon>, val racks: PerformanceLoadout.Racks)
 
-suspend fun loadoutTables(): LoadoutTables? = runCatching {
-    LoadoutTables(Repo.aircraft(), Repo.weaponMap(), PerformanceLoadout.loadRacks())
+/** The tables of [theaterId], from the pilot's own BMS where the PC answers ([com.bmscompanion.app.data.wdp.LiveStores]). */
+suspend fun loadoutTables(theaterId: String? = null): LoadoutTables? = runCatching {
+    com.bmscompanion.app.data.wdp.LiveStores.tables(theaterId).let { LoadoutTables(it.aircraft, it.weapons, it.racks) }
 }.getOrNull()
 
 /** The package flight's aircraft type for an ordnance block ("Ouranos5" → "F-16C B52+ HAF"), as the fuel plan finds it. */

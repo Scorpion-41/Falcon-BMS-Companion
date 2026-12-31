@@ -7,10 +7,10 @@ import java.io.File
 /**
  * `--wxbrieftest out.txt` — the Mission section's weather as the pages get it, from the settings' BMS folder (a copy):
  *
- * 1. EZBoards mode: the printed briefing's weather block (`Briefing.weather`, what the Briefing page's Weather card and
+ * 1. BMS briefing mode: the printed briefing's weather block (`Briefing.weather`, what the Briefing page's Weather card and
  *    the Dashboard's WEATHER card draw), every row and column, and the checks a card relies on (three columns, every
  *    row filled, the figures parse back through `CardWeather.column`).
- * 2. WDP mode: for every theater, the newest saves with a weather file — the `.twx` as read (version, model, the type
+ * 2. Planner mode: for every theater, the newest saves with a weather file — the `.twx` as read (version, model, the type
  *    now, each type's table) and [SaveWeather.read] for a flight of the save, the block Populate puts in the snapshot.
  *
  * Read only: nothing is written anywhere but the report.
@@ -21,7 +21,7 @@ object WxBriefTest {
         Bridge.startForCheck()
         appendLine("BMS folder: ${Bridge.install.baseDir}")
         appendLine("")
-        appendLine("== 1. The printed briefing's weather (EZBoards mode)")
+        appendLine("== 1. The printed briefing's weather (BMS briefing mode)")
         val printed = runCatching { Bridge.currentBriefing() }.getOrNull()
         if (printed == null) appendLine("     no printed briefing in the copy")
         else {
@@ -40,7 +40,7 @@ object WxBriefTest {
             }
         }
         appendLine("")
-        appendLine("== 2. Each theater's saves (WDP mode: Populate's weather)")
+        appendLine("== 2. Each theater's saves (Planner mode: Populate's weather)")
         val ctx = CampaignFiles.context()
         val set = ctx.set
         val files = CampaignFiles.list(ctx, false)

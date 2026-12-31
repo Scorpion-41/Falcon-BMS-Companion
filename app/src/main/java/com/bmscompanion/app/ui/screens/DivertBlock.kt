@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.BandedRows
+import com.bmscompanion.app.ui.components.headBand
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -191,16 +193,14 @@ private fun CompactBox(title: String, accent: Color, modifier: Modifier, content
     // no panel, no tick, no hue; the rows under it ruled
     // 2 dp in, so the legend and the rules line up with the ground chart's edge above
     Column(modifier.padding(horizontal = 2.dp, vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().headBand().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                title.uppercase(), style = LocalExtra.current.legend,
-                color = Hud.TextDim, modifier = Modifier.weight(1f), maxLines = 1,
+                title.uppercase(), style = com.bmscompanion.app.ui.components.headingStyle(),
+                color = Hud.Head, modifier = Modifier.weight(1f), maxLines = 1,
             )
             Text("tap to copy", fontSize = 10.sp, color = Hud.TextFaint, maxLines = 1)
         }
-        Spacer(Modifier.height(3.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(4.dp))
         content()
     }
 }
@@ -317,6 +317,17 @@ private fun radioCells(a: Airport, ship: Boolean): List<InfoCell> {
 @Composable
 private fun FieldTable(cells: List<InfoCell>, cols: Int, copied: String?, copy: (String, String) -> Unit, labelWidth: Dp = 64.dp) {
     val rows = (cells.size + cols - 1) / cols
+    // a line across the columns, every second one shaded (the columns still read downwards)
+    if (!Hud.onPaper) {
+        BandedRows(bleed = 0.dp, minRow = 24.dp, least = 2) {
+            for (ri in 0 until rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RADIO_GAP)) {
+                for (ci in 0 until cols) Box(Modifier.weight(1f)) {
+                    cells.getOrNull(ci * rows + ri)?.let { cell -> InfoRow(cell, copied == cell.key, labelWidth) { v -> copy(cell.key, v) } }
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RADIO_GAP)) {
         for (ci in 0 until cols) {
             Column(Modifier.weight(1f)) {
@@ -330,18 +341,19 @@ private fun FieldTable(cells: List<InfoCell>, cols: Int, copied: String?, copy: 
 private fun InfoRow(c: InfoCell, copied: Boolean, labelWidth: Dp, onCopy: (String) -> Unit) {
     val value = c.value?.takeIf { it.isNotBlank() }
     val copyText = c.copyText ?: value
-    // a ruled line (review #30): a hairline under each figure, no tinted strip; on paper the same rule in its ink
+    // on paper a hairline under each figure; on screen the table shades every second line instead ([FieldTable])
+    val paper = Hud.onPaper
     val rule = Hud.Outline.copy(alpha = 0.7f)
     Row(
         Modifier.fillMaxWidth()
-            .drawBehind { drawRect(rule, androidx.compose.ui.geometry.Offset(0f, size.height - 1f), androidx.compose.ui.geometry.Size(size.width, 1f)) }
+            .drawBehind { if (paper) drawRect(rule, androidx.compose.ui.geometry.Offset(0f, size.height - 1f), androidx.compose.ui.geometry.Size(size.width, 1f)) }
             .then(if (copyText != null) Modifier.clickable { onCopy(copyText) } else Modifier)
-            .padding(horizontal = 2.dp, vertical = 3.dp),
+            .padding(horizontal = if (paper) 2.dp else 4.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             // one ink for every label on screen (sign-off S2: the hues said nothing the words do not); paper keeps its own
-            c.label, style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = if (Hud.onPaper) c.color else Hud.TextDim,
+            c.label, style = LocalExtra.current.overline.copy(fontSize = 9.5.sp, letterSpacing = 0.6.sp), color = if (Hud.onPaper) c.color else Hud.Label,
             maxLines = 1, softWrap = false, modifier = Modifier.width(labelWidth),
         )
         Text(

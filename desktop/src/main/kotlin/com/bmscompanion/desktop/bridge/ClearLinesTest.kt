@@ -161,11 +161,11 @@ internal object ClearLinesTest {
             ModeSwitchReset.forgetFlights()
             brief.setLastModified(System.currentTimeMillis() + 5_000)
             ModeSwitchReset.printed()
-            ok(holds(cart, line1 + line2 + pptBms) && holds(load, line1 + line2 + pptBms), "…a PRINT (a new mission in EZBoards mode): the pilot's lines and PPTs kept")
+            ok(holds(cart, line1 + line2 + pptBms) && holds(load, line1 + line2 + pptBms), "…a PRINT (a new mission in BMS briefing mode): the pilot's lines and PPTs kept")
             req("POST", "/api/mission/source", mapOf("mode" to MissionMode.WDP))
-            req("POST", "/api/mission/source", mapOf("mode" to MissionMode.EZBOARDS))
+            req("POST", "/api/mission/source", mapOf("mode" to MissionMode.BRIEFING))
             val mode = source(req("GET", "/api/mission/source"))?.mode
-            ok(holds(cart, line1 + line2 + pptBms) && mode == MissionMode.EZBOARDS, "…a switch of mode and back: kept")
+            ok(holds(cart, line1 + line2 + pptBms) && mode == MissionMode.BRIEFING, "…a switch of mode and back: kept")
 
             // ---- 4. the setting off
             val off = setting(req("POST", "/api/planner/settings", mapOf("cleanOpened" to "0")))

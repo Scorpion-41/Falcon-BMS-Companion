@@ -13,6 +13,7 @@ import com.bmscompanion.app.data.mission.LedgerMission
 import com.bmscompanion.app.data.mission.MissionData
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.data.mission.MissionMode
+import com.bmscompanion.app.data.mission.MissionModeWire
 import com.bmscompanion.app.ui.screens.wdp.PlannerLeftovers
 import com.bmscompanion.app.ui.screens.wdp.WdpMapView
 import com.bmscompanion.app.ui.screens.wdp.WdpSession
@@ -23,7 +24,7 @@ import kotlinx.serialization.Serializable
  * mission"), so nothing of the last mission lingers on screen or in the attack pages: the PC clears the cartridge, and
  * each device clears its own state of that mission.
  *
- * The mission is the mode and the flight: in EZBoards mode the printed briefing's, in WDP mode the flight the Planner
+ * The mission is the mode and the flight: in BMS briefing mode the printed briefing's, in Planner mode the flight the Planner
  * here has open, else the populated one. It is kept in the device's preferences (`mission_epoch`), so a mission that
  * changed while the app was closed is a new one when it starts. A flight not yet known (nothing printed, nothing open)
  * changes nothing; the same flight printed again is the same mission.
@@ -45,7 +46,7 @@ object MissionEpoch {
     private const val KEY = "mission_epoch"
 
     @Serializable
-    private data class Seen(val mode: String = MissionMode.EZBOARDS, val flight: LedgerMission = LedgerMission())
+    private data class Seen(@Serializable(with = MissionModeWire::class) val mode: String = MissionMode.BRIEFING, val flight: LedgerMission = LedgerMission())
 
     /** The mission as this device sees it now, or null before the PC has answered. */
     private fun now(info: BridgeInfo?, mission: MissionData?): Seen? {
@@ -88,9 +89,9 @@ object MissionEpoch {
         if (changed) {
             store(cur)
             reset()
-            // into EZBoards mode the Planner is greyed out: a device on it stays in Plan, on Kneeboards, so the SOURCE switch
+            // into BMS briefing mode the Planner is greyed out: a device on it stays in Plan, on Kneeboards, so the SOURCE switch
             // that was just pressed stays in view (the overhaul; up to 1.4.5 the whole section went to the Briefing)
-            if (prev.mode != cur.mode && cur.mode == MissionMode.EZBOARDS && MissionNav.state().value == MissionTab.PLANNER) MissionTabRequest.open(MissionTab.BOARDS)
+            if (prev.mode != cur.mode && cur.mode == MissionMode.BRIEFING && MissionNav.state().value == MissionTab.PLANNER) MissionTabRequest.open(MissionTab.BOARDS)
         } else if (prev.flight.callsign.isBlank() && cur.flight.callsign.isNotBlank()) store(cur)
     }
 
@@ -113,7 +114,7 @@ object MissionEpoch {
 
 /**
  * A tab the Mission section should show next time it is drawn ([MissionTabContent] takes it): the Briefing after a
- * switch to EZBoards mode, whether the switch was made here, on another device, or while the section was not open.
+ * switch to BMS briefing mode, whether the switch was made here, on another device, or while the section was not open.
  */
 object MissionTabRequest {
     var pending: MissionTab? by mutableStateOf(null)

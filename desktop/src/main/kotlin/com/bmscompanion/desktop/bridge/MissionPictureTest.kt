@@ -16,11 +16,11 @@ import kotlin.math.hypot
  * Part 10 of `--missiontest`: one mission picture for every map (docs/DATA-STORES.md, "One mission picture";
  * [MissionPicture], [MissionGrounds]). Against the copy, read only (a Populate writes only the scratch APPDATA):
  *
- * 1. **EZBoards mode after PRINT**: `/api/mission` carries the printed flight's threat picture from the save BMS is
+ * 1. **BMS briefing mode after PRINT**: `/api/mission` carries the printed flight's threat picture from the save BMS is
  *    flying — only the sites the printed Threat Analysis names ([BriefedThreats]), no ground units, no package routes.
  * 2. **No cheating**: `/api/campaign/flight` and `/api/campaign/mapintel` carry no enemy site or unit the side has
  *    not seen, and `/api/contacts` lets a hostile live air defence through only at a known site ([KnownSams]).
- * 3. **WDP mode**: the same flight populated carries EZBoards mode's own picture when it is the printed flight (the
+ * 3. **Planner mode**: the same flight populated carries BMS briefing mode's own picture when it is the printed flight (the
  *    snapshot carries the printed briefing), else the spotted sites whose ring reaches its route (a save's briefing has
  *    no threat section).
  */
@@ -39,24 +39,24 @@ internal object MissionPictureTest {
         try {
             MissionGrounds.forget()
             ModeSwitchReset.forget()
-            // ---- 1. EZBoards mode
-            val ez = mission()
-            val g = ez.ground
-            ok(ez.mode == MissionMode.EZBOARDS && g != null && g.save.isNotEmpty(),
-                "EZBoards mode: /api/mission carries the printed flight's ground picture (${g?.save}, flight ${g?.flight}, ${g?.callsign})")
+            // ---- 1. BMS briefing mode
+            val printedMode = mission()
+            val g = printedMode.ground
+            ok(printedMode.mode == MissionMode.BRIEFING && g != null && g.save.isNotEmpty(),
+                "BMS briefing mode: /api/mission carries the printed flight's ground picture (${g?.save}, flight ${g?.flight}, ${g?.callsign})")
             if (g == null) return
-            ok(g.callsign.equals(ez.briefing?.overview?.flight?.trim(), ignoreCase = true), "…of the printed flight itself (${ez.briefing?.overview?.flight})")
-            val rows = MissionPicture.briefedThreats(ez.briefing)
+            ok(g.callsign.equals(printedMode.briefing?.overview?.flight?.trim(), ignoreCase = true), "…of the printed flight itself (${printedMode.briefing?.overview?.flight})")
+            val rows = MissionPicture.briefedThreats(printedMode.briefing)
             line("   the print's threats: " + rows.joinToString("; ") { "${it.system} ${it.where}" }.ifEmpty { "none" })
-            ok(if (MissionPicture.hasThreatAnalysis(ez.briefing)) g.threatsFrom == "briefing" && g.airDefences.size <= rows.size && g.airDefences.size >= rows.size - 1
+            ok(if (MissionPicture.hasThreatAnalysis(printedMode.briefing)) g.threatsFrom == "briefing" && g.airDefences.size <= rows.size && g.airDefences.size >= rows.size - 1
                 else g.threatsFrom == "route",
                 "…only the threats the briefing names (${g.airDefences.size} of ${rows.size} rows placed; ${g.airDefences.joinToString { it.system }}), from ${g.threatsFrom}")
             ok(g.units.isEmpty() && g.packageRoutes.isEmpty(), "…and no ground units or package routes (${g.units.size}, ${g.packageRoutes.size})")
-            val save = runCatching { client.decodeFromString(CampAto.serializer(), req("GET", "/api/campaign/ato", mapOf("theater" to "Korea KTO", "file" to g.save)).second) }.getOrNull()
+            val save = runCatching { client.decodeFromString(CampAto.serializer(), req("GET", "/api/campaign/ato", mapOf("theater" to FIXTURE_THEATER, "file" to g.save)).second) }.getOrNull()
             val row = save?.packages?.flatMap { it.flights }?.firstOrNull { it.id == g.flight }
             val flight = row?.let {
                 client.decodeFromString(com.bmscompanion.app.data.mission.CampFlight.serializer(),
-                    req("GET", "/api/campaign/flight", mapOf("theater" to "Korea KTO", "file" to g.save, "flight" to it.id)).second)
+                    req("GET", "/api/campaign/flight", mapOf("theater" to FIXTURE_THEATER, "file" to g.save, "flight" to it.id)).second)
             }
 
             // ---- 2. no cheating
@@ -64,7 +64,7 @@ internal object MissionPictureTest {
                 "no route sends an unspotted site: /api/campaign/flight's ${flight?.airDefences?.size} air defences and ${flight?.ships?.size} ships are all spotted")
             val intel = runCatching {
                 client.decodeFromString(com.bmscompanion.app.data.mission.CampMapIntel.serializer(),
-                    req("GET", "/api/campaign/mapintel", mapOf("theater" to "Korea KTO", "file" to g.save, "flight" to g.flight)).second)
+                    req("GET", "/api/campaign/mapintel", mapOf("theater" to FIXTURE_THEATER, "file" to g.save, "flight" to g.flight)).second)
             }.getOrNull()
             ok(intel != null && intel.units.all { com.bmscompanion.app.data.wdp.PlannerIntel.seen(it) },
                 "…nor /api/campaign/mapintel an unseen unit (${intel?.units?.size} units, all the side's or seen)")
@@ -77,9 +77,9 @@ internal object MissionPictureTest {
                 ok(kept == listOf("a", "c"), "a live hostile air defence passes only at a known site of its system (kept $kept of a, b far off, c own side)")
             }
 
-            // ---- 3. WDP mode: the same flight populated, its spotted sites along the route
+            // ---- 3. Planner mode: the same flight populated, its spotted sites along the route
             val toWdp = source(req("POST", "/api/mission/source", mapOf("mode" to "wdp")))
-            val pop = source(req("POST", "/api/mission/populate", body = Bridge.json.encodeToString(PopulateSend.serializer(), PopulateSend(CampRef("Korea KTO", g.save, g.flight), seat = 0))))
+            val pop = source(req("POST", "/api/mission/populate", body = Bridge.json.encodeToString(PopulateSend.serializer(), PopulateSend(CampRef(FIXTURE_THEATER, g.save, g.flight), seat = 0))))
             val w = mission().ground
             val route = MissionPicture.routeOf(flight)
             val spotted = (intel?.units.orEmpty().map { it.x to it.y } + flight?.airDefences.orEmpty().map { it.x to it.y }).toSet()
@@ -87,20 +87,20 @@ internal object MissionPictureTest {
                 val ring = w?.rings?.get(s.system) ?: (MissionPicture.UNKNOWN_RING_NM * 6076.12)
                 MissionPicture.distanceToRoute(s.x, s.y, route) - ring > MissionPicture.ROUTE_MARGIN_NM * 6076.12 + 1
             }
-            // the printed flight itself: the snapshot carries the printed briefing, so the picture is EZBoards mode's own
+            // the printed flight itself: the snapshot carries the printed briefing, so the picture is BMS briefing mode's own
             if (row?.briefed == true && mission().populated?.briefingFrom == com.bmscompanion.app.data.mission.PlanMerge.ORIGIN_PRINTED)
                 ok(toWdp.ok && pop.ok && w != null && w.flight == g.flight && w.threatsFrom == g.threatsFrom &&
                     w.airDefences.map { it.system to (it.x to it.y) }.toSet() == g.airDefences.map { it.system to (it.x to it.y) }.toSet() && w.units.isEmpty(),
-                    "WDP mode, the printed flight populated: the same picture as EZBoards mode (${w?.airDefences?.size} sites from ${w?.threatsFrom})" +
+                    "Planner mode, the printed flight populated: the same picture as BMS briefing mode (${w?.airDefences?.size} sites from ${w?.threatsFrom})" +
                         (pop.error?.let { " — $it" } ?: ""))
             else ok(toWdp.ok && pop.ok && w != null && w.flight == g.flight && w.threatsFrom == "route" && off.isEmpty() &&
                 w.airDefences.all { (it.x to it.y) in spotted } && w.units.isEmpty(),
-                "WDP mode, the same flight populated: ${w?.airDefences?.size} spotted sites, each ringing the route (of ${spotted.size} spotted)" +
+                "Planner mode, the same flight populated: ${w?.airDefences?.size} spotted sites, each ringing the route (of ${spotted.size} spotted)" +
                     (pop.error?.let { " — $it" } ?: "") + (if (off.isNotEmpty()) " — not: ${off.take(3).map { it.system }}" else ""))
         } catch (e: Throwable) {
             ok(false, "part 10 threw: $e")
         } finally {
-            runCatching { if (MissionSource.mode() != MissionMode.EZBOARDS) Bridge.update(reapply = false) { it.copy(MissionSource = MissionMode.EZBOARDS) } }
+            runCatching { if (MissionSource.mode() != MissionMode.BRIEFING) Bridge.update(reapply = false) { it.copy(MissionSource = MissionMode.BRIEFING) } }
             ModeSwitchReset.forget()
         }
     }

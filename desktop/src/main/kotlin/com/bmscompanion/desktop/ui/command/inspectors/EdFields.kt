@@ -1,8 +1,12 @@
 package com.bmscompanion.desktop.ui.command.inspectors
 
+import com.bmscompanion.app.ui.theme.hudPlate
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,11 +28,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -36,6 +43,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +60,7 @@ import com.bmscompanion.desktop.ui.command.CommandSession
 import com.bmscompanion.desktop.ui.command.MiniChip
 import com.bmscompanion.desktop.ui.command.MiniWrap
 import com.bmscompanion.desktop.ui.command.Tip
+import kotlin.math.roundToInt
 
 // The objective, team and campaign editors' rows: a label column and a value edited in place — typed and taken on
 // Enter or when the field is left, picked from a short menu, or ticked. Desk furniture of the Command section (no
@@ -66,7 +75,7 @@ internal fun CmdContext.edit(edit: CommandEdit?) { if (edit != null) run(edit) }
 @Composable
 internal fun EdRow(label: String, tip: String? = null, labelWidth: Dp = ED_LABEL, content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 25.dp).padding(horizontal = 6.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-        val l: @Composable () -> Unit = { Text(label, color = Hud.TextDim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(labelWidth)) }
+        val l: @Composable () -> Unit = { Text(label, color = Hud.Label, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(labelWidth)) }
         if (tip != null) Tip(tip) { l() } else l()
         content()
     }
@@ -77,7 +86,7 @@ internal fun EdRow(label: String, tip: String? = null, labelWidth: Dp = ED_LABEL
 @Composable
 internal fun EdHeading(text: String, trailing: (@Composable RowScope.() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text.uppercase(), color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+        Text(text.uppercase(), color = Hud.Head, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
         trailing?.invoke(this)
     }
     Rule(0.4f)
@@ -87,7 +96,7 @@ internal fun EdHeading(text: String, trailing: (@Composable RowScope.() -> Unit)
 @Composable
 internal fun EdField(
     value: String, enabled: Boolean = true, mono: Boolean = false, width: Dp? = null, align: TextAlign = TextAlign.Start,
-    modifier: Modifier = Modifier, onCommit: (String) -> Unit,
+    modifier: Modifier = Modifier, ink: Color? = null, onCommit: (String) -> Unit,
 ) {
     var text by remember(value) { mutableStateOf(value) }
     var focused by remember { mutableStateOf(false) }
@@ -95,7 +104,7 @@ internal fun EdField(
     val m = (if (width != null) modifier.width(width) else modifier)
     BasicTextField(
         text, { text = it }, singleLine = true, enabled = enabled,
-        textStyle = TextStyle(color = if (enabled) Hud.Text else Hud.TextFaint, fontSize = 12.sp, fontFamily = if (mono) FontFamily.Monospace else null, textAlign = align),
+        textStyle = TextStyle(color = if (enabled) ink ?: Hud.Text else Hud.TextFaint, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = if (mono) FontFamily.Monospace else null, textAlign = align),
         cursorBrush = SolidColor(Hud.Amber),
         modifier = m.clip(RoundedCornerShape(2.dp))
             .background(if (focused) Hud.Bg else Color.Transparent)
@@ -111,6 +120,41 @@ internal fun EdField(
                 }
             },
     )
+}
+
+/** A bar of 0-100 dragged or clicked (in steps of 5; the number beside it takes any): one [onCommit] when the mouse is let go. */
+@Composable
+internal fun PriorityBar(value: Int, enabled: Boolean, modifier: Modifier = Modifier, onCommit: (Int) -> Unit) {
+    var drag by remember(value) { mutableStateOf<Int?>(null) }
+    val commit by rememberUpdatedState(onCommit)
+    val now by rememberUpdatedState(value)
+    val shown = (drag ?: value).coerceIn(0, 100)
+    Canvas(
+        modifier.height(20.dp).then(
+            if (!enabled) Modifier else Modifier.pointerInput(Unit) {
+                fun at(x: Float) = ((x / size.width) * 20f).roundToInt().coerceIn(0, 20) * 5
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    drag = at(down.position.x)
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        drag = at(c.position.x)
+                        c.consume()
+                        if (!c.pressed) break
+                    }
+                    val v = drag
+                    drag = null
+                    if (v != null && v != now) commit(v)
+                }
+            },
+        ),
+    ) {
+        val h = 6.dp.toPx()
+        val y = (size.height - h) / 2
+        drawRect(Hud.Outline.copy(alpha = 0.35f), Offset(0f, y), Size(size.width, h))
+        if (shown > 0) drawRect(Hud.Amber.copy(alpha = if (enabled) 0.65f else 0.3f), Offset(0f, y), Size(size.width * shown / 100f, h))
+    }
 }
 
 /** A text row. */
@@ -162,7 +206,7 @@ internal fun EdMenu(value: Int, options: List<Pair<Int, String>>, enabled: Boole
             Text(options.firstOrNull { it.first == value }?.second ?: "$value", color = if (!enabled) Hud.TextFaint else ink?.invoke(value) ?: Hud.Text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (enabled) Text("  ▾", color = Hud.TextFaint, fontSize = 10.sp)
         }
-        DropdownMenu(open, { open = false }, modifier = Modifier.heightIn(max = 420.dp).background(Hud.Surface)) {
+        DropdownMenu(open, { open = false }, modifier = Modifier.heightIn(max = 420.dp).hudPlate()) {
             options.forEach { (v, words) ->
                 DropdownMenuItem(
                     text = { val l = lead?.invoke(v); if (l == null) Text(words, color = ink?.invoke(v) ?: if (v == value) Hud.Amber else Hud.Text, fontSize = 12.sp) else Row(verticalAlignment = Alignment.CenterVertically) { l(); Text(words, color = ink?.invoke(v) ?: if (v == value) Hud.Amber else Hud.Text, fontSize = 12.sp) } },

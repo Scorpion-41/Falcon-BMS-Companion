@@ -50,25 +50,54 @@ object UnitLife {
 
     // ---------------------------------------------------------------- add
 
-    /** A squadron of [type] at [base] (an airbase objective or a carrier's task force) for team [owner]. */
+    /** Off the map, where [addSquadron] takes a base. */
+    object OffMap
+
+    private fun offMapNeighbour(doc: CommandSave, owner: Int): CmdSquadron? =
+        doc.squadrons.firstOrNull { it.owner == owner && it.airbaseId.isNone && GroundOps.outside(doc, it.x, it.y) }
+
+    /**
+     * Where a team's new off-map squadron stands: with the others it has there already ([offMapNeighbour]), else 25
+     * cells past the theater's edge nearest to its squadrons.
+     */
+    private fun offMapCell(doc: CommandSave, owner: Int): Pair<Int, Int> {
+        offMapNeighbour(doc, owner)?.let { return it.x to it.y }
+        val nx = doc.cmp?.theaterSizeX?.takeIf { it > 0 } ?: UnitEdit.refuse("the file has no header saying how large the theater is")
+        val ny = doc.cmp.theaterSizeY.takeIf { it > 0 } ?: nx
+        val own = doc.squadrons.filter { it.owner == owner && !GroundOps.outside(doc, it.x, it.y) }
+        val x = if (own.isEmpty()) nx / 2 else own.sumOf { it.x } / own.size
+        val y = if (own.isEmpty()) 0 else own.sumOf { it.y } / own.size
+        return listOf(y to (x to -25), x to (-25 to y), nx - x to (nx + 25 to y), ny - y to (x to ny + 25)).minBy { it.first }.second
+    }
+
+    /**
+     * A squadron of [type] for team [owner] at [base]: an airbase objective, a carrier's task force, or [OffMap] — no
+     * base, outside the theater, its destination its own place, and NoPlan, without which BMS never tasks it.
+     */
     fun addSquadron(doc: CommandSave, type: Int, base: Any, owner: Int): CommandEdit = UnitEdit.mutate("Add a squadron", doc, setOf("uni", "cmp", "plt")) {
         val cls = UnitClasses.of(doc)
         val (cell, baseId) = when (base) {
             is CmdObjective -> GroundOps.objCell(base) to base.id
             is CmdTaskForce -> (base.x to base.y) to base.id
+            is OffMap -> offMapCell(doc, owner) to VuId.NONE
             else -> UnitEdit.refuse("a squadron's base is an airbase or a carrier")
         }
         val sq = base(doc, CmdSquadron(), UnitKind.SQUADRON, type, owner, cell.first, cell.second)
         sq.airbaseId = baseId
-        sq.destX = 0; sq.destY = 0
+        sq.destX = if (base is OffMap) sq.x else 0; sq.destY = if (base is OffMap) sq.y else 0
         sq.nameId = CommandIds.nameId(doc, UnitKind.SQUADRON, owner)
         sq.fuel = ((cls.ucdOfType(type)?.int("Fuel") ?: 0) * 24.0 * 4 * 119.993769 * 2 / 60).toInt()
         java.util.Arrays.fill(sq.campSpecificRating, 0xFF.toByte())
         cls.storesTemplate(type)?.let { GroundOps.fillStores(sq, it) }
         sq.pilots = GroundOps.newPilots(this, owner, sq.id.num)
-        if (base is CmdTaskForce) sq.unitFlags = sq.unitFlags or GroundOps.U_NO_PLANNING
+        if (base is CmdTaskForce || base is OffMap) sq.unitFlags = sq.unitFlags or GroundOps.U_NO_PLANNING
+        val baseName = when (base) {
+            is CmdObjective -> GroundOps.objName(doc, base)
+            is CmdTaskForce -> cls.leadVcd(base.type)?.name
+            else -> offMapNeighbour(doc, owner)?.let { doc.squadInfo(it)?.airbaseName?.text }?.ifBlank { null } ?: OFF_MAP_NAME
+        }
         insertUnit(this, sq, doc.squadrons.lastOrNull())
-        GroundOps.syncInfo(this, sq, baseName = (base as? CmdObjective)?.let { GroundOps.objName(doc, it) } ?: cls.leadVcd((base as CmdTaskForce).type)?.name, icon = (base as? CmdObjective)?.let { cls.ocdOf(it)?.icon } ?: 0)
+        GroundOps.syncInfo(this, sq, baseName = baseName, icon = (base as? CmdObjective)?.let { cls.ocdOf(it)?.icon } ?: 0)
     }
 
     /**
@@ -82,7 +111,13 @@ object UnitLife {
         if (pkg != null && pkg.elements.size >= 5) UnitEdit.refuse("package ${pkg.campId} has five flights, BMS's most")
         val pkgType = pkg?.type ?: doc.packages.firstOrNull()?.type ?: cls.typesOf(UnitKind.PACKAGE).firstOrNull()?.type ?: UnitEdit.refuse("no package class in the class table")
         val template = doc.flights.firstOrNull { it.squadronId == sq.id } ?: doc.flights.firstOrNull { it.type == ft }
-        val f = base(doc, CmdFlight(), UnitKind.FLIGHT, ft, sq.owner, sq.x, sq.y)
+        // from an off-map squadron BMS's flights come in over the theater's edge, high, their "base" the squadron itself
+        val offMap = GroundOps.offMap(doc, sq)
+        val h = doc.cmp
+        val gx = if (offMap && h != null && h.theaterSizeX > 0) sq.x.coerceIn(0, h.theaterSizeX - 1) else sq.x
+        val gy = if (offMap && h != null && h.theaterSizeY > 0) sq.y.coerceIn(0, h.theaterSizeY - 1) else sq.y
+        val gz = if (offMap) OFF_MAP_ENTRY_ALT else 0
+        val f = base(doc, CmdFlight(), UnitKind.FLIGHT, ft, sq.owner, gx, gy)
         f.destX = 0; f.destY = 0
         f.unitFlags = template?.unitFlags?.and(TEMPLATE_FLAGS) ?: 0
         f.squadronId = sq.id
@@ -107,18 +142,22 @@ object UnitLife {
         f.laserCode = IntArray(4) { 1688 }
         f.loadouts += cls.bareLoadout(ft)
         f.texSet = IntArray(4) { sq.texSet }
-        val home = sq.airbaseId
-        f.waypoints += CmdWaypoint(0, sq.x, sq.y, 0, takeoff, AirOps.ACTION_TAKEOFF, 0, AirOps.formationByte(1, 0), 0x80L or AirOps.TIME_LOCK).also { it.setTarget(home, 255) }
-        f.waypoints += CmdWaypoint(0, sq.x, sq.y, 0, takeoff + AirOps.HOUR_MS, AirOps.ACTION_LAND, 0, AirOps.formationByte(1, 0), 0x100L).also { it.setTarget(home, 255) }
-        f.currentWp = 1
+        val home = if (offMap) sq.id else sq.airbaseId
+        f.waypoints += CmdWaypoint(0, gx, gy, gz, takeoff, AirOps.ACTION_TAKEOFF, 0, AirOps.formationByte(1, 0), 0x80L or AirOps.TIME_LOCK).also { it.setTarget(home, 255) }
+        f.waypoints += CmdWaypoint(0, gx, gy, gz, takeoff + AirOps.HOUR_MS, AirOps.ACTION_LAND, 0, AirOps.formationByte(1, 0), 0x100L).also { it.setTarget(home, 255) }
         f.timeOnTarget = takeoff + AirOps.HOUR_MS / 2
+        FlightState.settle(doc, f)
         insertUnit(this, f, doc.flights.lastOrNull())
         if (pkg != null) { touch(pkg); pkg.elements += f.id; f.packageId = pkg.id }
         else { val p = newPackage(doc, f, pkgType); insertUnit(this, p, f); f.packageId = p.id }
     }
 
+    private const val OFF_MAP_NAME = "Off map"
+    /** 23,000 ft, in a waypoint's tens of feet */
+    private const val OFF_MAP_ENTRY_ALT = 2300
+
     /** The flight bits a new flight keeps from its template (the rest — dead, engaged, moving … — start clear). */
-    private const val TEMPLATE_FLAGS = 0x2 or 0x10 or 0x80 or 0x200000
+    private const val TEMPLATE_FLAGS = 0x2 or 0x10 or 0x80
 
     /** The first callsign word of an aircraft's callsigns with a free number (1-9). */
     fun freeCallsign(doc: CommandSave, flightType: Int, prefer: Int? = null): Pair<Int, Int>? {
@@ -144,10 +183,14 @@ object UnitLife {
 
     fun addBrigade(doc: CommandSave, type: Int, owner: Int, gx: Int, gy: Int, aobj: CmdObjective?): CommandEdit = UnitEdit.mutate("Add a brigade", doc) {
         val (x, y) = aobj?.let { GroundOps.objCell(it) } ?: (gx to gy)
-        val b = base(doc, CmdBrigade(), UnitKind.BRIGADE, type, owner, x, y)
-        b.nameId = CommandIds.nameId(doc, UnitKind.BRIGADE, owner)
-        b.aobj = aobj?.id ?: VuId.NONE
-        insertUnit(this, b, doc.brigades.lastOrNull())
+        newBrigade(this, type, owner, x, y).aobj = aobj?.id ?: VuId.NONE
+    }
+
+    internal fun newBrigade(s: UnitEdit.Scope, type: Int, owner: Int, gx: Int, gy: Int): CmdBrigade {
+        val b = base(s.doc, CmdBrigade(), UnitKind.BRIGADE, type, owner, gx, gy)
+        b.nameId = CommandIds.nameId(s.doc, UnitKind.BRIGADE, owner)
+        insertUnit(s, b, s.doc.brigades.lastOrNull())
+        return b
     }
 
     fun addTaskForce(doc: CommandSave, type: Int, owner: Int, gx: Int, gy: Int): CommandEdit = UnitEdit.mutate("Add a task force", doc) {
@@ -239,6 +282,7 @@ object UnitLife {
             c.pilots[k] = p ?: AirOps.NO_PILOT
             p?.let { sq.pilots[it].status = AirOps.PILOT_IN_USE }
         }
+        FlightState.pilotsChanged(doc, c)
         insertUnit(s, c, f)
         if (pkg != null) { s.touch(pkg); pkg.elements += c.id; c.packageId = pkg.id }
         else { val p = newPackage(doc, c, doc.packageOf(f)?.type ?: doc.packages.firstOrNull()?.type ?: UnitEdit.refuse("no package class")); insertUnit(s, p, c); c.packageId = p.id }

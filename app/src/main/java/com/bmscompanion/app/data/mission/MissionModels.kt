@@ -1,8 +1,14 @@
 package com.bmscompanion.app.data.mission
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
-// Mirrors pc/BmsCompanionBridge/Server/ApiModels.cs, Bms/BriefingParser.cs, Bms/DtcParser.cs and EzBoards/EzBoardsRunner.cs.
+// What the PC program answers and the devices read.
 // Everything has defaults so older/newer bridges never break decoding. Protocol: docs/PROTOCOL.md.
 
 @Serializable
@@ -14,11 +20,12 @@ data class BridgeInfo(
     val bms: BmsStatus = BmsStatus(),
     val tacview: TacviewStatus = TacviewStatus(),
     val briefing: BriefingStatus = BriefingStatus(),
-    val ezBoards: EzStatus = EzStatus(),
+    /** the kneeboard's briefing pages; the wire name is the one 1.5.0 and earlier read */
+    @SerialName("ezBoards") val pages: PagesStatus = PagesStatus(),
     val media: MediaInfo = MediaInfo(),
     val acmi: AcmiInfo = AcmiInfo(),
     val kneeboard: KneeboardInfo = KneeboardInfo(),
-    /** where the Mission section's data comes from: EZBoards mode or WDP mode, and WDP mode's snapshot (1.3.8) */
+    /** where the Mission section's data comes from: BMS briefing mode or Planner mode, and Planner mode's snapshot (1.3.8) */
     val mission: MissionSourceInfo = MissionSourceInfo(),
     /** BMS's debug log, read for the Radio page and the Taxi page's automation (1.3.8); [RadioLogStatus.OFF] without one */
     val radio: RadioLogStatus = RadioLogStatus(),
@@ -45,52 +52,55 @@ data class PcOptIns(
  * (`BridgeInfo.mission`, `POST /api/mission/source?mode=`), so every device shows the same one; docs/PROTOCOL.md,
  * "Mission source".
  *
- * - [EZBOARDS] (the default): Falcon BMS's printed briefing and the pilot's cartridge, read again whenever BMS prints
+ * - [BRIEFING] (the default): Falcon BMS's printed briefing and the pilot's cartridge, read again whenever BMS prints
  *   or saves them — the app as it always was. The Planner is not used in this mode.
  * - [WDP]: the Planner. Nothing comes in by itself: **Populate from Planner** (`POST /api/mission/populate`) takes the
  *   flight the Planner has open in a save, the cartridge as saved and the Planner's attack, and the PC keeps that
- *   snapshot until the next Populate. EZBoards' own generation is suspended meanwhile (the cockpit kneeboards come from
- *   the Planner's Upd Kneeboard), without changing its setting.
+ *   snapshot until the next Populate. The briefing pages made at PRINT are paused meanwhile (the cockpit kneeboards come
+ *   from the Planner's Upd Kneeboard), without changing their setting.
  *
  * Switching asks nothing. It resets what the other mode left from an **earlier flight** than the current one (the
  * Planner's leftovers in the cartridge, with an Undo; the other mode's cockpit pages; an earlier flight's snapshot) and
  * never the current flight's ([SwitchReset]); the snapshot of the same flight is still there on return.
  */
 object MissionMode {
-    const val EZBOARDS = "ezboards"
+    const val BRIEFING = "briefing"
     const val WDP = "wdp"
 
-    /** [EZBOARDS] or [WDP] for a word a request or a settings file carries ("EZBoards", "wdp", "planner"); null for anything else. */
+    /** [BRIEFING] or [WDP] for a word a request, an older PC or a settings file carries (up to 1.5.0 the first was "ezboards"); null for anything else. */
     fun of(s: String?): String? = when (s?.trim()?.lowercase()) {
-        "ezboards", "ez", "bms", "briefing", "print" -> EZBOARDS
+        BRIEFING, "bms", "print", "ezboards" -> BRIEFING
         "wdp", "planner" -> WDP
         else -> null
     }
 
+    /** The word for [mode] between devices and in what they keep ([MissionModeWire]). */
+    fun wire(mode: String): String = if (mode == BRIEFING) "ezboards" else mode
+
     /** the two positions of the SOURCE switch (the overhaul, pilot review 2.5: what fills the Mission section, not the tool) */
-    const val EZBOARDS_LABEL = "BMS BRIEFING"
+    const val BRIEFING_LABEL = "BMS BRIEFING"
     const val WDP_LABEL = "PLANNER"
     /** the mode's name in a sentence */
-    const val EZBOARDS_NAME = "EZBoards mode"
-    const val WDP_NAME = "WDP mode"
+    const val BRIEFING_NAME = "BMS briefing mode"
+    const val WDP_NAME = "Planner mode"
     /** what each mode fills the Mission section from, in one line */
-    const val EZBOARDS_SAYS = "BMS briefing — filled when you press PRINT in BMS"
+    const val BRIEFING_SAYS = "BMS briefing — filled when you press PRINT in BMS"
     const val WDP_SAYS = "Planner — filled from a save file and your cartridge"
-    /** what WDP mode changes (the greyed Planner's card said it up to the overhaul; the Planner is now not offered in EZBoards mode) */
-    const val WDP_CHANGES = "In WDP mode the Mission section is filled from the flight you open in the Planner and your saved cartridge, when you press Populate from Planner; EZBoards' own kneeboards are paused."
+    /** what Planner mode changes (the greyed Planner's card said it up to the overhaul; the Planner is now not offered in BMS briefing mode) */
+    const val WDP_CHANGES = "In Planner mode the Mission section is filled from the flight you open in the Planner and your saved cartridge, when you press Populate from Planner; the kneeboard pages made at PRINT are paused."
     /**
-     * Why GENERATE NOW is refused (and EZBoards on PRINT suspended) in WDP mode, where the devices no longer show it, as
-     * the PC refuses a press (`POST /api/ezboards/generate`, 409): EZBoards writes cockpit page 1, the Planner's page.
+     * Why MAKE THE PAGES NOW is refused in Planner mode, where the devices do not show it, as the PC refuses a press
+     * (`POST /api/pages/generate`, 409): the briefing pages would go over the Planner's.
      */
-    const val EZ_SUSPENDED = "WDP mode: EZBoards is paused so it cannot overwrite the Planner's pages. Make the cockpit boards with Planner → Upd Kneeboard."
+    const val PAGES_SUSPENDED = "Planner mode: the pages made at PRINT are paused so they cannot overwrite the Planner's. Make the cockpit boards with Planner → Upd Kneeboard."
     /**
-     * Why Run HTML Briefing is refused in WDP mode (the devices no longer show it there), as the PC refuses it (`POST /api/kneeboard/open`, 409): its
+     * Why Run HTML Briefing is refused in Planner mode (the devices no longer show it there), as the PC refuses it (`POST /api/kneeboard/open`, 409): its
      * export writes cockpit pages 1-3 over the Planner's. Reading an export it already made stays allowed.
      */
-    const val HTML_BRIEF_SUSPENDED = "WDP mode: HTML Briefing is not started from here, because its export writes cockpit pages 1-3 over the Planner's. Make the cockpit boards with Planner → Upd Kneeboard."
-    /** the button that stood beside a greyed EZBoards or HTML Briefing button in WDP mode (no longer drawn; kept for the API) */
+    const val HTML_BRIEF_SUSPENDED = "Planner mode: HTML Briefing is not started from here, because its export writes cockpit pages 1-3 over the Planner's. Make the cockpit boards with Planner → Upd Kneeboard."
+    /** the button that stood beside a greyed button in Planner mode (no longer drawn; kept for the API) */
     const val OPEN_PLANNER = "Open the Planner"
-    /** WDP mode before the first Populate: the one empty state every Mission view shows */
+    /** Planner mode before the first Populate: the one empty state every Mission view shows */
     const val NOT_POPULATED = "Not populated yet — open your flight in the Planner and press Populate from Planner"
     /** the button, wherever it is */
     const val POPULATE = "Populate from Planner"
@@ -104,15 +114,26 @@ object MissionMode {
 }
 
 /**
+ * A [MissionMode] in JSON. BMS briefing mode keeps the word it had up to 1.5.0 there, so a tablet and a PC of different
+ * versions understand each other and what 1.5.0 kept (a kneeboard plan, the mission last seen) is read as it is; in the
+ * program it is always [MissionMode.BRIEFING].
+ */
+object MissionModeWire : KSerializer<String> {
+    override val descriptor = PrimitiveSerialDescriptor("com.bmscompanion.MissionMode", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: String) = encoder.encodeString(MissionMode.wire(value))
+    override fun deserialize(decoder: Decoder): String = decoder.decodeString().let { MissionMode.of(it) ?: it }
+}
+
+/**
  * Which mode the Mission section is in ([mode], [MissionMode]), since when ([switched], ms; 0 = never switched on this
- * PC), WDP mode's snapshot as it was taken ([populated]; null until the first Populate from Planner, and kept across a
- * switch to EZBoards mode and a restart of the PC program), and [line]: the one line under the switch, worded on the PC
+ * PC), Planner mode's snapshot as it was taken ([populated]; null until the first Populate from Planner, and kept across a
+ * switch to BMS briefing mode and a restart of the PC program), and [line]: the one line under the switch, worded on the PC
  * ("BMS briefing · printed 22:40", "Planner · populated 22:51 · Auto Save.cam · Cyborg6", "Planner · not
  * populated yet").
  */
 @Serializable
 data class MissionSourceInfo(
-    val mode: String = MissionMode.EZBOARDS,
+    @Serializable(with = MissionModeWire::class) val mode: String = MissionMode.BRIEFING,
     val switched: Long = 0,
     val populated: Populated? = null,
     val line: String? = null,
@@ -120,22 +141,22 @@ data class MissionSourceInfo(
     val reset: SwitchReset? = null,
 ) {
     val wdp: Boolean get() = mode == MissionMode.WDP
-    val ezBoards: Boolean get() = mode != MissionMode.WDP
+    val briefing: Boolean get() = !wdp
 }
 
 /**
- * What WDP mode's snapshot was made of (`MissionSourceInfo.populated`, `MissionData.populated`). [at] is when (ms), [from]
+ * What Planner mode's snapshot was made of (`MissionSourceInfo.populated`, `MissionData.populated`). [at] is when (ms), [from]
  * the kind of device that pressed the button ("PC", "Android", "Browser" — never a name). The flight: [theater] (the
  * theater definition's name, "Korea KTO"), [save] ("Auto Save.cam"), [flight] (its "num/creator" id), [callsign],
  * [seat] (0-3), [packageId] and [kind] (`CampKind`). The files as they were then: the save's time [saveModified], the
  * cartridge [cartridge] ("Viper.ini", null when the pilot had none saved) and its time, and the mission file beside the
  * save [missionFile] and its time. [attack] says an attack came with it. [notes] are sentences about what was left
  * out. The save's own weather file [weatherFile] ("Auto Save.twx", null when none was read) and its time
- * [weatherFileModified] (added in 1.3.8, after the first WDP mode builds): the snapshot's briefing carries its weather
+ * [weatherFileModified] (added in 1.3.8, after the first Planner mode builds): the snapshot's briefing carries its weather
  * (`Briefing.weather`). [changed] names what changed on disk since ("save", "cartridge", "mission file", "weather file",
  * and "printed briefing" when BMS printed one after the Populate: the next mission being set up) — served for older clients, no longer shown; nothing is re-read until the pilot presses Populate again.
  * [briefingFrom] says whose briefing the snapshot carries: "printed" — BMS's printed `briefing.txt`, because it is the
- * populated flight's, exactly as EZBoards mode shows it, printed at [briefingPrinted] (its file time) — or "save", the
+ * populated flight's, exactly as BMS briefing mode shows it, printed at [briefingPrinted] (its file time) — or "save", the
  * briefing the PC words out of the save when no printed briefing is that flight's (both added later in 1.3.8; null in
  * an older snapshot, which is always the save's).
  */
@@ -220,7 +241,7 @@ data class KneeboardInfo(
     val stale: Boolean = false,
     val message: String? = null,
     /**
-     * WDP mode (1.3.8): Run HTML Briefing (`POST /api/kneeboard/open`) is refused, because its export writes cockpit
+     * Planner mode (1.3.8): Run HTML Briefing (`POST /api/kneeboard/open`) is refused, because its export writes cockpit
      * pages 1-3 over the Planner's ([MissionMode.HTML_BRIEF_SUSPENDED]); the pages it already exported are still served
      */
     val runSuspended: Boolean = false,
@@ -285,6 +306,11 @@ data class TacviewStatus(
      * no-live-traffic notice; null when the PC cannot tell (no BMS folder, or a PC before the overhaul). Additive.
      */
     val realTime: Boolean? = null,
+    /**
+     * **ACMI Recording** in BMS's Launcher (it starts BMS with `-acmi`, which records from the moment of entering 3D);
+     * null when the PC finds no Launcher settings, or from a PC before 1.5.1. Additive.
+     */
+    val launcherAcmi: Boolean? = null,
 )
 
 @Serializable
@@ -298,23 +324,6 @@ data class BriefingStatus(
     /** changes whenever BMS's mission file route (`MissionData.route`) does; 0 = none */
     val routeModified: Long = 0,
 )
-
-@Serializable
-data class EzStatus(
-    val configured: Boolean = false,
-    val path: String? = null,
-    val autoOnPrint: Boolean = false,
-    val running: Boolean = false,
-    val lastRun: EzRun? = null,
-    /**
-     * WDP mode: GENERATE NOW is refused and [autoOnPrint] is not acted on ([MissionMode.EZ_SUSPENDED]); the setting itself
-     * is kept as the pilot left it and applies again in EZBoards mode (1.3.8)
-     */
-    val suspended: Boolean = false,
-)
-
-@Serializable
-data class EzRun(val time: Long = 0, val ok: Boolean = false, val durationMs: Long = 0, val message: String = "", val log: List<String> = emptyList(), val auto: Boolean = false)
 
 @Serializable
 data class Live(
@@ -814,7 +823,6 @@ data class MissionData(
     val briefingModified: Long = 0,
     val briefing: Briefing? = null,
     val dtc: Dtc? = null,
-    val board: Board? = null,
     /** What the campaign planned for the tankers and the AWACS, when the mission file gives it. */
     val tracks: List<SupportTrack> = emptyList(),
     /**
@@ -823,14 +831,14 @@ data class MissionData(
      */
     val route: MissionRoute? = null,
     /**
-     * WDP mode's snapshot carries the Planner's flight here (its route, briefing, seat and attack; source
-     * [PlanSource.POPULATED], no cartridge of its own), so every view merges it as it always has. Null in EZBoards mode:
+     * Planner mode's snapshot carries the Planner's flight here (its route, briefing, seat and attack; source
+     * [PlanSource.POPULATED], no cartridge of its own), so every view merges it as it always has. Null in BMS briefing mode:
      * since 1.3.8 nothing is laid over a printed briefing (the Planner's Send to Mission is gone).
      */
     val plan: PlanOverlay? = null,
-    /** which mode this is the data of ([MissionMode]); an older PC leaves it out, which reads as EZBoards mode */
-    val mode: String = MissionMode.EZBOARDS,
-    /** WDP mode: what the snapshot was made of; null in EZBoards mode, and in WDP mode until Populate from Planner */
+    /** which mode this is the data of ([MissionMode]); an older PC leaves it out, which reads as BMS briefing mode */
+    @Serializable(with = MissionModeWire::class) val mode: String = MissionMode.BRIEFING,
+    /** Planner mode: what the snapshot was made of; null in BMS briefing mode, and in Planner mode until Populate from Planner */
     val populated: Populated? = null,
     /**
      * Kept for older devices only, and always null since the clearing became automatic (1.3.8): what the Planner saved
@@ -840,21 +848,21 @@ data class MissionData(
     val leftovers: CartridgeLeftovers? = null,
     /**
      * The mission's threat picture ([MissionGround]: the air defences the printed briefing names, else the spotted ones
-     * along the route, and the spotted ships near it), which every map rings by default ([MissionPicture]). EZBoards
-     * mode: placed in the save BMS is flying; WDP mode: the populated flight's save, taken with the snapshot. Added in
+     * along the route, and the spotted ships near it), which every map rings by default ([MissionPicture]). BMS briefing
+     * mode: placed in the save BMS is flying; Planner mode: the populated flight's save, taken with the snapshot. Added in
      * 1.3.8; null when there is none.
      */
     val ground: MissionGround? = null,
 ) {
-    /** WDP mode before the first Populate: every Mission view shows [MissionMode.NOT_POPULATED] and nothing else */
+    /** Planner mode before the first Populate: every Mission view shows [MissionMode.NOT_POPULATED] and nothing else */
     val awaitingPopulate: Boolean get() = mode == MissionMode.WDP && populated == null
 
     /**
      * Which mission this is, for choices that belong to one mission and must not carry into the next (the Taxi page's
-     * field, runway and spot): WDP mode's snapshot by when it was populated, EZBoards mode's by when BMS printed the
+     * field, runway and spot): Planner mode's snapshot by when it was populated, BMS briefing mode's by when BMS printed the
      * briefing. A cartridge saved since is the same mission. Not sent; worked out on each side.
      */
-    val missionKey: String get() = if (mode == MissionMode.WDP) "wdp-${populated?.at ?: 0}" else "ez-$briefingModified"
+    val missionKey: String get() = if (mode == MissionMode.WDP) "wdp-${populated?.at ?: 0}" else "bms-$briefingModified"
 }
 
 /**
@@ -909,7 +917,7 @@ data class Briefing(
     /**
      * Where this briefing came from: null for BMS's printed `briefing.txt`, "save" for one the PC built from a flight
      * of a campaign or TE save (`CampFlight.briefing`), which has no situation, weather text, comm ladder, ROE or
-     * emergency — only a printed briefing has those. "printed" (later in 1.3.8) is BMS's printed briefing carried in WDP
+     * emergency — only a printed briefing has those. "printed" (later in 1.3.8) is BMS's printed briefing carried in Planner
      * mode's snapshot because it is the populated flight's (`Populated.briefingFrom`): every view treats it as the
      * printed briefing it is, so both modes show the same mission.
      */
@@ -963,7 +971,7 @@ data class CommEntry(
 @Serializable data class Store(val qty: Int = 1, val name: String = "")
 /**
  * A briefing's weather block: [columns] (BMS's "Take Off", "Target Area", "Landing") and a row per figure, each with a
- * value per column. [source] is null for BMS's printed forecast; WDP mode's snapshot, which reads the save's own
+ * value per column. [source] is null for BMS's printed forecast; Planner mode's snapshot, which reads the save's own
  * weather file at Populate, says there which file and as of when ("Auto Save.twx, as saved at D1 01:02") — added in 1.3.8.
  */
 @Serializable data class WeatherTable(val columns: List<String> = emptyList(), val rows: List<WeatherRow> = emptyList(), val source: String? = null)
@@ -1023,10 +1031,6 @@ data class Dtc(
     val marker: Boolean = false,
 )
 @Serializable data class Preset(val ch: Int = 0, val freq: String = "", val comment: String? = null)
-
-@Serializable data class Board(val time: Long = 0, val format: String = "", val tables: List<BoardTable> = emptyList())
-@Serializable data class BoardTable(val title: String = "", val header: List<String> = emptyList(), val rows: List<BoardRow> = emptyList())
-@Serializable data class BoardRow(val kind: String? = null, val cells: List<String> = emptyList())
 
 /**
  * The VR boards.

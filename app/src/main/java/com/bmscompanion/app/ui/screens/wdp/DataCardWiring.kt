@@ -375,6 +375,8 @@ class DataCardWiring : WdpWiring, WdpControlContent {
             val dep = f.route.firstOrNull()?.departMs
             if (clock != null && dep != null && clock > dep && (f.currentWp ?: 0) > 0) m["lblTOFuel"] = "----"
         }
+        m["lblHdgHead"] = if (magneticHeadings) "HDG M" else "HDG T"
+        if (magneticHeadings) magneticLegs(m)
         // what the app does not know
         for (n in blankedBoxes()) m[n] = ""
         // a support row with no planned window says where the briefing puts it, as the Briefing page's notes do
@@ -418,6 +420,32 @@ class DataCardWiring : WdpWiring, WdpControlContent {
         // a support row's on-station window, where a planned track gives one; WDP's zero window otherwise
         for ((box, t) in supportRows()) if (!windowed(t)) out += box + "_Notes"
         return out
+    }
+
+    /**
+     * The flight plan's heading column, true as WDP prints it or magnetic (**HDG: True / Mag** beside the card). Shared
+     * by every device (MissionSync). The plan itself always holds the true figure: a saved card is WDP's either way.
+     */
+    private var magneticHeadings by com.bmscompanion.app.data.mission.prefState(HDG_MAG_KEY) { com.bmscompanion.app.data.Repo.getInt(HDG_MAG_KEY, 0) == 1 }
+
+    /**
+     * The heading column turned magnetic, "084M": the column's title is part of WDP's picture, so the letter goes on
+     * the figure. The variation is BMS's own map's at the steerpoint the leg starts from; a leg whose variation the PC
+     * cannot give keeps the true figure without the letter.
+     */
+    private fun magneticLegs(m: MutableMap<String, String>) {
+        val p = plan
+        val wps = p.flightTable?.getOrNull(p.selFlightNr)?.waypoints ?: return
+        val theater = mission.ref?.theater ?: mission.theater?.id ?: return
+        for (r in 2..24) {
+            val t = m["lblHdg$r"]?.trim()?.toIntOrNull() ?: continue
+            val from = wps.getOrNull(r - 2) ?: continue
+            val v = com.bmscompanion.app.ui.screens.mission.MagVar.gridOf(
+                theater, (from.gridY + 0.5) * DataCardPlan.KM_TO_FT, (from.gridX + 0.5) * DataCardPlan.KM_TO_FT,
+            ) ?: continue
+            m["lblHdg$r"] = magneticHeading(t, v)
+            m["lblHdg$r.tip"] = "Magnetic heading of the leg from steerpoint ${r - 1} to $r. True: ${t.toString().padStart(3, '0')}°."
+        }
     }
 
     /** The four support rows and the track each shows: WDP's first and second tanker, its AWACS and JSTARS. */
@@ -2172,7 +2200,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
         fun add(label: String, value: String?) { if (value != null) lines += label.padEnd(10) + value }
         add("Time", v("lblTOS$k"))
         add("Altitude", v("lblAlt$k")?.let { "$it ft" })
-        add("Heading", v("lblHdg$k")?.let { "$it°" + (v("lblDist$k")?.let { d -> "   $d nm from STPT ${k - 1}" } ?: "") })
+        add("Heading", v("lblHdg$k")?.let { "$it° true" + (v("lblDist$k")?.let { d -> "   $d nm from STPT ${k - 1}" } ?: "") })
         add("Mach/GS", v("txtKias$k"))
         runCatching { p.latLon(k - 1) }.getOrNull()?.let { (lat, lon) -> if (lat != null) add("Position", "$lat  ${lon ?: ""}") }
         val target = camp?.designated?.getOrNull(cardSeat)?.name ?: camp?.target?.name ?: pt?.name?.takeIf { it.isNotBlank() && !it.equals(action, true) }
@@ -2649,6 +2677,11 @@ class DataCardWiring : WdpWiring, WdpControlContent {
             name == "picMap" -> {
                 whiteMap = !whiteMap
                 runCatching { com.bmscompanion.app.data.Repo.putString(WHITE_MAP_KEY, whiteMap.toString()) }
+            }
+            name == "lblHdgHead" -> {
+                magneticHeadings = !magneticHeadings
+                com.bmscompanion.app.data.Repo.putInt(HDG_MAG_KEY, if (magneticHeadings) 1 else 0)
+                version++
             }
             name == "btnKmSm" -> {
                 p.btnKmSm()
@@ -3536,6 +3569,13 @@ class DataCardWiring : WdpWiring, WdpControlContent {
         /** the app settings that keep the card's Mil/Civ and M/SM choices (WDP's Setup.ini [Main] ATIS and KmSm) */
         private const val ATIS_KEY = "wdp_card_atis_civil"
         private const val KMSM_KEY = "wdp_card_kmsm"
+        private const val HDG_MAG_KEY = "wdp_card_hdg_mag"
+
+        /** A true heading of whole degrees as the card prints it magnetic, [variation] east positive: "084M", 001-360. */
+        fun magneticHeading(trueDeg: Int, variation: Double): String {
+            val h = (kotlin.math.round(trueDeg - variation).toInt() % 360 + 360) % 360
+            return (if (h == 0) 360 else h).toString().padStart(3, '0') + "M"
+        }
         /** and the card map's white map (WDP's Setup.ini [Map] WhiteMap) */
         private const val WHITE_MAP_KEY = "wdp_card_white_map"
         /** A callsign as WDP writes a flight's (`FillPackages`): the name, a space, the number — "Texaco 4" for BMS's "Texaco4". */

@@ -202,12 +202,12 @@ object KneeboardTargets {
      * Which mission the list is asked for (1.4.1): **the Planner's own flight** — the save's flight opened with Open
      * mission… or Pick a flight (`save=`, `flight=`, `theater=`), else the printed briefing's (`printed=1`) — so the
      * picker works straight from the Planner, with no visit to the Briefing card and no Populate first. The PC answers
-     * WDP mode's snapshot when it is that same flight (the Briefing card's additions are then the same); an older PC
+     * Planner mode's snapshot when it is that same flight (the Briefing card's additions are then the same); an older PC
      * ignores the query and answers the Mission section's mission, as before.
      */
     fun query(): String {
         val r = PlannerMissionState.ref
-        // in EZBoards mode the printed briefing's flight, never a save the Planner had open in WDP mode (1.4.1)
+        // in BMS briefing mode the printed briefing's flight, never a save the Planner had open in Planner mode (1.4.1)
         return if (KneeboardPrintSession.wdpMode() && PlannerMissionState.fromSave && r != null && r.file.isNotBlank() && r.flight.isNotBlank())
             "?theater=${TargetPics.enc(PlannerMissionState.theater ?: r.theater)}&save=${TargetPics.enc(r.file)}&flight=${TargetPics.enc(r.flight)}"
         else "?printed=1"
@@ -560,7 +560,8 @@ internal fun ColumnScope.TargetPicker(p: KneeboardTargets.Picking, modifier: Mod
             Btn("Mission's first $max", enabled = s != null, probe = "Print/Tgt/Default") {
                 // what the half would take with no choice of its own
                 val saved = t.choices.remove("${p.n}${p.side}")
-                val d = t.allocation(s)["${p.n}${p.side}"] ?: t.defaultOrder(list).take(max).map { it.id }
+                // (all of them on the other halves already: the mission's first ones again, not an empty half)
+                val d = t.allocation(s)["${p.n}${p.side}"]?.takeIf { it.isNotEmpty() } ?: t.defaultOrder(list).take(max).map { it.id }
                 saved?.let { t.choices["${p.n}${p.side}"] = it }
                 p.draft.clear(); p.draft.addAll(d)
             }

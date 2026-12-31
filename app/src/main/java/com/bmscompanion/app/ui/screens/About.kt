@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Icon
@@ -151,6 +152,14 @@ private fun UpdateCard(open: ((String) -> Unit)?) {
             )
         }
 
+        state.last?.let { r ->
+            Text(r.text, style = MaterialTheme.typography.bodySmall, color = if (r.ok) Hud.TextDim else Hud.Caution, modifier = Modifier.padding(top = 6.dp))
+        }
+        val byHand = latest?.let { Updates.byHand(it) }
+        if (latest != null) install?.how?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim, modifier = Modifier.padding(top = 6.dp))
+        }
+
         if (progress != null) {
             Spacer(Modifier.height(10.dp))
             UpdateProgress(progress)
@@ -165,10 +174,13 @@ private fun UpdateCard(open: ((String) -> Unit)?) {
                 val ready = state.latestDownloaded || progress?.stage == Progress.Stage.DOWNLOADED
                 val failed = progress?.stage == Progress.Stage.FAILED
                 val mb = Updates.assetFor(latest)?.size ?: 0
-                if (ready) {
+                if (ready && byHand != null) {
+                    SmallButton("Open folder", Icons.Default.FolderOpen, primary = true) { Updates.showFile(latest) }
+                } else if (ready) {
                     SmallButton("Install ${latest.version} now", Icons.Default.SystemUpdate, primary = true) {
                         scope.launch { Updates.install(latest) }
                     }
+                    if (failed && install.canShowFile) SmallButton("Open folder", Icons.Default.FolderOpen, primary = false) { Updates.showFile(latest) }
                 } else {
                     val label = when {
                         failed -> "Try the download again"
@@ -199,7 +211,8 @@ private fun UpdateCard(open: ((String) -> Unit)?) {
         if (latest != null && install?.canInstall == true && (state.latestDownloaded || progress?.stage == Progress.Stage.DOWNLOADED)) {
             Spacer(Modifier.height(10.dp))
             Text(
-                "Version ${latest.version} is downloaded and waiting on this device. Installing closes BMS Companion " +
+                if (byHand != null) "Version ${latest.version} is downloaded. $byHand"
+                else "Version ${latest.version} is downloaded and waiting on this device. Installing closes BMS Companion " +
                     "and reopens it as the new version, so finish what you are doing first. The file is deleted once " +
                     "the new version runs.",
                 style = MaterialTheme.typography.bodySmall, color = Hud.Green,
@@ -305,8 +318,8 @@ private fun CreditsCard(open: ((String) -> Unit)?) {
         )
         Credit(
             "EZBoards, by \"Logic\"",
-            "A separate kneeboard generator, available from the Falcon BMS forum. BMS Companion only launches it; " +
-                "the boards and the briefing tables are its own work.",
+            "The kneeboard generator BMS Companion relied on up to 1.5.0. The app makes the briefing pages itself now; " +
+                "EZBoards showed for years what belongs on them, and our thanks go to its author.",
             "https://forum.falcon-bms.com/", open,
         )
         Credit(

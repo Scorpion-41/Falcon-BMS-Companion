@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,7 +93,7 @@ object WxRender {
             if (only != null && name != only) return
             val scene = ImageComposeScene((wDp * density).toInt(), (hDp * density).toInt(), Density(density)) {
                 CompositionLocalProvider(LocalConfiguration provides Configuration(wDp, hDp)) {
-                    Box(Modifier.fillMaxSize().background(Hud.Bg)) {
+                    Box(Modifier.fillMaxSize().hudGround()) {
                         if (page != null) {
                             val s = page.state
                             val chosen = s?.theaters?.firstOrNull { it.id == s.current } ?: s?.theaters?.firstOrNull()
@@ -287,7 +288,7 @@ object WxRender {
             com.bmscompanion.app.ui.screens.wdp.WdpProbe.on = true
             val scene = ImageComposeScene(1000, 800, Density(1f)) {
                 CompositionLocalProvider(LocalConfiguration provides Configuration(1000, 800)) {
-                    Box(Modifier.fillMaxSize().background(Hud.Bg)) {
+                    Box(Modifier.fillMaxSize().hudGround()) {
                         WeatherGenBody(th, null, online = false, busy = false, error = null, onBusy = {}, onState = {}, reload = {}, st = tapped)
                     }
                 }
@@ -388,7 +389,7 @@ object WxRender {
                 if (only != null && pic.name != only) continue
                 val scene = ImageComposeScene((pic.w * pic.d).toInt(), (pic.h * pic.d).toInt(), Density(pic.d)) {
                     CompositionLocalProvider(LocalConfiguration provides Configuration(pic.w, pic.h)) {
-                        Box(Modifier.fillMaxSize().background(Hud.Bg)) {
+                        Box(Modifier.fillMaxSize().hudGround()) {
                             WeatherPage(
                                 s = s, theater = chosen, mapTheater = map, online = true, noSave = null,
                                 busy = false, gen = st, onPick = {}, onBusy = {}, onState = {}, reload = {},

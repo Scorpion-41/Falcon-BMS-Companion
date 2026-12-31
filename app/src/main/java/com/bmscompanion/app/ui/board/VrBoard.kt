@@ -162,11 +162,11 @@ enum class BoardKind(
     /**
      * The cockpit's own kneeboard pages, half by half in BMS's order (page 1 left knee, page 1 right knee, …), as the
      * files in KoreaObj hold them now — whoever wrote them: Upd Kneeboard (the Planner's DataCard, briefing and
-     * coordination card, the Noteboard, target pictures…), EZBoards, html_brief. A forum wish: the WDP pages in
+     * coordination card, the Noteboard, target pictures…), the briefing pages, html_brief. A forum wish: the WDP pages in
      * OpenKneeboard for a VR pilot. Pages that are BMS's own on both knees are left out; refreshed when a writer runs.
      * Thirty-two pages: sixteen page files of two halves.
      */
-    COCKPIT("cockpit", "Cockpit kneeboard pages", "The kneeboard pages BMS shows in 3D, half by half, as Upd Kneeboard, EZBoards or html_brief wrote them.", 32),
+    COCKPIT("cockpit", "Cockpit kneeboard pages", "The kneeboard pages BMS shows in 3D, half by half, whoever made them.", 32),
 
     ;
 
@@ -271,7 +271,7 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
     // previous page zooms out — the only two controls that matter on a map, and the pilot already has them bound.
     val shape = Kneeboard.shapes[Kneeboard.shape]
     val kind = board?.let { BoardKind.of(it.kind) }
-    // WDP mode before the first Populate from Planner: a board of the mission says so, and shows nothing of the
+    // Planner mode before the first Populate from Planner: a board of the mission says so, and shows nothing of the
     // printed briefing in its place (the live boards — taxi, MFDs, the picture — have nothing of either to mix)
     val mission by MissionLink.mission.collectAsState()
     val waiting = mission?.awaitingPopulate == true && kind != null && kind in MISSION_KINDS
@@ -296,7 +296,7 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
         cfg == null -> listOf(BoardPage("") { BoardNotice("Looking for the PC…", "This board reads what to show from BMS Companion on the BMS PC.") })
         board == null -> listOf(BoardPage("") { BoardNotice("Board $slot is not set up", "Open Setup › VR boards on the PC and give board $slot something to show.") })
         waiting -> listOf(BoardPage(kind?.label.orEmpty()) {
-            BoardNotice("Not populated yet", "WDP mode: open your flight in the Planner and press Populate from Planner, and this board fills itself in.")
+            BoardNotice("Not populated yet", "Planner mode: open your flight in the Planner and press Populate from Planner, and this board fills itself in.")
         })
         else -> boardPages(BoardKind.of(board.kind), board, env, if (zoomSteps > 0) page.coerceIn(0, zoomSteps - 1) else -1)
       }
@@ -409,8 +409,11 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
             pages.size > 1 -> "${index + 1} / ${pages.size}"
             else -> ""
         }
+        // how the pages are turned, beside the counter for the board's first seconds: nothing on it can be clicked
+        var hint by remember(slot) { mutableStateOf(true) }
+        if (counter.isNotEmpty()) LaunchedEffect(slot) { delay(15_000); hint = false }
         if (counter.isNotEmpty()) Text(
-            counter,
+            if (hint) (if (zoomSteps > 0) "Next Page / Previous Page zooms  ·  " else "Next Page / Previous Page turns the page  ·  ") + counter else counter,
             Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 6.dp),
             color = Hud.Text.copy(alpha = 0.45f),
             fontSize = 11.sp,
@@ -428,7 +431,7 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
 }
 
 /**
- * The kinds of board drawn from the mission (the briefing, the cartridge, the populated flight): in WDP mode they wait
+ * The kinds of board drawn from the mission (the briefing, the cartridge, the populated flight): in Planner mode they wait
  * for Populate from Planner. The live ones (taxi, MFDs, the picture) and html_brief's pages do not.
  */
 private val MISSION_KINDS = setOf(
@@ -741,7 +744,7 @@ private fun briefingPages(env: MissionEnv): List<BoardPage> {
     })
     val blocks = mutableListOf<BoardBlock>()
     val populated = MissionLink.mission.value?.populated
-    // WDP mode: one line saying where it all comes from, as the Mission section's source line does
+    // Planner mode: one line saying where it all comes from, as the Mission section's source line does
     if (populated != null) blocks += BoardBlock {
         Note(listOfNotNull("From the Planner", populated.save.takeIf { it.isNotBlank() }, populated.callsign).joinToString(" · "))
     } else if (merged.fromSave) blocks += BoardBlock {
@@ -823,12 +826,12 @@ private fun briefingPages(env: MissionEnv): List<BoardPage> {
                     row = i,
                 )
             }
-            // WDP mode: which save's weather file, as of when
+            // Planner mode: which save's weather file, as of when
             w.source?.let { Note(it) }
             if (weights.isEmpty()) Unit
         }
     }
-    // WDP mode with no weather from Populate: the board says why, as the Dashboard and the Briefing page do
+    // Planner mode with no weather from Populate: the board says why, as the Dashboard and the Briefing page do
     if (b.weather?.rows.isNullOrEmpty() && MissionLink.mission.value?.mode == com.bmscompanion.app.data.mission.MissionMode.WDP) {
         blocks += BoardBlock("Weather") {
             Head("Weather")
@@ -1927,7 +1930,7 @@ private fun cockpitPages(): List<BoardPage> {
         BoardNotice(
             "No kneeboard pages of this mission yet",
             c.error ?: if (!c.loaded) "Reading the page files on the PC…"
-            else "Every page file is BMS's own. Print pages with Upd Kneeboard (the Planner, or Plan › Kneeboards), or let EZBoards make them at PRINT.",
+            else "Every page file is BMS's own. Print pages with Upd Kneeboard (the Planner, or Plan › Kneeboards), or press PRINT in BMS for the briefing pages.",
         )
     })
     return halves.map { (n, side) ->
@@ -1945,7 +1948,7 @@ private fun CockpitHalfPage(path: String) {
     }
     Box(Modifier.fillMaxSize().padding(PLATE_MARGIN)) {
         val b = bmp
-        if (b != null) com.bmscompanion.app.ui.screens.ZoomableBitmap(b, Modifier.fillMaxSize(), background = androidx.compose.ui.graphics.Color.White)
+        if (b != null) com.bmscompanion.app.ui.screens.ZoomableBitmap(b, Modifier.fillMaxSize(), background = remember(b) { com.bmscompanion.app.ui.screens.mission.paperOf(b) })
         else BoardNotice("Kneeboard page", "Fetching it from the PC…")
     }
 }

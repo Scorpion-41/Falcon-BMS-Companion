@@ -80,11 +80,13 @@ object ExReference {
 
     // where BMS's own data puts another thing's picture on an entry, reviewed by eye (reference.mjs, 1.3.9)
     private val ENTRY_PICTURE_SLIPS = mapOf("MR.2 Nimrod" to "f35c", "MLRS Family of Munition" to "m72")
-    private val LINKED_TO_ANOTHER_TYPE = mapOf("J-15" to "SU37", "MiG-17PF" to "MIG19PM", "Su-30MKK" to "J16", "GR.9" to "AV8B", "AV-8B+" to "gr9", "Su-xx RPod" to "FRECON")
+    private val LINKED_TO_ANOTHER_TYPE = mapOf("J-15" to "SU37", "MiG-17PF" to "MIG19PM", "Su-30MKK" to "J16", "GR.9" to "AV8B", "AV-8B+" to "gr9", "Su-xx RPod" to "FRECON", "F-16A-20 FAC" to "F16AMRNLAF")
     private val PICTURED_IN_ANOTHER_NATION = mapOf(
         "F-16CM-40" to "F16C40", "F-15A IAF" to "F15A", "F-4E IAF" to "F4E", "F-4E USAF" to "F4E", "F-4E EAF" to "F4D", "RF-4C" to "RF4C",
         "F-5E FAC" to "F5E", "F-5E RJAF" to "F5E", "F-5E ROKAF" to "F5E", "Mirage F1EJ" to "MF1CT",
+        "F-16A-20 USAF" to "f16a20fac", "F-16AM FAA" to "F16AMRDAF",
     )
+    private val ENTRY_OF_ITS_NAME = mapOf("S.2B Buccaneer" to "s2b")
     private fun slipped(table: Map<String, String>, name: String, pic: String?): Boolean = !pic.isNullOrEmpty() && table[name]?.lowercase() == pic.lowercase()
 
     private class NationPicture(val pic: String, val nation: String, val type: Regex, val prefer: Regex? = null)
@@ -106,6 +108,7 @@ object ExReference {
         NationPicture("F16AMRNLAF", "Netherlands", F16),
         NationPicture("F16AMRNoAF", "Norway", F16),
         NationPicture("F16AMBE", "Belgium", F16),
+        NationPicture("f16a20fac", "Chile", Regex("${Js.B}F-16A-20")),
         NationPicture("F15CIAF", "Israel", Regex("${Js.B}F-15")),
         NationPicture("F15A", "USA", Regex("${Js.B}F-15"), Regex("F-15A")),
         NationPicture("F15C", "USA", Regex("${Js.B}F-15"), Regex("F-15C")),
@@ -118,7 +121,7 @@ object ExReference {
     private val NATION_WORDS = mapOf(
         "HAF" to "Greece", "PXII" to "Greece", "PXIII" to "Greece", "PXIV" to "Greece", "THK" to "Turkey", "TUAF" to "Turkey", "IAF" to "Israel", "IDF" to "Israel",
         "ROKAF" to "Korea", "ROK" to "Korea", "JASDF" to "Japan", "EAF" to "Egypt", "RJAF" to "Jordan", "USAF" to "USA", "USN" to "USA", "USMC" to "USA",
-        "RAF" to "UK", "RN" to "UK", "RDAF" to "Denmark", "RNLAF" to "Netherlands", "RNOAF" to "Norway", "BAC" to "Belgium", "BAF" to "Belgium", "SYAF" to "Syria",
+        "RAF" to "UK", "RN" to "UK", "RDAF" to "Denmark", "RNLAF" to "Netherlands", "RNOAF" to "Norway", "BAC" to "Belgium", "BAF" to "Belgium", "SYAF" to "Syria", "FAC" to "Chile",
     )
     private val LATIN_WORD = Regex("[A-Za-z]+")
     private fun nationOf(name: String): String? {
@@ -339,7 +342,7 @@ object ExReference {
         fun known(pic: String): Boolean { val l = pic.lowercase(); return ref.shipped(l) || replacedBy(pic) != null || l in newJobs }
         for (ac in aircraft.values) {
             if (ac.pic != null) continue
-            val pic = sameNationPicture(ac.name) ?: continue
+            val pic = sameNationPicture(ac.name) ?: ENTRY_OF_ITS_NAME[ac.name] ?: continue
             if (known(pic)) {
                 ac.pic = pic
                 if (!sources.containsKey(pic.lowercase())) ExImages.findTacRefImage(th, pic)?.let { sources[pic.lowercase()] = it }

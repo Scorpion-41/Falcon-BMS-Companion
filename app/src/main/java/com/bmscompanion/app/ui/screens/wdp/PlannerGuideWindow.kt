@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 
 /**
  * The Planner guide (R3-PLAN A19): how a new pilot gets from Falcon BMS to the cockpit with the Planner, as a paged
@@ -256,7 +257,7 @@ private fun GuideContents(all: List<GuideSection>, at: Int, modifier: Modifier, 
         items(rows.size) { r ->
             when (val v = rows[r]) {
                 is String -> Text(
-                    v.uppercase(), color = Hud.TextFaint, fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold,
+                    v.uppercase(), color = Hud.LabelFaint, fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 8.dp, top = if (r == 0) 2.dp else 12.dp, bottom = 4.dp),
                 )
                 else -> {
@@ -285,7 +286,7 @@ private fun GuideSectionText(s: GuideSection, modifier: Modifier, go: (GuideGo) 
         val scroll = rememberScrollState()
         Box(modifier.plannerProbe("Guide/Body")) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(s.group.uppercase(), color = Hud.TextFaint, fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.group.uppercase(), color = Hud.LabelFaint, fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     s.title, color = Hud.Text, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.plannerProbe("Guide/Title"),
@@ -312,7 +313,7 @@ private fun GuideSectionText(s: GuideSection, modifier: Modifier, go: (GuideGo) 
             if (scroll.value < scroll.maxValue) {
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Hud.Surface))),
+                        .background(Brush.verticalGradient(listOf(if (Hud.screenLight || Hud.screenOlive) Hud.Surface.copy(alpha = 0f) else Color.Transparent, Hud.Surface))),
                 )
             }
         }
@@ -454,7 +455,7 @@ private fun FootButton(
     val shape = RoundedCornerShape(3.dp)
     Box(
         Modifier.widthIn(max = maxWidth).height(if (WdpTouch.device) 42.dp else 32.dp).alpha(if (enabled) 1f else 0.35f).clip(shape)
-            .border(1.dp, if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, shape)
+            .border(1.dp, if (primary) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, shape)
             .then(if (enabled) Modifier.plannerPress { onClick() } else Modifier)
             .plannerProbe(probe).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,

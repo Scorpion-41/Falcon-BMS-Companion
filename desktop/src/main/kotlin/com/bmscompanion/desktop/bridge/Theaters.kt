@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.data.mission.KbAircraft
 import java.io.File
 
 /**
@@ -73,11 +74,35 @@ object Theaters {
         fun objectiveDataDir(t: Theater?): File? =
             objectDir(t)?.let { resolveDir(it, "ObjectiveRelatedData") } ?: resolveDir(data, "TerrData\\Objects\\ObjectiveRelatedData")
 
-        /** `<3ddatadir>/KoreaObj`, where the F-16's kneeboard pages 7982-7997 are. */
-        fun kneeboardDir(t: Theater?): File? = threeDDataDir(t)?.let { resolveDir(it, "KoreaObj") }
+        /**
+         * Where the cockpit reads the kneeboard pages in [t]: the folder the jet's pilot model names, whose
+         * `Materials.mtl` lists the sixteen files by path ("Data/TerrData/Objects/KoreaObj/7982.dds"; `Models\4387` for
+         * the F-16, `Models\4394` for the F-15C, looked for in the `3ddatadir`, the `objectdir`, then the base theater).
+         * It is not always the theater's own `KoreaObj`: Israel has no F-16 pilot of its own and Korea 2012's names
+         * Korea's pages, so a page written beside them never showed. A model that cannot be read, or one naming a folder
+         * without the pages, leaves `<3ddatadir>/KoreaObj`.
+         */
+        fun kneeboardDir(t: Theater?, ac: String = KbAircraft.F16): File? {
+            if (t == null) return null
+            val own = threeDDataDir(t)?.let { resolveDir(it, "KoreaObj") }
+            val model = if (KbAircraft.rightOnly(ac)) 4394 else 4387
+            val first = KbAircraft.fileOf(ac, 1)
+            val mtl = listOfNotNull(threeDDataDir(t), objectDir(t), resolveDir(data, "TerrData\\Objects"))
+                .firstNotNullOfOrNull { dir -> File(dir, "Models\\$model\\Materials.mtl").takeIf { it.isFile } } ?: return own
+            val key = "${mtl.path}|${mtl.lastModified()}|${mtl.length()}"
+            val named = pageFolders.getOrPut(key) {
+                attempt("") {
+                    Regex("\"([^\"]*)[/\\\\]" + Regex.escape(first) + "\"", RegexOption.IGNORE_CASE)
+                        .find(mtl.readText(Charsets.ISO_8859_1))?.groupValues?.get(1).orEmpty()
+                }
+            }
+            if (named.isEmpty()) return own
+            return resolveDir(root, named.replace('/', '\\'))?.takeIf { File(it, first).isFile } ?: own
+        }
 
-        /** `<3ddatadir>/KoreaObj_HiRes`, the twin some theaters keep. */
-        fun kneeboardHiResDir(t: Theater?): File? = threeDDataDir(t)?.let { resolveDir(it, "KoreaObj_HiRes") }
+        /** The `_HiRes` twin beside [kneeboardDir] that some theaters keep. */
+        fun kneeboardHiResDir(t: Theater?, ac: String = KbAircraft.F16): File? =
+            kneeboardDir(t, ac)?.let { d -> d.parentFile?.let { resolveDir(it, d.name + "_HiRes") } }
 
         /** The F-16 kneeboard page files that exist for [t]: page n (1-16) is `798{1+n}.dds`. */
         fun kneeboardPages(t: Theater?): List<File> {
@@ -166,6 +191,7 @@ object Theaters {
 
     private val sets = HashMap<String, Pair<String, TheaterSet>>()
     private val stringCache = java.util.concurrent.ConcurrentHashMap<String, Map<Int, String>>()
+    private val pageFolders = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val startCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     /** The theaters of the BMS folder [root] (the folder holding `Data`). */

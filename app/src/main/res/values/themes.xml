@@ -4,6 +4,13 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- the window Android shows while the app starts, in the pilot's look from the second start on (Android 12 and later) -->
+    <style name="Theme.BMSCompanion.Light"><item name="android:windowBackground">@color/bg_light</item></style>
+    <style name="Theme.BMSCompanion.Sand"><item name="android:windowBackground">@color/bg_sand</item></style>
+    <style name="Theme.BMSCompanion.Olive"><item name="android:windowBackground">@color/bg_olive</item></style>
+    <color name="bg_olive">#2F3826</color>
+    <color name="bg_light">#E6E8E1</color>
+    <color name="bg_sand">#D9CAAE</color>
     <color name="bg">#0A0F14</color>
     <color name="ic_bg">#0B1218</color>
 </resources>

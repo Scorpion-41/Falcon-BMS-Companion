@@ -1,5 +1,9 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.markBar
+import com.bmscompanion.app.ui.components.BandedRows
+import com.bmscompanion.app.ui.components.bandRow
+import com.bmscompanion.app.ui.components.valueWeight
 import com.bmscompanion.app.ui.components.quietAccent
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
@@ -52,6 +56,7 @@ import com.bmscompanion.app.ui.components.TagFlow
 import com.bmscompanion.app.ui.components.TextCard
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 
 @Composable
@@ -70,7 +75,7 @@ fun MissionBriefingPane(env: MissionEnv, showOnMap: (MapSel, Double, Double) -> 
     val ppts = androidx.compose.runtime.remember(merged) { preplannedPoints(merged) }
     val openThreat: (com.bmscompanion.app.data.Threat) -> Unit = { t -> env.nav.go("m/threat/${android.net.Uri.encode(t.id)}") }
     val showPpt: (Int) -> Unit = { i -> ppts.getOrNull(i)?.let { p -> showOnMap(MapSel.Ppt(i), p.x, p.y) } }
-    // WDP mode: everything here is the Planner's populated flight, and the source line at the top says so
+    // Planner mode: everything here is the Planner's populated flight, and the source line at the top says so
     val wdp = merged.plan?.source == com.bmscompanion.app.data.mission.PlanSource.POPULATED
     if (b == null) {
         if (!merged.planApplied) {
@@ -119,7 +124,7 @@ fun MissionBriefingPane(env: MissionEnv, showOnMap: (MapSel, Double, Double) -> 
             // the targets and threats drawn by the PC from BMS's own 3-D models (TargetPicturesCard.kt)
             if (!Hud.onPaper) TargetPicturesCard()
             SupportCard(rememberSupportAssets(env))
-            // WDP mode's weather is the save's own file as Populate read it: where there is none, the card says why
+            // Planner mode's weather is the save's own file as Populate read it: where there is none, the card says why
             if (wdp && b.weather?.rows.isNullOrEmpty()) SectionCard("Weather", accent = Hud.Cyan) {
                 Text(wdpNoWeather(), fontSize = 12.sp, color = Hud.TextDim, lineHeight = 17.sp)
             } else WeatherCard(b)
@@ -188,7 +193,7 @@ fun BigRow(items: List<Pair<String, String>>) {
         items.forEach { (k, v) ->
             // on screen a figure under its label over a hairline (the overhaul: no tinted tiles); paper as before
             Column(if (Hud.onPaper) Modifier.weight(1f).clip(hudRound(10)).background(Hud.Surface2).padding(horizontal = 10.dp, vertical = 7.dp) else Modifier.weight(1f).ruledRow().padding(horizontal = 2.dp, vertical = 6.dp)) {
-                Text(k, fontSize = 10.sp, color = Hud.TextDim, fontWeight = FontWeight.SemiBold)
+                Text(k, fontSize = 10.sp, color = Hud.Label, fontWeight = FontWeight.SemiBold)
                 // times come as "03:43:00z": drop the z so they fit on one line on phones (label says Z)
                 Text(v.removeSuffix("z").removeSuffix("Z"), style = LocalExtra.current.mono.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = if (Hud.onPaper) Hud.Amber else Hud.Text, maxLines = 1, softWrap = false)
             }
@@ -199,9 +204,13 @@ fun BigRow(items: List<Pair<String, String>>) {
 @Composable
 fun KV(label: String, value: String?, mono: Boolean = false, color: Color = Hud.Text, labelWidth: Dp = 96.dp) {
     if (value.isNullOrBlank()) return
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Text(label, fontSize = 13.sp, color = Hud.TextDim, modifier = Modifier.width(labelWidth))
-        Text(value, style = if (mono) LocalExtra.current.monoSmall.copy(fontSize = 13.sp) else MaterialTheme.typography.bodyMedium, color = color)
+    Row(Modifier.bandRow().fillMaxWidth().padding(vertical = 3.dp)) {
+        Text(label, fontSize = 13.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), modifier = Modifier.width(labelWidth))
+        Text(
+            com.bmscompanion.app.ui.components.figures(value),
+            style = (if (mono) LocalExtra.current.monoSmall.copy(fontSize = 13.sp) else MaterialTheme.typography.bodyMedium).valueWeight(value),
+            color = color,
+        )
     }
 }
 
@@ -238,7 +247,7 @@ private fun AirbaseRow(env: MissionEnv, role: String, name: String, a: Airport?)
     ) {
         // the name wraps (a phone cut "Pyeongtaek AAF (RKSG), 17 nm southwest of Y…"); the role sits on its first line
         Row(verticalAlignment = Alignment.Top) {
-            Text(role, style = LocalExtra.current.overline, color = if (paper) Hud.Green else Hud.TextDim, modifier = Modifier.padding(top = 3.dp))
+            Text(role, style = LocalExtra.current.overline, color = if (paper) Hud.Green else Hud.Label, modifier = Modifier.padding(top = 3.dp))
             Spacer(Modifier.width(8.dp))
             Text(a?.name ?: name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (clickable) Text("Coords & charts ›", modifier = Modifier.padding(top = 2.dp), color = if (paper) Hud.Amber else Hud.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -271,14 +280,14 @@ private fun SteerpointTable(stpts: List<Stpt>, own: Pair<Double, Double>?, bull:
         }
         stpts.forEach { s ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable(enabled = s.hasPos) { onPick(s) }.padding(vertical = 5.dp),
+                Modifier.bandRow().fillMaxWidth().clip(RoundedCornerShape(if (Hud.onPaper) 6.dp else 0.dp)).clickable(enabled = s.hasPos) { onPick(s) }.padding(vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${s.n}", Modifier.width(28.dp), style = LocalExtra.current.monoSmall, color = if (s.fromPlan || s.notInJet) PlanInk else if (s.isTarget) Hostile else Hud.TextDim)
                 Column(Modifier.weight(1f)) {
                     Text(
                         // word-wrapped, never cut: a steerpoint's name and its comment are shown whole
-                        s.title, fontSize = 13.sp, color = if (s.cleared) Hud.TextFaint else if (s.isTarget) Hostile else Hud.Text,
+                        s.title, fontSize = 13.sp, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = if (s.cleared) Hud.TextFaint else if (s.isTarget) Hostile else Hud.Text,
                         textDecoration = if (s.cleared) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                     )
                     // the plan's mark leads the second line, so the name keeps the width on a phone
@@ -309,7 +318,7 @@ private fun SteerpointTable(stpts: List<Stpt>, own: Pair<Double, Double>?, bull:
 
 @Composable
 private fun Head(text: String, width: Dp?, modifier: Modifier = Modifier) {
-    Text(text, (if (width != null) Modifier.width(width) else modifier), fontSize = 10.sp, color = Hud.TextFaint, fontWeight = FontWeight.SemiBold)
+    Text(text, (if (width != null) Modifier.width(width) else modifier), fontSize = 10.sp, color = Hud.LabelFaint, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
@@ -324,7 +333,7 @@ private fun TargetsCard(merged: com.bmscompanion.app.data.mission.MergedMission,
             val fromPlan = t.source == com.bmscompanion.app.data.mission.PlanItemSource.PLAN
             // a target steerpoint opens as itself on the map (its name, and the charts of the field it stands on)
             val on = if (!t.weapon && t.n in 1..25) MapSel.Stp(t.n) else MapSel.Pt(t.x, t.y)
-            Row(Modifier.fillMaxWidth().clickable(enabled = t.hasPos) { showOnMap(on, t.x, t.y) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.bandRow().fillMaxWidth().clickable(enabled = t.hasPos) { showOnMap(on, t.x, t.y) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tag(if (t.weapon) "WPN ${t.n}" else "STPT ${t.n}", if (fromPlan || t.notInJet) PlanInk else Hostile, filled = !t.cleared)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
@@ -347,11 +356,12 @@ private fun TargetsCard(merged: com.bmscompanion.app.data.mission.MergedMission,
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun PackageCard(b: Briefing) {
     if (b.`package`.isEmpty()) return
     SectionCard("Package", accent = Hud.Cyan, trailing = { b.overview.packageId?.let { Text("#$it", style = LocalExtra.current.monoSmall, color = Hud.TextDim) } }) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val flights = @Composable {
             // yours is highlighted; BMS's "x" (the package's primary flight, its lead tasking) is a small tag
             val own = b.ownFlight()
             b.`package`.forEach { f ->
@@ -359,8 +369,8 @@ private fun PackageCard(b: Briefing) {
                 val pilots = b.roster.firstOrNull { it.callsign == f.callsign }?.pilots.orEmpty()
                 Column(
                     if (Hud.onPaper) Modifier.fillMaxWidth().clip(hudRound(10)).background(if (mineRow) Hud.Amber.copy(alpha = 0.10f) else Hud.Surface2)
-                        .border(1.dp, if (mineRow) Hud.Amber.copy(alpha = 0.5f) else Color.Transparent, hudRound(10)).padding(10.dp)
-                    else Modifier.fillMaxWidth().ruledRow(marked = mineRow).padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 8.dp),
+                        .border(1.dp, if (mineRow) Hud.Amber.ink(0.5f) else Color.Transparent, hudRound(10)).padding(10.dp)
+                    else Modifier.fillMaxWidth().markBar(mineRow).padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(f.callsign, style = MaterialTheme.typography.titleSmall, color = if (mineRow) Hud.Amber else Hud.Text)
@@ -371,11 +381,22 @@ private fun PackageCard(b: Briefing) {
                         Spacer(Modifier.weight(1f))
                         Text(listOfNotNull(f.count?.let { "$it ×" }, f.aircraft).joinToString(" "), fontSize = 12.sp, color = Hud.TextDim)
                     }
-                    Text(listOfNotNull(f.takeoff?.let { "T/O $it" }, f.push?.let { "Push $it" }, f.target?.let { "Tgt $it" }).joinToString("  "), style = LocalExtra.current.monoSmall, color = Hud.TextDim)
+                    val times = listOfNotNull(f.takeoff?.let { "T/O" to it }, f.push?.let { "Push" to it }, f.target?.let { "Tgt" to it })
+                    if (Hud.onPaper) Text(times.joinToString("  ") { "${it.first} ${it.second}" }, style = LocalExtra.current.monoSmall, color = Hud.TextDim)
+                    else androidx.compose.foundation.layout.FlowRow(Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        times.forEach { (k, v) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(k, fontSize = 11.5.sp, color = Hud.Label, fontWeight = FontWeight.Medium)
+                                Text(v, style = LocalExtra.current.monoSmall, color = Hud.Text, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 5.dp))
+                            }
+                        }
+                    }
                     if (pilots.any { it != "Unassigned" }) Text(pilots.joinToString(" · "), fontSize = 12.sp, color = Hud.Text)
                 }
             }
         }
+        // on screen a flight a row, every second one shaded; paper keeps its boxes
+        if (Hud.onPaper) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { flights() } else BandedRows(least = 2) { flights() }
     }
 }
 
@@ -383,7 +404,7 @@ private fun PackageCard(b: Briefing) {
 private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: String?, onWeapon: (Weapon) -> Unit) {
     if (b.ordnance.isEmpty()) return
     // each jet's drag index and load, as the Planner's Performance page counts them (LoadoutDrag.kt; F-16s only)
-    val tables by produceState<LoadoutTables?>(null) { value = loadoutTables() }
+    val tables by produceState<LoadoutTables?>(null, theaterId, com.bmscompanion.app.data.wdp.LiveStores.version) { value = loadoutTables(theaterId) }
     // the loadout preview (GitHub #14), opened or not on every device
     var preview by com.bmscompanion.app.data.mission.rememberPrefState("loadout_preview") { com.bmscompanion.app.data.Repo.getInt("loadout_preview", 0) == 1 }
     SectionCard("Loadout", accent = Hud.Amber) {
@@ -419,7 +440,7 @@ private fun LoadoutCard(b: Briefing, weapons: Map<String, Weapon>, theaterId: St
                                 ) else com.bmscompanion.app.ui.screens.HangarLoadoutPreview(
                                     theaterId, fig.aircraftKey, lo, 0, 0,
                                     Modifier.padding(top = 4.dp).fillMaxWidth().widthIn(max = 620.dp).aspectRatio(2f).clip(hudRound(6)),
-                                    inks = com.bmscompanion.app.ui.screens.wdp.LoadoutInks.DARK,
+                                    inks = if (Hud.screenLight) com.bmscompanion.app.ui.screens.wdp.LoadoutInks.LIGHT else com.bmscompanion.app.ui.screens.wdp.LoadoutInks.DARK,
                                 )
                             }
                         }
@@ -472,14 +493,14 @@ private fun ThreatCard(
         }
         if (ppts.isNotEmpty()) {
             Text(
-                "Pre-planned (DTC) · select one to show it on the map", style = LocalExtra.current.overline, color = Hud.TextFaint,
+                "Pre-planned (DTC) · select one to show it on the map", style = LocalExtra.current.overline, color = Hud.LabelFaint,
                 modifier = Modifier.padding(top = if (blocks.isEmpty()) 0.dp else 10.dp, bottom = 2.dp),
             )
             // the rings first, then the markers (an AWACS, a tanker, a friendly: points with no ring)
             ppts.withIndex().sortedBy { it.value.marker }.forEach { (i, p) ->
                 val plan = p.fromPlan || p.notInJet
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { onPpt(i) }.padding(vertical = 5.dp),
+                    Modifier.bandRow().fillMaxWidth().clip(RoundedCornerShape(if (Hud.onPaper) 6.dp else 0.dp)).clickable { onPpt(i) }.padding(vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Tag("PPT ${p.n}", if (plan) PlanInk else if (p.marker) Friendly else Hostile, filled = !p.cleared)
@@ -502,7 +523,7 @@ private fun ThreatCard(
         }
         if (linked.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text("Threats", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Text("Threats", style = LocalExtra.current.overline, color = Hud.LabelFaint)
             Spacer(Modifier.height(4.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 linked.forEach { t ->
@@ -527,15 +548,15 @@ fun WeatherCard(b: Briefing) {
             w.rows.forEach { r -> KV(r.label, r.values.firstOrNull()) }
             Text("Same at take-off, target and landing", fontSize = 11.sp, color = Hud.TextFaint)
         } else {
-            Row { Spacer(Modifier.width(96.dp)); w.columns.forEach { Text(it, Modifier.weight(1f), fontSize = 11.sp, color = Hud.TextFaint) } }
+            Row { Spacer(Modifier.width(96.dp)); w.columns.forEach { Text(it, Modifier.weight(1f), fontSize = 11.sp, color = Hud.LabelFaint, fontWeight = com.bmscompanion.app.ui.components.labelWeight()) } }
             w.rows.forEach { r ->
-                Row(Modifier.padding(vertical = 3.dp)) {
-                    Text(r.label, Modifier.width(96.dp), fontSize = 13.sp, color = Hud.TextDim)
-                    r.values.forEach { Text(it, Modifier.weight(1f), fontSize = 13.sp) }
+                Row(Modifier.bandRow().fillMaxWidth().padding(vertical = 3.dp)) {
+                    Text(r.label, Modifier.width(96.dp), fontSize = 13.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight())
+                    r.values.forEach { Text(com.bmscompanion.app.ui.components.figures(it), Modifier.weight(1f), fontSize = 13.sp, fontWeight = com.bmscompanion.app.ui.components.valueWeight()) }
                 }
             }
         }
-        // WDP mode: the save's weather file it was read from, and as of when (BMS's printed forecast names none)
+        // Planner mode: the save's weather file it was read from, and as of when (BMS's printed forecast names none)
         w.source?.let { Text(it, Modifier.padding(top = 6.dp), fontSize = 11.sp, color = Hud.TextFaint, lineHeight = 15.sp) }
         // 1.4.1: the sun and the moon for the mission's date at the take-off field, one line (Mission weather has the rest)
         com.bmscompanion.app.ui.screens.editor.SunMoonLine()

@@ -12,7 +12,7 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import java.io.File
-import java.nio.MappedByteBuffer
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.ConcurrentHashMap
@@ -29,8 +29,9 @@ import java.util.concurrent.Semaphore
  * whole campaign square, north up, linearly — the same square as every other style of the app's maps (not
  * `MapTiles.TerrainFrame`, which places the height map and the photoreal textures).
  *
- * How: the `.rsc` holds 270-500 MB, so the picture is memory-mapped (outside the program's heap) and only the rows a
- * tile needs are touched. Level z is 512 · 2^z px across the theater: the picture's own level ([Chart.nativeZ], 5 for
+ * How: the `.rsc` holds 270-500 MB, so only the rectangle a tile needs is read ([Pixels]), the file opened for that
+ * moment. (Up to 1.5.0 the picture was memory-mapped, which locked the file for as long as the program ran: a theater
+ * could not be updated or removed with BMS Companion in the tray.) Level z is 512 · 2^z px across the theater: the picture's own level ([Chart.nativeZ], 5 for
  * 16,384) is copied, a coarser one is box-averaged from it — the three coarsest from a 2,048² reduction made once
  * ([Chart.small]) — and a finer one (up to two steps) enlarged. Tiles are JPEG, kept in memory ([CACHE_BYTES]).
  * Nothing is written anywhere and nothing throws: a tile that cannot be drawn is a reason (404).
@@ -42,10 +43,10 @@ object CampMap2D {
     private const val SMALL = 2048
     private const val MAP_NAME = "BIG_MAP_ID"
 
-    /** One theater's chart: the bundle, the picture, its palette and the mapped pixels. */
+    /** One theater's chart: the bundle, the picture, its palette and the file as it was when opened ([stamp]). */
     class Chart(
         val theater: Theaters.Theater, val mapId: String?, val bundle: ResourceBundle.Bundle, val image: ResourceBundle.Image,
-        val palette: IntArray, val pixels: MappedByteBuffer,
+        val palette: IntArray, val stamp: String,
     ) {
         val width: Int get() = image.width
         val height: Int get() = image.height
@@ -55,7 +56,10 @@ object CampMap2D {
         @Volatile var small: IntArray? = null
     }
 
-    private val charts = ConcurrentHashMap<String, Any>() // theater appId → Chart or a reason (String)
+    /** A rectangle of the picture, as stored (one byte a pixel with a palette, else two), from ([x0], [y0]), [w] wide. */
+    private class Pixels(val x0: Int, val y0: Int, val w: Int, val bytes: ByteArray)
+
+    private val charts = ConcurrentHashMap<String, Chart>() // theater appId → its chart, while its file is the one opened
     private val cache = object : LinkedHashMap<String, ByteArray>(128, 0.75f, true) {}
     private var cached = 0L
     private val gate = Semaphore(2)
@@ -101,7 +105,17 @@ object CampMap2D {
     }
 
     /** Theater [t]'s chart, opened once; a String is why there is none. */
-    fun chart(set: Theaters.TheaterSet, t: Theaters.Theater): Any = charts.getOrPut(t.appId) { open(set, t) }
+    fun chart(set: Theaters.TheaterSet, t: Theaters.Theater): Any {
+        charts[t.appId]?.let { c ->
+            if (stampOf(c.bundle.rsc) == c.stamp) return c
+            // the theater was updated while the program runs: its picture is read afresh
+            charts.remove(t.appId)
+            synchronized(cache) { cache.clear(); cached = 0L }
+        }
+        return open(set, t).also { if (it is Chart) charts[t.appId] = it }
+    }
+
+    private fun stampOf(f: File): String = "${f.length()}/${f.lastModified()}"
 
     private fun open(set: Theaters.TheaterSet, t: Theaters.Theater): Any {
         val idx = locate(set, t) ?: return "No CampMap.idx was found for ${t.name}."
@@ -111,13 +125,11 @@ object CampMap2D {
         if (!img.paletted && !img.direct) return "$MAP_NAME is in a layout this reader does not know (flags ${img.flags})."
         val len = img.pixelBytes
         return try {
-            FileChannel.open(b.rsc.toPath(), StandardOpenOption.READ).use { ch ->
-                if (8 + img.offset + len > ch.size()) return "${b.rsc.name} is shorter than its $MAP_NAME picture."
-                val map = ch.map(FileChannel.MapMode.READ_ONLY, 8 + img.offset, len)
-                val pal = if (img.paletted) ResourceBundle.palette(b, img) else IntArray(0)
-                if (img.paletted && pal.isEmpty()) return "The palette of $MAP_NAME could not be read."
-                Chart(t, mapIdOf(set, t), b, img, pal, map)
-            }
+            val stamp = stampOf(b.rsc)
+            if (8 + img.offset + len > b.rsc.length()) return "${b.rsc.name} is shorter than its $MAP_NAME picture."
+            val pal = if (img.paletted) ResourceBundle.palette(b, img) else IntArray(0)
+            if (img.paletted && pal.isEmpty()) return "The palette of $MAP_NAME could not be read."
+            Chart(t, mapIdOf(set, t), b, img, pal, stamp)
         } catch (e: Throwable) {
             "${b.rsc.name} could not be opened: ${e.message ?: e.javaClass.simpleName}"
         }
@@ -187,21 +199,39 @@ object CampMap2D {
 
     // ================================================================ drawing
 
-    private fun px(ch: Chart, x: Int, y: Int): Int {
-        val i = y.toLong() * ch.width + x
+    private fun <T> file(ch: Chart, block: (FileChannel) -> T): T = FileChannel.open(ch.bundle.rsc.toPath(), StandardOpenOption.READ).use(block)
+
+    /** The rectangle [w] x [h] from ([x0], [y0]) of the picture, read from its open file. */
+    private fun read(f: FileChannel, ch: Chart, x0: Int, y0: Int, w: Int, h: Int): Pixels {
+        val each = if (ch.image.paletted) 1 else 2
+        val bytes = ByteArray(w * h * each)
+        val whole = w == ch.width // whole rows lie one after another
+        for (row in 0 until (if (whole) 1 else h)) {
+            val part = ByteBuffer.wrap(bytes, row * w * each, if (whole) bytes.size else w * each)
+            var at = 8L + ch.image.offset + ((y0 + row).toLong() * ch.width + x0) * each
+            while (part.hasRemaining()) {
+                val n = f.read(part, at)
+                if (n < 0) throw java.io.EOFException("${ch.bundle.rsc.name} ended early")
+                at += n
+            }
+        }
+        return Pixels(x0, y0, w, bytes)
+    }
+
+    private fun px(ch: Chart, p: Pixels, x: Int, y: Int): Int {
+        val i = (y - p.y0) * p.w + (x - p.x0)
         return if (ch.image.paletted) {
-            ch.palette.getOrElse(ch.pixels.get(i.toInt()).toInt() and 0xFF) { 0xFF000000.toInt() }
+            ch.palette.getOrElse(p.bytes[i].toInt() and 0xFF) { 0xFF000000.toInt() }
         } else {
-            val o = (i * 2).toInt()
-            ResourceBundle.argb555((ch.pixels.get(o).toInt() and 0xFF) or ((ch.pixels.get(o + 1).toInt() and 0xFF) shl 8))
+            ResourceBundle.argb555((p.bytes[i * 2].toInt() and 0xFF) or ((p.bytes[i * 2 + 1].toInt() and 0xFF) shl 8))
         }
     }
 
     /** The mean of the [n]² picture pixels from ([x0], [y0]). */
-    private fun mean(ch: Chart, x0: Int, y0: Int, n: Int): Int {
+    private fun mean(ch: Chart, p: Pixels, x0: Int, y0: Int, n: Int): Int {
         var r = 0L; var g = 0L; var b = 0L
         for (y in y0 until y0 + n) for (x in x0 until x0 + n) {
-            val v = px(ch, x, y)
+            val v = px(ch, p, x, y)
             r += (v shr 16) and 0xFF; g += (v shr 8) and 0xFF; b += v and 0xFF
         }
         val k = (n.toLong() * n)
@@ -215,7 +245,12 @@ object CampMap2D {
             val side = minOf(SMALL, ch.width)
             val f = ch.width / side
             val out = IntArray(side * side)
-            for (y in 0 until side) for (x in 0 until side) out[y * side + x] = if (f == 1) px(ch, x, y) else mean(ch, x * f, y * f, f)
+            file(ch) { file ->
+                for (y in 0 until side) {
+                    val p = read(file, ch, 0, y * f, ch.width, f)
+                    for (x in 0 until side) out[y * side + x] = if (f == 1) px(ch, p, x, y) else mean(ch, p, x * f, y * f, f)
+                }
+            }
             ch.small = out
             return out
         }
@@ -247,15 +282,19 @@ object CampMap2D {
             across <= w -> {
                 // box-averaged from the picture itself (1 = its own level)
                 val f = (w / across).toInt()
+                val p = file(ch) { read(it, ch, c * TILE * f, r * TILE * f, TILE * f, TILE * f) }
                 for (y in 0 until TILE) for (x in 0 until TILE) {
                     val sx = (c * TILE + x) * f
                     val sy = (r * TILE + y) * f
-                    out[y * TILE + x] = if (f == 1) px(ch, sx, sy) else mean(ch, sx, sy, f)
+                    out[y * TILE + x] = if (f == 1) px(ch, p, sx, sy) else mean(ch, p, sx, sy, f)
                 }
             }
             else -> {
                 // finer than the picture: enlarged, bilinear between pixel centres
                 val k = (across / w).toInt()
+                val left = (c * TILE / k - 1).coerceAtLeast(0)
+                val top = (r * TILE / k - 1).coerceAtLeast(0)
+                val p = file(ch) { read(it, ch, left, top, minOf(TILE / k + 3, w - left), minOf(TILE / k + 3, ch.height - top)) }
                 for (y in 0 until TILE) {
                     val fy = ((r * TILE + y) + 0.5) / k - 0.5
                     val y0 = fy.toInt().coerceIn(0, ch.height - 1)
@@ -266,7 +305,7 @@ object CampMap2D {
                         val x0 = fx.toInt().coerceIn(0, w - 1)
                         val x1 = (x0 + 1).coerceAtMost(w - 1)
                         val tx = (fx - x0).coerceIn(0.0, 1.0)
-                        out[y * TILE + x] = lerp(lerp(px(ch, x0, y0), px(ch, x1, y0), tx), lerp(px(ch, x0, y1), px(ch, x1, y1), tx), ty)
+                        out[y * TILE + x] = lerp(lerp(px(ch, p, x0, y0), px(ch, p, x1, y0), tx), lerp(px(ch, p, x0, y1), px(ch, p, x1, y1), tx), ty)
                     }
                 }
             }

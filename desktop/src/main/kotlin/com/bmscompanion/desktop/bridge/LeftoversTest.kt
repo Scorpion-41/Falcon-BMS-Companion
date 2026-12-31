@@ -14,7 +14,7 @@ import java.io.File
 
 /**
  * Part 8 of `--missiontest`: a new mission clears by itself what the Planner saved into the cartridge for an earlier
- * flight (docs/DATA-STORES.md, "Starting the next mission"; [ModeSwitchReset.printed]). In EZBoards mode, through the
+ * flight (docs/DATA-STORES.md, "Starting the next mission"; [ModeSwitchReset.printed]). In BMS briefing mode, through the
  * PC's own routes, against the copy:
  *
  * 1. Save to DTC for flight A (a made-up flight, `for=`): a line, two PPTs and a VIP (a nav offset); the ledger

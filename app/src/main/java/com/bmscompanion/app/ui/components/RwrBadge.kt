@@ -88,6 +88,7 @@ private fun alternating(parts: List<String>): String {
 @Composable
 fun RwrBadge(symbol: String?, size: Dp = 40.dp, color: Color = com.bmscompanion.app.ui.theme.Hud.Green, mark: RwrMark = RwrMark.NONE) {
     if (symbol.isNullOrBlank()) return
+    val color = com.bmscompanion.app.ui.theme.Glass.of(color) // the symbol is on dark glass in either look
     val text = alternating(remember(symbol) { rwrParts(symbol) })
     RwrGlass(size, color) { tm -> drawCode(tm, text, color, mark) }
 }
@@ -180,7 +181,7 @@ fun RwrSymbolGlyph(symbol: String, size: Dp = 40.dp, color: Color = com.bmscompa
     val on = tick % 2 == 0
     val parts = remember(symbol) { rwrParts(symbol.replace(" / ", "/")) }
     // an ALR-93 symbol in that RWR's cyan, as its badges are everywhere else
-    val color = if ("alr-93" in s) com.bmscompanion.app.ui.theme.Hud.Cyan else color
+    val color = com.bmscompanion.app.ui.theme.Glass.of(if ("alr-93" in s) com.bmscompanion.app.ui.theme.Hud.Cyan else color)
     RwrGlass(size, color) { tm ->
         val d = this.size.minDimension
         val w = (d * 0.035f).coerceAtLeast(1.2f)

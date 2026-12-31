@@ -1,6 +1,6 @@
 # Fly: the mission in the jet {#fly}
 
-Fly is what you look at with the jet running: [[DASHBOARD]], [[MAP]], [[TAXI]], [[RADIO]] and, when turned on, [[AWACS]]. Its bar carries the BMS and link lamps, the Zulu clock in 3D and the [[EZB]] or [[WDP]] tag, which only informs: the source is changed on Plan ({{ref:modes}}). The VR boards, which carry these pages into the headset, close the chapter ({{ref:vr}}).
+Fly is what you look at with the jet running: [[DASHBOARD]], [[MAP]], [[TAXI]], [[RADIO]] and, when turned on, [[AWACS]]. Its bar carries the BMS and link lamps, the Zulu clock in 3D and the [[BMS]] or [[PLANNER]] tag, which only informs: the source is changed on Plan ({{ref:modes}}). The VR boards, which carry these pages into the headset, close the chapter ({{ref:vr}}).
 
 ## The Dashboard {#dashboard}
 
@@ -13,10 +13,13 @@ To arrange a page:
 1. Open the page with its numbered button.
 2. Press [[EDIT]].
 3. Under [[ADD CARDS TO PAGE n]], add cards; move them, set each card's width (S, M or L) and remove the ones you do not want, or pick one of the [[PRESETS]] (Pilot, Cockpit, Navigator, In flight, Pre-flight). [[CLEAR ALL]] empties the page.
-4. Choose the [[FLY TEXT SIZE]] for this device if you want it larger.
-5. Press [[DONE]].
+4. Press [[DONE]].
 
 The square key beside [[EDIT]] gives the page the whole screen (the bar and the rail step aside); press it again to leave. It is not remembered between launches.
+
+While the jet stands on a parking spot, a line under the page numbers says which one: [[ON SPOT]] and the number, as BMS's Ground controller counts it. A tap opens the Taxi page.
+
+> TIP: For larger figures in the cockpit, set the text size of this device on Setup → Display ({{ref:display}}).
 
 ![The Dashboard in flight (page 3): ownship, RWR, DED and fuel](images/mission-dash-flying.jpg)
 
@@ -45,10 +48,6 @@ The square key beside [[EDIT]] gives the page the whole screen (the bar and the 
 | Fuel plan | Bingo, Joker, playtime and the minimum fuel at each steerpoint ({{ref:fuelplan}}) |
 
 ![The DED card: highlighted cells in inverse video, and the PFL showing faults](images/mission-dash-ded.jpg)
-
-## Fly text size {#flytext}
-
-The Fly pages can be drawn larger on a device: 100 %, 125 % or 150 %, chosen under [[FLY TEXT SIZE]] while a Dashboard page is being edited (step 4 of arranging a page, above). Each device keeps its own; it is not synced to your other devices ({{ref:sync}}).
 
 ## Live MFDs {#mfd}
 
@@ -122,7 +121,7 @@ The Taxi page draws the ground chart of the field the jet is on: runways, every 
 4. Read the clearance, for example *"Taxi to runway 09L via A. Hold short runway 09L."*, with the route drawn, the turn at each junction and the length of each leg.
 5. After landing, press [[TAXI IN]]: it draws the way from the runway to the spot Ground gave, using the numbering Ground uses after landing.
 
-The chart's keys sit at its edge: [[North up]] and the two turn keys above the zoom keys, the night chart (a dark look; again for the day chart), [[My jet]] (your jet on it) and [[Aa]] (label size). On a phone a [[More]] key holds turn, zoom, night chart and my jet. Under the cards, the fold [[AIRFIELD INFO]] holds the airfield's Info box: coordinates as BMS shows them, elevation, runways and every frequency.
+The chart's keys sit at its edge: [[North up]] and the two turn keys above the zoom keys, the night chart (dark; again for the day chart, whose colours follow the app's look), [[My jet]] (your jet on it) and [[Aa]] (label size). On a phone a [[More]] key holds turn, zoom, night chart and my jet. Under the cards, the fold [[AIRFIELD INFO]] holds the airfield's Info box: coordinates as BMS shows them, elevation, runways and every frequency.
 
 ![The Taxi page with a route and its clearance](images/taxi.jpg)
 
@@ -189,12 +188,12 @@ The browser version doubles as an OpenKneeboard web dashboard, laid out for a bo
 | Exported kneeboard | the HTML Briefing pages |
 | Notes | your Noteboard |
 | Dashboard | the Dashboard |
-| Cockpit kneeboard pages | every cockpit kneeboard page BMS will show, whoever wrote it (EZBoards, the Kneeboard printer, HTML Briefing), one board page each |
+| Cockpit kneeboard pages | every cockpit kneeboard page BMS will show, whoever wrote it (the briefing pages, the Kneeboard printer, HTML Briefing), one board page each |
 
 1. Install OpenKneeboard (and the WebView2 runtime if Windows asks).
 2. In BMS Companion on the PC open Setup → [[VR BOARDS]] (Plan → Kneeboards links there too). [[ADD A BOARD]], choose what each board shows, and press [[CONFIGURE]] on a row for its options (day or night chart, which fields, which way up, how close, map style, layers, your jet's look); [[PREVIEW]] opens it in a browser, [[REMOVE]] deletes it.
 3. In OpenKneeboard: Settings → Tabs → Add a tab → **Web Dashboard**, with the address `http://localhost:47474/kneeboard/1`; then `/2`, `/3` for the next boards. [[COPY ADDRESS]] and [[COPY EVERY ADDRESS]] put them on the clipboard. The page names its own tab.
-4. Bind *next page* and *previous page* in OpenKneeboard (HOTAS, keyboard or StreamDeck). There is no mouse in VR: those buttons turn a board's pages, and on the map and Live taxi boards they zoom.
+4. Bind *next page* and *previous page* in OpenKneeboard (HOTAS, keyboard or StreamDeck). There is no mouse in VR: those buttons turn a board's pages, and on the map and Live taxi boards they zoom. A double tap on a board does nothing, so a touch of the VR cursor never changes the map's zoom.
 
 The page also sets every board's light (Daylight paper or Night) and print size, and [[REBUILD PAGES]] lays the boards' pages out afresh.
 

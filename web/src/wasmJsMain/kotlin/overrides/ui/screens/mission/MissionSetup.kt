@@ -63,6 +63,7 @@ fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNEC
                     Scoped(SettingScope.EVERY_DEVICE) { RadioLogCard() }
                 }
                 SetupPage.VR -> {} // the PC's only
+                SetupPage.DISPLAY -> DisplaySettings()
                 SetupPage.PREFS -> {
                     Scoped(SettingScope.EVERY_DEVICE) { MissionSourceCard() }
                     Scoped(SettingScope.THIS_DEVICE) { TabsCard() }
@@ -96,10 +97,9 @@ private fun BrowserCard(state: LinkState, info: com.bmscompanion.app.data.missio
                     StatusRow("Briefing", if (i.briefing.available) "printed ${i.briefing.generated ?: ""}" else "not printed yet", i.briefing.available)
                     StatusRow("DTC", if (i.briefing.dtcModified > 0) "saved" else "not saved yet", i.briefing.dtcModified > 0)
                     StatusRow("Live traffic", if (i.tacview.connected && i.tacview.objects > 0) "on · ${i.tacview.objects} objects" else if (i.tacview.enabled) "standby" else "off", i.tacview.connected && i.tacview.objects > 0)
-                    StatusRow("EZBoards", if (i.ezBoards.configured) "ready" else "folder not set", i.ezBoards.configured)
                 }
                 Spacer(Modifier.padding(4.dp))
-                Para("The whole app runs in this browser; BMS Companion on the PC provides the data. Settings (BMS folders, live traffic, EZBoards) are changed on the PC.")
+                Para("The whole app runs in this browser; BMS Companion on the PC provides the data. Settings (BMS folders, live traffic) are changed on the PC.")
             }
 }
 
@@ -117,7 +117,7 @@ private fun Guides() {
                 Code("set g_nPrintToFile 1\nset g_bBriefHTML 0")
             }
             GuideStep(3, "Live traffic (other aircraft)", Hud.Cyan) {
-                Para("Add to **User\\Config\\Falcon BMS User.cfg** on the BMS PC, then turn on ACMI recording in 3D (default key **F**):")
+                Para("Add to **User\\Config\\Falcon BMS User.cfg** on the BMS PC, then switch on **ACMI Recording** in the BMS Launcher (Display & Output) or press **F** in 3D:")
                 Code("set g_bTacviewRealTime 1\nset g_bTacviewAcmi 1")
             }
             GuideStep(4, "VR: this page as a kneeboard", Hud.Cyan) {
@@ -143,8 +143,8 @@ private fun StatusRow(label: String, value: String, ok: Boolean) {
         // green when it is so, grey otherwise: nothing here is a fault of its own (the review, 2.3)
         com.bmscompanion.app.ui.components.Lamp(if (ok) Hud.Green else Hud.TextFaint, on = ok)
         Spacer(Modifier.width(8.dp))
-        Text(label, Modifier.width(96.dp), fontSize = 13.sp, color = Hud.TextDim)
-        Text(value, fontSize = 13.sp, color = Hud.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, Modifier.width(96.dp), fontSize = 13.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight())
+        Text(value, fontSize = 13.sp, color = Hud.Text, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -168,7 +168,7 @@ private fun Bullet(text: String) {
 @Composable
 private fun Code(text: String) {
     Text(
-        text, Modifier.fillMaxWidth().clip(hudRound(8)).background(Color(0xFF05090C)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(8)).padding(10.dp),
+        text, Modifier.fillMaxWidth().clip(hudRound(8)).background(Hud.inset(Color(0xFF05090C))).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(8)).padding(10.dp),
         fontFamily = Mono, fontSize = 13.sp, color = Hud.Green,
     )
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
@@ -252,7 +253,7 @@ fun WdpFormView(
         // set once on the form, which every control then inherits — and its own picture under everything (the Mil
         // Codes window is nothing but its picture).
         val dark = remember(form, p.modern) { darkPage(form, p) }
-        val page = surfaceOf(WdpControl(bg = form.bg), p)?.takeIf { it.alpha > 0f } ?: if (dark) Modern.PAGE_DARK else p.page
+        val page = surfaceOf(WdpControl(bg = form.bg), p)?.takeIf { it.alpha > 0f } ?: if (dark) p.darkGround else p.page
         val ink = colorOf(form.fg, p) ?: p.ink
         val at = zoom?.placed(viewW, viewH, cw, ch) ?: Offset((viewW - cw) / 2f, if (fitWidth) 0f else (viewH - ch) / 2f)
         val live = zoom?.live
@@ -559,7 +560,32 @@ private data class Palette(
     val caption: Color,
     /** whether the designer's own colours are used as they are, or mapped onto the app's surfaces */
     val literal: Boolean,
+    /**
+     * WDP's charcoal panels (#404040) and the ground a page of them sits on: the dark look's blue-greys, or in the
+     * light looks ([Hud.screenLight]) the app's own surfaces, with the inks on them turned to match ([inkOn]).
+     */
+    val charcoal: Color = Modern.WDP_CHARCOAL,
+    val darkGround: Color = Modern.PAGE_DARK,
+    val flip: Boolean = false,
 )
+
+/**
+ * A control's ink on what it stands on. In the light looks WDP's charcoal panels are light, so its white captions there
+ * turn dark, and a colour that means something (a yellow, a lime, an orange) is darkened until it reads; on the
+ * black DED boxes, on pictures and on Windows' greys every ink stays Falcas's. An ink the colour of its own panel
+ * hides a label, and goes on hiding it.
+ */
+private fun inkOn(ink: Color, behind: Color, p: Palette): Color {
+    if (!p.flip || behind.isDark() || ink.alpha == 0f) return ink
+    if (ink == p.charcoal) return if (behind == ink) ink else Hud.Text
+    if (lum(ink) < 0.3f) return ink
+    val sat = maxOf(ink.red, ink.green, ink.blue) - minOf(ink.red, ink.green, ink.blue)
+    if (sat < 0.15f) return if (lum(ink) > 0.62f) Hud.Text else Hud.TextFaint
+    var c = ink
+    var k = 0f
+    while (k < 0.8f && (behind.luminance() + 0.05f) / (c.luminance() + 0.05f) < 4.5f) { k += 0.05f; c = lerp(ink, Color.Black, k) }
+    return c
+}
 
 private fun paletteOf(look: WdpLook, modern: Boolean = true) = when (look) {
     // Windows Forms as Falcas shipped it — Control grey under everything, white where you type, black ink — in the
@@ -572,7 +598,15 @@ private fun paletteOf(look: WdpLook, modern: Boolean = true) = when (look) {
         button = Modern.BUTTON, buttonInk = Color(0xFF14181D),
         line = Modern.LINE, caption = Color(0xFF000000),
         literal = true,
-    ) else Palette(
+        charcoal = Modern.CHARCOAL,
+    ).let { d ->
+        // Olive's Planner is the dark one on field green: the charcoal panels olive, the grey pages a khaki sheet
+        if (Hud.screenOlive) d.copy(charcoal = Hud.Surface, darkGround = Hud.Bg, page = Color(0xFFD3D3BD), panel = Color(0xFFD3D3BD), button = Color(0xFFE4E3D2), line = Color(0xFF8F947C))
+        else if (!Hud.screenLight) d
+        // Sand's grey pages are the app's own tan as well: Windows' cool grey was the one white slab left on the screen
+        else if (com.bmscompanion.app.ui.theme.HudSkin.sand) d.copy(charcoal = Hud.Surface, darkGround = Hud.Surface3, flip = true, page = Color(0xFFE0D3BA), panel = Color(0xFFE0D3BA), button = Color(0xFFEFE6D4))
+        else d.copy(charcoal = Hud.Surface, darkGround = Hud.Surface3, flip = true)
+    } else Palette(
         // paper (a panel printed to the kneeboard): Windows' own greys, square boxes, black marks, as it always was
         modern = false,
         page = Color(0xFFF0F0F0), panel = Color(0xFFF0F0F0),
@@ -648,7 +682,7 @@ internal fun Color.wdpIsDark(): Boolean = isDark()
  */
 internal fun wdpFormGround(form: WdpForm): Color {
     val p = paletteOf(WdpLook.WDP)
-    return surfaceOf(WdpControl(bg = form.bg), p)?.takeIf { it.alpha > 0f } ?: if (darkPage(form, p)) Modern.PAGE_DARK else p.page
+    return surfaceOf(WdpControl(bg = form.bg), p)?.takeIf { it.alpha > 0f } ?: if (darkPage(form, p)) p.darkGround else p.page
 }
 
 /** A box's thin edge: the Planner's line round a white box, a coloured box's own colour darker (the DataCard's yellow). */
@@ -738,7 +772,7 @@ private fun darkPage(form: WdpForm, p: Palette): Boolean {
     for (c in form.roots) {
         if (c.hidden) continue
         val fill = if (c.kind == "tabs") c.children.firstOrNull()?.let { surfaceOf(it, p) } else surfaceOf(c, p)
-        if (fill != null && fill.isDark()) dark += c.w.toFloat() * c.h
+        if (fill != null && (fill.isDark() || fill == p.charcoal && p.charcoal != p.page)) dark += c.w.toFloat() * c.h
     }
     return dark / (w * h) > 0.34f
 }
@@ -875,7 +909,7 @@ private fun ControlBody(
         Modifier.wdpTip(LocalWdpFormName.current + "/" + c.name, tipText) else Modifier
     val shape = if (!p.modern) null else when {
         isLamp(c) -> CircleShape
-        c.kind == "panel" || c.kind == "tab" -> surfaceOf(c, p)?.takeIf { it.isDark() && it != inh.bg }?.let {
+        c.kind == "panel" || c.kind == "tab" -> surfaceOf(c, p)?.takeIf { (it.isDark() || p.flip && it == p.charcoal) && it != inh.bg }?.let {
             val r = cornerFor(scale, 6f, 10.dp, c.w, c.h)
             if (c.kind == "tab") RoundedCornerShape(0.dp, r, r, r) else RoundedCornerShape(r)
         }
@@ -1041,7 +1075,7 @@ private fun PaintedLines(c: WdpControl, text: String, scale: Float, p: Palette, 
         for (line in text.split('\n')) {
             Text(
                 line.ifEmpty { " " },
-                color = colorOf(c.fg, p) ?: inh.fg,
+                color = inkOn(colorOf(c.fg, p) ?: inh.fg, inh.bg, p),
                 style = style(c, scale, inh).copy(fontFamily = FontFamily.Monospace),
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
             )
@@ -1831,7 +1865,7 @@ private fun CheckOrRadio(
             val s = fit(caption, base, c.w * scale - markPx - 3 * scale - 1f)
             Text(
                 // its figures level with the middle of the mark, as Windows centres a check box's caption ([lineAt])
-                caption, Modifier.lineAt(lineMid(caption, s)) { it / 2f }, color = colorOf(c.fg, p) ?: inh.fg,
+                caption, Modifier.lineAt(lineMid(caption, s)) { it / 2f }, color = inkOn(colorOf(c.fg, p) ?: inh.fg, surfaceOf(c, p)?.takeIf { it.alpha > 0f } ?: inh.bg, p),
                 style = s,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
             )
@@ -1881,7 +1915,7 @@ private fun GroupBox(c: WdpControl, scale: Float, p: Palette, inh: Inherited, be
                 // the caption cuts the frame with whatever is behind the group — WDP's charcoal panels, mostly
                 Modifier.lineAt(lineMid(it, s)) { half }
                     .offset(px(8 * scale), 0.dp).background(surfaceOf(c, p)?.takeIf { it.alpha > 0f } ?: behind).padding(horizontal = 3.dp),
-                color = colorOf(c.fg, p) ?: (if (p.literal) inh.fg else p.caption),
+                color = inkOn(colorOf(c.fg, p) ?: (if (p.literal) inh.fg else p.caption), surfaceOf(c, p)?.takeIf { it.alpha > 0f } ?: behind, p),
                 style = s, maxLines = 1, softWrap = false,
             )
         }
@@ -1950,7 +1984,7 @@ private fun Face(
                 shown,
                 Modifier.padding(start = if (sunken) 3.dp else 0.dp, end = if (sunken) 3.dp + px(reserve) else 0.dp)
                     .lineAt(mid) { it / 2f },
-                color = colorOf(c.fg, p) ?: ink,
+                color = inkOn(colorOf(c.fg, p) ?: ink, fill, p),
                 style = shownStyle,
                 maxLines = if (wraps) Int.MAX_VALUE else 1,
                 softWrap = wraps,
@@ -2010,7 +2044,7 @@ private fun Label(c: WdpControl, shown: String, scale: Float, p: Palette, inh: I
             // a caption spaced out to put its unit beyond the figure laid over it: each piece where GDI puts it
             val pieces = if (rows == 1 && horizontal == 0 && !c.autoSize) spacedPieces(shown) else null
             if (pieces != null) {
-                SpacedCaption(shown, pieces, base, c, scale, pad, fontPx, colorOf(c.fg, p) ?: inh.fg, lineY)
+                SpacedCaption(shown, pieces, base, c, scale, pad, fontPx, inkOn(colorOf(c.fg, p) ?: inh.fg, surfaceOf(c, p)?.takeIf { it.alpha > 0f } ?: inh.bg, p), lineY)
             } else {
             // too long for its box, a label's text is set smaller until it fits ([fit]): a DataCard frequency, a
             // Mach/GS pair, a CAP window, a paragraph one line too long for its box. An AutoSize label grows instead.
@@ -2023,7 +2057,7 @@ private fun Label(c: WdpControl, shown: String, scale: Float, p: Palette, inh: I
                 Modifier.padding(horizontal = px(pad))
                     .then(if (c.autoSize) Modifier.wrapContentWidth(Alignment.Start, unbounded = true) else Modifier)
                     .lineAt(mid, lineY),
-                color = colorOf(c.fg, p) ?: inh.fg,
+                color = inkOn(colorOf(c.fg, p) ?: inh.fg, surfaceOf(c, p)?.takeIf { it.alpha > 0f } ?: inh.bg, p),
                 style = shownStyle,
                 // a paragraph takes the lines its box has room for (the box clips, so nothing spills onto the
                 // control under it); set smaller, that is more lines than at its own size
@@ -2543,7 +2577,7 @@ private fun colorOf(name: String?, p: Palette): Color? {
             val c = Color(if (hex.length == 6) 0xFF000000 or v else v)
             // WDP's charcoal, from the layout or from a wiring (a ForeColor set to the panel's colour hides a label
             // on it, so the two stay one colour): the Planner's charcoal under the WDP look
-            return if (p.modern && c == Modern.WDP_CHARCOAL) Modern.CHARCOAL else c
+            return if (p.modern && c == Modern.WDP_CHARCOAL) p.charcoal else c
         }
     }
     // the named colours Falcas used; literal under the WDP look, the app's equivalents under the HUD look
@@ -2570,7 +2604,7 @@ private fun colorOf(name: String?, p: Palette): Color? {
         "LightBlue" -> Color(0xFFADD8E6)
         "LightSteelBlue" -> Color(0xFFB0C4DE)
         "Transparent" -> Color.Transparent
-        "Control", "ControlLight" -> if (p.modern) Modern.PAGE_LIGHT else Color(0xFFF0F0F0)
+        "Control", "ControlLight" -> if (p.modern) p.page else Color(0xFFF0F0F0)
         "Window" -> Color.White
         else -> null
     } else when (name) {

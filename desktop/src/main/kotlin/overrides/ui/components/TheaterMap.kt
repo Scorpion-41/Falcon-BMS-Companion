@@ -113,7 +113,8 @@ fun TheaterMap(
     // would restart detection mid-tap, so read the latest callbacks through state instead.
     val tapCb = androidx.compose.runtime.rememberUpdatedState(onTap)
     val gestureCb = androidx.compose.runtime.rememberUpdatedState(onUserGesture)
-    BoxWithConstraints(modifier.clipToBounds().background(Hud.Bg)) {
+    // under a dark map the ground stays dark in the light look too: tiles still loading must not flash pale
+    BoxWithConstraints(modifier.clipToBounds().background(if (Hud.screenLight && !MapLook.isLight(style ?: MapLook.style)) androidx.compose.ui.graphics.Color(0xFF0F110F) else Hud.Bg)) {
         val density = LocalDensity.current
         val w = with(density) { maxWidth.toPx() }
         val h = with(density) { maxHeight.toPx() }
@@ -212,16 +213,21 @@ fun TheaterMap(
                 }
                 .pointerInput(sizeFt, w, h) {
                     detectTapGestures(
-                        onDoubleTap = { p -> glide.by(ZoomMath.DOUBLE_TAP, p) },
+                        // (not on a kneeboard: OpenKneeboard's cursor double-clicks by accident, and it only zooms in)
+                        onDoubleTap = if (com.bmscompanion.app.ui.Kneeboard.on) null else { p -> glide.by(ZoomMath.DOUBLE_TAP, p) },
                         onTap = { p -> tapCb.value?.let { cb -> val pr = proj(); val (x, y) = pr.toTheater(p); cb(x, y, pr) } },
                     )
                 },
         ) {
             val pr = proj()
+            // a map is drawn exactly as in the dark look whatever the app's: its target ring, landmarks and diagrams, and
+            // every caller's symbols (those drawn inside inMapInks keep the maps' inks either way)
+            com.bmscompanion.app.ui.theme.onGlass {
             drawMapBase(pr, base, legacy?.asImageBitmap(), style)
             diagrams?.let { drawAirfieldDiagrams(pr, it, landmarkText, style?.takeIf { s -> MapLook.styles.any { m -> m.first == s } } ?: MapLook.style) }
             geo?.let { drawLandmarks(pr, it, landmarkText, mission) }
             overlay(pr)
+            }
         }
         if (zoomButtons) MapZoomButtons(
             onZoom = { factor -> glide.by(factor, Offset(w / 2, h / 2)) },

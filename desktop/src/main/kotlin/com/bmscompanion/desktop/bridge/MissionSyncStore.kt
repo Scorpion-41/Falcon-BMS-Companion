@@ -89,6 +89,12 @@ object MissionSyncStore {
         return SyncAnswer(list, now = now(), plannerAt = plannerAt(), error = lastError)
     }
 
+    /**
+     * One value as the devices last left it, or null when none ever sent it. What the PC draws by itself asks here (the
+     * briefing pages' fuel plan): the PC's own window takes the others' changes only while the full app is open in it.
+     */
+    fun item(key: String): SyncItem? = synchronized(lock) { load(); items[key] }
+
     /** One device's changes: each kept when it is the newer (see the class), else the PC's answered for it. */
     fun post(p: SyncPost): SyncAnswer {
         val out = ArrayList<SyncItem>()

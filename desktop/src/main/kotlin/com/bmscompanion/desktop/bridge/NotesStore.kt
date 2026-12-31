@@ -16,7 +16,7 @@ import java.nio.file.StandardCopyOption
  * Upd Kneeboard's Noteboard pages print and the VR Notes board shows, kept on this PC so every device sees the same.
  *
  * **Kept per mission**, by a key made of the flight the Mission section shows now ([keyNow]: the theater, the flight's
- * callsign and its package — the printed briefing's in EZBoards mode, the populated flight's in WDP mode, so a PRINT
+ * callsign and its package — the printed briefing's in BMS briefing mode, the populated flight's in Planner mode, so a PRINT
  * of the same flight again, or a switch of mode with the same flight, keeps its notes). The last [MAX_MISSIONS]
  * missions' notes are kept; older ones go. A mission with nothing written starts from the newest notes marked
  * **Keep for the next mission** ([NotesDoc.keep]), copied, and the answer says so ([NotesState.carried]).
@@ -96,7 +96,7 @@ object NotesStore {
 
     /**
      * The mission now as a key, and in words: the theater, the flight's callsign and its package, of the populated
-     * flight in WDP mode or of the printed briefing in EZBoards mode. ("", null) with neither.
+     * flight in Planner mode or of the printed briefing in BMS briefing mode. ("", null) with neither.
      */
     fun keyNow(): Pair<String, String?> {
         val m = runCatching {

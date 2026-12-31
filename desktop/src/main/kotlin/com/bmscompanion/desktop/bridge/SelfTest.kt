@@ -1,8 +1,7 @@
 package com.bmscompanion.desktop.bridge
 
-import com.bmscompanion.app.data.mission.Board
 import com.bmscompanion.app.data.mission.Briefing
-import com.bmscompanion.app.data.mission.EzRun
+import com.bmscompanion.app.data.mission.PagesRun
 import com.bmscompanion.app.data.mission.Live
 import com.bmscompanion.app.data.mission.NavPoint
 import com.bmscompanion.app.data.mission.Voice
@@ -15,7 +14,6 @@ import java.io.File
  * - `--selftest out.txt`: shared memory struct sizes, and the briefing parser on a real printed briefing kept as
  *   a fixture (`resources/bridge/sample_briefing.txt`, with the names taken out);
  * - `--dumpstrings out.txt`: raw StringData ids and values from a running BMS (to verify the id table);
- * - `--eztest <EZBoards folder> out.txt`: runs EZBoards exactly like the app button does (use a copy of the folder).
  * - `--cfgtest <a copy of the BMS folder> out.txt`: the Config page's backup, profiles and edits, checked on disk.
  * - `--api <path>[,<path>…] out.txt`: API responses (e.g. /api/info,/api/mission) from Falcon BMS on this PC, one per line.
  * - `--maprender <theater> <folder> [xFt,yFt]`: map styles and landmarks rendered to PNGs (see MapRender).
@@ -31,8 +29,8 @@ import java.io.File
  * - `--updatetest out.txt [download]`: what the About page sees on GitHub — the releases newer than this build, the
  *   file this platform would fetch and the checksum it would check it against. With `download`, it fetches that
  *   file and verifies it, without installing anything.
- * - `--missiontest <a copy of the BMS folder> <scratch APPDATA> out.txt`: the Mission section's two modes, EZBoards
- *   mode and WDP mode, Populate from Planner and the snapshot it keeps, in-process (see MissionSourceTest).
+ * - `--missiontest <a copy of the BMS folder> <scratch APPDATA> out.txt`: the Mission section's two modes, BMS briefing
+ *   mode and Planner mode, Populate from Planner and the snapshot it keeps, in-process (see MissionSourceTest).
  *
  * Round 3, the Planner's integration (R3-PLAN; each check in its own file, owned by the batch that builds it — the
  * lines here are fixed). A report line starting with `FAIL` makes the process exit 1; too few arguments print the
@@ -77,6 +75,7 @@ object SelfTest {
         "--tesavetest" to "--tesavetest <copy of a Data/Campaign> out.txt",
         "--ddstest" to "--ddstest out.txt [<fixture>]",
         "--kbprinttest" to "--kbprinttest <copy> out.txt [page.png…]",
+        "--pagemaker" to "--pagemaker <copy> <out folder> [briefing.txt|cartridge.ini …]",
         "--planmergetest" to "--planmergetest out.txt [<picture folder>]",
         "--planviewsrender" to "--planviewsrender <folder>",
         "--planneroutcome" to "--planneroutcome <shell|browser|print|printpages|guide|tanker|notes|all> <outDir> [more…]",
@@ -94,6 +93,7 @@ object SelfTest {
         "--ownjetrender" to "--ownjetrender <out folder>",
         "--autostarttest" to "--autostarttest out.txt",
         "--installsrender" to "--installsrender <out folder>",
+        "--pcpagesrender" to "--pcpagesrender <out folder>",
         "--wxbrieftest" to "--wxbrieftest out.txt",
         "--targetrender" to "--targetrender <a copy of the BMS folder> <out folder>",
         "--hangartest" to "--hangartest <a BMS folder> <out folder>",
@@ -104,6 +104,7 @@ object SelfTest {
         "--astrotest" to "--astrotest out.txt",
         "--fuelplantest" to "--fuelplantest out.txt [briefing.txt]",
         "--stationstest" to "--stationstest out.txt <a BMS folder>",
+        "--updateapply" to "--updateapply out.txt <a new version's zip>",
         "--importparity" to "--importparity <BMS folder, or - for BMSC_IMPORT_BMS> <out folder> [theater ids]",
         "--importparity-geo" to "--importparity-geo <BMS folder, or - for BMSC_IMPORT_BMS> <out folder> [map ids]",
         "--importparity-catalog" to "--importparity-catalog <BMS folder, or - for BMSC_IMPORT_BMS> <out folder> [theater ids]",
@@ -137,6 +138,11 @@ object SelfTest {
         com.bmscompanion.app.data.mission.MissionSync.enabled = false
         // nor the airports the PC's own Stations+Ils.dat would lay over the bundled ones (LiveStations; --stationstest calls it itself)
         com.bmscompanion.app.data.mission.LiveStations.enabled = false
+        // nor the stores (LiveStores; --storestest reads them itself)
+        com.bmscompanion.app.data.wdp.LiveStores.enabled = false
+        com.bmscompanion.app.data.Platform.imageFromArgb = com.bmscompanion.desktop.SkiaMesh::imageFromArgb // the looks' texture
+        // every check draws the dark look whatever a scratch APPDATA holds; BMSC_LOOK=light or sand draws that one (Setup's Appearance)
+        com.bmscompanion.app.ui.theme.AppLook.forCheck(com.bmscompanion.app.ui.theme.LookMode.entries.firstOrNull { it.key == System.getenv("BMSC_LOOK") } ?: com.bmscompanion.app.ui.theme.LookMode.DARK)
         val json = Bridge.json
         when {
             args.size == 2 && args[0] == "--selftest" -> {
@@ -166,7 +172,6 @@ object SelfTest {
                     // FlightData2 version 24's sun angles, radians to degrees, refused when out of range
                     val sun = listOf(SharedMemoryReader.sunDeg(Math.PI.toFloat() / 2, -Math.PI / 2, Math.PI / 2), SharedMemoryReader.sunDeg(3f, -Math.PI / 2, Math.PI / 2), SharedMemoryReader.sunDeg(Float.NaN, 0.0, 2 * Math.PI))
                     appendLine("sun angles: $sun" + if (sun[0]?.let { kotlin.math.abs(it - 90.0) < 0.01 } == true && sun[1] == null && sun[2] == null) "  ok" else "  FAIL")
-                    System.getenv("BMSC_TEST_BOARD_HTML")?.let(::File)?.takeIf { it.isFile }?.let { appendLine(json.encodeToString(Board.serializer(), EzBoardsRunner.parseHtml(it.readText()))) }
                 })
             }
             args.size == 2 && args[0] == "--dumpstrings" -> {
@@ -248,7 +253,6 @@ object SelfTest {
                 report.append(RttTextures.diagnose())
                 File(args[2]).writeText(report.toString())
             }
-            args.size == 3 && args[0] == "--eztest" -> File(args[2]).writeText(json.encodeToString(EzRun.serializer(), EzBoardsRunner().generate(args[1], auto = false)))
             // --cfgtest <a copy of the BMS folder> out.txt : the Config page's whole life against a folder that is
             // not the real install. Every step is checked by reading the files back, because this is the one part of
             // the program that writes into a BMS folder and the only proof that matters is what is on disk.
@@ -598,6 +602,21 @@ object SelfTest {
                 }
                 File(args[1]).writeText(out.toString())
             }
+            // --updateapply out.txt <a new version's zip>: this portable copy updated from a file on the disk, for real (the helper
+            // waits for this check to end, exchanges the program and starts it). Run it from a copy of the program, with a scratch APPDATA and LOCALAPPDATA
+            args.size == 3 && args[0] == "--updateapply" -> {
+                val out = File(args[1])
+                if (com.bmscompanion.desktop.PcUpdate.kind != com.bmscompanion.desktop.PcUpdate.Kind.PORTABLE) out.writeText("FAIL not a portable copy: ${com.bmscompanion.desktop.PcUpdate.kind}\n")
+                else runCatching {
+                    val byHand = com.bmscompanion.desktop.PcUpdate.byHand(File(args[2]).name)
+                    if (byHand != null) out.writeText("by hand: $byHand\n")
+                    else {
+                        val steps = StringBuilder("card: ${com.bmscompanion.desktop.PcUpdate.how}\n")
+                        com.bmscompanion.desktop.PcUpdate.start(File(args[2]), File(args[2]).name.substringBefore('-')) { steps.appendLine(it) }
+                        out.writeText(steps.appendLine("handed over").toString())
+                    }
+                }.onFailure { out.writeText("refused: ${it.message}\n") }
+            }
             // --maprender <theater> <folder> [xFt,yFt] [--bms=<a BMS folder, read only>]: with a BMS folder also the PC's deep levels
             args.size >= 3 && args[0] == "--maprender" -> MapRender.run(args[1], File(args[2]),
                 args.drop(3).firstOrNull { !it.startsWith("--") }?.split(',')?.let { it[0].toDouble() to it[1].toDouble() },
@@ -637,6 +656,8 @@ object SelfTest {
             args.size == 3 && args[0] == "--cmdbackuptest" -> report(File(args[2]), com.bmscompanion.desktop.bridge.command.CommandBackupTest.run(File(args[1])))
             // --installstest out.txt : the list of Falcon BMS installs, the quick switch, its routes, the migration and DevGuard
             // over every registry install (InstallsTest.kt; run it with a scratch APPDATA, whose settings it changes and puts back)
+            // --storestest out.txt <a BMS folder> : what each theater's jets carry, read live, against the bundled data (LiveStoresRoute)
+            args.size == 3 && args[0] == "--storestest" -> report(File(args[1]), LiveStoresRoute.check(File(args[2])))
             args.size == 2 && args[0] == "--installstest" -> report(File(args[1]), InstallsTest.run())
             // --plannerstatetest out.txt : planning made on one device taken by another through the PC (/api/planner/state, PlannerStateTest.kt; a scratch folder only)
             args.size == 2 && args[0] == "--plannerstatetest" -> report(File(args[1]), PlannerStateTest.run())
@@ -650,6 +671,8 @@ object SelfTest {
             // Run value on/off, Task Manager's off, the value written again at start (AutoStartTest.kt; needs BMSC_RUN_NAME
             // naming a test value, which it removes again; run from the launcher with a scratch APPDATA)
             args.size == 2 && args[0] == "--autostarttest" -> report(File(args[1]), com.bmscompanion.desktop.AutoStartTest.run())
+            // --pcpagesrender <out folder> : the server page, Setup, About, the exit question and every state of the update card (PcPagesRender)
+            args.size == 2 && args[0] == "--pcpagesrender" -> report(File(args[1], "pcpagesrender.txt"), PcPagesRender.run(File(args[1])))
             // --installsrender <out folder> : the Falcon BMS installs card at phone, tablet, PC and server-page widths, from a
             // made-up list (InstallsRender.kt; reads nothing of this PC)
             args.size == 2 && args[0] == "--installsrender" -> report(File(args[1], "installsrender.txt"), InstallsRender.run(File(args[1])))
@@ -659,7 +682,7 @@ object SelfTest {
             // --mappicturerender <a copy of the BMS folder> <out folder> : the Mission map and the Planner's Map page of the
             // same flight, side by side (MissionPictureRender.kt)
             args.size == 3 && args[0] == "--mappicturerender" -> report(File(args[2], "mappicture.txt"), MissionPictureRender.run(File(args[1]), File(args[2])))
-            // --missiontest <a copy of the BMS folder> <scratch APPDATA> out.txt : EZBoards mode and WDP mode, Populate from
+            // --missiontest <a copy of the BMS folder> <scratch APPDATA> out.txt : BMS briefing mode and Planner mode, Populate from
             // Planner, the snapshot kept (MissionSourceTest.kt)
             args.size == 4 && args[0] == "--missiontest" -> report(File(args[3]), MissionSourceTest.run(listOf(args[1], args[2])))
             args[0] == "--missiontest" -> {
@@ -667,7 +690,7 @@ object SelfTest {
                 exitCode = 2
             }
             // --samebrieftest <a copy of the BMS folder> <scratch APPDATA> out.txt : part 12 of --missiontest alone — the
-            // printed flight populated in WDP mode shows the same briefing as EZBoards mode (SameBriefingTest.kt)
+            // printed flight populated in Planner mode shows the same briefing as BMS briefing mode (SameBriefingTest.kt)
             args.size == 4 && args[0] == "--samebrieftest" -> report(File(args[3]), MissionSourceTest.run(listOf(args[1], args[2]), only = "same"))
             args[0] == "--samebrieftest" -> {
                 System.err.println("usage: \"BMS Companion.exe\" --samebrieftest <a copy of the BMS folder> <scratch APPDATA> out.txt")
@@ -718,6 +741,8 @@ object SelfTest {
                 val dir = File(args[1])
                 report(File(dir.also { it.mkdirs() }, "arsenalrender.txt"), ArsenalRender.run(dir))
             }
+            // --lookcontrast out.txt : the dark and the light panel's colours against their contrast floors (LookContrast.kt)
+            args.size == 2 && args[0] == "--lookcontrast" -> report(File(args[1]), LookContrast.run())
             // --docshots <a copy of the BMS folder> <out folder> [shot…] : the whole app drawn headless for the README's
             // pictures, the copy read through the built-in bridge (DocShotsRender.kt)
             args.size >= 3 && args[0] == "--docshots" -> File(args[2]).let { d ->
@@ -790,6 +815,7 @@ object SelfTest {
             args.size >= 3 && args[0] == "--tesavetest" -> report(File(args[2]), TeSaveTest.run(File(args[1]), args.drop(3)))
             args.size >= 2 && args[0] == "--ddstest" -> report(File(args[1]), DdsTest.run(args.getOrNull(2)?.let(::File), args.drop(3)))
             args.size >= 3 && args[0] == "--kbprinttest" -> report(File(args[2]), KbPrintTest.run(File(args[1]), args.drop(3)))
+            args.size >= 3 && args[0] == "--pagemaker" -> File(args[2]).let { d -> d.mkdirs(); report(File(d, "pagemaker.txt"), PageMakerTest.run(File(args[1]), d, args.drop(3))) }
             args.size >= 2 && args[0] == "--planmergetest" -> report(File(args[1]), PlanMergeTest.run(args.getOrNull(2)?.let(::File), args.drop(3)))
             args.size >= 2 && args[0] == "--planviewsrender" -> File(args[1]).let { d ->
                 d.mkdirs(); report(File(d, "planviewsrender.txt"), PlanViewsRender.run(d, args.drop(2)))
@@ -849,6 +875,7 @@ object SelfTest {
                 com.bmscompanion.app.data.mission.PlannerSync.enabled = true
                 com.bmscompanion.app.data.mission.MissionSync.enabled = true
                 com.bmscompanion.app.data.mission.LiveStations.enabled = true
+                com.bmscompanion.app.ui.theme.AppLook.load()
                 return false
             }
         }

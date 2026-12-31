@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -204,8 +206,8 @@ object DivertRender {
             val scene = ImageComposeScene((s.w * s.d).toInt(), (s.h * s.d).toInt(), Density(s.d)) {
                 CompositionLocalProvider(LocalConfiguration provides Configuration(s.w, s.h)) {
                     BmsTheme {
-                        Row(Modifier.fillMaxSize().background(Hud.Bg)) {
-                            if (s.rail) Box(Modifier.width(RAIL_DP.dp).fillMaxHeight().background(Hud.Surface))
+                        Row(Modifier.fillMaxSize().hudGround()) {
+                            if (s.rail) Box(Modifier.width(RAIL_DP.dp).fillMaxHeight().hudPlate())
                             Box(Modifier.weight(1f).fillMaxHeight()) { com.bmscompanion.app.ui.screens.AirfieldsPage(rememberNavController()) }
                         }
                     }
@@ -268,8 +270,8 @@ object DivertRender {
         val scene = ImageComposeScene((s.w * s.d).toInt(), (s.h * s.d).toInt(), Density(s.d)) {
             CompositionLocalProvider(LocalConfiguration provides Configuration(s.w, s.h)) {
                 BmsTheme {
-                    Row(Modifier.fillMaxSize().background(Hud.Bg)) {
-                        if (s.rail) Box(Modifier.width(RAIL_DP.dp).fillMaxHeight().background(Hud.Surface))
+                    Row(Modifier.fillMaxSize().hudGround()) {
+                        if (s.rail) Box(Modifier.width(RAIL_DP.dp).fillMaxHeight().hudPlate())
                         Box(Modifier.weight(1f).fillMaxHeight()) { content() }
                     }
                 }

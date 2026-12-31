@@ -58,9 +58,11 @@ private fun OrdersBlock(ctx: CmdContext, u: CmdGroundUnit, withElements: Boolean
         (if (current != null && near.none { it.first === current }) listOf(current to GroundOps.objName(doc, current)) else emptyList()) +
         near.map { (o, d) -> (o as CmdObjective) to "${GroundOps.objName(doc, o)} · ${"%.0f".format(d)} nm" }
     val brigade = u is CmdBrigade
-    ChoiceLine("Orders", u.orders, GroundOps.ORDERS.mapIndexed { i, s -> i to s }, tip = "BMS's unit orders; with an objective they are given as BMS gives them (the unit ordered, sent there, its old route cleared)") { v ->
+    val sub = GroundOps.subOf(doc, u)
+    ChoiceLine("Orders", u.orders, if (brigade) GroundOps.ORDERS.mapIndexed { i, s -> i to s } else GroundOps.ordersFor(sub, u.orders), tip = "BMS's unit orders; with an objective they are given as BMS gives them (the unit ordered, sent there, its old route cleared)") { v ->
         ctx.apply(if (current == null) AirOps.field(doc, u, "Orders of ${AirOps.nameOf(doc, u)}") { orders = v } else GroundOps.giveOrders(doc, u, v, current, brigade && toBattalions))
     }
+    if (!brigade && sub == GroundOps.SUB_AIR_DEFENCE) Hint("BMS always uses Air defence here. To keep it in place, use Halt or turn off Set by HQ.")
     ChoiceLine("Objective", current, opts, tip = "The assigned objective: where its orders send it (the map draws it as an amber diamond and line). Any objective: the Assign tool") { o ->
         ctx.apply(if (o == null) GroundOps.setAobj(doc, u, null) else GroundOps.giveOrders(doc, u, u.orders, o, brigade && toBattalions))
     }

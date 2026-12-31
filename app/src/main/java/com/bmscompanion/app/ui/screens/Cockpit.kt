@@ -1,5 +1,10 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.rowBand
+import com.bmscompanion.app.ui.components.bandHead
+import com.bmscompanion.app.ui.components.BandedRows
+import com.bmscompanion.app.ui.components.bandRow
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
@@ -117,7 +122,7 @@ fun ChecklistsScreen(nav: NavHostController) {
                     shown.forEach { row ->
                         if (row.heading != null) {
                             Text(
-                                row.heading.uppercase(), color = Hud.TextDim, style = LocalExtra.current.legend,
+                                row.heading.uppercase(), color = Hud.Head, style = LocalExtra.current.legend,
                                 modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
                             )
                         } else {
@@ -300,7 +305,7 @@ private fun ChecklistFoot(prev: ChecklistSection?, next: ChecklistSection?, onGo
 private fun StepCard(to: ChecklistSection, forward: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tint = if (to.group.contains("Emergenc", true) || to.group.contains("Warning", true)) Hud.Red else Hud.Green
     Row(
-        modifier.clip(hudRound(10)).background(Hud.Surface)
+        modifier.clip(hudRound(10)).hudPlate()
             .border(1.dp, tint.copy(alpha = 0.5f), hudRound(10)).clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -319,6 +324,18 @@ private fun StepCard(to: ChecklistSection, forward: Boolean, modifier: Modifier,
         if (forward) {
             Spacer(Modifier.width(10.dp))
             Icon(Icons.AutoMirrored.Filled.ArrowForward, "Next checklist", tint = tint)
+        }
+    }
+}
+
+/** How many columns a grid of cells at least [min] wide has in [width], as GridCells.Adaptive counts them. */
+private fun columnsOf(width: androidx.compose.ui.unit.Dp, min: androidx.compose.ui.unit.Dp): Int = (width / min).toInt().coerceAtLeast(1)
+
+/** [list] across the grid's [cols], a line at a time, so every second line is shaded at one height over all its cells. */
+private fun <T> androidx.compose.foundation.lazy.grid.LazyGridScope.bandedItems(list: List<T>, cols: Int, cell: @Composable (T) -> Unit) {
+    items((list.size + cols - 1) / cols, span = { GridItemSpan(maxLineSpan) }) { i ->
+        Row(Modifier.fillMaxWidth().rowBand(i), verticalAlignment = Alignment.CenterVertically) {
+            for (k in 0 until cols) Box(Modifier.weight(1f)) { list.getOrNull(i * cols + k)?.let { cell(it) } }
         }
     }
 }
@@ -393,7 +410,7 @@ private fun ChecklistTable(it: ChecklistItem) {
             .maxOfOrNull { s -> s.length }.let { n -> (n ?: 6).coerceIn(6, 48).toFloat() }
     }
     val rule = Hud.TextFaint.copy(alpha = 0.18f)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(hudRound(10)).background(Hud.Surface).padding(10.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(hudRound(10)).hudPlate().padding(10.dp)) {
         val minCol = 72.dp
         val fits = maxWidth >= minCol * cols
         val avg = weights.sum() / cols
@@ -407,9 +424,10 @@ private fun ChecklistTable(it: ChecklistItem) {
             if (it.columns.isNotEmpty()) Row {
                 it.columns.forEachIndexed { i, col -> cell(i) { m -> Text(col, m.padding(4.dp), style = LocalExtra.current.overline, color = Hud.Green) } }
             }
-            it.rows.forEach { r ->
-                Box(across.height(1.dp).background(rule))
-                Row {
+            it.rows.forEachIndexed { k, r ->
+                // one rule under the heads, then every second row shaded; paper keeps a rule over each row
+                if (Hud.onPaper || k == 0) Box(across.height(1.dp).background(rule))
+                Row(across.rowBand(k)) {
                     r.forEachIndexed { i, text ->
                         cell(i) { m ->
                             Text(text, m.padding(horizontal = 4.dp, vertical = 5.dp), fontSize = 13.sp, color = if (i == 0 && cols > 1) Hud.TextDim else Hud.Text)
@@ -430,7 +448,7 @@ private fun LightView(it: ChecklistItem, highlight: String, refLabel: (String) -
     val lamp = when (it.panel) { "warning" -> Hud.Red; "caution" -> Hud.Amber; else -> Hud.Green }
     val hl = highlight.isNotBlank() && listOf(it.title, it.text, it.action).any { s -> (s ?: "").contains(highlight, true) }
     val card = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(hudRound(10))
-        .background(Hud.Surface).markBar(hl).padding(10.dp)
+        .hudPlate().markBar(hl).padding(10.dp)
     // the lamp: dark glass with the legend lit in the light's own colour, as on the panel
     val lampView: @Composable (Modifier) -> Unit = { m ->
         Box(
@@ -521,7 +539,7 @@ fun CommsScreen(nav: NavHostController) {
                         }
                         6 -> SectionCard("NATO phonetic alphabet") {
                             c.natoAlphabet.chunked(2).forEach { row ->
-                                Row { row.forEach { l -> Row(Modifier.weight(1f).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.bandRow().fillMaxWidth()) { row.forEach { l -> Row(Modifier.weight(1f).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(l.letter, Modifier.width(28.dp), style = LocalExtra.current.mono, color = Hud.Amber, fontWeight = FontWeight.Bold)
                                     Column { Text(l.word); l.pronunciation?.let { Text(it, fontSize = 11.sp, color = Hud.TextDim) } }
                                 } } }
@@ -538,16 +556,16 @@ fun CommsScreen(nav: NavHostController) {
 @Composable
 private fun SearchableList(q: String, onQ: (String) -> Unit, hint: String, rows: List<Triple<String, String, String?>>) {
     val filtered = remember(rows, q) { rows.filter { q.isBlank() || it.first.contains(q, true) || it.second.contains(q, true) } }
-    LazyVerticalGrid(GridCells.Adaptive(460.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) { val cols = columnsOf(maxWidth, 460.dp); LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(16.dp)) { SearchField(q, onQ, hint); Text("${filtered.size} entries", style = LocalExtra.current.monoSmall, color = Hud.TextFaint, modifier = Modifier.padding(top = 6.dp)) } }
-        gridItems(filtered) { (w, m, bms) ->
+        bandedItems(filtered, cols) { (w, m, bms) ->
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text(w, style = LocalExtra.current.mono, color = Hud.Amber, fontWeight = FontWeight.Bold)
                 Text(m, style = MaterialTheme.typography.bodyMedium)
                 bms?.let { Text("BMS: $it", style = MaterialTheme.typography.bodySmall, color = Hud.Cyan) }
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -555,7 +573,7 @@ private fun BriefCard(b: LineBrief, accent: Color = Hud.Amber) {
     SectionCard(b.title, accent = accent) {
         b.routing?.let { JsonBlock(it) ; Spacer(Modifier.height(8.dp)) }
         b.lines.forEach { l ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+            Row(Modifier.bandRow().fillMaxWidth().padding(vertical = 5.dp)) {
                 Text(l.n ?: "", Modifier.width(30.dp), style = LocalExtra.current.mono, color = accent, fontWeight = FontWeight.Bold)
                 Column(Modifier.weight(1f)) {
                     Text(l.label, fontWeight = FontWeight.SemiBold)
@@ -565,7 +583,7 @@ private fun BriefCard(b: LineBrief, accent: Color = Hud.Amber) {
             }
         }
         if (b.remarks.isNotEmpty()) {
-            Text("REMARKS", style = LocalExtra.current.overline, color = Hud.TextDim, modifier = Modifier.padding(top = 8.dp))
+            Text("REMARKS", style = LocalExtra.current.overline, color = Hud.Label, modifier = Modifier.padding(top = 8.dp))
             b.remarks.forEach { JsonBlock(it) }
         }
     }
@@ -629,7 +647,7 @@ fun HarmRwrScreen(nav: NavHostController, startTab: Int = 0) {
                 val cats = h.alicCodes.map { it.category }.distinct()
                 val rows = h.alicCodes.filter { (cat == null || it.category == cat) && (q.isBlank() || it.system.contains(q, true) || it.alic.contains(q) || (it.radar ?: "").contains(q, true)) }
                 val wideGrid = isWide()
-                LazyVerticalGrid(GridCells.Adaptive(500.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                BoxWithConstraints(Modifier.fillMaxSize()) { val cols = columnsOf(maxWidth, 500.dp); LazyVerticalGrid(GridCells.Fixed(cols), contentPadding = PaddingValues(bottom = 24.dp)) {
                     item(span = { GridItemSpan(maxLineSpan) }) { Column {
                         Column(Modifier.padding(16.dp)) { SearchField(q, { q = it }, "System, radar or code") }
                         ChipRow(cats, cat, { it }, { cat = it })
@@ -638,7 +656,7 @@ fun HarmRwrScreen(nav: NavHostController, startTab: Int = 0) {
                         }
                         if (wideGrid) Spacer(Modifier.height(8.dp))
                     } }
-                    gridItems(rows) { a ->
+                    bandedItems(rows, cols) { a ->
                         val linked = remember(a.system, threats) { linkOf(a.system) }
                         Column(
                             Modifier.fillMaxWidth().then(if (linked != null) Modifier.clickable { nav.go(com.bmscompanion.app.ui.Routes.threat(linked.id)) } else Modifier)
@@ -656,7 +674,7 @@ fun HarmRwrScreen(nav: NavHostController, startTab: Int = 0) {
                             a.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Hud.TextFaint, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                         }
                     }
-                }
+                } }
             }
             1 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 ContentColumn(maxWidth = 1400.dp) { com.bmscompanion.app.ui.components.Masonry(minColumn = 440.dp) {
@@ -680,7 +698,7 @@ fun HarmRwrScreen(nav: NavHostController, startTab: Int = 0) {
                 var type by rememberSaveable { mutableStateOf<String?>(null) }
                 val types = r.emitters.mapNotNull { it.type }.distinct()
                 val rows = r.emitters.filter { (type == null || it.type == type) && (q.isBlank() || it.system.contains(q, true) || it.symbol.equals(q, true) || (it.alr93 ?: "").equals(q, true)) }
-                LazyVerticalGrid(GridCells.Adaptive(500.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                BoxWithConstraints(Modifier.fillMaxSize()) { val cols = columnsOf(maxWidth, 500.dp); LazyVerticalGrid(GridCells.Fixed(cols), contentPadding = PaddingValues(bottom = 24.dp)) {
                     item(span = { GridItemSpan(maxLineSpan) }) { Column { Column(Modifier.padding(16.dp)) { SearchField(q, { q = it }, "Symbol or system (e.g. 29, SA-6)") }; ChipRow(types, type, { it }, { type = it }) } }
                     // the easter egg: ask the RWR for the microwave and it is there, at 12 o'clock, airborne
                     if (Galley.asked(q)) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -700,7 +718,7 @@ fun HarmRwrScreen(nav: NavHostController, startTab: Int = 0) {
                             Text("›", Modifier.padding(start = 8.dp), color = Hud.TextDim, fontSize = 18.sp)
                         }
                     }
-                    gridItems(rows) { e ->
+                    bandedItems(rows, cols) { e ->
                         val linked = remember(e.system, threats) { linkOf(e.system) }
                         Row(
                             Modifier.fillMaxWidth().then(if (linked != null) Modifier.clickable { nav.go(com.bmscompanion.app.ui.Routes.threat(linked.id)) } else Modifier)
@@ -727,14 +745,14 @@ fun HarmRwrScreen(nav: NavHostController, startTab: Int = 0) {
                             if (linked != null) Text("›", Modifier.padding(start = 8.dp), color = Hud.TextDim, fontSize = 18.sp)
                         }
                     }
-                }
+                } }
             }
             3 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 ContentColumn(maxWidth = 1400.dp) { com.bmscompanion.app.ui.components.Masonry(minColumn = 440.dp) {
                     com.bmscompanion.app.ui.components.TextCard("Reading the RWR", r.overview, Hud.Green)
                     CollapsibleCard("Symbols & modifiers (${r.symbols.size})", initiallyOpen = true) {
                         r.symbols.forEach { s ->
-                            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
+                            Row(Modifier.bandRow().fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
                                 com.bmscompanion.app.ui.components.RwrSymbolGlyph(s.symbol.ifBlank { "?" }, 40.dp)
                                 Spacer(Modifier.width(12.dp))
                                 Column { Text(s.meaning, fontWeight = FontWeight.SemiBold); s.details?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim) } }

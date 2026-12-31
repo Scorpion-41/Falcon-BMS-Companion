@@ -62,17 +62,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-// The Mission section's two modes, as every screen shows them (1.3.8): EZBoards mode, the BMS briefing filled when the
-// pilot presses PRINT, and WDP mode, the Planner, filled when he presses Populate from Planner. The mode lives on the PC
+// The Mission section's two modes, as every screen shows them (1.3.8): BMS briefing mode, the BMS briefing filled when the
+// pilot presses PRINT, and Planner mode, the Planner, filled when he presses Populate from Planner. The mode lives on the PC
 // (BridgeInfo.mission; MissionMode has every sentence), so a phone, a tablet, a browser, the PC window and the VR
-// boards always agree. Here: the switch and the line under it, the same switch in Setup, the one empty state of WDP
-// mode before the first Populate, and the Populate button itself. (The Planner is simply not offered in EZBoards mode:
+// boards always agree. Here: the switch and the line under it, the same switch in Setup, the one empty state of Planner
+// mode before the first Populate, and the Populate button itself. (The Planner is simply not offered in BMS briefing mode:
 // `plannerHiddenNow` in MissionTabs.kt.)
 
-/** The ink of each mode, on the switch and wherever a mode is named: amber for EZBoards, cyan for WDP. */
+/** The ink of each mode, on the switch and wherever a mode is named: amber for the BMS briefing, cyan for the Planner. */
 fun modeInk(mode: String): Color = if (mode == MissionMode.WDP) Hud.Cyan else Hud.Amber
 
-/** The Mission section is in WDP mode, as the PC last said; false offline and on a PC from before the modes. */
+/** The Mission section is in Planner mode, as the PC last said; false offline and on a PC from before the modes. */
 val BridgeInfo?.wdpMode: Boolean get() = this?.mission?.wdp == true
 
 /**
@@ -124,7 +124,7 @@ object ModeSwitching {
      * Switches every device to [mode]. Instant and asks nothing; the PC clears every leftover of the Planner's still in
      * the cartridge (and the other mode's cockpit pages, and a snapshot of another flight) **silently**: no device shows
      * a notice of it (the pilot asked for none; the PC's summary, `MissionSourceInfo.reset`, is not drawn). Into
-     * EZBoards mode the Mission section goes to its Briefing tab ([MissionEpoch], [MissionTabRequest]).
+     * BMS briefing mode the Mission section goes to its Briefing tab ([MissionEpoch], [MissionTabRequest]).
      */
     fun to(mode: String) {
         if (toward != null) return
@@ -139,7 +139,7 @@ object ModeSwitching {
                     a.error != null -> a.error
                     else -> null
                 }
-                // the Planner fills the whole window only in WDP mode; leaving it must give the Mission header back
+                // the Planner fills the whole window only in Planner mode; leaving it must give the Mission header back
                 if (mode != MissionMode.WDP) WdpFocus.on = false
                 // the cartridge may have changed under the Planner's DTC page: it reads the file again (asking first)
                 if (a?.value?.reset?.keys?.isNotEmpty() == true) runCatching { com.bmscompanion.app.ui.screens.wdp.WdpCartridge.reload?.invoke() }
@@ -152,7 +152,7 @@ object ModeSwitching {
 }
 
 /** The SOURCE switch's words for each mode (pilot review 2.5): what fills the Mission section, not the tool's name. */
-fun sourceWord(mode: String): String = if (mode == MissionMode.WDP) MissionMode.WDP_LABEL else MissionMode.EZBOARDS_LABEL
+fun sourceWord(mode: String): String = if (mode == MissionMode.WDP) MissionMode.WDP_LABEL else MissionMode.BRIEFING_LABEL
 
 /**
  * The SOURCE switch (the overhaul, pilot review #21): two labelled positions in one 1 dp frame, the active one in
@@ -161,7 +161,7 @@ fun sourceWord(mode: String): String = if (mode == MissionMode.WDP) MissionMode.
  */
 @Composable
 fun SourceSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifier = Modifier, large: Boolean = false, label: Boolean = true) {
-    val mode = source?.mode ?: MissionMode.EZBOARDS
+    val mode = source?.mode ?: MissionMode.BRIEFING
     val toward = ModeSwitching.toward
     val armed = ModeSwitching.armed
     val shape = RoundedCornerShape(3.dp)
@@ -176,7 +176,7 @@ fun SourceSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifie
                 .clip(shape).border(1.dp, Hud.OutlineStrong, shape),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf(MissionMode.EZBOARDS, MissionMode.WDP).forEachIndexed { i, m ->
+            listOf(MissionMode.BRIEFING, MissionMode.WDP).forEachIndexed { i, m ->
                 val on = m == mode
                 val bar = Hud.Amber
                 if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Hud.OutlineStrong))
@@ -184,6 +184,7 @@ fun SourceSwitch(source: MissionSourceInfo?, enabled: Boolean, modifier: Modifie
                     Modifier.fillMaxHeight()
                         .then(if (on) Modifier.drawBehind {
                             val h = 2.dp.toPx()
+                            if (Hud.screenLight) drawRect(Hud.Surface3)   // the light panel's plate, as SwitchPosition
                             drawRect(bar, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = size.copy(height = h))
                         } else Modifier)
                         .clickable(enabled = enabled && !on && toward == null) { ModeSwitching.press(m) }
@@ -220,7 +221,7 @@ fun sourceLine(info: BridgeInfo?): String {
 }
 
 /**
- * The Planner toolbar's **Populate from Planner** as a key, where the Mission section offers it (WDP mode's empty
+ * The Planner toolbar's **Populate from Planner** as a key, where the Mission section offers it (Planner mode's empty
  * state, [NotPopulatedPane]): **POPULATE** while a flight is there to populate, **OPEN THE PLANNER** while none is (the overhaul,
  * pilot review 2.5). A primary key ([KeyButton]): no fill, no tint, a brass edge. It does what the Planner's own button
  * does, from outside the Planner:
@@ -278,9 +279,9 @@ fun PopulateButton(onOpenTab: (MissionTab) -> Unit, modifier: Modifier = Modifie
 }
 
 /**
- * WDP mode before the first Populate from Planner: the one thing every Mission view shows (Dashboard, Map, Taxi,
+ * Planner mode before the first Populate from Planner: the one thing every Mission view shows (Dashboard, Map, Taxi,
  * Briefing, Comms, AWACS), so nothing of the printed briefing can be mistaken for the Planner's flight. What to do,
- * the button, the Planner, and the way back to EZBoards mode.
+ * the button, the Planner, and the way back to BMS briefing mode.
  */
 @Composable
 fun NotPopulatedPane(onOpenTab: (MissionTab) -> Unit) {
@@ -297,7 +298,7 @@ fun NotPopulatedPane(onOpenTab: (MissionTab) -> Unit) {
             if (Hud.onPaper) ModeTag(MissionMode.WDP)
             Text("Not populated yet", style = MaterialTheme.typography.titleMedium, color = Hud.Text)
             Text(
-                "In WDP mode the Mission section shows the flight you open in the Planner, with your saved cartridge, once " +
+                "In Planner mode the Mission section shows the flight you open in the Planner, with your saved cartridge, once " +
                     "you press Populate from Planner. Nothing comes in by itself.",
                 color = Hud.TextDim, fontSize = 13.sp, lineHeight = 18.sp,
             )
@@ -352,14 +353,14 @@ fun MissionSourceCard() {
         SourceSwitch(src, enabled = linked, large = true)
         ModeSwitching.armedLine()?.let { Text(it, color = Hud.Caution, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         Spacer(Modifier.height(10.dp))
-        val mode = src?.mode ?: MissionMode.EZBOARDS
-        ModeMeaning(MissionMode.EZBOARDS, MissionMode.EZBOARDS_NAME, MissionMode.EZBOARDS_SAYS, mode == MissionMode.EZBOARDS)
+        val mode = src?.mode ?: MissionMode.BRIEFING
+        ModeMeaning(MissionMode.BRIEFING, MissionMode.BRIEFING_NAME, MissionMode.BRIEFING_SAYS, mode == MissionMode.BRIEFING)
         ModeMeaning(MissionMode.WDP, MissionMode.WDP_NAME, MissionMode.WDP_SAYS, mode == MissionMode.WDP)
         Spacer(Modifier.height(8.dp))
         if (linked) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // the source's lamp (sign-off S4): green while there is a mission to read (a printed briefing, or a
-                // Populate in WDP mode), grey otherwise — never brass, which is selection
+                // Populate in Planner mode), grey otherwise — never brass, which is selection
                 val ready = if (src?.wdp == true) src.populated != null else info?.briefing?.available == true
                 com.bmscompanion.app.ui.components.Lamp(Hud.Green, on = ready)
                 Spacer(Modifier.width(8.dp))
@@ -374,8 +375,8 @@ fun MissionSourceCard() {
             "Switching takes two presses and asks nothing more. It clears every leftover of the Planner's — the lines, PPTs, " +
                 "steerpoints and nav offsets it saved that your cartridge still holds — the other mode's cockpit " +
                 "kneeboard pages from an earlier flight (BMS's own put back) and a Populate of another flight. What BMS " +
-                "or you changed since the Planner saved it is never touched. In WDP mode EZBoards' own kneeboards are " +
-                "paused, and your EZBoards setting is kept.",
+                "or you changed since the Planner saved it is never touched. In Planner mode the kneeboard pages made at PRINT are " +
+                "paused, and that setting is kept.",
             color = Hud.TextFaint, fontSize = 11.5.sp, lineHeight = 15.sp,
         )
     }
@@ -392,10 +393,10 @@ private fun ModeMeaning(mode: String, name: String, says: String, on: Boolean) {
     }
 }
 
-/** "WDP MODE" / "EZBOARDS MODE" in the mode's ink. */
+/** "PLANNER MODE" / "BMS BRIEFING MODE" in the mode's ink. */
 @Composable
 fun ModeTag(mode: String) {
-    com.bmscompanion.app.ui.components.Tag(if (mode == MissionMode.WDP) "WDP MODE" else "EZBOARDS MODE", modeInk(mode))
+    com.bmscompanion.app.ui.components.Tag(if (mode == MissionMode.WDP) "PLANNER MODE" else "BMS BRIEFING MODE", modeInk(mode))
 }
 
 @Composable
@@ -411,15 +412,15 @@ private fun NumberedLine(n: String, text: String) {
 }
 
 /**
- * What an empty card says is missing. In EZBoards mode that is PRINT's job ([ez]); in WDP mode, after a Populate, it
- * is simply not in the flight the Planner populated ([wdp]) — telling a pilot in WDP mode to press PRINT would mix the
+ * What an empty card says is missing. In BMS briefing mode that is PRINT's job ([printed]); in Planner mode, after a Populate, it
+ * is simply not in the flight the Planner populated ([wdp]) — telling a pilot in Planner mode to press PRINT would mix the
  * two sources. Read where the mission is already collected, so a change of mode redraws it.
  */
-fun fillHint(ez: String, wdp: String = "Not in the flight populated from the Planner."): String =
-    if (MissionLink.mission.value?.mode == MissionMode.WDP) wdp else ez
+fun fillHint(printed: String, wdp: String = "Not in the flight populated from the Planner."): String =
+    if (MissionLink.mission.value?.mode == MissionMode.WDP) wdp else printed
 
 /**
- * WDP mode's empty WEATHER card: Populate brings the save's own weather file (`<save>.twx`), so an empty card says why
+ * Planner mode's empty WEATHER card: Populate brings the save's own weather file (`<save>.twx`), so an empty card says why
  * that file gave none (the PC's note: not there, another save's, not readable) — or, for a snapshot taken before
  * Populate carried the weather, that Populate again brings it.
  */

@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,6 +103,7 @@ import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.screens.mission.MissionEnv
 import com.bmscompanion.app.ui.screens.mission.norm
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -391,9 +394,9 @@ internal fun plannerNote(gate: PlannerGate, host: String?, reason: String?, ever
 @Composable
 fun PlannerNotLinked(gate: PlannerGate, host: String?, reason: String?, onSetup: (() -> Unit)?, modifier: Modifier = Modifier) {
     val (title, text) = plannerNote(gate, host, reason, WdpSession.everLinked)
-    Box(modifier.fillMaxSize().background(Hud.Bg).padding(20.dp).plannerProbe("Shell/NotLinked/${gate.name}"), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().hudGround().padding(20.dp).plannerProbe("Shell/NotLinked/${gate.name}"), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(12.dp)).background(Hud.Surface).border(1.dp, Hud.Outline, RoundedCornerShape(12.dp))
+            Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(12.dp)).hudPlate().border(1.dp, Hud.Outline, RoundedCornerShape(12.dp))
                 .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -414,7 +417,7 @@ private fun NoteButton(text: String, primary: Boolean, probe: String, onClick: (
     Box(
         // a key as KeyButton/KeyOutlinedButton draw it: no fill, a brass edge and legend for the primary one
         Modifier.heightIn(min = if (finger) 48.dp else 0.dp).clip(RoundedCornerShape(3.dp))
-            .border(1.dp, if (primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
+            .border(1.dp, if (primary) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick).padding(horizontal = if (finger) 22.dp else 18.dp, vertical = 9.dp).plannerProbe(probe),
         contentAlignment = Alignment.Center,
     ) { Text(text.uppercase(), color = if (primary) Hud.Amber else Hud.Text, fontWeight = FontWeight.Bold, fontSize = if (finger) 15.sp else 14.sp, maxLines = 1) }
@@ -773,7 +776,7 @@ internal object PlannerShell {
     fun reread() = WdpSession.dataCard.rereadDtc()
 
     /**
-     * **Populate from Planner** (WDP mode): the Mission section on every device is filled from the save's flight open
+     * **Populate from Planner** (Planner mode): the Mission section on every device is filled from the save's flight open
      * here, the cartridge as saved on the PC and the attack. Edits not saved yet are asked about first ("Save to DTC
      * and populate", "Populate without them", "Cancel"); with the printed briefing as the Planner's source it says that
      * Populate takes a save's flight, and offers Open mission… (and the last populated flight again, when there is one).
@@ -916,7 +919,7 @@ val LocalSourceShownAbove = androidx.compose.runtime.staticCompositionLocalOf { 
 internal fun missionShows(info: com.bmscompanion.app.data.mission.MissionSourceInfo?, short: Boolean = false): String {
     val p = info?.populated
     val s = when {
-        info?.wdp != true -> "BMS briefing (EZBoards mode)"
+        info?.wdp != true -> "BMS briefing"
         p == null -> "not populated yet"
         else -> "populated" + hhmm(p.at).takeIf { it.isNotEmpty() }?.let { " $it" }.orEmpty()
     }
@@ -950,8 +953,8 @@ internal fun missionShowsInk(info: com.bmscompanion.app.data.mission.MissionSour
  * and wider, a sheet below that. On a phone the two rows fold into one ([ShellLayout.COMPACT]); held sideways the
  * Planner goes full window by itself.
  *
- * The Planner only runs in WDP mode (the Mission section does not offer it in EZBoards mode), and EZBoards is suspended
- * there, so it offers no Generate kneeboards (EZBoards): the cockpit's kneeboards are its own Upd Kneeboard.
+ * The Planner only runs in Planner mode (the Mission section does not offer it in BMS briefing mode), and the briefing pages at PRINT are
+ * suspended there: the cockpit's kneeboards are its own Upd Kneeboard.
  */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
@@ -1034,6 +1037,10 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
         WdpSession.appliedMission = mission
     }
     // a steerpoint placed or moved on the DTC page: the attack pages plan from it (their tables only change on a change)
+    // the pilot's own BMS answered with its stores after the page was filled
+    LaunchedEffect(com.bmscompanion.app.data.wdp.LiveStores.version) {
+        if (com.bmscompanion.app.data.wdp.LiveStores.version > 0) performance.refreshStores()
+    }
     LaunchedEffect(attackMission, theaterKnown) {
         if (!theaterKnown || mission != WdpSession.appliedMission) return@LaunchedEffect
         if (attackMission == WdpSession.appliedAttackMission) return@LaunchedEffect
@@ -1223,7 +1230,7 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
             if (!split) ShellButton("Options", Icons.Default.Settings, "Shell/Options", on = menu == ShellMenu.OPTIONS, onHint = setHint, short = "Options") { menu = if (menu == ShellMenu.OPTIONS) null else ShellMenu.OPTIONS }
             ShellButton("More", Icons.Default.MoreVert, "Shell/More", onHint = setHint, short = "More") { menu = if (menu == ShellMenu.MORE) null else ShellMenu.MORE }
         }
-        Column(Modifier.fillMaxSize().background(Hud.Bg)) {
+        Column(Modifier.fillMaxSize().hudGround()) {
             // ---- row A: the page tabs and the actions
             Row(
                 Modifier.fillMaxWidth().height(rowA).padding(start = 8.dp, end = 6.dp),
@@ -1361,7 +1368,7 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
                                     Text(segs.joinToString("  ›  "), color = Hud.Text, fontSize = rowText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                     Text(
                                         if (wide) "Change flight ▾" else "Change ▾", color = Hud.Amber, fontSize = rowText, maxLines = 1, softWrap = false,
-                                        modifier = Modifier.padding(start = 8.dp).border(1.dp, Hud.Amber.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                                        modifier = Modifier.padding(start = 8.dp).border(1.dp, Hud.Amber.ink(0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
                                     )
                                 }
                             }
@@ -1684,7 +1691,7 @@ internal object AttackRail {
 @Composable
 private fun AttackRailView(current: WdpPage, finger: Boolean, modifier: Modifier, onPick: (WdpPage) -> Unit) {
     Column(
-        modifier.width(AttackRail.width(finger)).clip(RoundedCornerShape(9.dp)).background(Hud.Surface)
+        modifier.width(AttackRail.width(finger)).clip(RoundedCornerShape(9.dp)).hudPlate()
             .border(1.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(9.dp))
             .padding(3.dp).plannerProbe("Shell/Attack"),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1783,7 +1790,7 @@ private fun NoticeChip(n: ShellNotice, probe: String, short: Boolean) {
     val finger = WdpTouch.device
     Row(
         Modifier.height(if (finger) 30.dp else 20.dp).then(if (finger) Modifier.widthIn(min = 36.dp) else Modifier)
-            .clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Caution.copy(alpha = 0.7f), RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Caution.ink(0.7f), RoundedCornerShape(3.dp))
             .clickable { n.press() }.padding(horizontal = if (finger) 10.dp else 7.dp).plannerProbe(probe),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -1844,7 +1851,7 @@ private fun StartHere(modifier: Modifier) {
         Text("1  In Falcon BMS: open your campaign or TE, pick your flight, SAVE the DTC and the mission, PRINT.", color = Hud.TextDim, fontSize = 13.sp)
         Text("2  Here: Open mission… on the toolbar (on a phone, in ⋮), then pick your flight and seat.", color = Hud.TextDim, fontSize = 13.sp)
         // no buttons of its own: the toolbar has them, and the Steps say the rest (one place per action)
-        Text("The toolbar's Steps lists the whole evening, from BMS to the cockpit.", color = Hud.TextFaint, fontSize = 12.5.sp)
+        Text("The toolbar's Steps lists the whole way, from BMS to the cockpit.", color = Hud.TextFaint, fontSize = 12.5.sp)
     }
 }
 

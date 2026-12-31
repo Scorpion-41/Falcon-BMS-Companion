@@ -2,6 +2,7 @@
 
 package com.bmscompanion.desktop.bridge.command
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -660,6 +661,46 @@ object CommandVerify {
                 stage.png(File(out, "ui-stats.png"))
                 CommandSession.page = CmdPage.MAP; stage.settle(6, 20)
             }
+            // a flight's callsign out of the whole list, its loadout in the Hangar, and the bulk window's brigades
+            run {
+                val cc = CommandSession.doc!!.core
+                val fl = cc.flights.first { f -> UnitClasses.of(cc).leadVcd(f.type)?.name?.startsWith("F-16") == true && f.loadouts.isNotEmpty() }
+                val word = cc.string(com.bmscompanion.desktop.bridge.CampaignArchive.CALLSIGN_STRINGS + fl.callsignId)!!.trim()
+                for (k in listOf("u_flight", "u_loadout")) com.bmscompanion.app.data.Repo.putInt("open_cmd_$k", 1)
+                for (k in listOf("u_seats", "u_fpos", "u_route_air")) com.bmscompanion.app.data.Repo.putInt("open_cmd_$k", 0)
+                CommandSession.page = CmdPage.UNITS
+                CommandSession.selection.set(CmdRef(CmdKind.FLIGHT, fl.id.toString())); stage.settle(10, 20)
+                val edits = cc.edits.count
+                stage.click("$word  ▾")
+                check(stage.texts().any { it == "USUAL FOR THIS AIRCRAFT" }, "the callsign menu names the aircraft's usual ones first")
+                stage.png(File(out, "ui-callsigns.png"))
+                stage.setTextAt("Filter…", "gaz"); stage.settle(6, 20)
+                stage.png(File(out, "ui-callsigns-filter.png"))
+                stage.click("Gazelle")
+                check(cc.callsign(fl).startsWith("Gazelle"), "the flight is ${cc.callsign(fl)} now")
+                stage.settle(10, 20)
+                stage.click("${fl.callsignNum}  ▾"); stage.png(File(out, "ui-callsign-numbers.png")); stage.click("${fl.callsignNum}"); stage.settle(10, 20)
+                var opened = ""
+                val was = com.bmscompanion.app.ui.screens.HangarEntry.opener
+                com.bmscompanion.app.ui.screens.HangarEntry.opener = { a, l, t, s -> opened = "$a · $l · $t · skin $s" }
+                stage.wheel(Offset(1430f, 700f), 30)
+                stage.png(File(out, "ui-flight-loadout.png"))
+                stage.click("View in 3D")
+                com.bmscompanion.app.ui.screens.HangarEntry.opener = was
+                val weapons = kotlinx.coroutines.runBlocking { com.bmscompanion.app.data.Repo.weaponMap() }
+                val loads = com.bmscompanion.app.data.hangar.HangarClient.parseLoad(opened.split(" · ").getOrNull(1))
+                check(loads.isNotEmpty() && loads.all { it.key in weapons }, "View in 3D opens the Hangar on $opened")
+                stage.click("Bulk…")
+                stage.wheel(Offset(800f, 500f), 40)
+                check(stage.textNode("Give the orders") != null, "Order brigades in the bulk window")
+                stage.png(File(out, "ui-bulk-brigades.png"))
+                stage.click("Give the orders")
+                stage.click("Close")
+                check(cc.edits.count == edits + 2, "the callsign and the brigades' orders are one edit each")
+                cc.edits.undo(); cc.edits.undo(); CommandSession.changed(); stage.settle(4, 20)
+                check(cc.callsign(fl).startsWith(word), "both undone: ${cc.callsign(fl)}")
+                CommandSession.page = CmdPage.MAP; stage.settle(6, 20)
+            }
             // the inspector follows an edit of the selected objective
             run {
                 val cc = CommandSession.doc!!.core
@@ -722,7 +763,7 @@ object CommandVerify {
             CanvasLayersComposeScene(density = Density(1f), size = IntSize(w, h), coroutineContext = Dispatchers.Unconfined, composeSceneContext = context).also {
                 it.setContent {
                     CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalViewModelStoreOwner provides owner, LocalConfiguration provides Configuration(w, h)) {
-                        BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { CommandSection(null, local = true) } }
+                        BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { CommandSection(null, local = true) } }
                     }
                 }
             }
@@ -793,6 +834,11 @@ object CommandVerify {
         }
 
         fun hover(at: Offset) { ms += 50; edt { scene.sendPointerEvent(PointerEventType.Move, at, timeMillis = ms, type = PointerType.Mouse) }; settle(3, 10) }
+
+        fun wheel(at: Offset, notches: Int) {
+            repeat(notches) { ms += 16; edt { scene.sendPointerEvent(PointerEventType.Scroll, at, Offset(0f, 1f), timeMillis = ms, type = PointerType.Mouse) }; settle(1) }
+            settle(6, 15)
+        }
 
         fun drag(a: Offset, b: Offset) {
             ms += 50

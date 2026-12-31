@@ -10,6 +10,7 @@ and of the next README's pictures (`readme-next/`, applied at a release: see "Th
 | `images.txt` | where each guide picture comes from, with its crop |
 | `readme-images.txt` | the same for the README's pictures (`readme-next/screenshots`, quality 76, at most 960 px wide) |
 | `index-terms.txt` | the index: each term and the phrases searched for it |
+| `make_composites.py` | puts several pictures into one (the designs, the looks), before `make_images.py` |
 | `make_images.py` | turns the app's headless screenshots into `images/` (or, with `--readme`, `readme-next/screenshots`) |
 | `build_guide.py` | builds the PDF |
 
@@ -42,17 +43,23 @@ java command line that run uses. Put each check's pictures in a subfolder of one
 
 | Subfolder | Check | Notes |
 |---|---|---|
-| `docshots` | `--docshots <copy> <out> home setup dash-preflight dash-flying dash-map dash-ded fuel map map-live briefing comms radio kneeboards-all brief-cockpit wxmaker wdp reference threats arsenal files taxi phone-briefing phone-map phone-dash route:config route:hotas/f16 route:checklists route:harm route:bullseye route:airport/korea-kto/1784 route:groundchart/korea-kto/1784 route:command seg=1` | `pc-app.properties` with `planner_guide_seen=1`, so the Planner's Guide does not cover a page |
-| `planner` | `--docshots <copy> <out> planner:DATACARD planner:BRIEFING planner:MAP planner:DTC planner:POPUP planner:TOSS planner:PERFORMANCE` | a separate run with `planner_guide_seen=1`, or the Guide covers every page |
-| `weather-mission`, `weather-make` | `--docshots <copy> <out> route:mission` | `pc-app.properties` `mission_tab=WEATHER` and `weather_tab_page=0` / `1` |
+| `docshots` | `--docshots <copy> <out> home setup dash-preflight dash-flying dash-map dash-ded fuel map map-live briefing comms radio brief-cockpit wxmaker wx setup-display wdp reference threats arsenal files taxi phone-briefing phone-map phone-dash route:config route:hotas/f16 route:checklists route:harm route:bullseye route:airport/korea-kto/1784 route:groundchart/korea-kto/1784 route:command route:config route:about route:media seg=1` | `pc-app.properties` with `planner_guide_seen=1`, so the Planner's Guide does not cover a page |
+| `docshots/setup-bms-pc.png` | `--docshots <copy> <out> setups` with one more theater in the copy: `Korea KTO.tdf` copied as `Korea Custom.tdf`, its `name` changed to match, and its line added to `theater.lst`; put both back afterwards | shows a theater the app offers to import |
+| `olive`, `sand`, `light` | `--docshots <copy> <out> home` with `BMSC_LOOK=olive`, `=sand`, `=light` | the looks picture |
+| `designs` | `GET /api/pages/preview?design=<classic\|lineup\|airfield\|route\|plain>&side=<L\|R>&dark=<0\|1>&w=1024` of the running program, saved as `<design>-<side>-<dark>.png` | the briefing pages' designs |
+| `made` | `python docs/guide/make_composites.py <shots folder>` | from `designs/`, `docshots/` and the looks |
+| `gui` | windows of the real program (`--show`, `BMSC_ROUTE=<route>`, the scratch `APPDATA`): `kneeboards.png` (Plan → Kneeboards, the pages made), `dtc-stpt.png` (Planner → DTC → STPT), `carrier-chart.png` (a carrier's ground chart), `about.png` (Setup → Help → About) | a headless check never makes the pages at a PRINT and never reaches GitHub |
+| `planner` | `--docshots <copy> <out> planner:DATACARD planner:BRIEFING planner:MAP planner:ATO planner:POPUP planner:TOSS planner:PERFORMANCE` | a separate run with `planner_guide_seen=1`, or the Guide covers every page |
 | `mfdrender` | `--mfdrender <out>` | made-up MFD pictures |
 | `taxirender` | `--taxirender <out>` | |
 | `airfieldcard` | `--airfieldcardrender <out>` | |
 | `wxviewrender` | `--wxviewrender <copy> <out>` | |
 | `cmdrender` | `--cmdrender <copy> <out>` | |
+| `cmdprio` | `BMSC_CMDRENDER_ONLY=priorities` and `=priorities-top`, `--cmdrender <copy> <out>` | the team priorities, MissionData and the PAKs (the copy needs `User\Config`) |
+| `notes` | `--planneroutcome notes <out> <copy>` (pictures in `notes/`) | the Noteboard's editor |
+| `server` | the server page's window, `BMSC_SHOW_ADDRESS=192.168.1.20` | |
 | `print` | `--planneroutcome print <out> <copy>` (pictures in `print/`) | writes kneeboard pages into the copy |
 | `browser` | `--planneroutcome browser <out> <copy>` (pictures in `browser/`) | writes a cartridge into the copy |
-| `shell` | `--planneroutcome shell <out> <briefing.txt> <Fixture.ini>` (pictures in `shell/`) | the briefing and cartridge copied out under neutral names |
 | `vr` | the PC program started with `--tray`, `BMSC_PORT=47491` and the scratch `APPDATA`, then `msedge --headless=new --window-size=640,1024 --virtual-time-budget=45000 --screenshot=board<n>.png http://127.0.0.1:47491/kneeboard/<n>` for boards 1, 2 and 4 | |
 | `hangar` | `--hangarrender <out> <BMS folder>` (`real-f-16cm-52-pc.png`: the PC's real scene of the BMS model) | reads only |
 
@@ -60,11 +67,12 @@ java command line that run uses. Put each check's pictures in a subfolder of one
 
 No Windows user name, pilot callsign, absolute user path, LAN address or PC name may show. The pilot callsign comes from
 the registry and shows on the Planner's DTC page (MAIN tab), so that tab is not used; the Planner's DTC picture is the
-shell check's, whose cartridge is named `Fixture.ini`. Crop (`images.txt`) or leave out any picture that shows one.
+STPT tab's, from a copy whose cartridge and callsign name no one. Crop (`images.txt`) or leave out any picture that shows one.
 
 ### 4. Build
 
 ```
+python docs/guide/make_composites.py <shots folder>        # <shots folder>/made
 python docs/guide/make_images.py <shots folder>            # docs/guide/images
 python docs/guide/make_images.py <shots folder> --readme   # readme-next/screenshots
 python docs/guide/build_guide.py                           # dist/BMS-Companion-User-Guide-<version>.pdf

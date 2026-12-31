@@ -55,6 +55,7 @@ import com.bmscompanion.app.data.mission.NoteBlock
 import com.bmscompanion.app.data.mission.NoteRow
 import com.bmscompanion.app.data.mission.Noteboards
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -105,7 +106,7 @@ fun NoteboardEditor(board0: Int, modifier: Modifier = Modifier, n: Int = 0, side
             if (onDone != null) Btn("Done", primary = true, probe = "$probe/Done") { scope.launch { Noteboards.flush() }; onDone() }
         }
         val line = listOfNotNull(
-            st?.mission?.let { "For $it" } ?: "No mission yet: PRINT in BMS (or Populate in WDP mode) and the notes are kept for that flight",
+            st?.mission?.let { "For $it" } ?: "No mission yet: PRINT in BMS (or Populate in Planner mode) and the notes are kept for that flight",
             "carried from an earlier mission".takeIf { st?.carried == true },
         ).joinToString("  ·  ")
         Text(line, color = Hud.TextDim, fontSize = fingerSp(11f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -219,7 +220,7 @@ private fun BlockEditor(board: Int, block: NoteBlock, first: Boolean, last: Bool
             NoteBlock.COMMS, NoteBlock.STEERPOINTS, NoteBlock.FUEL -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     when (briefingRows) {
-                        null, 0 -> "From the briefing: nothing yet (PRINT in BMS, or Populate in WDP mode)."
+                        null, 0 -> "From the briefing: nothing yet (PRINT in BMS, or Populate in Planner mode)."
                         else -> if (block.type == NoteBlock.FUEL) "Worked out from the flight plan with the Fuel plan card's settings." else "From the briefing: $briefingRows rows."
                     } + " At most:",
                     color = Hud.TextDim, fontSize = fingerSp(12f), modifier = Modifier.weight(1f, fill = false),
@@ -244,7 +245,7 @@ private fun Toggle(on: Boolean) {
     Box(
         // a panel switch: a hairline slot, the lever brass when on (no filled track)
         Modifier.size(width = 34.dp, height = 20.dp).clip(RoundedCornerShape(3.dp))
-            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp)),
+            .border(1.dp, if (on) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp)),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Box(Modifier.padding(horizontal = 3.dp).size(14.dp).clip(RoundedCornerShape(2.dp)).background(if (on) Hud.Amber else Hud.TextFaint))

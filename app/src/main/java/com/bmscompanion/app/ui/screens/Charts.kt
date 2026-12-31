@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.theme.hudRound
 import android.graphics.Bitmap
@@ -92,6 +94,7 @@ import com.bmscompanion.app.ui.components.ZoomMath
 import com.bmscompanion.app.ui.components.wheelZoom
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -140,7 +143,7 @@ private fun ChartStrip(title: String, list: List<ChartRef>, nav: NavHostControll
                         AssetImage(c.file, Modifier.fillMaxSize().padding(2.dp), ContentScale.Fit, sample = 8)
                         if (c.pages.size > 1) Text(
                             "${c.pages.size} pages",
-                            Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(6.dp)).background(Hud.Bg.copy(alpha = 0.75f)).padding(horizontal = 5.dp, vertical = 2.dp),
+                            Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(6.dp)).background(Hud.veil(Hud.Bg, 0.75f)).padding(horizontal = 5.dp, vertical = 2.dp),
                             fontSize = 10.sp, color = Hud.Text,
                         )
                     }
@@ -201,7 +204,7 @@ fun ChartViewerScreen(
     // Upd Kneeboard opens over the viewer from its Add to kneeboard (1.4.2)
     Box(Modifier.fillMaxSize()) {
     Column(
-        Modifier.fillMaxSize().background(Hud.Bg)
+        Modifier.fillMaxSize().hudGround()
             // ← → (and page up/down) turn the page and then carry on into the next chart, Esc closes
             .chartKeys(focusKey = file to page, onPrev = { step(-1) }, onNext = { step(1) }, onClose = close),
     ) {
@@ -238,7 +241,7 @@ fun ChartViewerScreen(
 @Composable
 private fun PageBar(page: Int, pages: Int, canPrev: Boolean, canNext: Boolean, onStep: (Int) -> Unit, onPage: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Hud.Surface).padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().hudPlate().padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -262,15 +265,15 @@ private fun PageBar(page: Int, pages: Int, canPrev: Boolean, canNext: Boolean, o
 
 /** Turning the page is the thing you do most in a chart, often with gloves or a shaky hand: give it a big target. */
 @Composable
-private fun PageKey(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+private fun PageKey(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) { com.bmscompanion.app.ui.theme.Steady {
     Box(
         Modifier.size(52.dp).clip(hudRound(14))
             .background(if (enabled) Hud.Surface3 else Hud.Surface2)
-            .border(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.55f) else Hud.Outline.copy(alpha = 0.4f), hudRound(14))
+            .border(1.dp, if (enabled) Hud.Amber.ink(0.55f) else Hud.Outline.copy(alpha = 0.4f), hudRound(14))
             .let { if (enabled) it.clickable(onClick = onClick) else it },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = if (enabled) Hud.Amber else Hud.TextFaint, modifier = Modifier.size(30.dp)) }
-}
+} }
 
 /** Zoom: how far the page is allowed in, and how it gets there (a wheel notch and a button press are ZoomMath's). */
 private const val MAX_ZOOM = 8f
@@ -374,7 +377,7 @@ fun ZoomableBitmap(b: Bitmap, modifier: Modifier, background: Color = Color.Whit
             ZoomKey(Icons.Default.FitScreen, "Fit the page", enabled = zoomedIn) { zoomAbout(centre, 1f, smooth = true) }
         }
         // a kneeboard says nothing it does not have to
-        if (!Hud.onPaper) Text("Swipe to turn the page · double-tap to zoom", Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Hud.Bg.copy(alpha = 0.92f), RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp, color = Hud.TextDim)
+        if (!Hud.onPaper) Text("Swipe to turn the page · double-tap to zoom", Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Hud.veil(Hud.Bg, 0.92f), RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp, color = Hud.TextDim)
     }
 }
 

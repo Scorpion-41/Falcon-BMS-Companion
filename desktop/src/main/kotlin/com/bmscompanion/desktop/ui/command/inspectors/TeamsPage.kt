@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui.command.inspectors
 
+import com.bmscompanion.app.ui.components.rowBand
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.desktop.ui.command.teamLead
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +51,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import com.bmscompanion.desktop.ui.command.CmdPage
 import com.bmscompanion.desktop.ui.command.CmdPageView
 import com.bmscompanion.desktop.ui.command.CommandSession
+import com.bmscompanion.desktop.ui.command.Fold
+import com.bmscompanion.desktop.ui.command.Tip
 import com.bmscompanion.desktop.ui.command.DeskButton
 import com.bmscompanion.desktop.ui.command.FactRow
 import com.bmscompanion.desktop.ui.command.MiniChip
@@ -71,7 +77,7 @@ object TeamsPage : CmdPageView {
             EdDialogHost()
             val tea = core.tea
             Strip {
-                Text("TEAMS", color = Hud.TextDim, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                Text("TEAMS", color = Hud.Label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                 core.teams.forEachIndexed { n, e ->
                     MiniChip("$n ${core.teamName(n)}", sel == n, teamInk(e.team.teamColor), lead = core.teamLead(n)) { sel = n }
                 }
@@ -92,9 +98,13 @@ object TeamsPage : CmdPageView {
             if (!tea.editable) EdNote("The team part could not be read exactly: it is shown, not edited.", Hud.Amber)
             val n = sel.coerceIn(0, core.teams.size - 1)
             // (a definite width inside the sideways scroll, or the headings' weighted text has none)
-            val vs = rememberScrollState()
+            val vs = rememberScrollState(scrollForCheck)
             val hs = rememberScrollState()
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth().shiftWheel(hs)) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().shiftWheel(hs)) {
+            // the three priority tables side by side where the page has the room, else two and one below
+            val room = maxWidth - CMD_BAR - 16.dp
+            val across = if (room >= 928.dp) 3 else 2
+            val priorityWidth = ((room - 14.dp * (across - 1)) / across).coerceIn(300.dp, 344.dp)
             Column(Modifier.fillMaxSize().padding(end = CMD_BAR, bottom = CMD_BAR).verticalScroll(vs).horizontalScroll(hs).padding(8.dp).width(1080.dp)) {
                 Matrix(ctx)
                 Spacer(Modifier.height(10.dp))
@@ -104,10 +114,11 @@ object TeamsPage : CmdPageView {
                     EdColumn(300.dp) { Actions(ctx, n) }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    EdColumn(300.dp) { Priorities(ctx, n, "objective") }
-                    EdColumn(260.dp) { Priorities(ctx, n, "unit") }
-                    EdColumn(300.dp) { Priorities(ctx, n, "mission") }
+                Fold("What ${core.teamName(n)} attacks first", "team_priorities") {
+                    EdNote("The planner scores each mission it considers with these: 0 rules a target or a mission type out, 100 puts it first. BMS changes them only when the pilot sets the priorities in the campaign.")
+                    TeamOps.PRIORITY_KINDS.chunked(across).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { row.forEach { EdColumn(priorityWidth) { Priorities(ctx, n, it) } } }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Tasking(ctx, n)
@@ -135,7 +146,7 @@ object TeamsPage : CmdPageView {
             Text("CONTROLLED BY", color = Hud.TextFaint, fontSize = 9.5.sp, modifier = Modifier.width(130.dp).padding(start = 5.dp))
         }
         teams.forEachIndexed { i, e ->
-            Row(Modifier.padding(start = 6.dp).height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.rowBand(i).padding(start = 6.dp).height(28.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.width(150.dp), verticalAlignment = Alignment.CenterVertically) {
                     core.teamLead(i)()
                     Text("$i ${core.teamName(i)}" + if (i !in used) " (none)" else "", color = if (i in used) Hud.Text else Hud.TextFaint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -149,7 +160,6 @@ object TeamsPage : CmdPageView {
                 }
                 EdMenu(e.team.cteam, teams.indices.map { it to "$it ${core.teamName(it)}" }, core.partEditable("tea"), modifier = Modifier.width(130.dp), lead = { core.teamLead(it) }) { c -> ctx.edit(TeamOps.controller(core, i, c)) }
             }
-            Rule(0.1f)
         }
         EdNote("A team is friendly to the team that controls it. BMS reads each row as that team's view, so a war is usually set both ways (the Checks page names a one-sided one).")
     }
@@ -254,29 +264,65 @@ object TeamsPage : CmdPageView {
         }
     }
 
+    /** For the renders: how far down the page opens. */
+    internal var scrollForCheck = 0
+
+    /** Which tables are sorted by their value, highest first (else by name). */
+    private val byValue = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+
     @Composable
     private fun Priorities(ctx: CmdContext, n: Int, which: String) {
         val core = ctx.core
-        val t = core.teams[n].team
-        val (arr, title, nameOf) = when (which) {
-            "objective" -> Triple(t.objtypePriority, "Objective priorities", { i: Int -> core.string(500 + i)?.trim()?.ifEmpty { null } ?: "Type $i" })
-            "unit" -> Triple(t.unittypePriority, "Unit type priorities", { i: Int -> "Unit type $i" })
-            else -> Triple(t.missionPriority, "Mission priorities", { i: Int -> core.string(CampaignArchive.MISSION_STRINGS + i)?.trim()?.ifEmpty { null } ?: "Mission $i" })
+        val arr = TeamOps.priorities(core.teams[n].team, which)
+        val can = core.partEditable("tea")
+        val team = core.teamName(n)
+        val title = when (which) { "objective" -> "Target types"; "unit" -> "Unit types"; else -> "Mission types" }
+        val value = byValue[which] == true
+        EdHeading(title) {
+            Text("Sort  ", color = Hud.TextFaint, fontSize = 11.sp)
+            MiniChip("Name", !value) { byValue[which] = false }
+            Spacer(Modifier.width(4.dp))
+            MiniChip("Value", value) { byValue[which] = true }
         }
-        var open by remember(which) { mutableStateOf(false) }
-        EdHeading("$title (${arr.size})") { Text(if (open) "Fold" else "Show all", color = Hud.Amber, fontSize = 11.sp, modifier = Modifier.clickable { open = !open }) }
-        val shown = if (open) arr.indices.toList() else arr.indices.filter { arr[it] > 0 }.take(10)
-        for (i in shown) {
-            Row(Modifier.fillMaxWidth().height(23.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$i", color = Hud.TextFaint, fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(22.dp))
-                Text(nameOf(i), color = Hud.Text, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                EdField("${arr[i]}", core.partEditable("tea"), mono = true, width = 56.dp, align = TextAlign.End) { s ->
-                    s.trim().toIntOrNull()?.let { ctx.edit(TeamOps.priority(core, n, which, i, it)) } ?: run { CommandSession.status = "A priority is a number from 0 to 255." }
+        val reset = remember(core.file, n, which) { TeamOps.resetValues(core, n, which) }
+        EdButtons {
+            DeskButton("Reset to the start's values".takeIf { core.startFile != null } ?: "Reset to BMS's defaults", enabled = can && reset != null && !reset.first.contentEquals(arr), tip = reset?.let { "Puts back ${it.second}" } ?: "The start and BMS's defaults could not be read") {
+                reset?.let { (v, from) -> ctx.edit(TeamOps.setPriorities(core, n, which, v, "$title of $team: $from")) }
+            }
+            CopyFrom(core, n, can) { o -> ctx.edit(TeamOps.setPriorities(core, n, which, TeamOps.priorities(core.teams[o].team, which), "$title of $team copied from ${core.teamName(o)}")) }
+        }
+        val named = arr.indices.mapNotNull { i -> TeamOps.priorityName(core, which, i)?.let { i to it } }
+        val shown = if (value) named.sortedWith(compareByDescending<Pair<Int, String>> { arr[it.first] }.thenBy { it.second.lowercase() }) else named.sortedBy { it.second.lowercase() }
+        for ((row, p) in shown.withIndex()) androidx.compose.runtime.key(p.first) {
+            val (i, name) = p
+            Row(Modifier.fillMaxWidth().rowBand(row).height(23.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val label: @Composable () -> Unit = { Text(name, color = if (arr[i] > 0) Hud.Text else Hud.TextFaint, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(128.dp)) }
+                val words = if (which == "mission") TeamOps.MISSION_WORDS.getOrNull(i) else null
+                if (words != null) Tip("$name: $words") { label() } else label()
+                PriorityBar(arr[i], can, Modifier.weight(1f)) { ctx.edit(TeamOps.priority(core, n, which, i, it)) }
+                Spacer(Modifier.width(8.dp))
+                EdField("${arr[i]}", can, mono = true, width = 44.dp, align = TextAlign.End) { s ->
+                    s.trim().toIntOrNull()?.takeIf { it in 0..100 }?.let { ctx.edit(TeamOps.priority(core, n, which, i, it)) } ?: run { CommandSession.status = "A priority is a number from 0 to 100." }
                 }
             }
-            Rule(0.08f)
         }
-        if (!open && arr.count { it > 0 } > 10) EdNote("${arr.count { it > 0 } - 10} more above 0 …")
+    }
+
+    /** Another team's table taken over: a button opening the list of teams. */
+    @Composable
+    private fun CopyFrom(core: CommandSave, n: Int, enabled: Boolean, onPick: (Int) -> Unit) {
+        var open by remember { mutableStateOf(false) }
+        Box {
+            DeskButton("Copy from team ▾", enabled = enabled && core.teams.size > 1) { open = true }
+            DropdownMenu(open, { open = false }, modifier = Modifier.hudPlate()) {
+                core.teams.indices.filter { it != n }.forEach { o ->
+                    DropdownMenuItem(
+                        text = { Row(verticalAlignment = Alignment.CenterVertically) { core.teamLead(o)(); Text(core.teamName(o), color = Hud.Text, fontSize = 12.sp) } },
+                        onClick = { open = false; onPick(o) }, modifier = Modifier.height(26.dp),
+                    )
+                }
+            }
+        }
     }
 
     @Composable
@@ -300,8 +346,8 @@ object TeamsPage : CmdPageView {
                 Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
                     listOf("MISSION" to 140, "TARGET" to 170, "TOT" to 100, "WHO" to 70, "PRIO" to 50).forEach { (h, w) -> Text(h, color = Hud.TextFaint, fontSize = 9.5.sp, modifier = Modifier.width(w.dp)) }
                 }
-                atm.requests.take(200).forEach { r ->
-                    Row(Modifier.fillMaxWidth().height(22.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                atm.requests.take(200).forEachIndexed { row, r ->
+                    Row(Modifier.fillMaxWidth().rowBand(row).height(22.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(core.string(CampaignArchive.MISSION_STRINGS + r.mission)?.trim() ?: "${r.mission}", color = Hud.Text, fontSize = 11.5.sp, maxLines = 1, modifier = Modifier.width(140.dp))
                         Text(core.objective(r.target)?.let { com.bmscompanion.desktop.bridge.command.ObjectiveOps.displayName(core, it) } ?: core.unit(r.target)?.let { "unit ${it.campId}" } ?: "${r.target}", color = Hud.TextDim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(170.dp))
                         Text(if (r.tot > 0) CampaignArchive.clock(r.tot) else "", color = Hud.TextDim, fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(100.dp))
@@ -309,7 +355,6 @@ object TeamsPage : CmdPageView {
                         Text("${r.priority}", color = Hud.TextDim, fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(50.dp))
                         Text("✕", color = if (can) Hud.Red else Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.clickable(enabled = can) { ctx.edit(TeamOps.removeRequest(core, n, r)) })
                     }
-                    Rule(0.08f)
                 }
                 if (atm.requests.size > 200) EdNote("${atm.requests.size - 200} more requests are not listed.")
                 if (atm.requests.isEmpty()) EdNote("No mission requests waiting.")
@@ -319,13 +364,12 @@ object TeamsPage : CmdPageView {
                     Text("AIRBASE", color = Hud.TextFaint, fontSize = 9.5.sp, modifier = Modifier.width(170.dp))
                     Text("SCHEDULE (32 SLOTS)", color = Hud.TextFaint, fontSize = 9.5.sp)
                 }
-                atm.airbases.forEach { a ->
-                    Row(Modifier.fillMaxWidth().height(22.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                atm.airbases.forEachIndexed { row, a ->
+                    Row(Modifier.fillMaxWidth().rowBand(row).height(22.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(core.objective(a.id)?.let { com.bmscompanion.desktop.bridge.command.ObjectiveOps.displayName(core, it) } ?: core.unit(a.id)?.let { "unit ${it.campId}" } ?: "${a.id}", color = Hud.Text, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(170.dp))
                         Text(a.schedule.joinToString("") { b -> val x = b.toInt() and 0xFF; if (x == 0) "·" else if (x < 10) "$x" else "+" }, color = Hud.TextDim, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1)
                         Text("✕", color = if (can) Hud.Red else Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.clickable(enabled = can) { ctx.edit(TeamOps.removeSchedule(core, n, a)) })
                     }
-                    Rule(0.08f)
                 }
                 if (atm.airbases.isEmpty()) EdNote("No airbase schedules (BMS plans them again).")
             }

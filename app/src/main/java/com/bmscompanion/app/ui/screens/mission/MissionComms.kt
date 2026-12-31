@@ -1,5 +1,8 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.bandHead
+import com.bmscompanion.app.ui.components.BandedRows
+import com.bmscompanion.app.ui.components.bandRow
 import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
@@ -110,9 +113,9 @@ fun LadderCard(comms: List<CommEntry>, tunedUhf: Int, presets: List<MergedPreset
         },
     ) {
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-            Text("AGENCY", Modifier.weight(1f), fontSize = 10.sp, color = Hud.TextFaint)
-            Text("UHF", Modifier.width(104.dp), fontSize = 10.sp, color = Hud.TextFaint)
-            Text("VHF", Modifier.width(96.dp), fontSize = 10.sp, color = Hud.TextFaint)
+            Text("AGENCY", Modifier.weight(1f), fontSize = 10.sp, color = Hud.LabelFaint, fontWeight = if (Hud.onPaper) null else FontWeight.SemiBold)
+            Text("UHF", Modifier.width(104.dp), fontSize = 10.sp, color = Hud.LabelFaint, fontWeight = if (Hud.onPaper) null else FontWeight.SemiBold)
+            Text("VHF", Modifier.width(96.dp), fontSize = 10.sp, color = Hud.LabelFaint, fontWeight = if (Hud.onPaper) null else FontWeight.SemiBold)
         }
         var lastGroup: String? = null
         comms.forEachIndexed { i, c ->
@@ -121,7 +124,7 @@ fun LadderCard(comms: List<CommEntry>, tunedUhf: Int, presets: List<MergedPreset
             val isTuned = tuned != null && c.uhf == tuned
             Column(
                 // the tuned agency: a thin brass bar down its edge and its UHF in brass (the overhaul: never a filled row)
-                Modifier.fillMaxWidth().then(if (isTuned) Modifier.tunedMark() else Modifier).padding(vertical = 4.dp, horizontal = 2.dp).padding(start = if (isTuned) 6.dp else 0.dp),
+                Modifier.bandRow().fillMaxWidth().then(if (isTuned) Modifier.tunedMark() else Modifier).padding(vertical = 4.dp, horizontal = 2.dp).padding(start = if (isTuned) 6.dp else 0.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -146,7 +149,7 @@ fun LadderCard(comms: List<CommEntry>, tunedUhf: Int, presets: List<MergedPreset
 private fun Freq(f: String?, ch: Int?, modifier: Modifier, tuned: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // figures in the text ink; brass only for the one tuned (the overhaul, pilot review #25)
-        Text(f ?: "—", style = LocalExtra.current.monoSmall.copy(fontSize = 13.sp), color = if (f == null) Hud.TextFaint else if (tuned) Hud.Amber else Hud.Text)
+        Text(f ?: "—", style = LocalExtra.current.monoSmall.copy(fontSize = 13.sp), fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = if (f == null) Hud.TextFaint else if (tuned) Hud.Amber else Hud.Text)
         // in brackets, as the Planner's radio page writes it: "254.725 15" read as one number
         if (ch != null) Text(" [$ch]", style = LocalExtra.current.monoSmall, color = Hud.TextDim)
     }
@@ -187,8 +190,18 @@ fun PresetCard(merged: MergedMission, activePreset: Int) {
         if (changed) {
             PresetColumn("UHF", Hud.Amber, uhf, activePreset, comm?.comm1)
             if (vhf.isNotEmpty()) { Spacer(Modifier.height(8.dp)); PresetColumn("VHF", Hud.Cyan, vhf, 0, comm?.comm2) }
+        } else if (!Hud.onPaper && vhf.isNotEmpty()) {
+            // one line across both radios, so preset 7 is on one shaded strip on either side
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("UHF", Modifier.weight(1f), style = LocalExtra.current.overline, color = Hud.Label)
+                Text("VHF", Modifier.weight(1f), style = LocalExtra.current.overline, color = Hud.Label)
+            }
+            for (i in 0 until maxOf(uhf.size, vhf.size)) Row(Modifier.bandRow().fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f)) { uhf.getOrNull(i)?.let { PresetRow(it, it.ch == activePreset && activePreset > 0, it.ch == comm?.comm1) } }
+                Box(Modifier.weight(1f)) { vhf.getOrNull(i)?.let { PresetRow(it, false, it.ch == comm?.comm2) } }
+            }
         } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) { PresetColumn("UHF", Hud.Amber, uhf, activePreset, comm?.comm1) }
+            BandedRows(Modifier.weight(1f), marked = true) { PresetColumn("UHF", Hud.Amber, uhf, activePreset, comm?.comm1) }
             if (vhf.isNotEmpty()) Column(Modifier.weight(1f)) { PresetColumn("VHF", Hud.Cyan, vhf, 0, comm?.comm2) }
         }
         if (settings.isNotEmpty()) {
@@ -201,16 +214,16 @@ fun PresetCard(merged: MergedMission, activePreset: Int) {
 @Composable
 private fun PresetColumn(label: String, ink: androidx.compose.ui.graphics.Color, rows: List<MergedPreset>, active: Int, atLoad: Int?) {
     if (rows.isEmpty()) return
-    Text(label, style = LocalExtra.current.overline, color = Hud.TextDim)
+    Text(label, style = LocalExtra.current.overline, color = Hud.Label)
     rows.forEach { PresetRow(it, it.ch == active && active > 0, it.ch == atLoad) }
 }
 
 @Composable
 private fun PresetRow(p: MergedPreset, active: Boolean, atLoad: Boolean) {
-    Column(Modifier.fillMaxWidth().then(if (active) Modifier.tunedMark() else Modifier).padding(vertical = 2.dp).padding(start = if (active) 6.dp else 0.dp)) {
+    Column(Modifier.bandRow().fillMaxWidth().then(if (active) Modifier.tunedMark() else Modifier).padding(vertical = 2.dp).padding(start = if (active) 6.dp else 0.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("%2d".format(p.ch), Modifier.width(24.dp), style = LocalExtra.current.monoSmall, color = Hud.TextFaint)
-            Text(p.freq, Modifier.width(66.dp), style = LocalExtra.current.monoSmall, color = if (p.changed) PlanInk else if (active) Hud.Amber else Hud.Text)
+            Text(p.freq, Modifier.width(66.dp), style = LocalExtra.current.monoSmall, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = if (p.changed) PlanInk else if (active) Hud.Amber else Hud.Text)
             Text(p.comment ?: "", Modifier.weight(1f), fontSize = 11.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (atLoad) Text("LOAD", fontSize = 9.sp, color = Hud.Green, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
         }
@@ -225,10 +238,10 @@ private fun PresetRow(p: MergedPreset, active: Boolean, atLoad: Boolean) {
 /** "TACAN  94X  [PLAN]", and under a key only WDP writes, what is not established about it. */
 @Composable
 private fun RadioSettingRow(s: MergedSetting) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+    Column(Modifier.bandRow().fillMaxWidth().padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(s.label, Modifier.width(96.dp), fontSize = 12.sp, color = Hud.TextDim)
-            Text(s.value, Modifier.weight(1f), style = LocalExtra.current.monoSmall, color = if (s.source == PlanItemSource.PLAN) PlanInk else Hud.Text, maxLines = 1)
+            Text(s.label, Modifier.width(96.dp), fontSize = 12.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight())
+            Text(s.value, Modifier.weight(1f), style = LocalExtra.current.monoSmall, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = if (s.source == PlanItemSource.PLAN) PlanInk else Hud.Text, maxLines = 1)
             PlanTags(s.source == PlanItemSource.PLAN, s.notInJet, compact = true)
         }
         s.was?.let { Text("cartridge: $it", fontSize = 10.sp, color = Hud.TextFaint, modifier = Modifier.padding(start = 96.dp)) }
@@ -271,14 +284,14 @@ fun IffCard(merged: MergedMission) {
 @Composable
 fun RawCard(title: String, s: RawSection, initiallyOpen: Boolean = false) {
     CollapsibleCard(title, initiallyOpen = initiallyOpen, accent = Hud.TextDim) {
-        Column(Modifier.horizontalScroll(rememberScrollState())) {
+        BandedRows(Modifier.horizontalScroll(rememberScrollState()), bleed = 0.dp, minRow = 22.dp) {
             s.rows.forEach { row ->
                 Row {
                     row.forEachIndexed { i, cell ->
                         Text(cell, style = LocalExtra.current.monoSmall, color = if (i == 0) Hud.TextDim else Hud.Text, modifier = Modifier.width(if (i == 0) 150.dp else 76.dp).padding(end = 6.dp), maxLines = 1)
                     }
                 }
-                Spacer(Modifier.height(2.dp))
+                if (Hud.onPaper) Spacer(Modifier.height(2.dp))
             }
         }
     }

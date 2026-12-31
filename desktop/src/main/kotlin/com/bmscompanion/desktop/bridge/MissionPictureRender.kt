@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +39,7 @@ import java.io.File
 /**
  * `--mappicturerender <a copy of the BMS folder> <out folder>` — one mission picture for every map, looked at side by
  * side (docs/DATA-STORES.md, "One mission picture"): the copy's printed flight drawn by the Mission section's map in
- * EZBoards mode after PRINT (`/api/mission` with its ground picture, [MissionGrounds]) and by the Planner's Map page
+ * BMS briefing mode after PRINT (`/api/mission` with its ground picture, [MissionGrounds]) and by the Planner's Map page
  * with that flight open, each at 1400 x 900 dp with every layer at its default, into `<out>/picture-mission.png` and
  * `<out>/picture-planner.png`. The Mission map is also timed while panning (a live tick four times a second), with the
  * mission's threats and again with every spotted site (`picture-mission-allsites.png`, the 1.3.8 test builds' picture
@@ -72,12 +73,12 @@ internal object MissionPictureRender {
         if (flight == null || theater == null) return@buildString
         val airports = runBlocking { Repo.airportSet(theater.airportSet) }
 
-        // ---- the Mission section's map, EZBoards mode after PRINT, from the PC's own /api/mission
+        // ---- the Mission section's map, BMS briefing mode after PRINT, from the PC's own /api/mission
         Bridge.startForCheck()
         MissionLink.useThisPc()
         val m = client.decodeFromString(MissionData.serializer(), Bridge.handle(ApiRequest("GET", "/api/mission", emptyMap(), ByteArray(0))).body.toString(Charsets.UTF_8))
         val info = client.decodeFromString(BridgeInfo.serializer(), Bridge.handle(ApiRequest("GET", "/api/info", emptyMap(), ByteArray(0))).body.toString(Charsets.UTF_8))
-        check("EZBoards mode's /api/mission carries the ground picture", m.ground != null,
+        check("BMS briefing mode's /api/mission carries the ground picture", m.ground != null,
             "${m.ground?.airDefences?.size} sites, ${m.ground?.units?.size} units, ${m.ground?.packageRoutes?.size} package routes, ${m.tracks.size} tracks")
         val pts = flight.route.filter { it.x != 0.0 || it.y != 0.0 }
         val cx = (pts.maxOf { it.x } + pts.minOf { it.x }) / 2
@@ -203,7 +204,7 @@ internal object MissionPictureRender {
         val hDp = 900
         val scene = ImageComposeScene(wDp, hDp, Density(1f)) {
             CompositionLocalProvider(LocalConfiguration provides Configuration(wDp, hDp)) {
-                BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { content() } }
+                BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { content() } }
             }
         }
         try {

@@ -47,7 +47,7 @@ object MagVar {
     /** For the checks: a variation map to use for [theater] instead of asking the PC. */
     fun put(theater: String, grid: CampMagVar?) { grids[theater] = grid; asked += theater }
 
-    /** The theater the Mission section shows: WDP mode's populated one, else the one BMS is on. */
+    /** The theater the Mission section shows: Planner mode's populated one, else the one BMS is on. */
     private fun theaterNow(): String? {
         val info = MissionLink.info.value
         val populated = MissionLink.mission.value?.populated?.theater?.takeIf { info.wdpMode && it.isNotBlank() }
@@ -76,7 +76,11 @@ object MagVar {
 
     /** The variation map's figure at [north]/[east] feet, asking the PC for the map once per theater. */
     fun grid(north: Double, east: Double): Double? {
-        val t = theaterNow() ?: return null
+        return gridOf(theaterNow() ?: return null, north, east)
+    }
+
+    /** The same for a named theater (the Planner's may be another than the Mission section's). */
+    fun gridOf(t: String, north: Double, east: Double): Double? {
         if (t !in grids && asked.add(t)) scope.launch {
             val a = runCatching { MissionLink.campaignMagVar(t) }.getOrNull()
             if (a != null && a.reached) grids[t] = a.value?.takeIf { a.ok } else asked.remove(t)

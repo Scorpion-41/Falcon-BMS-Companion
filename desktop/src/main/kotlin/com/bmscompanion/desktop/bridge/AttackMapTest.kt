@@ -46,7 +46,7 @@ import kotlin.math.hypot
  *   nothing left waiting; there is no Send to DataCard), and the card's **Save DTC** after it writes byte-identical
  *   `[NAV OFFSETS]`, the other reference's lines cleared (D88), and the cartridge as saved then lays out the same attack
  *   (150 ft) with only the mode's OA pair; a save that fails leaves the card as it was, and says so;
- * - EZBoards mode's cartridge attack ([PlanMerge.cartridgeAttack]) is that same attack.
+ * - BMS briefing mode's cartridge attack ([PlanMerge.cartridgeAttack]) is that same attack.
  *
  * Then **IP STPT at the VRP** on Pop-up and TOSS: one question with both points (finish the Input Panel first; how to
  * delete it on DTC → STPT) and each slot's overwrite words; Cancel changes nothing; Create places it, makes VIP-TO-TGT
@@ -300,14 +300,14 @@ internal object AttackMapTest {
                 differsCartridge(savedModel, pageModel) == null, differsCartridge(savedModel, pageModel) ?: "${savedModel?.runIn?.size} path points")
             val d1 = mapNow()
             check("the Map page now captions it as in the cartridge", d1.drawn?.saved == true && d1.attack == null, "saved ${d1.drawn?.saved}, extra ${d1.attack != null}")
-            // EZBoards mode lays the cartridge out on BMS's route: here the flight's own waypoints stand in for it
+            // BMS briefing mode lays the cartridge out on BMS's route: here the flight's own waypoints stand in for it
             val route = com.bmscompanion.app.data.mission.MissionRoute(
                 file = "", save = file.name, kind = "", modified = 0L,
                 steerpoints = flight.route.mapIndexed { i, wp -> com.bmscompanion.app.data.mission.DtcPoint(n = if (wp.n > 0) wp.n else i + 1, x = wp.x, y = wp.y, altFt = wp.altFt, action = wp.action) },
             )
-            val ez = parsed?.let { PlanMerge.cartridgeAttack(MissionData(dtc = it, route = route)) }
-            check("EZBoards mode's cartridge attack is the same attack (start → PUP → TGT: no profile known there)",
-                differsCartridge(ez, pageModel) == null && ez?.runIn?.size == 3, differsCartridge(ez, pageModel) ?: "${ez?.runIn?.size} path points")
+            val drawn = parsed?.let { PlanMerge.cartridgeAttack(MissionData(dtc = it, route = route)) }
+            check("BMS briefing mode's cartridge attack is the same attack (start → PUP → TGT: no profile known there)",
+                differsCartridge(drawn, pageModel) == null && drawn?.runIn?.size == 3, differsCartridge(drawn, pageModel) ?: "${drawn?.runIn?.size} path points")
 
             // ---- the same Save to DTC filled the DataCard (1.3.8: no Send to DataCard), then the card's Save DTC: byte for byte the page's
             val layout = runCatching { runBlocking { Repo.wdpForm(page.form) } }.getOrNull()
@@ -583,7 +583,7 @@ internal object AttackMapTest {
                 // the same flight in the other mode is another mission too
                 Repo.putString(epochKey, seen(flight.row.callsign))
                 edt { AttackFocus.touch(WdpPage.HADB) }
-                Repo.putString(epochKey, seen(flight.row.callsign).replace("\"${com.bmscompanion.app.data.mission.MissionMode.WDP}\"", "\"${com.bmscompanion.app.data.mission.MissionMode.EZBOARDS}\""))
+                Repo.putString(epochKey, seen(flight.row.callsign).replace("\"${com.bmscompanion.app.data.mission.MissionMode.WDP}\"", "\"${com.bmscompanion.app.data.mission.MissionMode.BRIEFING}\""))
                 edt { AttackFocus.restore() }
                 check("…nor on the same flight in the other mode", AttackFocus.profile == null, "${AttackFocus.profile}")
                 // where AttackFocus.clear runs (a new mission, Re-read DTC, the delivery cleared) the kept one goes too

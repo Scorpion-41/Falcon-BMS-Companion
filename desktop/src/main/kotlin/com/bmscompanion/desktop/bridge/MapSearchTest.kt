@@ -2,6 +2,7 @@
 
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +60,7 @@ object MapSearchTest {
             ImageComposeScene(w, h, Density(1f)) {
                 CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalViewModelStoreOwner provides owner) {
                     val nav = rememberNavController()
-                    BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { AirfieldsMapPage(nav) } }
+                    BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { AirfieldsMapPage(nav) } }
                 }
             }
         }

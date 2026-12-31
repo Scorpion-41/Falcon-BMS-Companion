@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.rowBand
+import com.bmscompanion.app.ui.theme.hudGround
 import com.bmscompanion.app.ui.components.quietKey
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -83,6 +86,7 @@ import com.bmscompanion.app.ui.components.SearchField
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlinx.coroutines.launch
 
@@ -225,7 +229,7 @@ fun ConfigScreen(nav: NavHostController) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Hud.Bg)) {
+    Column(Modifier.fillMaxSize().hudGround()) {
         BmsTopBar(
             "Config",
             state?.configDir?.let { shortConfigDir(it) } ?: "Falcon BMS settings on the PC",
@@ -442,7 +446,7 @@ private fun ConfigList(
         if (!ready) return@Column
         // Outside the list on purpose: three hundred settings and a search box that scrolls away is a page you
         // have to scroll back up to use.
-        Box(Modifier.background(Hud.Bg).padding(horizontal = 14.dp, vertical = 6.dp)) {
+        Box(Modifier.hudGround().padding(horizontal = 14.dp, vertical = 6.dp)) {
             SearchField(query, onQuery, "Search settings: name or what it does")
         }
         LazyColumn(
@@ -475,15 +479,15 @@ private fun ConfigList(
             }
             // Keyed by the setting itself, not by which group it is in: that is what keeps the list still when a
             // value changes and the row moves up here.
-            items(held, key = { it.k }) { o ->
-                OptionRow(o, values[o.k], inFile = true, enabled = !busy) { v -> onSet(o.k, v) }
+            itemsIndexed(held, key = { _, o -> o.k }) { i, o ->
+                OptionRow(i, o, values[o.k], inFile = true, enabled = !busy) { v -> onSet(o.k, v) }
             }
 
             stickyHeader(key = "h-out") { GroupHead("Not in this file", "$restCount at their default", Hud.TextDim) }
             for ((group, options) in groups) {
                 stickyHeader(key = "g-$group") { GroupHead(group, "${options.size}", Hud.Cyan) }
-                items(options, key = { it.k }) { o ->
-                    OptionRow(o, null, inFile = false, enabled = !busy) { v -> onSet(o.k, v) }
+                itemsIndexed(options, key = { _, o -> o.k }) { i, o ->
+                    OptionRow(i, o, null, inFile = false, enabled = !busy) { v -> onSet(o.k, v) }
                 }
             }
         }
@@ -514,7 +518,7 @@ private fun HeaderBand(
     onCopyFrom: (Int) -> Unit,
     onRestore: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().background(Hud.Bg).padding(horizontal = 14.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().hudGround().padding(horizontal = 14.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Warning, null, tint = Hud.Caution, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
@@ -632,7 +636,7 @@ private fun GroupHead(title: String, count: String, accent: Color) {
     // when you stop scrolling, because on a list of three hundred lines the group is what tells you where you are.
     // a section heading as every page has it (the review, 2.6): the legend in the panel's grey over a hairline, no
     // tick and no hue ([accent] is no longer drawn)
-    Column(Modifier.fillMaxWidth().background(Hud.Bg).padding(top = 12.dp, bottom = 4.dp)) {
+    Column(Modifier.fillMaxWidth().hudGround().padding(top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title.uppercase(java.util.Locale.US), color = Hud.TextDim,
@@ -652,19 +656,17 @@ private fun GroupHead(title: String, count: String, accent: Color) {
  * line rather than writing it, so the two lists always say the truth about the file.
  */
 @Composable
-private fun OptionRow(o: CfgOption, current: String?, inFile: Boolean, enabled: Boolean, onSet: (String?) -> Unit) {
+private fun OptionRow(index: Int, o: CfgOption, current: String?, inFile: Boolean, enabled: Boolean, onSet: (String?) -> Unit) {
     val value = current ?: o.d
     // the default is what BMS does anyway, so writing it is the same as saying nothing — and saying nothing is tidier
     val set: (String?) -> Unit = { v -> onSet(if (v == null || v.trim() == o.d.trim()) null else v.trim()) }
     // A list, not a stack of cards: three hundred settings in three hundred rounded panels is a page you cannot
-    // read down. One hairline under each row, and the only thing that marks a setting the file carries is a bar
+    // read down. Every second row shaded, and the only thing that marks a setting the file carries is a bar
     // down its left edge in the accent colour.
     Row(
-        Modifier.fillMaxWidth()
+        Modifier.fillMaxWidth().rowBand(index)
             .drawBehind {
-                val line = Hud.Outline.copy(alpha = 0.45f)
-                drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1f)
-                if (inFile) drawRect(Hud.Amber.copy(alpha = 0.75f), size = Size(2.dp.toPx(), size.height))
+                if (inFile) drawRect(Hud.Amber.ink(0.75f), size = Size(2.dp.toPx(), size.height))
             }
             .padding(start = 10.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

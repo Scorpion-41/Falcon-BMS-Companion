@@ -1,5 +1,7 @@
 package com.bmscompanion.desktop.ui.command
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,6 +95,7 @@ import com.bmscompanion.app.data.FileRequest
 import com.bmscompanion.app.data.NativeAnswer
 import com.bmscompanion.desktop.PcFileDialogs
 import com.bmscompanion.desktop.bridge.command.CommandExport
+import com.bmscompanion.desktop.bridge.command.PakOps
 import kotlinx.coroutines.launch
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ImageInfo
@@ -151,6 +154,9 @@ private class MapFrame {
 /** The tools whose click edits: acted on at the release, not after the map's double-tap wait. */
 private val CLICK_TOOLS = setOf(CmdTool.CLONE, CmdTool.OWNER, CmdTool.LINK_ADD, CmdTool.LINK_REMOVE, CmdTool.ASSIGN)
 
+/** The PAK areas as the map draws them: which, their picture, and the fill for the team chosen. */
+private class PakLayer(val shown: PakOps.Shown, val picture: PakPicture, val fill: ImageBitmap)
+
 /** A pointer drag in progress (Area, Move, Ruler), in screen pixels. */
 private class Drag(val start: Offset, var now: Offset, val ref: CmdRef?, val additive: Boolean)
 
@@ -186,6 +192,10 @@ internal fun CommandMap(ctx: CmdContext, mapState: MapState, modifier: Modifier 
     val icons = remember(doc, layers.bmsIcons) { if (layers.bmsIcons) CampMapIcons.forTheater(doc.set, doc.theater) else null }
     val iconCache = remember(doc) { HashMap<String, ImageBitmap?>() }
     val style = CmdLayers.styleFor(doc.theaterId)
+
+    val paks = remember(world, layers.paks, layers.pakTeam) {
+        if (!layers.paks) null else doc.paks().let { p -> p.picture?.let { PakLayer(p.shown, it, it.fill(doc.core, p.shown, layers.pakTeam)) } }
+    }
 
     var cursor by remember { mutableStateOf<Offset?>(null) }
     var drag by remember { mutableStateOf<Drag?>(null) }
@@ -375,7 +385,7 @@ internal fun CommandMap(ctx: CmdContext, mapState: MapState, modifier: Modifier 
                 frame.pr = pr
                 frame.begin()
                 inMapInks(MapLook.isLight(style)) {
-                    drawWorld(pr, ctx, world, layers, seen, icons, iconCache, tm, frame)
+                    drawWorld(pr, ctx, world, layers, seen, icons, iconCache, tm, frame, paks)
                     // tools
                     drag?.let { d ->
                         when (tool) {
@@ -404,7 +414,7 @@ internal fun CommandMap(ctx: CmdContext, mapState: MapState, modifier: Modifier 
             // the context menu
             menu?.let { m -> ContextMenu(ctx, m, onClose = { menu = null }, onRulerFrom = { ruler = (m.north to m.east) to (m.north to m.east); CommandSession.tool = CmdTool.RULER }) }
             // the readout under the mouse
-            Readout(cursor?.let { theaterAt(it) }, ruler, Modifier.align(Alignment.BottomStart))
+            Readout(cursor?.let { theaterAt(it) }, ruler, paks?.shown, Modifier.align(Alignment.BottomStart))
         }
     }
 }
@@ -426,7 +436,7 @@ private val LightOutline = Color(0xE0F4F6F8)
 /** Draws the whole file under [layers], filling [frame] with what was drawn. */
 private fun DrawScope.drawWorld(
     pr: MapProjection, ctx: CmdContext, world: CmdWorld, layers: CmdLayerPrefs, seen: Sides?,
-    icons: CampMapIcons.IconSet?, iconCache: HashMap<String, ImageBitmap?>, tm: androidx.compose.ui.text.TextMeasurer, frame: MapFrame,
+    icons: CampMapIcons.IconSet?, iconCache: HashMap<String, ImageBitmap?>, tm: androidx.compose.ui.text.TextMeasurer, frame: MapFrame, paks: PakLayer?,
 ) {
     val sel = ctx.selection
     val nm = pr.pxPerNm
@@ -452,7 +462,29 @@ private fun DrawScope.drawWorld(
 
     val selectedObjectives = sel.refs.filter { it.kind == CmdKind.OBJECTIVE }.mapNotNull { world.objective(it.id) }
 
-    // ---- air-defence rings (under everything)
+    // ---- the PAK areas (under everything), their names' places taken first and the names drawn last, over the symbols
+    val pakNames = ArrayList<() -> Unit>()
+    if (paks != null) {
+        val core = ctx.core
+        val lit = selectedObjectives.singleOrNull()?.let { o -> core.objective(o.id)?.let { PakOps.pakOf(core, it) } }?.let { paks.shown.numberOf(it.id) } ?: 0
+        with(paks.picture) { drawPaks(paks.fill, Offset(pr.left, pr.top), pr.side, light, lit) }
+        paks.shown.primaries.forEachIndexed { i, o ->
+            val v = world.objective(o.id.toString()) ?: return@forEachIndexed
+            val prio = if (layers.pakTeam > 0) PakOps.priorityInForce(core, o, layers.pakTeam) else null
+            val style = TextStyle(color = if (i + 1 == lit) Hud.Amber else labelInk, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            val l = MapText.label(this, tm, "PAK ${i + 1} ${v.name}" + (prio?.let { " · $it" } ?: ""), style)
+            val c = pr.toScreen(v.north, v.east)
+            val r = Rect(Offset(c.x - l.width / 2f, c.y - 12f - l.height), Size(l.width.toFloat(), l.height.toFloat())).inflate(2f)
+            if (!on(c) || placed.any { it.overlaps(r) }) return@forEachIndexed
+            placed += r
+            pakNames += {
+                drawRoundRect(labelHalo.copy(alpha = 0.62f), r.topLeft, r.size, androidx.compose.ui.geometry.CornerRadius(3f))
+                MapText.draw(this, l, r.topLeft + Offset(2f, 2f))
+            }
+        }
+    }
+
+    // ---- air-defence rings (under everything else)
     if (layers.adRings) for (u in world.units) {
         val ring = u.ringFt ?: continue
         if (u.symbol != "airdefence" || !teamShown(u.owner)) continue
@@ -671,7 +703,7 @@ private fun DrawScope.drawWorld(
         val kept = ArrayList<Pair<ViewUnit, Offset>>()
         for ((u, c) in flights) if (u.ref in forced || flightRoom.free(c)) { flightRoom.take(c); kept += u to c } else frame.next += Hit(u.ref, c.x, c.y, 0f, 3, hidden = true)
         for ((u, c) in kept.asReversed()) {
-            val next = u.route.getOrNull(u.currentWp) ?: u.route.lastOrNull()
+            val next = headingTo(u)
             val heading = next?.let { Math.toDegrees(atan2(it.east - u.east, it.north - u.north)) } ?: 0.0
             val colour = teamColour(world, u.owner)
             val icon = icons?.let { set -> val hd = CampMapIcons.headingName(heading); iconFor(iconCache, "f${u.ucd}|$colour|$hd") { set.unit(u.ucd, colour, air = true, heading = hd) } }
@@ -680,6 +712,8 @@ private fun DrawScope.drawWorld(
             if (nm >= 10f) label(u.name, c + Offset(r + 3f, 0f), 10f)
         }
     }
+
+    pakNames.forEach { it() }
 
     // ---- the selection, on top
     for (r in sel.refs) {
@@ -732,6 +766,15 @@ private fun objectiveRank(o: ViewObjective): Int = when (o.type) {
 /** How far above a unit's centre its frame of [side] ends, for a frame [px] high (UnitSymbols' frames). */
 private fun frameTop(side: String, px: Float): Float = when (side) { "hostile" -> px * 0.72f; "friendly", "neutral" -> px * 0.5f; else -> px * 0.6f }
 
+/** The first waypoint ahead of a flight that is not where it stands (its current waypoint counts from 1). */
+private fun headingTo(u: ViewUnit): ViewPoint? {
+    for (i in (u.currentWp - 1).coerceAtLeast(0) until u.route.size) {
+        val p = u.route[i]
+        if (abs(p.north - u.north) > CampaignArchive.FEET_PER_CELL || abs(p.east - u.east) > CampaignArchive.FEET_PER_CELL) return p
+    }
+    return null
+}
+
 /** A unit's route: legs, waypoints (numbered when close), the leg it is flying lit. */
 private fun DrawScope.drawRoute(
     pr: MapProjection, u: ViewUnit, world: CmdWorld, edge: Color, nm: Float, sel: CmdSelection, frame: MapFrame,
@@ -741,7 +784,7 @@ private fun DrawScope.drawRoute(
     val pts = u.route.map { pr.toScreen(it.north, it.east) }
     for (i in 0 until pts.size - 1) {
         drawLine(edge.copy(alpha = 0.7f), pts[i], pts[i + 1], 4f, cap = StrokeCap.Round)
-        drawLine(if (i + 1 == u.currentWp) Hud.Amber else ink, pts[i], pts[i + 1], 2f, cap = StrokeCap.Round)
+        drawLine(if (i + 2 == u.currentWp) Hud.Amber else ink, pts[i], pts[i + 1], 2f, cap = StrokeCap.Round)
     }
     for ((i, p) in pts.withIndex()) {
         drawCircle(edge, 4.2f, p); drawCircle(ink, 3f, p)
@@ -854,12 +897,12 @@ private fun FindBox(ctx: CmdContext, world: CmdWorld) {
             cursorBrush = SolidColor(Hud.Amber),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { matches.firstOrNull()?.let { ctx.focus(it.first); open = false } }),
-            modifier = Modifier.width(200.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Bg).border(1.dp, Hud.Outline, RoundedCornerShape(3.dp))
+            modifier = Modifier.width(200.dp).clip(RoundedCornerShape(3.dp)).hudGround().border(1.dp, Hud.Outline, RoundedCornerShape(3.dp))
                 .padding(horizontal = 7.dp, vertical = 4.dp)
                 .onPreviewKeyEvent { e -> if (e.key == Key.Enter && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) { matches.firstOrNull()?.let { ctx.focus(it.first); open = false }; true } else false },
             decorationBox = { inner -> Box { if (q.isEmpty()) Text("Find: name or CampId", color = Hud.TextFaint, fontSize = 12.sp, maxLines = 1, softWrap = false); inner() } },
         )
-        DropdownMenu(open && matches.isNotEmpty(), onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface)) {
+        DropdownMenu(open && matches.isNotEmpty(), onDismissRequest = { open = false }, modifier = Modifier.hudPlate()) {
             matches.forEach { (ref, text) ->
                 DropdownMenuItem(text = { Text(text, fontSize = 12.sp, color = Hud.Text) }, onClick = { ctx.focus(ref); open = false }, modifier = Modifier.height(28.dp))
             }
@@ -933,10 +976,10 @@ internal fun hoverLines(world: CmdWorld, doc: CmdDocument, ref: CmdRef): List<St
 
 /** The position under the mouse (feet and the campaign grid), and the ruler's figures. */
 @Composable
-private fun Readout(at: Pair<Double, Double>?, ruler: Pair<Pair<Double, Double>, Pair<Double, Double>>?, modifier: Modifier) {
+private fun Readout(at: Pair<Double, Double>?, ruler: Pair<Pair<Double, Double>, Pair<Double, Double>>?, paks: PakOps.Shown?, modifier: Modifier) {
     if (at == null && ruler == null) return
     Row(
-        modifier.padding(6.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Surface.copy(alpha = 0.88f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier.padding(6.dp).clip(RoundedCornerShape(3.dp)).background(Hud.veil(Hud.Surface, 0.88f)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (at != null) {
@@ -945,6 +988,7 @@ private fun Readout(at: Pair<Double, Double>?, ruler: Pair<Pair<Double, Double>,
                 "N ${thousands(n)} ft  E ${thousands(e)} ft  ·  grid ${(e / CampaignArchive.FEET_PER_CELL).toInt()}, ${(n / CampaignArchive.FEET_PER_CELL).toInt()}",
                 color = Hud.TextDim, fontSize = 11.5.sp,
             )
+            paks?.at(n, e)?.let { p -> Text("  ·  PAK ${paks.numberOf(p.id)} ${p.name.text.trim()}", color = Hud.Text, fontSize = 11.5.sp) }
         }
         if (ruler != null) Text("   ${rulerText(ruler.first, ruler.second)}", color = Hud.Amber, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
     }
@@ -958,9 +1002,9 @@ private fun ContextMenu(ctx: CmdContext, m: MenuAt, onClose: () -> Unit, onRuler
     val world = ctx.world
     val ref = m.ref
     Box(Modifier.offset { IntOffset(m.at.x.roundToInt(), m.at.y.roundToInt()) }.size(1.dp)) {
-        DropdownMenu(true, onDismissRequest = onClose, modifier = Modifier.background(Hud.Surface).widthIn(min = 220.dp)) {
+        DropdownMenu(true, onDismissRequest = onClose, modifier = Modifier.hudPlate().widthIn(min = 220.dp)) {
             if (ref != null) {
-                Text(world.nameOf(ref), color = Hud.TextDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                Text(world.nameOf(ref), color = Hud.Label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 Item("Inspect") { ctx.selection.set(ref); onClose() }
                 Item("Centre the map here") { ctx.focus(ref); onClose() }
                 val table = when (ref.kind) { CmdKind.OBJECTIVE -> CmdPage.OBJECTIVES; CmdKind.TEAM -> CmdPage.TEAMS; else -> CmdPage.UNITS }

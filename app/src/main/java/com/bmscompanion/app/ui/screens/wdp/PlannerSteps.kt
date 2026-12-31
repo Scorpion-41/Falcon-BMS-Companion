@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +48,7 @@ import com.bmscompanion.app.data.mission.KbFileResult
 import com.bmscompanion.app.data.mission.MissionMode
 import com.bmscompanion.app.data.mission.MissionSourceInfo
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 
 /**
  * **Steps**: the evening from Falcon BMS to the cockpit in ten short lines, beside the Planner's page (a panel on the
@@ -323,7 +325,7 @@ internal fun PlannerStepsView(facts: PlannerSteps.Facts, layout: ShellLayout, sh
     val finger = WdpTouch.device
     val cur = PlannerSteps.current(facts)
     Column(
-        modifier.background(Hud.Surface).then(if (sheet) Modifier else Modifier.border(1.dp, Hud.Outline, RoundedCornerShape(8.dp)))
+        modifier.hudPlate().then(if (sheet) Modifier else Modifier.border(1.dp, Hud.Outline, RoundedCornerShape(8.dp)))
             .plannerProbe(if (sheet) "Steps/Sheet" else "Steps/Panel"),
     ) {
         // the title, and on a sheet its ×
@@ -379,7 +381,7 @@ private fun StepLine(s: PlannerSteps.Step, f: PlannerSteps.Facts, current: Boole
         // the number, or a tick once done
         Box(
             Modifier.padding(top = 1.dp).size(if (finger) 22.dp else 19.dp).clip(CircleShape)
-                .background(when { current -> Hud.Amber; done -> Hud.Green.copy(alpha = 0.22f); else -> Hud.Surface3 }),
+                .background(when { current -> Hud.Amber; done -> Hud.tint(Hud.Green, 0.22f); else -> Hud.Surface3 }),
             contentAlignment = Alignment.Center,
         ) {
             if (done && !current) Icon(Icons.Default.Check, "done", tint = Hud.Green, modifier = Modifier.size(13.dp))
@@ -391,7 +393,7 @@ private fun StepLine(s: PlannerSteps.Step, f: PlannerSteps.Facts, current: Boole
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {
                     pushStyle(androidx.compose.ui.text.SpanStyle(
-                        color = if (bms) Hud.Blue else Hud.Amber.copy(alpha = 0.85f), fontSize = if (finger) 10.sp else 9.sp,
+                        color = if (bms) Hud.Blue else Hud.Amber.ink(0.85f), fontSize = if (finger) 10.sp else 9.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp,
                     ))
                     append(s.where.label.uppercase())

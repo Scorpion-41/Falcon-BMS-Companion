@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import com.bmscompanion.app.ui.theme.HudSkin
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.hudGround
 import kotlinx.coroutines.delay
 
 /**
@@ -76,8 +77,8 @@ import kotlinx.coroutines.delay
  * A board is a few hundred pixels across, so the page is built the way a watch face is: the content gets all of it.
  * No navigation rail, no bottom bar, no tab strip, no page header. A small [KneeboardButton] row floats on top — the
  * ☰ sections menu plus whatever the open page adds through [KneeboardActionsSlot] — and fades out a couple of seconds
- * after the mouse stops moving. Sections that are of no use in the cockpit are left out: the GCI picture, the EZBoards
- * tab (the briefing already has the same tables), the setup guides, Home and Media.
+ * after the mouse stops moving. Sections that are of no use in the cockpit are left out: the GCI picture, the Kneeboards
+ * page (the briefing already has the same tables), the setup guides, Home and Media.
  */
 object Kneeboard {
     var on by mutableStateOf(Repo.getInt("kneeboard", 0) == 1)
@@ -303,7 +304,7 @@ fun KneeboardFrame(
     // The page itself is rounded off to match the tablet, so the corners are absent rather than black.
     val corner = with(LocalDensity.current) { (BEZEL * 2.4f).toPx() }
     LaunchedEffect(enabled, corner) { Kneeboard.roundCorners?.invoke(if (enabled) corner.toDouble() else 0.0) }
-    Box(Modifier.fillMaxSize().then(if (enabled) Modifier else Modifier.background(Hud.Bg)).then(watch)) {
+    Box(Modifier.fillMaxSize().then(if (enabled) Modifier else Modifier.hudGround()).then(watch)) {
         if (!enabled) {
             content()
         } else {

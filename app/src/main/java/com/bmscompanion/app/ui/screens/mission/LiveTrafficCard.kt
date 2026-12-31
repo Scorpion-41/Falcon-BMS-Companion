@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,7 @@ import com.bmscompanion.app.ui.theme.Mono
 
 /**
  * Live traffic on Setup › Falcon BMS for a device that is not the BMS PC (the PC's own window has the checklist's step):
- * what the PC sees of BMS's ACMI stream and the two things that turn it on. The map's NO LIVE TRAFFIC notice opens
+ * what the PC sees of BMS's ACMI stream and the things that turn it on. The map's NO LIVE TRAFFIC notice opens
  * Setup here ([SetupAnchor.LIVE_TRAFFIC]).
  */
 @Composable
@@ -55,6 +56,10 @@ fun LiveTrafficCard() {
                     if (cfg == true) Hud.Green else if (cfg == false) Hud.Caution else Hud.TextFaint,
                     lit = cfg != null,
                 )
+                t.launcherAcmi?.let { on ->
+                    // off is no fault: F in 3D records all the same
+                    TrafficLamp("ACMI Recording in the Launcher", if (on) "ON" else "OFF", if (on) Hud.Green else Hud.TextFaint, lit = on)
+                }
                 val state = if (!t.enabled) "OFF ON THE PC" else if (t.connected && t.objects > 0) "ON · ${t.objects} OBJECTS" else "STANDBY"
                 TrafficLamp("Stream", state, if (t.connected && t.objects > 0) Hud.Green else Hud.TextFaint, lit = t.enabled && t.connected && t.objects > 0)
             }
@@ -64,11 +69,11 @@ fun LiveTrafficCard() {
             )
             Text(
                 "set g_bTacviewRealTime 1",
-                Modifier.fillMaxWidth().padding(vertical = 6.dp).border(1.dp, Hud.Outline, RoundedCornerShape(2.dp)).background(Hud.Bg).padding(10.dp),
+                Modifier.fillMaxWidth().padding(vertical = 6.dp).border(1.dp, Hud.Outline, RoundedCornerShape(2.dp)).hudGround().padding(10.dp),
                 fontFamily = Mono, fontSize = 13.sp, color = Hud.Text,
             )
             Text(
-                "2  In 3D, start ACMI recording (default key F): BMS streams traffic only while it records.",
+                "2  Switch on ACMI Recording in the BMS Launcher (Display & Output), or press F in 3D: BMS streams traffic only while it records.",
                 style = MaterialTheme.typography.bodyMedium, color = Hud.Text,
             )
         }

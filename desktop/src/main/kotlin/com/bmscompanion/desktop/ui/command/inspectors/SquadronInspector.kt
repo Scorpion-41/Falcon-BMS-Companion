@@ -105,6 +105,7 @@ object SquadronInspector : CmdInspector {
                 ChoiceLine("Fly instead", sq.type, types.map { it.type to it.label }, tip = "Its flights fly the new aircraft too (their loadouts cleared to the gun)") { t -> ctx.apply(GroundOps.changeSquadronType(doc, sq, t)) }
                 Line("") { CheckLine("every role", all) { all = it } }
             }
+            RolesBlock(ctx, sq)
             RosterBlock(ctx, sq)
             PilotsBlock(ctx, sq)
             StoresBlock(ctx, sq)
@@ -124,6 +125,31 @@ object SquadronInspector : CmdInspector {
                 Buttons { SmallButton("Add the flight", tip = "In a package of its own; draw its route afterwards") { ctx.applyAndSelectNew(UnitLife.addFlight(doc, sq, n, mission, takeoff), UnitKind.FLIGHT) } }
             }
             LifeBlock(ctx, sq, childrenWord = "flights")
+        }
+    }
+
+    /** What BMS's air tasking may give the squadron: a rating per role, the class's own lowered by this campaign's. */
+    @Composable
+    private fun RolesBlock(ctx: CmdContext, sq: CmdSquadron) {
+        if (sq.ver < 101) return
+        val doc = ctx.core
+        val roles = remember(sq.type) { (1 until GroundOps.ROLES.size).filter { GroundOps.classRating(doc, sq, it) >= GroundOps.LEAST_RATING } }
+        val on = roles.count { GroundOps.rating(doc, sq, it) >= GroundOps.LEAST_RATING }
+        Fold("Missions it takes · $on of ${roles.size}", "u_sqroles", startOpen = false) {
+            Hint("A rating per role, 0 to 100: BMS uses the lower of the aircraft's own and this one, so it can only lower, and passes the squadron over for a role at 0 or 1.")
+            for (r in roles) {
+                val own = GroundOps.classRating(doc, sq, r)
+                val now = GroundOps.rating(doc, sq, r)
+                Line(GroundOps.ROLES[r]) {
+                    NumBox(now.toLong(), 0L..100L, width = 40.dp) { v -> ctx.apply(GroundOps.setRating(doc, sq, r, if (v >= own) GroundOps.NO_RATING else v.toInt())) }
+                    Text("  of $own", color = if (now < GroundOps.LEAST_RATING) Hud.Red else if (now < own) Hud.Amber else Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.width(54.dp))
+                    SmallButton("Only this", tip = "Every other role to 0") { ctx.apply(GroundOps.onlyRole(doc, sq, r)) }
+                }
+            }
+            Buttons {
+                if (GroundOps.ROLE_SEAD in roles) SmallButton("Only SEAD", tip = "SEAD at the aircraft's own rating, every other role to 0") { ctx.apply(GroundOps.onlyRole(doc, sq, GroundOps.ROLE_SEAD)) }
+                SmallButton("Back to normal", enabled = roles.any { GroundOps.ownRating(sq, it) != GroundOps.NO_RATING }, tip = "Every role at the aircraft's own rating") { ctx.apply(GroundOps.clearRatings(doc, sq)) }
+            }
         }
     }
 
@@ -160,13 +186,15 @@ object SquadronInspector : CmdInspector {
         val ids = (0 until minOf(1000, sq.stores.size)).filter { all || sq.store(it) > 0 || (template[it] ?: 0) > 0 }
         Fold("Stores · ${ids.count { sq.store(it) > 0 }} kinds", "u_sqstores", startOpen = false) {
             Line("") { CheckLine("every weapon", all) { all = it } }
-            for (id in ids.take(300)) {
-                val max = template[id] ?: 0
-                val have = sq.store(id)
-                Line(cls.weaponName(id), tip = "Weapon $id") {
-                    NumBox(have.toLong(), 0L..255L, width = 52.dp) { v -> ctx.apply(GroundOps.setStore(doc, sq, id, v.toInt())) }
-                    val ink = when { max == 0 -> Hud.TextFaint; have == 0 -> Hud.Red; have * 100 / max < 35 -> Hud.Amber; else -> Hud.TextDim }
-                    Text("  of $max", color = ink, fontSize = 11.sp, modifier = Modifier.width(60.dp))
+            com.bmscompanion.desktop.ui.command.Facts {
+                for (id in ids.take(300)) {
+                    val max = template[id] ?: 0
+                    val have = sq.store(id)
+                    Line(cls.weaponName(id), tip = "Weapon $id") {
+                        NumBox(have.toLong(), 0L..255L, width = 52.dp) { v -> ctx.apply(GroundOps.setStore(doc, sq, id, v.toInt())) }
+                        val ink = when { max == 0 -> Hud.TextFaint; have == 0 -> Hud.Red; have * 100 / max < 35 -> Hud.Amber; else -> Hud.TextDim }
+                        Text("  of $max", color = ink, fontSize = 11.sp, modifier = Modifier.width(60.dp))
+                    }
                 }
             }
             Buttons { SmallButton("Resupply", tip = "Every store as the class's template has it") { ctx.apply(GroundOps.resupply(doc, sq)) } }

@@ -402,11 +402,11 @@ private fun SearchHints(nav: NavHostController, onPick: (String) -> Unit) {
         val recent = remember { SearchRecent.all() }
         if (recent.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
-            Text("RECENT", style = LocalExtra.current.overline, color = Hud.TextDim)
+            Text("RECENT", style = LocalExtra.current.overline, color = Hud.Label)
             OptionKeys(recent, onPick)
         }
         Spacer(Modifier.height(4.dp))
-        Text("QUICK SEARCHES", style = LocalExtra.current.overline, color = Hud.TextDim)
+        Text("QUICK SEARCHES", style = LocalExtra.current.overline, color = Hud.Label)
         OptionKeys(listOf("F-16CM-50", "SA-6", "SA-10", "MiG-29", "AIM-120", "GBU-12", "Osan", "RKTN", "75X", "BANDIT", "TMS", "DMS", "JFS", "Tanker"), onPick)
     }
 }

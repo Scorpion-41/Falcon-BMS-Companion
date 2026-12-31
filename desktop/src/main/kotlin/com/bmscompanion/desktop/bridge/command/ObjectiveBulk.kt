@@ -74,6 +74,20 @@ object ObjectiveBulk {
      * (0x2), one linked to a second-line objective on the third (0x4). Objectives marked Manual (0x100) are kept.
      */
     fun frontLines(doc: CommandSave): CommandEdit {
+        val (front, second, third) = lines(doc)
+        val edits = ArrayList<CommandEdit>()
+        for (o in doc.objectives) {
+            if (o.objFlags and 0x100 != 0) continue
+            val bits = when (o) { in front -> 1; in second -> 2; in third -> 4; else -> 0 }
+            val v = (o.objFlags and 7.inv()) or bits
+            if (v != o.objFlags) edits += ObjectiveOps.field("Front line", { o.objFlags }, { o.objFlags = it }, v)
+        }
+        return if (edits.isEmpty()) Edits.failing("Front lines", "obj", "every front-line mark is as the links give it already")
+        else Edits.group("Front lines: ${front.size} front, ${second.size} second, ${third.size} third", edits)
+    }
+
+    /** The objectives on the front, second and third line now, from the links, the owners now and the teams' stances. */
+    fun lines(doc: CommandSave): Triple<Set<CmdObjective>, Set<CmdObjective>, Set<CmdObjective>> {
         val objs = doc.objectives
         val byId = objs.associateBy { it.id }
         fun war(a: Int, b: Int): Boolean {
@@ -84,18 +98,10 @@ object ObjectiveBulk {
             return s >= 4 || (s == 0 && c >= 4)
         }
         fun neighbours(o: CmdObjective) = o.links.mapNotNull { byId[it.id] }
-        val front = objs.filter { o -> neighbours(o).any { war(o.owner, it.owner) } }.toSet()
+        val front = objs.filter { o -> neighbours(o).any { war(doc.ownerNow(o), doc.ownerNow(it)) } }.toSet()
         val second = objs.filter { o -> o !in front && neighbours(o).any { it in front } }.toSet()
         val third = objs.filter { o -> o !in front && o !in second && neighbours(o).any { it in second } }.toSet()
-        val edits = ArrayList<CommandEdit>()
-        for (o in objs) {
-            if (o.objFlags and 0x100 != 0) continue
-            val bits = when (o) { in front -> 1; in second -> 2; in third -> 4; else -> 0 }
-            val v = (o.objFlags and 7.inv()) or bits
-            if (v != o.objFlags) edits += ObjectiveOps.field("Front line", { o.objFlags }, { o.objFlags = it }, v)
-        }
-        return if (edits.isEmpty()) Edits.failing("Front lines", "obj", "every front-line mark is as the links give it already")
-        else Edits.group("Front lines: ${front.size} front, ${second.size} second, ${third.size} third", edits)
+        return Triple(front, second, third)
     }
 
     /** Every radar objective, airbase and airstrip emitting (base flag 0x1). */

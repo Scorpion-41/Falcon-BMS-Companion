@@ -281,16 +281,25 @@ internal fun DrawScope.precipMarks(m: MissionWxMap, left: Float, top: Float, cw:
     }
 }
 
+/**
+ * The skin the weather's keys and type table are drawn in: the screen's, or the one a printed page sets (Upd Kneeboard's
+ * Weather map is a dark page whatever the look, so its words cannot take the light panel's inks).
+ */
+internal val LocalWxSkin = androidx.compose.runtime.compositionLocalOf<com.bmscompanion.app.ui.theme.Skin?> { null }
+
+internal val wxInk: com.bmscompanion.app.ui.theme.Skin
+    @Composable get() = LocalWxSkin.current ?: com.bmscompanion.app.ui.theme.HudSkin.current
+
 /** A labelled scale bar: the ramp over [from]..[to] and [labels] spread evenly under it (the first at [from], the last at [to]). */
 @Composable
 internal fun ScaleBar(ramp: WxRamp, from: Float, to: Float, labels: List<String>, width: Dp = 210.dp) {
     Column(Modifier.width(width)) {
         Box(
-            Modifier.width(width).height(9.dp).clip(RoundedCornerShape(2.dp)).background(Hud.Surface)
-                .background(ramp.brush(from, to)).border(0.5.dp, Hud.Outline.copy(alpha = 0.6f), RoundedCornerShape(2.dp)),
+            Modifier.width(width).height(9.dp).clip(RoundedCornerShape(2.dp)).background(wxInk.surface)
+                .background(ramp.brush(from, to)).border(0.5.dp, wxInk.outline.copy(alpha = 0.6f), RoundedCornerShape(2.dp)),
         )
         Row(Modifier.width(width), horizontalArrangement = Arrangement.SpaceBetween) {
-            labels.forEach { Text(it, color = Hud.TextDim, fontSize = 9.5.sp, maxLines = 1, lineHeight = 12.sp) }
+            labels.forEach { Text(it, color = wxInk.textDim, fontSize = 9.5.sp, maxLines = 1, lineHeight = 12.sp) }
         }
     }
 }
@@ -308,14 +317,15 @@ internal fun TypeKey() {
 /** One swatch and its name: a flag fill's key (towering cumulus, shower). */
 @Composable
 internal fun FlagKey(name: String, c: Color, hatched: Boolean = false) {
+    val line = wxInk.outline
     Row(verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(14.dp).clip(RoundedCornerShape(1.dp))) {
             drawRect(c)
             if (hatched) precipHatch(this)
-            drawRect(Hud.Outline, Offset.Zero, Size(size.width, size.height), style = Stroke(1f))
+            drawRect(line, Offset.Zero, Size(size.width, size.height), style = Stroke(1f))
         }
         Spacer(Modifier.width(4.dp))
-        Text(name, color = Hud.Text, fontSize = 10.5.sp, maxLines = 1)
+        Text(name, color = wxInk.text, fontSize = 10.5.sp, maxLines = 1)
     }
 }
 
@@ -331,7 +341,7 @@ internal fun CoverKey(circles: Boolean = true) {
                     if (circles) coverGlyph(Offset(size.width / 2, size.height / 2), c, false, size.minDimension * 0.3f, Color.White, Color.Black)
                 }
                 Spacer(Modifier.width(3.dp))
-                Text(name, color = Hud.Text, fontSize = 10.5.sp, maxLines = 1)
+                Text(name, color = wxInk.text, fontSize = 10.5.sp, maxLines = 1)
             }
         }
     }

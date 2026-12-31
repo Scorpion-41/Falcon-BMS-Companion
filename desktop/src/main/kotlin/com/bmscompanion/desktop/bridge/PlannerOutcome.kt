@@ -11,7 +11,7 @@ import java.io.File
  * part that throws is reported as a FAIL line, and the next part still runs.
  */
 object PlannerOutcome {
-    // `send` (Send to Mission, S1) was retired in 1.3.8 with the window: WDP mode's Populate from Planner replaced it
+    // `send` (Send to Mission, S1) was retired in 1.3.8 with the window: Planner mode's Populate from Planner replaced it
     val PARTS = listOf("shell", "browser", "print", "printpages", "guide")
     /** parts run only by name (their arguments differ from the others', so `all` leaves them out): `tanker` (TankerOutcome) */
     val OWN = listOf("tanker", "notes")

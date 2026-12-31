@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudGround
 import com.bmscompanion.app.ui.screens.goSetup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -58,7 +59,7 @@ fun MissionScreen(nav: NavHostController) {
     // The Dashboard can take the whole pane (DashFocus); every other tab always keeps its chrome.
     val focused = ((DashFocus.on || MfdFull.on) && tab == MissionTab.DASH) ||
         (com.bmscompanion.app.ui.screens.wdp.WdpFocus.on && tab == MissionTab.PLANNER && info.wdpMode)
-    Column(Modifier.fillMaxSize().background(Hud.Bg)) {
+    Column(Modifier.fillMaxSize().hudGround()) {
         // one bar above every page (MissionBar.kt): group, pages, lamps, source, clock, search
         if (!focused) MissionBar(
             tab, onTab, badge = null,

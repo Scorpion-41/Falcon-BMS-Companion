@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge.command
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.ui.components.BmsChart
 import com.bmscompanion.app.ui.components.MapDeep
 import com.bmscompanion.app.ui.theme.BmsTheme
@@ -31,6 +33,8 @@ import com.bmscompanion.desktop.ui.command.CmdTool
 import com.bmscompanion.desktop.ui.command.CommandSection
 import com.bmscompanion.desktop.ui.command.CommandSession
 import com.bmscompanion.desktop.ui.command.LinkView
+import com.bmscompanion.desktop.ui.command.tables.UnitDialogs
+import com.bmscompanion.desktop.ui.command.inspectors.CampaignPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.EncodedImageFormat
@@ -87,6 +91,14 @@ object CommandRender {
                 setup()
                 render(out, name, w, h, focus, density)?.let { appendLine(it) }
             }
+            // BMSC_CMDRENDER_ONLY=priorities-top: the team priorities alone, scrolled to their heading (the guide's picture)
+            if (System.getenv("BMSC_CMDRENDER_ONLY") == "priorities-top") {
+                for (y in listOf(420, 560, 700)) shot("priorities-at-$y", 1600, 1000, { com.bmscompanion.desktop.ui.command.inspectors.TeamsPage.scrollForCheck = y; CommandSession.page = CmdPage.TEAMS })
+                return@buildString
+            }
+            // the unit editor's inspectors and windows with their folds open; BMSC_CMDRENDER_ONLY=units draws only these
+            unitShots(doc) { name, w, h, setup, focus -> shot("unit-$name-$w", w, h, setup, focus) }
+            if (System.getenv("BMSC_CMDRENDER_ONLY") == "units") { appendLine("pictures: ${out.listFiles { f -> f.name.endsWith(".png") }?.size ?: 0}"); return@buildString }
             // the layout at every window size a pilot has (the toolbar, the strips and the chip rows wrap, the side
             // panels give way, the map fills its box): the file named by BMSC_CMDRENDER_FILE (else the start, else the
             // save), Map / Units / Objectives / ATO / Teams, at density 1 and the 1490 x 1350 window also at 1.25;
@@ -97,7 +109,7 @@ object CommandRender {
             appendLine("sizes: ${sizesDoc.file.name}")
             val sizeFlight = sizesDoc.world.units.firstOrNull { it.kind == CmdKind.FLIGHT }?.ref ?: sizesDoc.world.units.firstOrNull()?.ref
             val sizeAirbase = sizesDoc.world.objectives.firstOrNull { it.type == 1 }?.ref
-            for ((sw, sh, dens) in SIZES) {
+            if (System.getenv("BMSC_CMDRENDER_ONLY") != "priorities") for ((sw, sh, dens) in SIZES) {
                 val tag = "${sw}x$sh" + if (dens != 1f) "@${(dens * 100).toInt()}" else ""
                 for (p in listOf(CmdPage.MAP, CmdPage.UNITS, CmdPage.OBJECTIVES, CmdPage.ATO, CmdPage.TEAMS)) {
                     shot("size-$tag-${p.name.lowercase()}", sw, sh, {
@@ -108,6 +120,46 @@ object CommandRender {
                 }
             }
             CommandSession.doc = doc
+            // the team priorities, the PAKs (table, map, shaded), the MissionData view and the Open window's filter; alone with
+            // BMSC_CMDRENDER_ONLY=priorities
+            fun priorities() {
+                val prim = PakOps.primaries(doc.core)
+                val primRef = prim.getOrNull(prim.size / 2)?.let { com.bmscompanion.desktop.ui.command.CmdRef(CmdKind.OBJECTIVE, it.id.toString()) }
+                // a few priorities set by hand, so the shades and the table have something to show
+                prim.take(12).forEachIndexed { i, o -> doc.core.edits.run(PakOps.setPriority(doc.core, listOf(o), 2, PakOps.BY_PLAYER, i * 9)) }
+                doc.refresh()
+                for ((sw, sh) in listOf(1600 to 1000, 1280 to 720)) {
+                    shot("priorities-$sw", sw, sh, { CommandSession.page = CmdPage.TEAMS; CommandSession.selection.clear(); com.bmscompanion.desktop.ui.command.inspectors.TeamsPage.scrollForCheck = 100_000 })
+                    com.bmscompanion.desktop.ui.command.inspectors.TeamsPage.scrollForCheck = 0
+                    shot("paks-$sw", sw, sh, { CommandSession.page = CmdPage.CAMPAIGN; CampaignPage.tab = CampaignPage.Tab.POL; CommandSession.selection.set(primRef) })
+                    shot("map-paks-$sw", sw, sh, {
+                        CmdLayers.update { it.copy(style = "relief", bmsIcons = false, adRings = false, links = LinkView.OFF, paks = true, pakTeam = 0) }
+                        CommandSession.page = CmdPage.MAP
+                    })
+                }
+                shot("map-paks-team-1600", 1600, 1000, { CmdLayers.update { it.copy(pakTeam = 2) } })
+                CmdLayers.update { it.copy(paks = false, pakTeam = 0) }
+                repeat(prim.take(12).size) { doc.core.edits.undo() }
+                doc.refresh()
+                CampaignPage.tab = CampaignPage.Tab.HEADER
+                CommandSession.selection.clear()
+                val view = com.bmscompanion.desktop.ui.command.inspectors.MissionDataView
+                doc.set.campaignDir(doc.theater)?.let { d ->
+                    val files = com.bmscompanion.desktop.ui.command.inspectors.FilesPage
+                    CommandSession.page = CmdPage.FILES
+                    for ((sw, sh) in listOf(1600 to 1000, 1280 to 720)) {
+                        shot("missiondata-$sw", sw, sh, { view.team = CampaignDbFiles.DEFAULT_TEAM; files.pickForCheck(d, "MissionData_XX.xml", 1) })
+                        MissionDataFields.Group.entries.forEach { g -> if (sw == 1600 && g.ordinal > 0) shot("missiondata-${g.name.lowercase()}", sw, sh, { view.group = g }) }
+                        view.group = MissionDataFields.Group.FLIGHT
+                        shot("missiondata-one-$sw", sw, sh, { view.one = true })
+                        view.one = false
+                        shot("missiondata-team-$sw", sw, sh, { files.teamForCheck("6"); view.team = "6" })
+                    }
+                }
+                for ((sw, sh) in listOf(1600 to 1000, 1280 to 720)) shot("openfilter-$sw", sw, sh, { CommandSession.page = CmdPage.MAP; CommandSession.openWindow = true })
+                CommandSession.openWindow = false
+            }
+            if (System.getenv("BMSC_CMDRENDER_ONLY") == "priorities") { priorities(); appendLine("pictures: ${out.listFiles { f -> f.name.endsWith(".png") }?.size ?: 0}"); return@buildString }
             if (System.getenv("BMSC_CMDRENDER_ONLY") == "sizes") { appendLine("pictures: ${out.listFiles { f -> f.name.endsWith(".png") }?.size ?: 0}"); return@buildString }
             for ((w, h) in listOf(1600 to 1000, 2560 to 1440)) {
                 shot("map-$w", w, h, {
@@ -155,8 +207,8 @@ object CommandRender {
                     CommandSession.page = CmdPage.OBJECTIVES; CommandSession.selection.set(airbase?.ref)
                 }, focus = { airbase?.ref?.let { CommandSession.flyTo(it) } })
                 shot("campaign-$w", w, h, { CommandSession.page = CmdPage.CAMPAIGN; CommandSession.selection.clear() })
-                if (w == 1600) shot("occupation-$w", w, h, { com.bmscompanion.desktop.ui.command.inspectors.CampaignPage.tab = com.bmscompanion.desktop.ui.command.inspectors.CampaignPage.Tab.OCCUPATION })
-                com.bmscompanion.desktop.ui.command.inspectors.CampaignPage.tab = com.bmscompanion.desktop.ui.command.inspectors.CampaignPage.Tab.HEADER
+                if (w == 1600) shot("occupation-$w", w, h, { CampaignPage.tab = CampaignPage.Tab.OCCUPATION })
+                CampaignPage.tab = CampaignPage.Tab.HEADER
                 shot("checks-$w", w, h, { CommandSession.page = CmdPage.CHECKS })
                 if (w == 1600) shot("pilots-$w", w, h, { CommandSession.page = CmdPage.PILOTS })
                 if (w == 1600) shot("stats-$w", w, h, { CommandSession.page = CmdPage.STATS })
@@ -186,6 +238,8 @@ object CommandRender {
                     shot("start-checks-1600", 1600, 1000, { CommandSession.page = CmdPage.CHECKS; CommandSession.selection.clear() })
                 }.onFailure { appendLine("FAIL: ${start.name} did not open: ${it.message}") }
             }
+            CommandSession.doc = doc
+            priorities()
             CommandSession.doc = null
             shot("open-1600", 1600, 1000, { CommandSession.openWindow = false })
             CommandSession.doc = doc
@@ -200,6 +254,33 @@ object CommandRender {
             CommandSession.doc = null
             CommandSession.selection.clear()
         }
+    }
+
+    private fun unitShots(doc: CmdDocument, shot: (String, Int, Int, () -> Unit, (() -> Unit)?) -> Unit) {
+        val core = doc.core
+        fun show(name: String, u: CmdUnit?, open: List<String>, closed: List<String>) {
+            val ref = u?.let { doc.world.unit(it.id.toString())?.ref } ?: return
+            for ((w, h) in listOf(1600 to 1000, 1280 to 720)) shot(name, w, h, {
+                UnitDialogs.close()
+                CmdLayers.update { it.copy(style = "relief", bmsIcons = false, adRings = false, links = LinkView.SELECTED) }
+                open.forEach { Repo.putInt("open_cmd_$it", 1) }
+                closed.forEach { Repo.putInt("open_cmd_$it", 0) }
+                CommandSession.page = CmdPage.UNITS; CommandSession.tool = CmdTool.SELECT
+                CommandSession.selection.set(ref)
+            }) { CommandSession.flyTo(ref) }
+        }
+        val flying = core.flights.firstOrNull { AirOps.outOfStock(core, it).isNotEmpty() }
+        val inAir = core.flights.firstOrNull { FlightState.phase(core, it) == FlightState.Phase.AIRBORNE }
+        show("flight", inAir, listOf("u_flight", "u_fpos"), listOf("u_seats", "u_loadout", "u_fpkg"))
+        show("loadout", flying, listOf("u_loadout"), listOf("u_flight", "u_seats", "u_fpos", "u_fpkg"))
+        val sead = core.squadrons.firstOrNull { it.ver >= 101 && GroundOps.classRating(core, it, GroundOps.ROLE_SEAD) >= GroundOps.LEAST_RATING }
+        show("squadron", sead, listOf("u_sqroles"), listOf("u_sq", "u_sqpilots", "u_sqstores"))
+        show("airdefence", core.battalions.firstOrNull { GroundOps.subOf(core, it) == GroundOps.SUB_AIR_DEFENCE }, listOf("u_battorders"), listOf("u_batt"))
+        for ((w, h) in listOf(1600 to 1000, 1280 to 720)) {
+            shot("bulk", w, h, { UnitDialogs.open(UnitDialogs.Bulk) }, null)
+            shot("addoffmap", w, h, { UnitDialogs.open(UnitDialogs.Add(UnitKind.SQUADRON, 0, 0, UnitLife.OffMap, sead?.owner ?: 2)) }, null)
+        }
+        UnitDialogs.close()
     }
 
     /** The PC's answers the section asks for (BMS's charts, the deep map tiles), without a link. */
@@ -237,7 +318,7 @@ object CommandRender {
                         LocalViewModelStoreOwner provides owner,
                         LocalConfiguration provides Configuration((w / density).toInt(), (h / density).toInt()),
                     ) {
-                        BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { CommandSection(null, local = true) } }
+                        BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { CommandSection(null, local = true) } }
                     }
                 }
             }

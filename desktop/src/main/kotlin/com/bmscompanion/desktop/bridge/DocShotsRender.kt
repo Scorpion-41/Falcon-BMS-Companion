@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import com.bmscompanion.app.ui.screens.mission.ordnanceType
 import androidx.compose.foundation.layout.Box
@@ -38,7 +39,7 @@ import java.io.File
 
 /**
  * `--docshots <a copy of the BMS folder> <out folder> [shot…]` — the whole app (navigation rail, Mission header, the
- * EZBoards | WDP switch, the tab strip) drawn headless the way the PC window draws it, for the README's and the release
+ * BMS BRIEFING | PLANNER switch, the tab strip) drawn headless the way the PC window draws it, for the README's and the release
  * posts' pictures: Home, every Mission tab that reads the copy (Dashboard, Map, Briefing, Comms, Radio, Kneeboards), the
  * Reference pages and a phone. The copy is read through the built-in [Bridge] as on "This PC"; nothing is written into
  * it. Live flight data is made up (a jet on the route, no contacts), since no Falcon BMS is running.
@@ -99,6 +100,8 @@ internal object DocShotsRender {
             )
         } else null
         val wanted = only.filter { '=' !in it }.toSet()
+        hover = only.firstOrNull { it.startsWith("hover=") }?.substringAfter('=')?.split(',')?.mapNotNull { it.toFloatOrNull() }
+            ?.takeIf { it.size == 2 }?.let { androidx.compose.ui.geometry.Offset(it[0], it[1]) }
         fun want(n: String) = wanted.isEmpty() || n in wanted
 
         // (the Radio tab reads the newest *_xlog.txt in the copy's User\Logs, put there by the caller)
@@ -123,6 +126,29 @@ internal object DocShotsRender {
         if (want("dash-preflight")) { DashLayouts.choose(3); shot(out, "mission-dash-preflight", PC, "mission", MissionTab.DASH) }
         if (want("dash-flying")) { DashLayouts.choose(2); shot(out, "mission-dash-flying", PC, "mission", MissionTab.DASH, live) }
         if (want("dash-map")) { DashLayouts.choose(0); shot(out, "mission-dash-map", PC, "mission", MissionTab.DASH, live) }
+        // the jet standing on a ramp spot of the field nearest STPT 1: the Dashboard's ON SPOT line and the Taxi page
+        // must name the same number (the spot put under the jet is in the picture's name)
+        if (want("dash-spot") && live != null) {
+            val th = kotlinx.coroutines.runBlocking { com.bmscompanion.app.data.Repo.index() }.theaters
+                .firstOrNull { t -> t.name.equals(System.getenv("BMSC_DEV_THEATER") ?: "Korea KTO", true) }
+            val at = route.first()
+            val af = th?.airfieldSet?.let { set ->
+                kotlinx.coroutines.runBlocking {
+                    val charted = com.bmscompanion.app.data.Repo.airfieldIndex(set).keys
+                    com.bmscompanion.app.data.Repo.airportSet(th.airportSet).airports.filter { it.id.toString() in charted }
+                        .minByOrNull { kotlin.math.hypot(it.x - at.x, it.y - at.y) }?.let { com.bmscompanion.app.data.Repo.airfield(set, it.id) }
+                }
+            }
+            val s = af?.routes?.firstOrNull()?.parking?.getOrNull(7)
+            appendLine("jet put on spot ${s?.n} of ${af?.name}")
+            if (af != null && s != null) {
+                val p = af.routes.first().nodes[s.k]
+                val parked = live.copy(x = af.n + p.n, y = af.e + p.e, altFt = 100.0, gsKts = 0.0, kias = 0.0, mach = 0.0)
+                DashLayouts.choose(2)
+                for (sz in listOf(PC, PHONE)) shot(out, "dash-spot-${s.n}-${sz.name}", sz, "mission", MissionTab.DASH, parked)
+                shot(out, "taxi-spot-${s.n}", PC, "mission", MissionTab.TAXI, parked)
+            }
+        }
         // the DED with highlighted cells and a fault list, beside the airbases (APP) and the weather (page 5)
         if (want("dash-ded") && live != null) {
             val cards = listOf(
@@ -216,45 +242,69 @@ internal object DocShotsRender {
             shot(out, "mission-radio", PC, "mission", MissionTab.RADIO)
         }
         if (want("kneeboards")) shot(out, "mission-kneeboards", PC, "mission", MissionTab.BOARDS)
+        // Upd Kneeboard over the Kneeboards page, in Planner mode (BMSC_DEV_THEATER picks the theater whose pages it names)
+        if (want("kbprint")) {
+            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "wdp")))
+            for (s in listOf(PC, PHONE)) shot(out, "kbprint-${s.name}", s, "mission", MissionTab.BOARDS, then = {
+                MissionTabRequest.open(MissionTab.BOARDS)
+                com.bmscompanion.app.ui.screens.wdp.PlannerWindows.show(com.bmscompanion.app.ui.screens.wdp.PlannerWindow.PRINT)
+            })
+            com.bmscompanion.app.ui.screens.wdp.PlannerWindows.close()
+            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "briefing")))
+        }
         // the Kneeboards page's viewing section (In the cockpit from the copy's page files), and its large viewer, in
         // both modes and at the three shapes; the Dashboard's Kneeboards card
         if (want("kneeboards-all")) {
-            for (mode in listOf("ezboards", "wdp")) {
+            for (mode in listOf("briefing", "wdp")) {
                 Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to mode)))
                 for (s in listOf(PC, TABLET, PHONE)) shot(out, "kneeboards-$mode-${s.name}", s, "mission", MissionTab.BOARDS, then = { MissionTabRequest.open(MissionTab.BOARDS) })
             }
-            // WDP mode once the Planner has opened the printed flight: the pages are judged by that open
+            // Planner mode once the Planner has opened the printed flight: the pages are judged by that open
             m?.briefing?.overview?.flight?.let { cs ->
                 val f = com.bmscompanion.app.data.mission.LedgerMission(callsign = cs, theater = "Korea KTO", opened = System.currentTimeMillis())
                 val r = Bridge.handle(ApiRequest("POST", "/api/mission/opened", mapOf("for" to client.encodeToString(com.bmscompanion.app.data.mission.LedgerMission.serializer(), f))))
-                appendLine("     opened $cs in WDP mode: HTTP ${r.status}; since ${KneeboardPrint.missionSince()?.let { "${it.from} ${it.at}" }}")
+                appendLine("     opened $cs in Planner mode: HTTP ${r.status}; since ${KneeboardPrint.missionSince()?.let { "${it.from} ${it.at}" }}")
                 shot(out, "kneeboards-wdp-opened-pc", PC, "mission", MissionTab.BOARDS, then = { MissionTabRequest.open(MissionTab.BOARDS) })
             }
-            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
+            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "briefing")))
             shot(out, "kneeboard-viewer-pc", PC, "m/kneeboardview?k=1")
             shot(out, "kneeboard-viewer-phone", PHONE, "m/kneeboardview?k=0")
-            // the section's other two views
-            for (v in listOf("html", "tables")) {
+            // the section's other view
+            for (v in listOf("html")) {
                 com.bmscompanion.app.data.Repo.putString("kb_view_tab", v)
                 shot(out, "kneeboards-$v-pc", PC, "mission", MissionTab.BOARDS, then = { MissionTabRequest.open(MissionTab.BOARDS) })
                 shot(out, "kneeboards-$v-phone", PHONE, "mission", MissionTab.BOARDS, then = { MissionTabRequest.open(MissionTab.BOARDS) })
             }
             com.bmscompanion.app.data.Repo.putString("kb_view_tab", "cockpit")
         }
+        // the briefing pages' look: the tiles with their PREVIEW keys, folded, and a design large, at the three shapes
+        if (want("kb-look")) {
+            com.bmscompanion.app.data.Repo.putInt("open_kb_view", 0)
+            for (fold in listOf(1, 0)) {
+                com.bmscompanion.app.data.Repo.putInt("open_kb_look", fold)
+                for (s in listOf(PC, TABLET, PHONE)) shot(out, "kb-look-${if (fold == 1) "open" else "folded"}-${s.name}", s, "mission", MissionTab.BOARDS)
+            }
+            com.bmscompanion.app.data.Repo.putInt("open_kb_look", 1)
+            for (s in listOf(PC, TABLET, PHONE)) shot(out, "kb-look-large-${s.name}", s, "m/briefdesign?d=route")
+        }
         if (want("dash-kneeboards")) {
             val cards = listOf(DashItem(DashCard.BOARDS, DashWidth.M), DashItem(DashCard.MISSION), DashItem(DashCard.WEATHER))
             DashLayouts.state("wide", 4).value = cards
             DashLayouts.state("narrow", 4).value = cards
             DashLayouts.choose(4)
-            for (mode in listOf("ezboards", "wdp")) {
+            for (mode in listOf("briefing", "wdp")) {
                 Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to mode)))
-                // (asked again once up: a switch into EZBoards mode turns the section to Briefing by itself)
+                // (asked again once up: a switch into BMS briefing mode turns the section to Briefing by itself)
                 for (s in listOf(PC, TABLET, PHONE)) shot(out, "dash-kneeboards-$mode-${s.name}", s, "mission", MissionTab.DASH, then = { MissionTabRequest.open(MissionTab.DASH) })
             }
-            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
+            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "briefing")))
         }
-        // EZBoards mode does not offer the Planner (the overhaul): asked for, Plan opens on Kneeboards with no Planner key
-        if (want("planner-locked")) shot(out, "mission-plan-ezboards", PC, "mission", MissionTab.PLANNER)
+        // BMS briefing mode does not offer the Planner (the overhaul): asked for, Plan opens on Kneeboards with no Planner key
+        // the PC's server page, only when asked for by name
+        if ("server" in wanted) for (sz in listOf(PC, Size("server-small", 620, 800, 1.25f))) {
+            shot(out, "server-page-${sz.name}", sz, "home", content = { com.bmscompanion.desktop.ui.ServerScreen({}, {}, {}, {}) })
+        }
+        if (want("planner-locked")) shot(out, "mission-plan-briefing", PC, "mission", MissionTab.PLANNER)
         if (want("reference")) shot(out, "reference-airfields", PC, "reference")
         if (want("threats")) shot(out, "reference-threats", PC, "threats")
         if (want("arsenal")) shot(out, "reference-arsenal", PC, "arsenal")
@@ -299,6 +349,8 @@ internal object DocShotsRender {
         if (want("phone-dash")) { DashLayouts.choose(2); shot(out, "phone-dash-flying", PHONE, "mission", MissionTab.DASH, live, then = { MissionTabRequest.open(MissionTab.DASH) }) }
         // the overhaul: Brief → Cockpit pages, Plan → Weather maker, the Dashboard not in 3D, Fly's text size at 125 %
         if (want("brief-cockpit")) for (s in listOf(PC, PHONE)) shot(out, "brief-cockpit-${s.name}", s, "mission", MissionTab.COCKPIT, then = { MissionTabRequest.open(MissionTab.COCKPIT) })
+        if (want("awacs")) for (s in listOf(PC, PHONE)) shot(out, "mission-awacs-${s.name}", s, "mission", MissionTab.AWACS, live, then = { MissionTabRequest.open(MissionTab.AWACS) })
+        if (want("wx")) for (s in listOf(PC, PHONE)) shot(out, "mission-weather-${s.name}", s, "mission", MissionTab.WEATHER, then = { MissionTabRequest.open(MissionTab.WEATHER) })
         if (want("wxmaker")) shot(out, "plan-wxmaker", PC, "mission", MissionTab.WXMAKE, then = { MissionTabRequest.open(MissionTab.WXMAKE) })
         if (want("dash-idle")) { DashLayouts.choose(2); for (s in listOf(PC, PHONE)) shot(out, "dash-idle-${s.name}", s, "mission", MissionTab.DASH, then = { MissionTabRequest.open(MissionTab.DASH) }) }
         if (want("fly-text")) {
@@ -308,25 +360,31 @@ internal object DocShotsRender {
             shot(out, "fly-text-125-tablet", TABLET, "mission", MissionTab.MAP, live, then = { MissionTabRequest.open(MissionTab.MAP) })
             com.bmscompanion.app.ui.screens.mission.FlyTextSize.choose(100)
         }
-        // the switch into WDP mode, and the Mission section's page before the first Populate
+        // the switch into Planner mode, and the Mission section's page before the first Populate
         if (want("wdp")) {
             val r = Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "wdp")))
-            appendLine("switch to WDP mode: HTTP ${r.status}")
+            appendLine("switch to Planner mode: HTTP ${r.status}")
             shot(out, "mission-wdp-notpopulated", PC, "mission", MissionTab.BRIEF)
-            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
+            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "briefing")))
         }
         // any other page of the app by its route ("route:hotas/f16" → route-hotas-f16.png)
         for (r in only.filter { it.startsWith("route:") }.map { it.substringAfter(':') }) {
             shot(out, "route-" + r.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-'), PC, r)
         }
-        // any Planner page in WDP mode, on the printed flight ("planner:DATACARD", "planner:MAP", …; WdpPage names)
+        // a page asked for by another device before the app's first frame (a tablet's screen started again): it opens, and
+        // the app must not go down with it
+        if ("early-mission" in only) {
+            com.bmscompanion.app.ui.screens.mission.MissionSyncNav.goMission()
+            shot(out, "early-mission", PC, "home")
+        }
+        // any Planner page in Planner mode, on the printed flight ("planner:DATACARD", "planner:MAP", …; WdpPage names)
         val guideKey = com.bmscompanion.app.ui.screens.wdp.PlannerGuide.SEEN_KEY
         if (want("planner-guide")) {
             // the Guide, as it opens by itself the first time the Planner is opened on a device
             com.bmscompanion.app.data.Repo.putInt(guideKey, 0)
             Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "wdp")))
             shot(out, "planner-guide", PC, "mission", MissionTab.PLANNER, then = { MissionTabRequest.open(MissionTab.PLANNER) })
-            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
+            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "briefing")))
             // the Guide stays open in the Planner's session: close it, or it covers every Planner shot after this one
             javax.swing.SwingUtilities.invokeAndWait { com.bmscompanion.app.ui.screens.wdp.PlannerWindows.close() }
         }
@@ -338,19 +396,19 @@ internal object DocShotsRender {
                 com.bmscompanion.app.ui.screens.wdp.PlannerWindows.close()
                 com.bmscompanion.app.ui.screens.wdp.WdpSession.page = p
             })
-            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
+            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "briefing")))
         }
-        // the Planner's ATO Targets page, in WDP mode, on the newest save of the copy's theater
+        // the Planner's ATO Targets page, in Planner mode, on the newest save of the copy's theater
         if (want("planner-ato")) {
             com.bmscompanion.app.data.Repo.putInt(guideKey, 1)
             Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "wdp")))
             val save = only.firstOrNull { it.startsWith("save=") }?.substringAfter('=') ?: "Auto Save.cam"
             shot(out, "planner-ato", PC, "mission", MissionTab.PLANNER, then = {
-                // (asked again once the link says WDP mode: before that the Planner is not offered and the request opens Kneeboards)
+                // (asked again once the link says Planner mode: before that the Planner is not offered and the request opens Kneeboards)
                 MissionTabRequest.open(MissionTab.PLANNER)
                 com.bmscompanion.app.ui.screens.wdp.AtoTargetList.open(com.bmscompanion.app.data.mission.CampRef("Korea KTO", save))
             })
-            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "ezboards")))
+            Bridge.handle(ApiRequest("POST", "/api/mission/source", mapOf("mode" to "briefing")))
         }
         setFlow("_live", null)
         appendLine("done")
@@ -359,6 +417,9 @@ internal object DocShotsRender {
     /** The made-up jet, and the PC saying BMS is in 3D (its poll says otherwise every second, so this is said before every frame). */
     /** Home as a device never linked: the link idle and nothing known of the PC, said before every frame. */
     private var unlinked = false
+
+    /** "hover=x,y" on the command line: the mouse rests there (dp) in every picture, so a tooltip is drawn too. */
+    private var hover: androidx.compose.ui.geometry.Offset? = null
 
     private fun flying(live: Live) {
         setFlow("_live", live.copy(t = System.currentTimeMillis()))
@@ -372,7 +433,11 @@ internal object DocShotsRender {
         (f.get(MissionLink) as MutableStateFlow<Any?>).value = value
     }
 
-    private fun StringBuilder.shot(out: File, name: String, s: Size, route: String, tab: MissionTab? = null, live: Live? = null, then: (() -> Unit)? = null) {
+    private fun StringBuilder.shot(
+        out: File, name: String, s: Size, route: String, tab: MissionTab? = null, live: Live? = null, then: (() -> Unit)? = null,
+        /** drawn in place of the app (the PC's server page) */
+        content: (@androidx.compose.runtime.Composable () -> Unit)? = null,
+    ) {
         if (tab != null) MissionTabRequest.open(tab)
         val owner = Owner()
         // the navigation's lifecycles insist on the main thread, which on the desktop is Swing's: every step of the
@@ -393,7 +458,7 @@ internal object DocShotsRender {
                         LocalConfiguration provides Configuration(s.w, s.h),
                     ) {
                         val n = rememberNavController().also { nav = it }
-                        BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { AppRoot(null, n) } }
+                        BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { if (content != null) content() else AppRoot(null, n) } }
                     }
                 }
             }
@@ -407,6 +472,9 @@ internal object DocShotsRender {
                     // the section is opened once the graph is set (as the PC window opens a route asked for early)
                     if (i == 5 && route != "home") runCatching { nav?.navigate(route) }.onFailure { appendLine("     navigate $route: $it") }
                     // what the page does once it is up (a page turned to, a window opened)
+                    hover?.let { h ->
+                        if (i == 100 || i == 104) scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Move, h * s.d + androidx.compose.ui.geometry.Offset((i - 100).toFloat(), 0f), timeMillis = at / 1_000_000)
+                    }
                     if (i == 40) then?.let { f -> runCatching(f).onFailure { appendLine("     then: $it") } }
                     androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                     scene.render(at).close()

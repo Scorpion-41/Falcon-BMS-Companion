@@ -196,8 +196,8 @@ object KneeboardExtraPages {
      * change of the card's airfields). Cheap to call again and again: the Print window reads [kinds] as it draws.
      */
     fun warm() {
-        // EZBoards mode (1.4.1): the Planner's pages are not offered, and nothing of the Planner is touched here
-        if (KneeboardEzSource.active) return
+        // BMS briefing mode (1.4.1): the Planner's pages are not offered, and nothing of the Planner is touched here
+        if (KneeboardBriefingSource.active) return
         val key = try {
             listOf(WdpSession.appliedMission, WdpSession.dataCard.plan.tblApt.take(3).map { it.name })
         } catch (e: Exception) { return }
@@ -330,21 +330,21 @@ object KneeboardExtraPages {
 
     internal fun fieldKey(i: Int): Triple<String, String, Airport>? {
         val apt = cardAirport(i) ?: return null
-        val theater = if (KneeboardEzSource.active) mission().theater else WdpSession.dataCard.sources.theater ?: mission().theater
+        val theater = if (KneeboardBriefingSource.active) mission().theater else WdpSession.dataCard.sources.theater ?: mission().theater
         val set = theater?.airfieldSet ?: return null
         return Triple("$set:${apt.id}", set, apt)
     }
 
     // ---------------------------------------------------------------- the Planner's state, as the pages read it
 
-    /** The Planner's mission; in EZBoards mode the Mission section's own ([KneeboardEzSource], never the Planner's). */
+    /** The Planner's mission; in BMS briefing mode the Mission section's own ([KneeboardBriefingSource], never the Planner's). */
     internal fun mission(): WdpMission =
-        if (KneeboardEzSource.active) KneeboardEzSource.mission ?: WdpMission() else WdpSession.appliedMission ?: WdpMission()
+        if (KneeboardBriefingSource.active) KneeboardBriefingSource.mission ?: WdpMission() else WdpSession.appliedMission ?: WdpMission()
 
     /** The airport in row [i] of the card: the one its name box shows (the pilot may have picked another), else the briefing's. */
     internal fun cardAirport(i: Int): Airport? {
-        // EZBoards mode: the flight's fields as the Mission section finds them, not the DataCard's
-        if (KneeboardEzSource.active) return KneeboardEzSource.airports.getOrNull(i)
+        // BMS briefing mode: the flight's fields as the Mission section finds them, not the DataCard's
+        if (KneeboardBriefingSource.active) return KneeboardBriefingSource.airports.getOrNull(i)
         val card = WdpSession.dataCard
         val name = card.plan.tblApt.getOrNull(i)?.name?.trim()?.takeIf { it.isNotEmpty() }
         val all = card.sources.airports?.airports.orEmpty()
@@ -419,8 +419,8 @@ internal class KbPlanData(
 internal fun planData(): KbPlanData {
     val m0 = KneeboardExtraPages.mission()
     val coords = m0.coords
-    // (EZBoards mode: the cartridge as BMS has it, never the Planner's DTC page)
-    val text = if (KneeboardEzSource.active) null else try { WdpSession.dtc.cartridgeText() } catch (e: Exception) { null }
+    // (BMS briefing mode: the cartridge as BMS has it, never the Planner's DTC page)
+    val text = if (KneeboardBriefingSource.active) null else try { WdpSession.dtc.cartridgeText() } catch (e: Exception) { null }
     val types = m0.theater?.pptSet?.let { KneeboardExtraPages.ppt[it] }.orEmpty()
     val fromPage = text?.let { dtcOfText(it, coords, types) }
     val dtc = fromPage ?: m0.dtc
@@ -1034,8 +1034,8 @@ private fun mapFrame(theater: Theater, top: Double, minE: Double, k: Double, w: 
  */
 @Composable
 private fun RouteMapPage(scope: KbPageScope, dark: Boolean) {
-    // (drawn again when EZBoards mode's mission arrives, KneeboardEzSource)
-    val d = remember(KneeboardEzSource.mission) { planData() }
+    // (drawn again when BMS briefing mode's mission arrives, KneeboardBriefingSource)
+    val d = remember(KneeboardBriefingSource.mission) { planData() }
     val look = RouteLook.now(dark)
     val theater = d.mission.theater
     LaunchedEffect(theater, look.style) { KneeboardExtraPages.mapExtras(theater, look.style) }
@@ -1082,8 +1082,8 @@ private fun RouteMapPage(scope: KbPageScope, dark: Boolean) {
 }
 
 /**
- * What a Route map follows (1.4.2): the map choices of the pilot's own map. In WDP mode the Planner's Map page
- * ([WdpMapPrefs]: its style, label ink and layers), in EZBoards mode — where the Planner is not used — the Mission map's
+ * What a Route map follows (1.4.2): the map choices of the pilot's own map. In Planner mode the Planner's Map page
+ * ([WdpMapPrefs]: its style, label ink and layers), in BMS briefing mode — where the Planner is not used — the Mission map's
  * ([MapLook.style], [MapLayers]); the borders, provinces and towns are every map's own switches ([MapLook]). [dark]
  * (Route map, dark) keeps the dark style and inks whatever is chosen.
  */
@@ -1093,7 +1093,7 @@ internal data class RouteLook(
 ) {
     companion object {
         fun now(dark: Boolean): RouteLook {
-            val l = if (KneeboardEzSource.active) RouteLook(
+            val l = if (KneeboardBriefingSource.active) RouteLook(
                 MapLook.style, 0, MapLayers.route, MapLayers.labels, MapLayers.sams, MapLayers.sams, MapLayers.lines,
                 MapLayers.fields, MapLayers.fields, true, MapLayers.support, MapLayers.support,
             ) else WdpMapPrefs.let { p ->
@@ -1122,11 +1122,11 @@ internal class RouteExtras(
 
 /**
  * [m]'s extras: a save's flight's own (its bullseye, its side's support stations, its spotted threats near the route),
- * else the Mission section's (EZBoards mode's mission, or BMS's files in WDP mode: the save header's bullseye, the
+ * else the Mission section's (BMS briefing mode's mission, or BMS's files in Planner mode: the save header's bullseye, the
  * planned tracks, the mission's threats). Only what the side knows; nothing unspotted ([MissionPicture]).
  */
 internal fun routeExtras(m: WdpMission, look: RouteLook): RouteExtras {
-    val data: MissionData? = if (KneeboardEzSource.active) MissionLink.mission.value else MissionLink.bmsFiles.value
+    val data: MissionData? = if (KneeboardBriefingSource.active) MissionLink.mission.value else MissionLink.bmsFiles.value
     val f = m.flight
     fun pair(x: Double?, y: Double?) = if (x != null && y != null && (x != 0.0 || y != 0.0)) x to y else null
     val bull = f?.let { pair(it.bullseyeX, it.bullseyeY) } ?: m.route?.let { pair(it.bullseyeX, it.bullseyeY) }
@@ -1305,7 +1305,8 @@ private fun DrawScope.drawRouteMap(
     // a wash, so the inks stand out from the map
     drawRect(inks.wash)
     // the borders, provinces and towns every map draws (MapLook's switches), in the inks of this style
-    geo?.let { drawLandmarks(pr, it, tm, mission = true, styleOverride = f.style) }
+    // (a printed page is the same in the dark and the light look: the dark panel's inks, as it always had)
+    geo?.let { com.bmscompanion.app.ui.theme.onGlass { drawLandmarks(pr, it, tm, mission = true, styleOverride = f.style) } }
     // one of the page's units, in pixels
     val px = density
     val labels = Labels(tm, halo)
@@ -1607,8 +1608,8 @@ internal fun figureRows(form: WdpForm, values: WdpValues): List<Pair<Boolean, St
 private fun GroundChartPage(scope: KbPageScope, i: Int) {
     val kind = listOf(KbKind.DEPARTURE, KbKind.ARRIVAL, KbKind.ALTERNATE)[i]
     val word = listOf("DEPARTURE", "ARRIVAL", "ALTERNATE")[i]
-    // EZBoards mode: no DataCard row (the runway in use is the field's first network; the figures are the airport's own)
-    val row = if (KneeboardEzSource.active) null else WdpSession.dataCard.plan.tblApt.getOrNull(i)
+    // BMS briefing mode: no DataCard row (the runway in use is the field's first network; the figures are the airport's own)
+    val row = if (KneeboardBriefingSource.active) null else WdpSession.dataCard.plan.tblApt.getOrNull(i)
     val fk = KneeboardExtraPages.fieldKey(i)
     val apt = fk?.third
     if (fk != null) LaunchedEffect(fk.first) { KneeboardExtraPages.field(i) }

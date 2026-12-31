@@ -2,6 +2,8 @@ package com.bmscompanion.desktop.bridge
 
 import com.bmscompanion.app.data.mission.CartridgeEdit
 import com.bmscompanion.app.data.mission.CartridgeState
+import com.bmscompanion.app.data.mission.LedgerMission
+import com.bmscompanion.app.data.mission.CampRef
 import com.bmscompanion.app.data.mission.Leftovers
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -161,7 +163,7 @@ object TeSaveTest {
         val wasRunning = Bridge.running
         val exeRoot = File(root.parentFile, root.name + "-exe-root")
         try {
-            Bridge.update { it.copy(BmsDirOverride = root.path, AutoEzBoardsOnPrint = false) }
+            Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = false) }
             Bridge.startForCheck()
             check("the bridge reads the copy", Bridge.install.baseDir?.let { Theaters.canonical(File(it)) } == Theaters.canonical(root),
                 Bridge.install.baseDir)
@@ -291,6 +293,36 @@ object TeSaveTest {
                     val t0 = camTime
                     camIni.writeBytes(b0)
                     camIni.setLastModified(t0)
+                }
+                // 1.5.1: the campaign saved again under another name holds the same flight, and BMS's LOAD reads the
+                // mission file of whichever save is loaded: both get the targets, lines and PPTs
+                val twoName = "Two saves"
+                val two = File(dir, "$twoName.cam")
+                val twoIni = File(dir, "$twoName.ini")
+                val flight = CampaignArchive.read(cam, names).let { sv -> sv.flights.firstNotNullOfOrNull { f ->
+                    val pkg = sv.packageOf(f)?.campId
+                    val cs = names.callsign(f)?.trim()
+                    if (pkg != null && !cs.isNullOrEmpty() && f.waypoints.size > 3) LedgerMission(callsign = cs, packageId = pkg, flightId = f.campId, theater = tName, save = cam.name) else null
+                } }
+                if (flight == null) appendLine("     (no flight with a package in ${cam.name}: the two-saves case is not shown)")
+                else try {
+                    val err = savedAs(cam, two, cam.nameWithoutExtension, twoName)
+                    twoIni.writeBytes(b0)
+                    val store = CartridgeStore(Bridge.install)
+                    val s = store.saveTe(PILOT, EDITS, CampRef(tName, cam.name), flight)
+                    val d1 = lineDiff(b0, camIni.readBytes())
+                    val d2 = lineDiff(b0, twoIni.readBytes())
+                    check("two saves holding ${flight.callsign} (package ${flight.packageId}): both mission files get the planned keys, and the answer names both",
+                        err == null && s.mission?.written == true && s.mission?.also?.written == true && s.mission?.also?.file.equals(twoIni.name, true) && d1 == d2 &&
+                            d2.mapNotNull { (o, n) -> (n ?: o)?.substringBefore('=')?.trim() }.toSet() == TE_EDITED,
+                        err ?: "${s.mission?.file}, ${s.mission?.also?.file} ${s.mission?.also?.reason ?: ""}")
+                    // a flight only one of them holds is written there alone
+                    twoIni.writeBytes(b0)
+                    val lone = store.saveTe(PILOT, EDITS, CampRef(tName, cam.name), flight.copy(packageId = 65_000))
+                    check("  … another flight's save writes the open save's file alone", lone.mission?.also == null && twoIni.readBytes().contentEquals(b0), lone.mission?.file)
+                } finally {
+                    two.delete(); twoIni.delete()
+                    camIni.writeBytes(b0); camIni.setLastModified(camTime)
                 }
             }
             refused("a copy renamed in Explorer", "$tName|Renamed DEAD.tac", "renamed since", File(dir, "Renamed DEAD.ini"))

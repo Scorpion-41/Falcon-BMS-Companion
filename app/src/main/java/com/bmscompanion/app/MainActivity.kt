@@ -150,12 +150,74 @@ class MainActivity : ComponentActivity() {
         if (level >= TRIM_MEMORY_RUNNING_LOW) Repo.trimBitmaps()
     }
 
+    /** Setup › Display's text size as this activity was made with it (1 = the device's own density). */
+    private var densityFactor = 1f
+
+    /**
+     * The text size goes into the activity's own density, so that menus and dialogs, which take their context's density
+     * and not the app's, are drawn at it too. Read from the prefs file itself: the app's data is not open yet.
+     */
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        runCatching {
+            val key = com.bmscompanion.app.ui.theme.TextSize.PREF
+            val pct = base.getSharedPreferences("bmscompanion", MODE_PRIVATE).getInt(key, 100)
+                .coerceIn(com.bmscompanion.app.ui.theme.TextSize.MIN, com.bmscompanion.app.ui.theme.TextSize.MAX)
+            if (pct == 100) return
+            applyOverrideConfiguration(android.content.res.Configuration().apply {
+                densityDpi = base.resources.configuration.densityDpi * pct / 100
+            })
+            densityFactor = pct / 100f
+        }
+    }
+
+    /** The system bars' icons and the window behind the first frame, for the dark or the light look (Setup's Appearance). */
+    private fun applyLook(light: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) runCatching {
+            splashScreen.setSplashScreenTheme(when {
+                com.bmscompanion.app.ui.theme.HudSkin.olive -> R.style.Theme_BMSCompanion_Olive
+                !light -> R.style.Theme_BMSCompanion
+                com.bmscompanion.app.ui.theme.HudSkin.sand -> R.style.Theme_BMSCompanion_Sand
+                else -> R.style.Theme_BMSCompanion_Light
+            })
+        }
+        val clear = android.graphics.Color.TRANSPARENT
+        if (light) {
+            enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(clear, clear), navigationBarStyle = SystemBarStyle.light(clear, clear))
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(com.bmscompanion.app.ui.theme.AppLook.ground))
+        } else {
+            enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(clear), navigationBarStyle = SystemBarStyle.dark(clear))
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(com.bmscompanion.app.ui.theme.AppLook.ground))
+        }
+    }
+
+    private fun systemLight(c: android.content.res.Configuration) =
+        (c.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_NO
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.bmscompanion.app.ui.theme.AppLook.systemChanged(systemLight(newConfig))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        // dark, light or as Android is set, before the first frame
+        com.bmscompanion.app.ui.theme.AppLook.systemChanged(systemLight(resources.configuration))
+        com.bmscompanion.app.ui.theme.AppLook.load()
+        applyLook(com.bmscompanion.app.ui.theme.AppLook.light)
         super.onCreate(savedInstanceState)
+        // the look on screen: dark, or a light look's ground (Light and Sand each their own)
+        fun ground(light: Boolean) = if (light) com.bmscompanion.app.ui.theme.AppLook.ground else 0
+        var shown = ground(com.bmscompanion.app.ui.theme.AppLook.light)
+        com.bmscompanion.app.ui.theme.AppLook.onApplied = { light ->
+            if (ground(light) != shown) {
+                shown = ground(light)
+                runOnUiThread {
+                    applyLook(light)
+                    if (!light) window.setBackgroundDrawableResource(R.color.bg)
+                    goFullscreen()
+                }
+            }
+        }
         Platform.imageActions = imageActions(this)
         Platform.openUrl = { url ->
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
@@ -181,7 +243,24 @@ class MainActivity : ComponentActivity() {
         goFullscreen()
         val start = if (BuildConfig.DEBUG) intent?.getStringExtra("route") else null
         loadHudFonts()
-        setContent { BmsTheme { AppRoot(start) } }
+        com.bmscompanion.app.ui.theme.TextSize.load()
+        // the text size is in the activity's density (attachBaseContext): made again when another is chosen
+        com.bmscompanion.app.ui.theme.TextSize.onChosen = { runOnUiThread { recreate() } }
+        setContent {
+            // the layouts go by the width in dp, which Android gives at the device's own density
+            val c = androidx.compose.ui.platform.LocalConfiguration.current
+            val f = densityFactor
+            val scaled = androidx.compose.runtime.remember(c, f) {
+                if (f == 1f) c else android.content.res.Configuration(c).apply {
+                    screenWidthDp = (c.screenWidthDp / f).toInt()
+                    screenHeightDp = (c.screenHeightDp / f).toInt()
+                    smallestScreenWidthDp = (c.smallestScreenWidthDp / f).toInt()
+                }
+            }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalConfiguration provides scaled) {
+                BmsTheme { AppRoot(start) }
+            }
+        }
     }
 
     /** The screen's faces from the app's assets (`fonts/`, Barlow, SIL Open Font Licence); a face that fails stays the platform's. */

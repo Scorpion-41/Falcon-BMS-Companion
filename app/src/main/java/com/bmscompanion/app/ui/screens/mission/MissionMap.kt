@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.bandRow
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markRow
 import com.bmscompanion.app.ui.components.quietAccent
 import com.bmscompanion.app.ui.components.quietKey
@@ -97,6 +99,7 @@ import com.bmscompanion.app.ui.components.isWide
 import com.bmscompanion.app.ui.components.safeText
 import com.bmscompanion.app.ui.go
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -149,7 +152,7 @@ object MapLayers {
     /** The cartridge's lines (LINES STPT 31-54, four groups of six), dashed like the HSD draws them. */
     var lines by pref("m_lines")
     /**
-     * Everything a plan puts on the map, at once: its points, PPTs and lines and its attack (WDP mode's populated
+     * Everything a plan puts on the map, at once: its points, PPTs and lines and its attack (Planner mode's populated
      * flight, or a plan an older device still has the PC lay over the briefing). Off, the map is what it would be
      * without it.
      */
@@ -175,21 +178,21 @@ object MapLayers {
 
 // Symbol colours. On a board they come from the skin instead, so a printed page is drawn in printed inks
 // rather than in the HUD's cyan and red.
-val Friendly: Color get() = if (Hud.paperInks) Hud.Blue else if (Hud.onLightMap) Hud.Cyan else Color(0xFF56C8F5)
-val Hostile: Color get() = if (Hud.paperInks) Hud.Red else if (Hud.onLightMap) Hud.Red else Color(0xFFFF5A5F)
-val Neutral: Color get() = if (Hud.paperInks) Hud.Amber else if (Hud.onLightMap) Hud.Amber else Color(0xFFFFD27A)
+val Friendly: Color get() = if (Hud.paperInks) Hud.Blue else if (Hud.lightGround) Hud.Cyan else Color(0xFF56C8F5)
+val Hostile: Color get() = if (Hud.paperInks) Hud.Red else if (Hud.lightGround) Hud.Red else Color(0xFFFF5A5F)
+val Neutral: Color get() = if (Hud.paperInks) Hud.Amber else if (Hud.lightGround) Hud.Amber else Color(0xFFFFD27A)
 
 /**
  * What a symbol is outlined with so that it holds on whatever is underneath: dark behind a bright symbol on relief or
  * satellite, white behind a dark one on the chart.
  */
-val MapHalo: Color get() = if (Hud.onLightMap) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.6f)
+val MapHalo: Color get() = if (Hud.lightGround) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.6f)
 
 /**
  * Your own flight. Lime rather than the tanker's mint, and well away from your own amber, so the three read apart at
  * a glance: you, the jets flying on your wing, and everyone else on your side.
  */
-val Wingman: Color get() = if (Hud.paperInks) Hud.Green else if (Hud.onLightMap) Color(0xFF3F7A00) else Color(0xFFB4F04A)
+val Wingman: Color get() = if (Hud.paperInks) Hud.Green else if (Hud.lightGround) Color(0xFF3F7A00) else Color(0xFFB4F04A)
 
 fun contactColor(c: Contact) = when {
     c.own -> Hud.Amber
@@ -405,7 +408,7 @@ fun LiveMap(
     fillBox: Boolean = false,
 ) {
     val th = env.theater ?: return
-    // the attack is the one Populate from Planner took (WDP mode) or the cartridge's own (EZBoards mode, 1.3.8:
+    // the attack is the one Populate from Planner took (Planner mode) or the cartridge's own (BMS briefing mode, 1.3.8:
     // PlanMerge.cartridgeAttack), and only on a map of the theater it was planned in: sim feet from one theater are a
     // place in every other. Every copy of the map — a board's too — reads it from the mission.
     val planAttack = d.attack?.takeIf { it.theater.isEmpty() || it.theater.equals(th.id, ignoreCase = true) }
@@ -689,7 +692,7 @@ fun LiveMap(
             selPos?.let { (sx, sy) ->
                 val p = pr.toScreen(sx, sy)
                 drawSelection(p)
-                if (MapLayers.ownship) d.ownPos?.let { (ox, oy) -> drawDashedLine(Hud.Magenta.copy(alpha = 0.6f), pr.toScreen(ox, oy), p, 2f, floatArrayOf(10f, 8f)) }
+                if (MapLayers.ownship) d.ownPos?.let { (ox, oy) -> drawDashedLine(Hud.Magenta.ink(0.6f), pr.toScreen(ox, oy), p, 2f, floatArrayOf(10f, 8f)) }
             }
         } }
 
@@ -771,13 +774,13 @@ private fun MapSideBar(open: Boolean, modifier: Modifier, onToggle: () -> Unit, 
     val edge = Hud.Outline.copy(alpha = if (Hud.onPaper) 1f else 0.7f)
     if (!open) {
         // the handle: a slim tab on the edge
-        Column(
+        com.bmscompanion.app.ui.theme.Steady { Column(
             modifier.padding(start = 6.dp, top = 8.dp).background(bg, BAR_SHAPE).barButton(false) { onToggle() }.padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(Icons.Default.Layers, "Map layers", tint = Hud.TextDim, modifier = Modifier.size(18.dp))
             Icon(Icons.Default.ChevronRight, "Show the map's layers", tint = Hud.Text, modifier = Modifier.size(18.dp))
-        }
+        } }
         return
     }
     Column(
@@ -790,9 +793,9 @@ private fun MapSideBar(open: Boolean, modifier: Modifier, onToggle: () -> Unit, 
                 "MAP LAYERS", color = Hud.Text, style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend.copy(fontSize = 13.sp),
                 modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
-            Box(Modifier.padding(end = 6.dp).size(if (com.bmscompanion.app.data.Platform.touchFirst) 34.dp else 26.dp).barButton(false) { onToggle() }, contentAlignment = Alignment.Center) {
+            com.bmscompanion.app.ui.theme.Steady { Box(Modifier.padding(end = 6.dp).size(if (com.bmscompanion.app.data.Platform.touchFirst) 34.dp else 26.dp).barButton(false) { onToggle() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.ChevronLeft, "Hide the map's layers", tint = Hud.Text, modifier = Modifier.size(18.dp))
-            }
+            } }
         }
         HorizontalDivider(color = edge)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 8.dp), content = content)
@@ -803,7 +806,7 @@ private fun MapSideBar(open: Boolean, modifier: Modifier, onToggle: () -> Unit, 
 @Composable
 private fun BarSection(title: String) {
     Text(
-        title.uppercase(), color = Hud.TextFaint, style = com.bmscompanion.app.ui.theme.LocalExtra.current.overline.copy(fontSize = 12.sp),
+        title.uppercase(), color = Hud.LabelFaint, style = com.bmscompanion.app.ui.theme.LocalExtra.current.overline.copy(fontSize = 12.sp),
         modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 2.dp),
     )
 }
@@ -837,7 +840,8 @@ private fun Modifier.barButton(@Suppress("UNUSED_PARAMETER") on: Boolean, onClic
 private fun BarToggle(label: String, on: Boolean, onClick: () -> Unit) {
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val hover by source.collectIsHoveredAsState()
-    val lamp = if (on) Hud.Text else Hud.TextFaint
+    // as LampToggle: olive for on over the light panel, where the legend's ink reads as a dead lamp
+    val lamp = if (Hud.screenLight) (if (on) Hud.Green else Hud.TextDim) else if (on) Hud.Text else Hud.TextFaint
     Row(
         Modifier.padding(horizontal = 6.dp).fillMaxWidth().height(barRow).clip(BAR_SHAPE)
             .background(if (hover) Hud.Surface2 else Color.Transparent)
@@ -882,7 +886,7 @@ private fun MapStyleRow() {
     var open by remember { mutableStateOf(false) }
     Box {
         BarValue("Style", com.bmscompanion.app.ui.components.MapLook.styleName(com.bmscompanion.app.ui.components.MapLook.style)) { open = !open }
-        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface).widthIn(min = 230.dp)) { MapLookMenuItems() }
+        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.hudPlate().widthIn(min = 230.dp)) { MapLookMenuItems() }
     }
 }
 
@@ -892,7 +896,7 @@ private fun JetLookRow() {
     var open by remember { mutableStateOf(false) }
     Box {
         BarValue("Jet look", OwnJetLook.labels[OwnJetLook.preset]) { open = !open }
-        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface)) {
+        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.hudPlate()) {
             OwnJetSettings(Modifier.padding(horizontal = 14.dp, vertical = 6.dp).width(300.dp))
         }
     }
@@ -915,7 +919,7 @@ private fun MapOptionsButton() {
         KneeboardButton(Icons.Default.MoreHoriz, "Map options") { open = !open }
         // the panel is painted here rather than left to Material: a menu whose background comes from the theme and
         // whose text comes from the skin can end up the same colour as the page it floats over
-        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface).widthIn(min = 210.dp)) {
+        DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.hudPlate().widthIn(min = 210.dp)) {
             LayerRow("Follow ownship", MapLayers.follow) { MapLayers.follow = it }
             LayerRow("Route and steerpoints", MapLayers.route) { MapLayers.route = it }
             LayerRow("SAMs and threat rings", MapLayers.sams) { MapLayers.sams = it }
@@ -1085,7 +1089,7 @@ fun DrawScope.placeText(tm: androidx.compose.ui.text.TextMeasurer, text: String,
 private fun FlightStrip(live: com.bmscompanion.app.data.mission.Live?, bull: Pair<Double, Double>?) {
     val l = live?.takeIf { it.flying } ?: return
     Row(
-        Modifier.clip(hudRound(10)).background(Hud.Bg.copy(alpha = 0.85f)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(10))
+        Modifier.clip(hudRound(10)).background(Hud.veil(Hud.Bg, 0.85f)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(10))
             .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1100,7 +1104,7 @@ private fun FlightStrip(live: com.bmscompanion.app.data.mission.Live?, bull: Pai
 @Composable
 private fun StripItem(label: String, value: String, color: Color = Hud.Text) {
     Column {
-        Text(label, fontSize = 9.sp, color = Hud.TextDim, fontWeight = FontWeight.SemiBold)
+        Text(label, fontSize = 9.sp, color = Hud.Label, fontWeight = FontWeight.SemiBold)
         Text(value, style = LocalExtra.current.monoSmall.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), color = color)
     }
 }
@@ -1286,7 +1290,7 @@ fun PictureCard(ctcs: List<Contact>, own: Pair<Double, Double>?, ownHdg: Double,
         if (sorted.isEmpty()) { Text("Picture clean", color = Hud.Green, style = LocalExtra.current.mono); return@SectionCard }
         sorted.take(10).forEach { c ->
             val crew = c.isCrew()
-            Row(Modifier.fillMaxWidth().clickable { onPick(c) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.bandRow().fillMaxWidth().clickable { onPick(c) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Tag(if (crew) "CREW" else if (c.kind == "missile") "MSL" else "HOST", if (crew) Hud.TextDim else Hostile, filled = !crew)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
@@ -1317,7 +1321,7 @@ fun SteerpointList(stpts: List<Stpt>, own: Pair<Double, Double>?, bull: Pair<Dou
     ) {
         stpts.forEach { s ->
             Row(
-                Modifier.fillMaxWidth().markRow(selected == s.n)
+                Modifier.bandRow().fillMaxWidth().markRow(selected == s.n)
                     .clickable(enabled = s.hasPos) { onPick(s) }.padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1339,7 +1343,7 @@ fun SteerpointList(stpts: List<Stpt>, own: Pair<Double, Double>?, bull: Pair<Dou
                 }
                 if (s.hasPos) {
                     val ref = own ?: bull
-                    ref?.let { Text(bra(it.first, it.second, s.x!!, s.y!!), style = LocalExtra.current.monoSmall, color = if (own != null) Hud.Text else Hud.Cyan) }
+                    ref?.let { Text(bra(it.first, it.second, s.x!!, s.y!!), Modifier.padding(start = 12.dp), style = LocalExtra.current.monoSmall, color = if (own != null) Hud.Text else Hud.Cyan) }
                 }
             }
         }

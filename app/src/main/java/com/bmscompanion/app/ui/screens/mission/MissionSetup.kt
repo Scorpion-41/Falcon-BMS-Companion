@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.bandRow
 import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
@@ -80,6 +81,7 @@ fun MissionSetupPane(onConnected: () -> Unit, page: SetupPage = SetupPage.CONNEC
                     Scoped(SettingScope.EVERY_DEVICE) { RadioLogCard() }
                 }
                 SetupPage.VR -> {} // the PC's only
+                SetupPage.DISPLAY -> DisplaySettings()
                 SetupPage.PREFS -> {
                     Scoped(SettingScope.EVERY_DEVICE) { MissionSourceCard() }
                     Scoped(SettingScope.THIS_DEVICE) { TabsCard() }
@@ -109,7 +111,7 @@ private fun Guides() {
             GuideStep(3, "Export the briefing from BMS", Hud.Green) {
                 Para("In the BMS Launcher open **CONFIG → General → Briefing / Debriefing**:")
                 Check(true, "Briefing Output to File (enables the PRINT button)")
-                Check(false, "HTML Briefings (must be off: BMS Companion and EZBoards read the text file)")
+                Check(false, "HTML Briefings (must be off: BMS Companion reads the text file)")
                 Check(null, "Append New Briefings is optional; the app always uses the newest one")
                 Para("Plan the mission, open the **Briefing** tab and press **PRINT** (top right). BMS writes User\\Briefings\\briefing.txt and the app updates within a second.")
                 Code("set g_nPrintToFile 1\nset g_bBriefHTML 0")
@@ -123,13 +125,12 @@ private fun Guides() {
             GuideStep(6, "Live traffic (other aircraft)", Hud.Cyan) {
                 Para("Other aircraft come from BMS's built-in **Tacview real-time telemetry** server (Tacview itself is not needed). Add to **User\\Config\\Falcon BMS User.cfg**:")
                 Code("set g_bTacviewRealTime 1\nset g_bTacviewAcmi 1")
-                Para("The stream only runs while **ACMI recording** is on: start it in the cockpit (default key **F**) or enable recording in the Launcher.")
+                Para("The stream only runs while **ACMI recording** is on: switch on **ACMI Recording** in the BMS Launcher (Display & Output), which records from the moment you enter 3D, or start it in the cockpit (default key **F**).")
                 Para("Multiplayer: the host must allow it (**g_bMPTacviewRtAllowedByServer 1**). If you set **g_sTacviewPassword**, enter the same password in the Falcon BMS settings on the PC.")
             }
-            GuideStep(7, "EZBoards kneeboards", Hud.Magenta) {
-                Para("EZBoards is a separate tool by Logic, available from the Falcon BMS forum, and needs the **.NET 8 runtime**. BMS Companion finds it in **Tools\\EZBoards**; if you keep it elsewhere, pick the folder in its settings on the PC.")
-                Para("After PRINT, tap **Generate kneeboards** on Plan › Kneeboards (or its Dashboard card). The console runs hidden on the PC and you get a success or error message here. You can also turn on **Generate kneeboards automatically** on the PC.")
-                Para("To see the kneeboards in the cockpit, enable the 3D pilot model (Setup → Graphics → Pilot Model).")
+            GuideStep(7, "The kneeboard in the cockpit", Hud.Magenta) {
+                Para("BMS Companion writes the briefing onto BMS's own cockpit kneeboard every time you press PRINT. How the two pages look, and which page they are on, is chosen on **Plan › Kneeboards**; no other program is needed.")
+                Para("To see the kneeboard in the cockpit, enable the 3D pilot model (Setup → Graphics → Pilot Model).")
             }
             GuideStep(8, "VR: the app on your knee", Hud.Cyan) {
                 Para("Flying in VR? BMS Companion can be your kneeboard there too — not from this tablet, but through **OpenKneeboard** (openkneeboard.com) on the BMS PC, which places the board on your knee, drags, resizes and rotates it and toggles it with your own key.")
@@ -145,8 +146,8 @@ private fun Guides() {
             GuideStep(9, "Troubleshooting", Hud.Red) {
                 Bullet("**No link / timed out**: BMS Companion isn't running on the PC, the firewall blocks it, or the device is on a guest or other network.")
                 Bullet("**Briefing empty**: PRINT not pressed, HTML briefings still on, or g_sBriefingsDirectory points somewhere else (it is followed while BMS runs).")
-                Bullet("**No live traffic**: check g_bTacviewRealTime and that ACMI recording is running in 3D.")
-                Bullet("**EZBoards fails**: open the log on Plan › Kneeboards. Common causes are a missing .NET 8 runtime or no briefing printed.")
+                Bullet("**No live traffic**: check g_bTacviewRealTime, and that ACMI recording is running in 3D (**ACMI Recording** in the Launcher, or **F**).")
+                Bullet("**Kneeboard pages not made**: open the log on Plan › Kneeboards. The usual cause is that no briefing was printed.")
                 Bullet("**Map shows the wrong theater**: the app follows the theater BMS reports; add-on theaters use their base map.")
             }
 }
@@ -221,7 +222,7 @@ private fun ConnectionCard(onConnected: () -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("Or enter the address manually", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("Or enter the address manually", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Hud.Amber, unfocusedBorderColor = Hud.Outline, cursorColor = Hud.Amber)
@@ -250,19 +251,18 @@ private fun StatusCard() {
         Row2("Briefing", if (i.briefing.available) "printed ${i.briefing.generated ?: ""}" else "not printed yet", i.briefing.available)
         Row2("DTC file", if (i.briefing.dtcModified > 0) "found" else "not saved yet", i.briefing.dtcModified > 0)
         Row2("Live traffic", if (i.tacview.connected && i.tacview.objects > 0) "on · ${i.tacview.objects} objects" else if (i.tacview.enabled) "standby" else "off", i.tacview.connected && i.tacview.objects > 0)
-        Row2("EZBoards", if (i.ezBoards.configured) i.ezBoards.path ?: "ok" else "folder not set", i.ezBoards.configured)
     }
 }
 
 @Composable
 private fun Row2(label: String, value: String, ok: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.bandRow().fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         // green when it is so, grey otherwise: nothing here is a fault of its own (the review, 2.3)
         com.bmscompanion.app.ui.components.Lamp(if (ok) Hud.Green else Hud.TextFaint, on = ok)
         Spacer(Modifier.width(8.dp))
-        Text(label, Modifier.width(96.dp), fontSize = 13.sp, color = Hud.TextDim)
+        Text(label, Modifier.width(96.dp), fontSize = 13.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight())
         // single line: status text changes every poll and must not resize the cards below
-        Text(value, fontSize = 13.sp, color = Hud.Text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(value, fontSize = 13.sp, color = Hud.Text, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -312,7 +312,7 @@ private fun Check(on: Boolean?, text: String) {
 @Composable
 private fun Code(text: String) {
     Text(
-        text, Modifier.fillMaxWidth().clip(hudRound(8)).background(Color(0xFF05090C)).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(8)).padding(10.dp),
+        text, Modifier.fillMaxWidth().clip(hudRound(8)).background(Hud.inset(Color(0xFF05090C))).border(1.dp, Hud.Outline.copy(alpha = 0.6f), hudRound(8)).padding(10.dp),
         fontFamily = Mono, fontSize = 13.sp, color = Hud.Green,
     )
 }

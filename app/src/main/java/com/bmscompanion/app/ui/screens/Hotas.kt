@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens
 
+import com.bmscompanion.app.ui.components.BandedRows
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import com.bmscompanion.app.ui.components.ruledRow
 import com.bmscompanion.app.ui.theme.hudRound
@@ -75,6 +77,7 @@ import com.bmscompanion.app.ui.components.Tag
 import com.bmscompanion.app.ui.components.TagFlow
 import com.bmscompanion.app.ui.components.isMedium
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlin.math.hypot
 
@@ -153,7 +156,7 @@ fun HotasScreen(nav: NavHostController, ac: String) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
             ContentColumn(maxWidth = 1200.dp) {
                 if (modes.isNotEmpty()) {
-                    Text("FILTER BY MODE / SENSOR", style = LocalExtra.current.overline, color = Hud.TextDim)
+                    Text("FILTER BY MODE / SENSOR", style = LocalExtra.current.overline, color = Hud.Label)
                     ChipRow(modes, mode, { it }, { mode = it }, allLabel = "All modes", contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp))
                 }
                 if (medium) {
@@ -191,11 +194,11 @@ private fun ButtonCard(number: Int, b: HotasButton, mode: String?, expanded: Boo
     var open by rememberSaveable(b.id, expanded) { mutableStateOf(expanded) }
     val border = if (expanded) Hud.Amber else Hud.Outline.copy(alpha = 0.6f)
     Column(
-        Modifier.fillMaxWidth().clip(hudRound(16)).background(Hud.Surface).border(1.dp, border, hudRound(16))
+        Modifier.fillMaxWidth().clip(hudRound(16)).hudPlate().border(1.dp, border, hudRound(16))
             .clickable { open = !open }.animateContentSize().padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(28.dp).clip(CircleShape).border(1.dp, if (expanded) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).clip(CircleShape).border(1.dp, if (expanded) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, CircleShape), contentAlignment = Alignment.Center) {
                 Text("$number", color = if (expanded) Hud.Amber else Hud.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
             Spacer(Modifier.width(10.dp))
@@ -210,11 +213,13 @@ private fun ButtonCard(number: Int, b: HotasButton, mode: String?, expanded: Boo
             val hits = b.actions.flatMap { a -> a.byMode.filter { it.mode.trim() == mode }.map { a.input to it.effect } }
             if (hits.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                hits.forEach { (input, effect) ->
-                    Row(Modifier.padding(vertical = 3.dp)) {
-                        Text(input, Modifier.widthIn(min = 90.dp, max = 140.dp), style = LocalExtra.current.monoSmall, color = Hud.Green)
-                        Spacer(Modifier.width(8.dp))
-                        Text(effect, style = MaterialTheme.typography.bodyMedium)
+                BandedRows {
+                    hits.forEach { (input, effect) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            Text(input, Modifier.widthIn(min = 90.dp, max = 140.dp), style = LocalExtra.current.monoSmall, color = Hud.Green)
+                            Spacer(Modifier.width(8.dp))
+                            Text(effect, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
             } else if (!open) {

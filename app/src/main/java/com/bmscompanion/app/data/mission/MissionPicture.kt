@@ -6,16 +6,16 @@ import kotlin.math.hypot
 
 // One mission picture for every map (docs/DATA-STORES.md, "One mission picture"): the Mission section's map, the VR
 // map board and the Planner's Map page all draw, by default, the same things of the mission — its route, its tanker
-// and AWACS boxes, its threats, its airfields and its bullseye. What differs is only where it comes from: EZBoards mode
+// and AWACS boxes, its threats, its airfields and its bullseye. What differs is only where it comes from: BMS briefing mode
 // takes it from BMS's files after PRINT (the printed briefing, the cartridge, BMS's mission file and the save BMS is
-// flying), WDP mode from the snapshot Populate from Planner took, and the Planner's Map page from the mission it has
+// flying), Planner mode from the snapshot Populate from Planner took, and the Planner's Map page from the mission it has
 // open. This file is the part every side shares: the save's threat picture of one mission ([MissionGround]) and the
 // rules that make it.
 //
 // **Only the mission's threats, and only what the side knows.** A theater holds a hundred and more air-defence sites;
 // the maps draw by default only those the mission's briefing names (BMS's Threat Analysis, "Known or suspected enemy
 // air defenses along your flight path include: …", [briefedThreats]) — or, where there is no printed briefing of the
-// flight (WDP mode: a save's briefing has no threat section), the spotted ones whose ring reaches the route
+// flight (Planner mode: a save's briefing has no threat section), the spotted ones whose ring reaches the route
 // ([alongRoute], the same idea) — and the cartridge's own PPTs. A site the flight's side has not spotted is never sent
 // to a device at all, and a live air defence of the Tacview feed (which streams every one in the theater) is drawn only
 // where it is one of those ([knownSite]). No ground units: they were drawn in the 1.3.8 test builds and buried the map.

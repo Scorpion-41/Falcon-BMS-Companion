@@ -252,7 +252,19 @@ class PerformanceLoadout(
         val options: List<List<List<Int>>> = emptyList(),
         val weights: Map<String, String> = emptyMap(),
         val weightSets: Map<String, WeightSet> = emptyMap(),
+        /** the pilot's own BMS's figures over these, for one theater ([LiveStores]); null = the bundled data alone */
+        @kotlinx.serialization.Transient private val live: Live? = null,
     ) {
+        /** One theater's data from the PC: its [racks] (null: as bundled) and the [figures] that are not the bundled stores' own. */
+        class Live(val theater: String, val racks: Racks?, val figures: Map<String, Figures>)
+
+        /** These with [theater]'s own data from the pilot's BMS over them. */
+        fun withLive(theater: String, racks: Racks?, figures: Map<String, Figures>): Racks =
+            Racks(theaters, sets, tables, options, weights, weightSets, Live(theater, racks, figures))
+
+        /** The pilot's own racks, when the data asked for is that theater's. */
+        private fun own(theaters: List<String>): Racks? = live?.takeIf { it.theater == theaters.firstOrNull() }?.racks
+
         /** One theater's store figures (`[lb, drag, strength]` by store key) and conformal tanks (`[lb, fuel lb, drag]` by aircraft key). */
         @Serializable
         class WeightSet(
@@ -262,6 +274,9 @@ class PerformanceLoadout(
 
         /** Every store's figures in the first of [theaters] the file has (the mission's own first). */
         fun storeFigures(theaters: List<String>): Map<String, Figures> {
+            live?.takeIf { it.theater == theaters.firstOrNull() }?.let { l ->
+                return (l.racks ?: Racks(this.theaters, sets, tables, options, weights, weightSets)).storeFigures(theaters) + l.figures
+            }
             val set = theaters.firstNotNullOfOrNull { t -> weights[t]?.let { weightSets[it] } } ?: return emptyMap()
             return set.stores.mapNotNull { (k, v) -> if (v.size >= 3) k to Figures(v[0], v[1], v[2]) else null }.toMap()
         }
@@ -271,6 +286,7 @@ class PerformanceLoadout(
          * first of [theaters] whose data has that aircraft; null for a jet without them.
          */
         fun cft(aircraftKey: String, theaters: List<String>): PerformancePlan.Cft? {
+            own(theaters)?.cft(aircraftKey, theaters)?.let { return it }
             val v = theaters.firstNotNullOfOrNull { t -> weights[t]?.let { weightSets[it] }?.cft?.get(aircraftKey) } ?: return null
             if (v.size < 3 || v[1] <= 0.0) return null
             return PerformancePlan.Cft(DataCardNet.roundInt(v[0]), DataCardNet.roundInt(v[1]), DataCardNet.roundInt(v[2]))
@@ -281,6 +297,7 @@ class PerformanceLoadout(
          * aircraft data lists them) that the file has.
          */
         fun forVariant(aircraftKey: String, theaters: List<String>): Map<Int, Map<String, List<Mount>>> {
+            own(theaters)?.forVariant(aircraftKey, theaters)?.takeIf { it.isNotEmpty() }?.let { return it }
             val set = theaters.firstNotNullOfOrNull { t -> this.theaters[t]?.let { sets[it] }?.get(aircraftKey) } ?: return emptyMap()
             return set.entries.mapNotNull { (n, table) ->
                 val hp = n.toIntOrNull() ?: return@mapNotNull null

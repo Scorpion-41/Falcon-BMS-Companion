@@ -42,7 +42,7 @@ object AtoTargetsTest {
         val before = Bridge.settings.value
         val wasRunning = Bridge.running
         try {
-            Bridge.update { it.copy(BmsDirOverride = root.path, AutoEzBoardsOnPrint = false) }
+            Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = false) }
             Bridge.startForCheck()
             check("the PC reads the copy", Bridge.install.baseDir?.let { Theaters.canonical(File(it)) } == Theaters.canonical(root), Bridge.install.baseDir)
 

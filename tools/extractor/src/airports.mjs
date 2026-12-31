@@ -3,6 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { DATA, parseRecords, findFileCI, readText, ocdDir } from './util.mjs';
 import { loadDb } from './db.mjs';
+import { campaignObjects } from './campobjects.mjs';
 import { terrainSampler, groundUnder, levelledUnder } from './elevation.mjs';
 import { levelling } from './tld.mjs';
 
@@ -268,15 +269,9 @@ function runwayLength(h, geo) {
 
 export function buildAirports(th) {
   const db = loadDb(th);
-  const camp = parseRecords(findFileCI(th.campaignDir, 'CampObjData.XML'), 'CampObj') || [];
-  // parseRecords keys on Num; CampObjData uses CampId attribute instead.
-  const campText = readText(findFileCI(th.campaignDir, 'CampObjData.XML'));
-  const objs = new Map();
-  for (const m of campText.matchAll(/<CampObj CampId="(\d+)">([\s\S]*?)<\/CampObj>/g)) {
-    const g = (t) => (m[2].match(new RegExp(`<${t}>([^<]*)</${t}>`)) || [])[1];
-    objs.set(+m[1], { campId: +m[1], name: (g('CampName') || '').trim(), ocd: +g('OcdIndex'), x: +g('PositionX'), y: +g('PositionY') });
-  }
-  void camp;
+  // BMS's own list of the theater's objectives, or its campaign start's where that list is another theater's
+  const { objs, source, note, instead } = campaignObjects(th, db);
+  if (instead) console.warn(`${th.id}: objectives from ${source}, not CampObjData.XML: ${note}`);
   const stations = parseStations(findFileCI(th.campaignDir, 'Stations+Ils.dat'));
   const atcByCamp = loadAtcDir(th);
   // BMS's own terrain, for the fields whose ATC file gives no elevation (elevation.mjs)

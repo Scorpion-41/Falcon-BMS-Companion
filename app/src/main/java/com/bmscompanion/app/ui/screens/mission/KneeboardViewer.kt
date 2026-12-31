@@ -1,5 +1,9 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import androidx.compose.foundation.layout.heightIn
+import com.bmscompanion.app.ui.components.headBand
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.screens.goSetup
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.Image
@@ -54,6 +58,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -66,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.bmscompanion.app.data.Repo
-import com.bmscompanion.app.data.mission.BoardTable
 import com.bmscompanion.app.data.mission.KbCockpit
 import com.bmscompanion.app.data.mission.KbOwner
 import com.bmscompanion.app.data.mission.KbPrintState
@@ -85,6 +90,7 @@ import com.bmscompanion.app.ui.screens.ZoomableBitmap
 import com.bmscompanion.app.ui.screens.wdp.KneeboardPages
 import com.bmscompanion.app.ui.screens.wdp.plannerProbe
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -94,19 +100,29 @@ import java.util.Date
 import java.util.Locale
 
 /**
+ * The ground a kneeboard page is shown on: white, or the page's own paper where its edge is mostly dark, so a night page
+ * is not framed in white.
+ */
+internal fun paperOf(b: android.graphics.Bitmap): Color = runCatching {
+    val edge = b.asImageBitmap().toPixelMap(startX = 1, startY = 0, width = 1, height = b.height)
+    val inks = List(17) { edge[0, (b.height - 1) * it / 16] }.sortedBy { it.luminance() }
+    inks[8].takeIf { it.luminance() < 0.2f }
+}.getOrNull() ?: Color.White
+
+/**
  * The cockpit kneeboard as Falcon BMS will show it in 3D (1.4.1): the Kneeboards page's top section, its Dashboard
  * card and the large viewer, all from `GET /api/kbprint/state` ([KbPrintState], judged by [KbCockpit]) and the PC's
  * pictures of each half (`/api/kbprint/thumb`).
  *
  * **The ground truth is the page files** (`7982-7997.dds` in `KoreaObj` of the theater's 3D data, or their
- * `KoreaObj_HiRes` twins, which BMS shows instead): whichever tool wrote a page last — EZBoards, Upd Kneeboard,
+ * `KoreaObj_HiRes` twins, which BMS shows instead): whichever wrote a page last — the briefing pages at PRINT, Upd Kneeboard,
  * html_brief, WDP, or nothing since BMS shipped it — is what the cockpit shows, so this shows the files, never a plan.
- * A page written at or after the mission's start ([KbPrintState.since]: the PRINT in EZBoards mode, the Planner's open
- * or Populate in WDP mode) is this mission's; one written before is marked as an earlier mission's. Pages that are
+ * A page written at or after the mission's start ([KbPrintState.since]: the PRINT in BMS briefing mode, the Planner's open
+ * or Populate in Planner mode) is this mission's; one written before is marked as an earlier mission's. Pages that are
  * BMS's own on both knees (the shipped checklists) fold away.
  *
  * **Cost**: the state is a few header reads on the PC, asked every [POLL_MS] while one of these is on screen and at
- * once when EZBoards runs, html_brief exports, BMS prints or the Planner populates; a half's picture is fetched again
+ * once when the briefing pages are made, html_brief exports, BMS prints or the Planner populates; a half's picture is fetched again
  * only when its file's time changes (the path carries it), and the PC keeps its decoded pictures by path, size and time.
  */
 object CockpitKneeboards {
@@ -166,15 +182,15 @@ object CockpitKneeboards {
 
 /**
  * Keeps [CockpitKneeboards] current while the caller is on screen: every [CockpitKneeboards.POLL_MS], and at once when
- * the PC says a writer ran (EZBoards' last run, html_brief's export, a PRINT, a Populate, the mode).
+ * the PC says a writer ran (the briefing pages' last making, html_brief's export, a PRINT, a Populate, the mode).
  */
 @Composable
 fun PollCockpitKneeboards() {
     val info by MissionLink.info.collectAsState()
     val link by MissionLink.state.collectAsState()
     val online = link is LinkState.Online
-    val ez = info?.ezBoards
-    val key = listOf(ez?.lastRun?.time, ez?.running, info?.kneeboard?.exported, info?.briefing?.modified, info?.mission?.populated?.at, info.wdpMode,
+    val pages = info?.pages
+    val key = listOf(pages?.lastRun?.time, pages?.running, info?.kneeboard?.exported, info?.briefing?.modified, info?.mission?.populated?.at, info.wdpMode,
         com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.aircraft)
     LaunchedEffect(online, key) {
         if (!online) return@LaunchedEffect
@@ -191,7 +207,6 @@ fun PollCockpitKneeboards() {
 /** Who made a half, in a word or two. */
 internal fun cockpitOwner(owner: String): String = when (owner) {
     KbOwner.BMS -> "BMS original"
-    KbOwner.EZBOARDS -> "EZBoards"
     KbOwner.HTMLBRIEF -> "html_brief"
     KbOwner.WDP -> "WDP"
     KbOwner.COMPANION -> "BMS Companion"
@@ -200,7 +215,6 @@ internal fun cockpitOwner(owner: String): String = when (owner) {
 }
 
 internal fun cockpitOwnerInk(owner: String): Color = when (owner) {
-    KbOwner.EZBOARDS -> Hud.Amber
     KbOwner.COMPANION -> Hud.Cyan
     KbOwner.HTMLBRIEF -> Hud.Green
     KbOwner.WDP -> modeInk(MissionMode.WDP)
@@ -285,7 +299,7 @@ private fun CockpitPageCard(state: KbPrintState?, s: KbSlot, w: Int, modifier: M
     val earlier = KbCockpit.earlier(state, s) && !KbCockpit.allOriginal(s)
     Column(
         modifier.clip(hudRound(12)).background(Hud.Surface2)
-            .border(1.dp, if (KbCockpit.current(state, s) && !KbCockpit.allOriginal(s)) Hud.Green.copy(alpha = 0.45f) else Hud.Outline.copy(alpha = 0.5f), hudRound(12))
+            .border(1.dp, if (KbCockpit.current(state, s) && !KbCockpit.allOriginal(s)) Hud.Green.ink(0.45f) else Hud.Outline.copy(alpha = 0.5f), hudRound(12))
             .padding(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -322,14 +336,12 @@ private fun cockpitSides(state: KbPrintState?): List<Char> =
 
 /**
  * The Kneeboards page's top section: every kneeboard of the mission **to look at**, apart from the making of them
- * below. Three views — **In the cockpit** (the page files, what BMS shows in 3D; the default), **HTML Briefing**
- * (html_brief's exported document pages, [htmlBrief]) and **EZBoards tables** (what EZBoards' xbrief read from the
- * briefing, [tables], shown only when there are any and only in EZBoards mode: EZBoards is paused in WDP mode) — and a
- * fold remembered per device (`open_kb_view`).
+ * below. Two views — **In the cockpit** (the page files, what BMS shows in 3D; the default) and **HTML Briefing**
+ * (html_brief's exported document pages, [htmlBrief]) — and a fold remembered per device (`open_kb_view`).
  */
 @Composable
 fun KneeboardViewSection(
-    nav: NavHostController, boardTables: List<BoardTable>,
+    nav: NavHostController,
     /** false on Brief → Cockpit pages, a page of its own: no fold and no heading (the Mission bar names the page) */
     folding: Boolean = true,
     /** Setup → Falcon BMS, for the key under "cannot find the cockpit pages" */
@@ -337,15 +349,11 @@ fun KneeboardViewSection(
     htmlBrief: @Composable () -> Unit,
 ) {
     PollCockpitKneeboards()
-    val tables = boardTables.filter { it.rows.isNotEmpty() }
-    // a table with a title and no rows is xbrief's note under them
-    val tablesNote = boardTables.firstOrNull { it.rows.isEmpty() && it.title.isNotBlank() }?.title
     val s = CockpitKneeboards.state
     var openPref by com.bmscompanion.app.data.mission.rememberPrefState("open_kb_view") { Repo.getInt("open_kb_view", 1) == 1 }
     val open = !folding || openPref
     val info by MissionLink.info.collectAsState()
-    // EZBoards' tables belong to EZBoards mode alone (the owner's request: one mode shows nothing of the other's)
-    val views = listOfNotNull("cockpit", "html", if (tables.isNotEmpty() && !info.wdpMode) "tables" else null)
+    val views = listOf("cockpit", "html")
     var view by com.bmscompanion.app.data.mission.rememberPrefState("kb_view_tab") { Repo.getString("kb_view_tab") ?: "cockpit" }
     if (view !in views) view = "cockpit"
     val current = KbCockpit.pages(s).count { KbCockpit.current(s, it) && !KbCockpit.allOriginal(it) }
@@ -353,13 +361,13 @@ fun KneeboardViewSection(
     run {
         Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 10.dp)) {
             if (folding) Row(
-                Modifier.fillMaxWidth().clickable { openPref = !openPref; Repo.putInt("open_kb_view", if (openPref) 1 else 0) }
-                    .padding(vertical = 4.dp).plannerProbe("Kneeboards/ViewFold"),
+                Modifier.fillMaxWidth().headBand().clickable { openPref = !openPref; Repo.putInt("open_kb_view", if (openPref) 1 else 0) }
+                    .heightIn(min = 34.dp).padding(horizontal = 8.dp, vertical = 4.dp).plannerProbe("Kneeboards/ViewFold"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // a heading like every other (sign-off M3): the legend over its rule, no tick and no hue
                 Column(Modifier.weight(1f)) {
-                    Text("COCKPIT PAGES", style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend, color = Hud.TextDim)
+                    Text("COCKPIT PAGES", style = com.bmscompanion.app.ui.components.headingStyle(), color = Hud.Head)
                     if (!open) Text(
                         if (s == null) "What BMS shows in the cockpit, and the HTML Briefing pages."
                         else if (current > 0) "$current ${if (current == 1) "page" else "pages"} made for this mission, as BMS shows them in the cockpit."
@@ -369,20 +377,11 @@ fun KneeboardViewSection(
                 }
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Hud.TextDim)
             }
-            if (folding) Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(1.dp).background(Hud.Outline))
             if (open) Column(Modifier.padding(top = if (folding) 10.dp else 2.dp, bottom = 4.dp)) {
                 ViewChips(views, view) { view = it; Repo.putString("kb_view_tab", it) }
                 Spacer(Modifier.height(10.dp))
                 when (view) {
                     "html" -> htmlBrief()
-                    "tables" -> {
-                        Text(
-                            "What EZBoards' xbrief reads from the printed briefing and your cartridge: the content of its pages, as tables.",
-                            style = MaterialTheme.typography.bodySmall, color = Hud.TextDim, modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                        Masonry(minColumn = 480.dp, maxColumns = 2) { tables.forEach { BoardTableCard(it) } }
-                        tablesNote?.let { Text(it, fontSize = 11.sp, color = Hud.TextFaint, modifier = Modifier.padding(top = 6.dp, start = 4.dp)) }
-                    }
                     else -> CockpitPages(nav, info.wdpMode, onSetup)
                 }
             }
@@ -391,7 +390,7 @@ fun KneeboardViewSection(
 }
 
 /**
- * The three views as option keys (sign-off M3): capitals, no box, the brass bar under the one shown — as every choice of
+ * The two views as option keys (sign-off M3): capitals, no box, the brass bar under the one shown — as every choice of
  * a page in the app. The probes (`Kneeboards/ViewTab/<v>`) sit on the keys.
  */
 @Composable
@@ -399,7 +398,7 @@ private fun ViewChips(views: List<String>, view: String, onPick: (String) -> Uni
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         for (v in views) {
             com.bmscompanion.app.ui.components.OptionKey(
-                when (v) { "html" -> "HTML Briefing"; "tables" -> "EZBoards tables"; else -> "In the cockpit" },
+                if (v == "html") "HTML Briefing" else "In the cockpit",
                 selected = v == view,
                 modifier = Modifier.plannerProbe("Kneeboards/ViewTab/$v"),
             ) { onPick(v) }
@@ -463,7 +462,7 @@ private fun CockpitPages(nav: NavHostController, wdp: Boolean, onSetup: (() -> U
             Text(
                 com.bmscompanion.app.data.mission.KbAircraft.name(ac),
                 Modifier.clip(hudRound(8)).background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-                    .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(8))
+                    .border(1.dp, if (on) Hud.Amber.ink(0.7f) else Hud.OutlineStrong, hudRound(8))
                     .clickable(enabled = !on && !com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.busy) {
                         com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.switchAircraft(ac, byHand = true)
                     }
@@ -482,12 +481,19 @@ private fun CockpitPages(nav: NavHostController, wdp: Boolean, onSetup: (() -> U
         "You are in the cockpit: BMS read these pages as you entered it, so a page written now shows the next time you enter.",
         style = MaterialTheme.typography.bodySmall, color = Hud.Amber, modifier = Modifier.padding(top = 4.dp),
     )
+    // the folder those pages are in, and whose they are when the jet reads another theater's (1.5.1)
+    s.folder?.let { folder ->
+        Text(
+            "Pages folder: $folder" + (s.sharedWith?.let { " (shared with ${it.trim()})" } ?: ""),
+            style = MaterialTheme.typography.bodySmall, color = Hud.TextFaint, modifier = Modifier.padding(top = 4.dp),
+        )
+    }
     Spacer(Modifier.height(10.dp))
     val halves = shown.flatMap { p -> cockpitSides(s).map { p.n to it } }
     if (shown.isEmpty()) {
         Text(
             "Every page holds Falcon BMS's own page as it ships: nothing has been made for the cockpit yet. " +
-                if (wdp) "In WDP mode the Planner's Upd Kneeboard makes them." else "EZBoards makes them at PRINT, and Upd Kneeboard adds pages of the app's own.",
+                if (wdp) "In Planner mode the Planner's Upd Kneeboard makes them." else "The briefing pages are made at PRINT, and the kneeboard printer adds the pages you choose.",
             color = Hud.TextDim, fontSize = 13.sp,
         )
     } else BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -520,7 +526,7 @@ private fun CockpitPages(nav: NavHostController, wdp: Boolean, onSetup: (() -> U
     }
     Text(
         "Tap a page to read it large. The pages here follow the files by themselves: " +
-            (if (wdp) "the kneeboard printer (Upd Kneeboard)." else "EZBoards' run, the kneeboard printer, an HTML Briefing export."),
+            (if (wdp) "the kneeboard printer (Upd Kneeboard)." else "a PRINT, the kneeboard printer, an HTML Briefing export."),
         style = MaterialTheme.typography.bodySmall, color = Hud.TextFaint, modifier = Modifier.padding(top = 4.dp),
     )
 }
@@ -563,7 +569,7 @@ fun CockpitKneeboardCard(nav: NavHostController, onOpenTab: (MissionTab) -> Unit
                     Text(
                         "${p.n}",
                         Modifier.clip(hudRound(8)).background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-                            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.OutlineStrong, hudRound(8))
+                            .border(1.dp, if (on) Hud.Amber.ink(0.7f) else Hud.OutlineStrong, hudRound(8))
                             .clickable { pick = p.n; Repo.putInt("dash_kb_page", p.n) }
                             .padding(horizontal = 11.dp, vertical = 6.dp).plannerProbe("Dash/Kneeboards/${p.n}"),
                         color = if (on) Hud.Text else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -610,7 +616,7 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
     var i by remember { mutableIntStateOf(start) }
     val close = { nav.popBackStack(); Unit }
     if (order.isEmpty()) {
-        Column(Modifier.fillMaxSize().background(Hud.Bg)) {
+        Column(Modifier.fillMaxSize().hudGround()) {
             BmsTopBar("Cockpit kneeboard", onBack = close)
             Box(Modifier.fillMaxSize().padding(24.dp)) {
                 cockpitProblem()?.let { CockpitProblem(it) { nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) } } ?: LoadingBox()
@@ -625,7 +631,7 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(idx) { runCatching { focus.requestFocus() } }
     Column(
-        Modifier.fillMaxSize().background(Hud.Bg).focusRequester(focus).focusable().onKeyEvent { e ->
+        Modifier.fillMaxSize().hudGround().focusRequester(focus).focusable().onKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
             when (e.key) {
                 Key.DirectionLeft, Key.PageUp -> { step(-1); true }
@@ -653,12 +659,12 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
                 var bmp by remember(n, side) { mutableStateOf<android.graphics.Bitmap?>(null) }
                 LaunchedEffect(path) { MissionLink.fetchBytes(path, timeoutMs = 30_000)?.let { Repo.decodeBitmap(it) }?.let { bmp = it } }
                 val b = bmp
-                if (b == null) LoadingBox() else ZoomableBitmap(b, Modifier.fillMaxSize(), onSwipe = { step(it) })
+                if (b == null) LoadingBox() else ZoomableBitmap(b, Modifier.fillMaxSize(), background = remember(b) { paperOf(b) }, onSwipe = { step(it) })
             }
         }
         // the halves in cockpit order: 1L 1R 2L …, this mission's in green, an earlier mission's in amber
         Row(
-            Modifier.fillMaxWidth().background(Hud.Surface).padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().hudPlate().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             StepKey(Icons.Default.ChevronLeft, "Previous half") { step(-1) }
@@ -670,7 +676,7 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
                     Text(
                         "$pn$ps",
                         Modifier.clip(hudRound(9)).background(if (on) Hud.Surface2 else androidx.compose.ui.graphics.Color.Transparent)
-                            .border(1.dp, if (on) Hud.Amber.copy(alpha = 0.7f) else Hud.Outline, hudRound(9))
+                            .border(1.dp, if (on) Hud.Amber.ink(0.7f) else Hud.Outline, hudRound(9))
                             .clickable { i = k }.padding(horizontal = 10.dp, vertical = 8.dp),
                         color = if (on) Hud.Text else ink, fontSize = 13.sp,
                     )
@@ -683,9 +689,9 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
 }
 
 @Composable
-private fun StepKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+internal fun StepKey(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) { com.bmscompanion.app.ui.theme.Steady {
     Box(
         Modifier.size(44.dp).clip(hudRound(10)).background(Hud.Surface2).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = Hud.Amber) }
-}
+} }

@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.editor
 
+import com.bmscompanion.app.ui.components.bandHead
+import com.bmscompanion.app.ui.components.BandedRows
 import com.bmscompanion.app.ui.components.quietKey
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -368,7 +370,7 @@ internal fun MissionWeatherPage(
                         val f = w.frames.getOrNull(frame)
                         Text(
                             f?.let { mapErrors[it.id] } ?: "Reading ${f?.file ?: "the map"}…",
-                            Modifier.align(Alignment.Center).clip(RoundedCornerShape(5.dp)).background(Hud.Bg.copy(alpha = 0.88f))
+                            Modifier.align(Alignment.Center).clip(RoundedCornerShape(5.dp)).background(Hud.veil(Hud.Bg, 0.88f))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             color = Hud.Text, fontSize = 12.sp,
                         )
@@ -487,7 +489,7 @@ internal fun WxMissionMap(
         if (uniform != null && legend) {
             Text(
                 "${uniform.label} over the whole theater",
-                Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(5.dp)).background(Hud.Bg.copy(alpha = 0.86f))
+                Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(5.dp)).background(Hud.veil(Hud.Bg, 0.86f))
                     .border(1.dp, WxRamps.typeColor(uniform).copy(alpha = 0.8f), RoundedCornerShape(5.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
                 color = Hud.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             )
@@ -817,12 +819,12 @@ private fun MapLegend(m: MissionWxMap, modifier: Modifier, open: Boolean? = null
     // [open]: a printed page's key (Upd Kneeboard's Weather map), always unfolded whatever the device
     var more by remember(medium, open) { mutableStateOf(open ?: medium) }
     @Composable
-    fun LegendLine(s: String) { if (more) Text(s, color = Hud.TextDim, fontSize = 10.5.sp, lineHeight = 13.sp) }
+    fun LegendLine(s: String) { if (more) Text(s, color = wxInk.textDim, fontSize = 10.5.sp, lineHeight = 13.sp) }
     @Composable
-    fun LegendTitle(s: String) = Text(s + if (more) "  ▾" else "  ▸", color = Hud.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp)
+    fun LegendTitle(s: String) = Text(s + if (more) "  ▾" else "  ▸", color = wxInk.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp)
     Column(
-        modifier.padding(10.dp).widthIn(max = 250.dp).clip(RoundedCornerShape(5.dp)).background(Hud.Bg.copy(alpha = 0.84f))
-            .border(1.dp, Hud.Outline.copy(alpha = 0.7f), RoundedCornerShape(5.dp)).clickable { more = !more }
+        modifier.padding(10.dp).widthIn(max = 250.dp).clip(RoundedCornerShape(5.dp)).background(if (LocalWxSkin.current != null) wxInk.bg.copy(alpha = 0.84f) else Hud.veil(Hud.Bg, 0.84f))
+            .border(1.dp, wxInk.outline.copy(alpha = 0.7f), RoundedCornerShape(5.dp)).clickable { more = !more }
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -1005,14 +1007,14 @@ private fun frameWords(f: MissionWxFrame?, next: MissionWxFrame?): String {
 }
 
 @Composable
-private fun StepButton(s: String, enabled: Boolean, onClick: () -> Unit) {
+private fun StepButton(s: String, enabled: Boolean, onClick: () -> Unit) { com.bmscompanion.app.ui.theme.Steady {
     Box(
         Modifier.size(34.dp).clip(RoundedCornerShape(5.dp)).background(if (enabled) Hud.Surface else Hud.Surface.copy(alpha = 0.3f))
             .border(1.dp, Hud.Outline.copy(alpha = if (enabled) 0.8f else 0.3f), RoundedCornerShape(5.dp))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(s, color = if (enabled) Hud.Text else Hud.TextFaint, fontSize = 13.sp) }
-}
+} }
 
 // ------------------------------------------------------------------------------------------------ the panel
 
@@ -1055,11 +1057,11 @@ private fun MapPanel(w: MissionWeather, frame: Int, map: MissionWxMap?, picked: 
                 (stratus?.takeIf { it > 0 }?.let { " · high stratus ${group(it)} ft" } ?: "") + (contrail?.takeIf { it > 0 }?.let { " · contrails from ${group(it)} ft" } ?: ""),
             color = Hud.TextDim, fontSize = 11.5.sp, lineHeight = 15.sp,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        WxRows(1.dp) {
             WxDefaults.WIND_ALTS.forEachIndexed { k, ft ->
                 val j = i * MissionWxMap.LEVELS + k
                 Row {
-                    Text(windAltLabel(ft), Modifier.width(64.dp), color = Hud.TextDim, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    Text(windAltLabel(ft), Modifier.width(64.dp), color = Hud.Label, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                     Text(windText(map.windDeg[j].toDouble(), map.windKt[j].toDouble()) + " kt", color = if (k == MissionWxLook.level) Hud.Amber else Hud.Text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                 }
             }
@@ -1097,7 +1099,7 @@ private fun TypePanel(w: MissionWeather) {
             MissionWeather.DETERMINISTIC -> "BMS's Deterministic model has no map: the theater is one weather type at a time. The briefing printed in BMS gives the type at take-off, target and landing."
             else -> "This Map Model mission's map could not be read, so the type its weather file is in is shown with that type's table."
         },
-        color = Hud.TextDim, fontSize = 12.sp, lineHeight = 16.sp,
+        color = wxInk.textDim, fontSize = 12.sp, lineHeight = 16.sp,
     )
     if (twx == null || twx.types.size < 4) return
     TypeTable(twx.types, now, twx.windHeld, twx.windDeg)
@@ -1107,7 +1109,7 @@ private fun TypePanel(w: MissionWeather) {
             Text(
                 MissionWeather.TYPE_NAMES.zip(twx.probabilities).joinToString("  ") { (n, p) -> "$n ${(p * 100).roundToInt()}%" } +
                     (if (twx.intervalMin > 0) "\nEvery ${twx.intervalMin}" + (if (twx.intervalMax > twx.intervalMin) "–${twx.intervalMax}" else "") + " min" else ""),
-                color = Hud.Text, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
+                color = wxInk.text, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
             )
         }
         // the Deterministic model's schedule is not shown: in the files BMS 4.38.1 writes it is always six entries a day
@@ -1115,6 +1117,13 @@ private fun TypePanel(w: MissionWeather) {
         // what it means is not known (`PcTwx.changes` is still served)
         else -> {}
     }
+}
+
+/** A small table of the side panel: every second row shaded; [gap] between them where it is lent to a printed page. */
+@Composable
+private fun WxRows(gap: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
+    if (LocalWxSkin.current != null || Hud.onPaper) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) { content() }
+    else BandedRows(minRow = 20.dp) { content() }
 }
 
 /** The four types side by side, the one now marked: wind, visibility, cloud, contrails, temperature, QNH. */
@@ -1129,28 +1138,29 @@ private fun TypeTable(types: List<PcTwxType>, now: Int, windHeld: Boolean, windD
         "Temp" to { t -> t.tempC.firstOrNull()?.let { "$it°C" } ?: "–" },
         "QNH" to { t -> t.qnhMb.firstOrNull()?.toString() ?: "–" },
     )
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row {
+    WxRows(2.dp) {
+        Row(Modifier.bandHead()) {
             Spacer(Modifier.width(76.dp))
             MissionWeather.TYPE_NAMES.forEachIndexed { k, n ->
                 Text(
-                    if (n.length > 5) n.take(4) + "." else n, Modifier.weight(1f), color = if (k + 1 == now) Hud.Amber else Hud.TextFaint,
+                    if (n.length > 5) n.take(4) + "." else n, Modifier.weight(1f), color = if (k + 1 == now) wxInk.amber else wxInk.textFaint,
                     fontSize = 11.sp, fontWeight = if (k + 1 == now) FontWeight.Bold else FontWeight.Normal,
                 )
             }
         }
         rows.forEach { (name, value) ->
             Row {
-                Text(name, Modifier.width(76.dp), color = Hud.TextDim, fontSize = 11.5.sp)
+                Text(name, Modifier.width(76.dp), color = wxInk.label, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), fontSize = 11.5.sp)
                 types.take(4).forEachIndexed { k, t ->
                     Text(
-                        value(t), Modifier.weight(1f), color = if (k + 1 == now) Hud.Text else Hud.TextDim,
+                        value(t), Modifier.weight(1f), color = if (k + 1 == now) wxInk.text else wxInk.textDim,
                         fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                        fontWeight = if (k + 1 == now) com.bmscompanion.app.ui.components.valueWeight() else null,
                     )
                 }
             }
         }
-        Text("Feet MSL; wind in knots; QNH in mb.", color = Hud.TextFaint, fontSize = 10.5.sp)
+        Text("Feet MSL; wind in knots; QNH in mb.", Modifier.bandHead(), color = wxInk.textFaint, fontSize = 10.5.sp)
     }
 }
 
@@ -1163,19 +1173,21 @@ private fun BriefingFigures(b: Briefing) {
     PanelTitle("The briefing says")
     Row {
         Spacer(Modifier.width(78.dp))
-        wx.columns.forEach { Text(it, Modifier.weight(1f), color = Hud.TextFaint, fontSize = 10.5.sp, maxLines = 1) }
+        wx.columns.forEach { Text(it, Modifier.weight(1f), color = Hud.LabelFaint, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), fontSize = 10.5.sp, maxLines = 1) }
     }
-    wx.rows.forEach { r ->
-        Row(Modifier.padding(vertical = 1.dp)) {
-            Text(r.label, Modifier.width(78.dp), color = Hud.TextDim, fontSize = 11.5.sp)
-            r.values.forEach { Text(it, Modifier.weight(1f), color = Hud.Text, fontSize = 11.5.sp, lineHeight = 14.sp) }
+    BandedRows(minRow = 20.dp) {
+        wx.rows.forEach { r ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+                Text(r.label, Modifier.width(78.dp), color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), fontSize = 11.5.sp)
+                r.values.forEach { Text(it, Modifier.weight(1f), color = Hud.Text, fontSize = 11.5.sp, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), lineHeight = 14.sp) }
+            }
         }
     }
     wx.source?.let { Text(it, color = Hud.TextFaint, fontSize = 10.5.sp, lineHeight = 13.sp) }
 }
 
 @Composable
-private fun PanelTitle(s: String) = Text(s.uppercase(), color = Hud.TextFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+private fun PanelTitle(s: String) = Text(s.uppercase(), color = if (LocalWxSkin.current != null || Hud.onPaper) wxInk.textFaint else Hud.Head, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
 
 // ------------------------------------------------------------------------------------------------ lent to Upd Kneeboard
 
@@ -1210,11 +1222,17 @@ internal object MissionWxShare {
 
     /** The map's key, unfolded. */
     @Composable
-    fun Legend(m: MissionWxMap, modifier: Modifier) = MapLegend(m, modifier, open = true)
+    fun Legend(m: MissionWxMap, modifier: Modifier) = OnDarkPage { MapLegend(m, modifier, open = true) }
 
     /** The one type's table and how BMS changes it (no map). */
     @Composable
-    fun Types(w: MissionWeather) = TypePanel(w)
+    fun Types(w: MissionWeather) = OnDarkPage { TypePanel(w) }
+
+    /** The printed page is dark in the light look too. */
+    @Composable
+    private fun OnDarkPage(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
+        LocalWxSkin provides com.bmscompanion.app.ui.theme.PanelDark, content = content,
+    )
 
     /** "VRB@5kt 12 km …" at a point of the theater, as the panel words a cell; null off the map. */
     fun cell(m: MissionWxMap, xFt: Double, yFt: Double, sizeFt: Double): String? =

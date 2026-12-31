@@ -65,8 +65,8 @@ import java.util.Locale
  *
  * One row of 44 dp where the pane is wide enough: the group's name, a hairline, the page keys as legends (no icons; the
  * page shown has its legend lit and a 2 dp brass bar on the rule), then on the right two lamps with a word each — BMS
- * (OFF / 2D / 3D) and the link —, the source (Plan: the SOURCE switch and the source line; Brief and Fly: the tag EZB or
- * WDP, with the whole source line under the mouse), the zulu clock while in 3D, and the search key. Narrower, two rows
+ * (OFF / 2D / 3D) and the link —, the source (Plan: the SOURCE switch and the source line; Brief and Fly: the tag BMS or
+ * PLANNER, with the whole source line under the mouse), the zulu clock while in 3D, and the search key. Narrower, two rows
  * (group and the right-hand cluster, then the page keys sharing the width), and Plan a third for the switch.
  *
  * The tag opens Plan only in Brief (a stray tap in flight must not take the pilot to the planning pages); in Fly it
@@ -157,7 +157,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.hairline(c: android
     drawRect(c, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
 }
 
-/** The source line's ink: caution only while WDP mode waits for its first Populate (something to do). */
+/** The source line's ink: caution only while Planner mode waits for its first Populate (something to do). */
 @Composable
 private fun sourceInk() = MissionLink.info.collectAsState().value?.mission?.let { if (it.wdp && it.populated == null) Hud.Caution else null } ?: Hud.TextDim
 
@@ -243,11 +243,11 @@ private fun StatusCluster(g: MissionGroup, state: LinkState, badge: String?, idl
         }
         ZuluClock(state)
         // a lookup from any Mission page (pilot review #15): the Search screen, the reference and the handbook
-        Box(
+        com.bmscompanion.app.ui.theme.Steady { Box(
             Modifier.size(if (Platform.touchFirst) 48.dp else 40.dp).clip(RoundedCornerShape(3.dp))
                 .clickable { MissionNav.openRoute?.invoke(Routes.search()) },
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Default.Search, "Search", tint = Hud.TextDim, modifier = Modifier.size(20.dp)) }
+        ) { Icon(Icons.Default.Search, "Search", tint = Hud.TextDim, modifier = Modifier.size(20.dp)) } }
     }
 }
 
@@ -266,7 +266,7 @@ private fun LampWord(ink: androidx.compose.ui.graphics.Color, lit: Boolean, word
 }
 
 /**
- * EZB or WDP, three letters in a hairline frame; the source line (and the install, with two or more) under the mouse.
+ * BMS or PLANNER in a hairline frame; the source line (and the install, with two or more) under the mouse.
  * A press — a finger has no hover — pins the same line under the tag on every page until the next tap or for six
  * seconds; in Brief ([withPlanKey]) it also carries an OPEN PLAN key. The tag itself never switches pages, so a stray
  * tap in Fly only shows the line (the independent QA, item a).
@@ -283,7 +283,7 @@ private fun SourceTag(withPlanKey: Boolean) {
         Tipped(if (pinned) null else line, Modifier.clip(shape).clickable { pinned = !pinned }) {
             Box(Modifier.height(36.dp).widthIn(min = 44.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    if (src.wdp) "WDP" else "EZB",
+                    if (src.wdp) "PLANNER" else "BMS",
                     Modifier.border(1.dp, Hud.OutlineStrong, shape).padding(horizontal = 6.dp, vertical = 1.dp),
                     style = LocalExtra.current.legend.copy(fontSize = 12.5.sp),
                     color = if (src.wdp && src.populated == null) Hud.Caution else Hud.TextDim,
@@ -301,7 +301,7 @@ private fun SourceTag(withPlanKey: Boolean) {
                     .border(1.dp, Hud.OutlineStrong, RoundedCornerShape(3.dp)).clickable { pinned = false }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text("SOURCE", style = LocalExtra.current.overline, color = Hud.TextFaint)
+                Text("SOURCE", style = LocalExtra.current.overline, color = Hud.LabelFaint)
                 Spacer(Modifier.height(2.dp))
                 Text(line, color = Hud.Text, fontSize = 13.sp, lineHeight = 17.sp)
                 if (withPlanKey) {

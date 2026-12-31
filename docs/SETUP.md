@@ -12,7 +12,7 @@ The live Mission section needs BMS Companion running on the PC that runs Falcon 
                                     ┌─ its own window: server page or full app
  Falcon BMS ─┐                      ├─ Android phones/tablets ─┐
  briefing, DTC, Tacview RT, ─> BMS  ├─ laptops / second PCs ───┼─ LAN: TCP 47474, UDP 47475 (discovery)
- EZBoards, screenshots   Companion  └─ browsers (the app runs ─┘
+ screenshots             Companion  └─ browsers (the app runs ─┘
                                        in the browser)
 ```
 
@@ -52,8 +52,8 @@ One light page for a PC that serves your devices (the full app isn't loaded, so 
 | **Open the full app** | Turns the window into the full app (and back with **Server**) |
 | **Connect your devices** | The browser address with a QR code, what Android devices and laptops need, **Browser access** on/off, the firewall button, connected devices |
 | **Falcon BMS installs** | Every Falcon BMS install on this PC (the ones Windows' registry knows are found by themselves, e.g. 4.38.1 and 4.37 side by side) and any folder you add with **Add folder…**; the one in use is marked, and one click on another switches to it for every device. Added folders can be renamed and taken out of the list (nothing on disk is touched). The same card is on the Setup page of every device |
-| **Setup checklist** | Live ✓/✕ checks with a fix button for each step: BMS found, network, briefing export, DTC, live data, AWACS feed, EZBoards (and the .NET 8 runtime) |
-| **Falcon BMS settings** | EZBoards folder and auto-generate on PRINT, Tacview stream on/off with host, port and password, the BMS folder in use and screenshots folder, network port, **Edit Falcon BMS User.cfg**, **Open screenshots folder** |
+| **Setup checklist** | Live ✓/✕ checks with a fix button for each step: BMS found, network, briefing export, DTC, live data, AWACS feed |
+| **Falcon BMS settings** | The kneeboard pages at PRINT on/off, Tacview stream on/off with host, port and password, the BMS folder in use and screenshots folder, network port, **Edit Falcon BMS User.cfg**, **Open screenshots folder** |
 | **Is Falcon BMS on another PC?** | Turns this PC into a client (full app with data from the BMS PC) |
 | **Activity** | Devices seen in the last two minutes, and the recent log |
 | **Start-up and closing** | Keep running in the tray when the window closes; start with Windows (in the tray) |
@@ -101,7 +101,7 @@ In the **BMS Launcher → CONFIG → General → Briefing / Debriefing**:
 | Option | Setting |
 |---|---|
 | Briefing Output to File | **ON** (enables the PRINT button) |
-| HTML Briefings | **OFF** (BMS Companion and EZBoards read the text file) |
+| HTML Briefings | **OFF** (BMS Companion reads the text file) |
 | Append New Briefings | optional (the newest briefing in the file is used) |
 
 The cfg equivalents are `set g_nPrintToFile 1` and `set g_bBriefHTML 0`. If you use `g_sBriefingsDirectory`, BMS Companion follows it once BMS is running.
@@ -132,20 +132,18 @@ set g_bTacviewAcmi 1         // Tacview ACMI recording (default 1)
 - Multiplayer: the host decides with `g_bMPTacviewRtAllowedByServer` (default 1).
 - The full picture can feel like cheating when you fly. Options: turn the Tacview stream off in the settings, use the **Hostiles** switch on the map or Picture card, or leave the full picture to a human AWACS on the **AWACS** tab.
 
-### EZBoards (in-cockpit kneeboards)
-- EZBoards is a separate tool by Logic, available from the Falcon BMS forum. BMS Companion finds it in `Tools\EZBoards`
-  (or pick its folder in the settings). It needs the **.NET 8 runtime** (Console Apps).
-- BMS Companion finds it in the BMS folder automatically. If you keep it elsewhere, set the **EZBoards folder** in the settings.
-- Workflow: plan → save DTC → PRINT → **Mission → Kneeboards → GENERATE NOW** (or the Kneeboards card on the Dashboard). With **Generate kneeboards automatically when the briefing is printed**, PRINT alone is enough.
-- EZBoards runs in **EZBoards mode**, the default. In **WDP mode** (the switch at the top of the Mission section, or in Setup) it is paused — GENERATE NOW is greyed out and nothing runs at PRINT — and the cockpit kneeboards come from the Planner's **Upd Kneeboard**. Your EZBoards setting is kept. `docs/KNEEBOARDS.md` has the order for each mode.
+### The briefing pages (in-cockpit kneeboards)
+- BMS Companion makes two pages of the cockpit kneeboard itself: the package, your flight and the comm ladder on the left knee; steerpoints with minimum fuel, targets and weather on the right. No other tool or runtime is needed.
+- Workflow: plan → save DTC → PRINT. With **Make the pages when you press PRINT** (on until you turn it off) that is all; **MAKE THE PAGES NOW** on the **Kneeboards** page makes them by hand.
+- How they look is chosen there too, on any device: five designs, light or dark paper, dark paper by itself on night missions, and the page they are written on (1 to begin with).
+- They are made in **BMS briefing mode**, the default. In **Planner mode** (the switch on Mission → Plan, or in Setup) they are paused and the cockpit kneeboards come from the Planner's **Upd Kneeboard**. `docs/KNEEBOARDS.md` has the order for each mode.
 - To see kneeboards in the cockpit, the 3D pilot model must be on (Setup → Graphics → Pilot Model).
-- EZBoards' own settings (which pages, which kneeboard slots) are in its `CONFIG_USER.BAT`.
 
 ### HTML Briefing (the exported kneeboard)
 - UOAF's **HTML Briefing** tool is a separate download, not part of Falcon BMS. It turns a briefing into kneeboard pages of its own.
 - BMS Companion looks for it in `Tools\html_brief_win` in the BMS folder; if you keep it elsewhere, set the **HTML Briefing folder** in Falcon BMS settings.
 - Workflow: PRINT the briefing in BMS → export in the HTML Briefing window (**Run HTML Briefing** on the Kneeboards page opens it) → the pages appear on the **Kneeboards** page, on every device, and can be given a **VR board** of their own (kind: *Exported kneeboard*).
-- In **WDP mode** Run HTML Briefing is greyed out and the PC refuses it: its export writes cockpit pages 1-3, over the Planner's. The pages it already exported are still shown.
+- In **Planner mode** Run HTML Briefing is not offered and the PC refuses it: its export writes cockpit pages 1-3, over the Planner's. The pages it already exported are still shown.
 - The card says when BMS has printed a newer briefing than the export. Nothing in that tool's folder is written or changed.
 
 ### ACMI recordings
@@ -153,23 +151,23 @@ set g_bTacviewAcmi 1         // Tacview ACMI recording (default 1)
 
 ## 6. Using the Mission section
 
-The **EZBoards | WDP** switch at the top of the section (also in **Setup**) decides where everything in it comes from: **EZBoards mode** (the default) is BMS's printed briefing, filled when you press PRINT; **WDP mode** is the Planner, filled when you press **Populate from Planner**. The choice is kept on the PC, so every device shows the same. The Planner tab works in WDP mode only; in EZBoards mode it is greyed out. See the README's *Two modes*.
+The **BMS BRIEFING | PLANNER** switch at the top of the section (also in **Setup**) decides where everything in it comes from: **BMS briefing mode** (the default) is BMS's printed briefing, filled when you press PRINT; **Planner mode** is the Planner, filled when you press **Populate from Planner**. The choice is kept on the PC, so every device shows the same. The Planner page is there in Planner mode only. See the README's *Two modes*.
 
 | Tab | What for |
 |---|---|
 | **Dashboard** | Your own pages, five of them on small numbered buttons: **Customize Dashboard** to add, move, resize (S/M/L) and remove cards (live map, ownship, RWR, DED, **MFDs**, picture, fuel, time & TOT, bullseye, threat rings, steerpoints, mission, airbases, comm ladder, weather, presets, tankers & support, kneeboards), or pick a preset (Pilot, Cockpit, Navigator, Pre-flight, In flight). Phones and wide screens keep separate layouts. |
 | **Map** | Full live map with layers, selection details and side panels, **+ / −** zoom buttons: the mission picture (route, tanker and AWACS tracks, your PPTs and the threats your briefing names, your airfields) and the air picture; tankers (green) and AWACS (purple) have their own symbols. The **Map** menu chooses the style (Relief, Satellite, Dark, Chart) and the landmarks (country borders, provinces, towns); it applies to every map and is remembered. Towns → **Mission** (default) keeps only the towns of your mission and highlights the target town. |
 | **AWACS** | For a human AWACS/GCI: the whole air picture with trails, speed vectors, group circles, radar locks and bullseye rings. Panels: **Picture** (picture call, hostile groups, friendlies with fuel), **Contact** (details, bullseye and BRAA calls), **Control** (pick the flight you control: threats with BRAA, aspect, closure and merge time, BRAA and intercept vector calls, nearest field and fuel), **Measure** (A→B bearing/range, closure, intercept, fuel), **Calc** (time and fuel for a distance, bullseye→BRAA, time to merge), **Layers** (filters, altitude band, vector length, group radius, commit range). Alerts flag merges, commit range, radar spikes, missiles and low fuel. |
-| **Briefing, Comms, Kneeboards** | The briefing (BMS's printed one, or in WDP mode the flight populated from the Planner); comm ladder and presets; EZBoards, Upd Kneeboard's place in the order, the VR boards and the HTML Briefing pages. Briefing and Comms include **Tankers & support**: TACAN (with the tie-on channel), UHF, every comm channel from the ladder with its preset, and bullseye position of tankers, AWACS and JSTARS. A TACAN marked * is BMS's default channel (first tanker 92Y, then 126Y, 125Y…); AWACS "Vector to tanker" confirms it in flight. |
+| **Briefing, Comms, Kneeboards** | The briefing (BMS's printed one, or in Planner mode the flight populated from the Planner); comm ladder and presets; the cockpit kneeboard pages and how they look, the kneeboard printer, the VR boards and the HTML Briefing pages. Briefing and Comms include **Tankers & support**: TACAN (with the tie-on channel), UHF, every comm channel from the ladder with its preset, and bullseye position of tankers, AWACS and JSTARS. A TACAN marked * is BMS's default channel (first tanker 92Y, then 126Y, 125Y…); AWACS "Vector to tanker" confirms it in flight. |
 | **Taxi** | The ground chart of your field: runway, spot, the taxi route and clearance; **Taxi in** after landing. |
 | **Weather** | Generate weather maps the way WeatherGen does and save them beside BMS's own (pick them in BMS under Map Model). |
-| **Planner** | Weapon Delivery Planner for Falcon BMS 4.38.1 (WDP mode). Open your save, plan, **Save to DTC**, **Populate from Planner**, **Upd Kneeboard**; **Steps** and the **Guide** walk through it ([section 7](#7-wdp-mode-and-the-planner)). |
+| **Planner** | Weapon Delivery Planner for Falcon BMS 4.38.1 (Planner mode). Open your save, plan, **Save to DTC**, **Populate from Planner**, **Upd Kneeboard**; **Steps** and the **Guide** walk through it ([section 7](#7-planner-mode-and-the-planner)). |
 
 **Setup** is a section of its own in the navigation rail: connection and guides, the mode switch, the Mission pages shown (AWACS, Config), the MFD guide; on the PC also where Falcon BMS runs, the setup checklist, devices, settings and the **Graphics** card.
 
-## 7. WDP mode and the Planner
+## 7. Planner mode and the Planner
 
-1. Switch the Mission section to **WDP** (the switch at its top, or in Setup). The Planner tab unlocks; EZBoards and Run HTML Briefing pause.
+1. Switch the Mission section to **PLANNER** (the SOURCE switch on Mission → Plan, or in Setup). The Planner page appears; the pages made at PRINT and Run HTML Briefing pause.
 2. On a phone, tablet or browser, link the device to the PC first ([sections 2-4](#2-android-phones-and-tablets)): the Planner works through the PC, where your saves, cartridge and cockpit pages are. On the BMS PC's own window it works straight away.
 3. Follow the **Steps** on the Planner's toolbar: in BMS pick your flight, SAVE the DTC and the campaign or TE, PRINT; in the Planner **Open mission…**, plan, **Save to DTC**; in BMS **LOAD** and SAVE the DTC; **Populate from Planner**; **Upd Kneeboard**; **TAKEOFF**, and LOAD on the DTE page.
 4. The **Guide** (toolbar) has the long version and opens by itself the first time.
@@ -231,11 +229,11 @@ The **Media** section (last in the navigation) shows the screenshots you take in
 | Briefing tab empty | PRINT not pressed, HTML briefings still on, or the briefing folder is redirected (start BMS so its real path can be read). |
 | Steerpoints not on the map before 3D | PRINT the briefing after saving the campaign or TE: the route comes from the mission file BMS writes beside the save, or from the save, once it matches the briefing. In 3D, positions come from shared memory. |
 | MFD glass says the export is off | Falcon BMS Launcher, main page: **Export RTT Textures → Enable**, then restart BMS. |
-| Planner greyed out with a lock | The Mission section is in EZBoards mode: switch it to **WDP**. |
-| GENERATE NOW or Run HTML Briefing greyed out | WDP mode: the Planner's **Upd Kneeboard** makes the cockpit pages there. Switch to EZBoards mode to use EZBoards. |
+| No Planner page | The Mission section is in BMS briefing mode: switch SOURCE to **PLANNER** on Mission → Plan. |
+| No briefing pages card, no Run HTML Briefing | Planner mode: the Planner's **Upd Kneeboard** makes the cockpit pages there. Switch to BMS briefing mode for the pages made at PRINT. |
 | The Planner says the device is not linked | Link it in **Setup** (Find BMS PC); the Planner works through the PC. |
 | No AWACS feed | `g_bTacviewRealTime 1`, ACMI recording running, Tacview stream on with the right port/password in the settings, MP host allows it. |
-| EZBoards fails | Open the log on the Kneeboards page. Usual causes: .NET 8 runtime missing, briefing not printed, EZBoards folder wrong. |
+| The kneeboard pages are not made | The Kneeboards page says why. Usual causes: briefing not printed, the PRINT switch off, Planner mode, or a page file marked read-only. |
 | Wrong map | The app uses the theater BMS reports. Add-on theaters that reuse a base map show that map. |
 | Map too busy | **Map** menu: set Towns to **Mission** (only the mission's towns, target town highlighted), **Cities** or **Off**, or turn off provinces. The **Dark** style keeps the AWACS picture easiest to read. |
 | Satellite map shows clouds or seams | That is the sim's own ground texture, as BMS ships it. Use Relief or Chart. |

@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.drawDashedLine
 import com.bmscompanion.app.ui.components.drawDashedCircle
 import com.bmscompanion.app.ui.components.drawDashedPolyline
@@ -122,6 +124,7 @@ import com.bmscompanion.app.ui.screens.mission.trackLabel
 import com.bmscompanion.app.ui.screens.mission.placeText
 import com.bmscompanion.app.ui.screens.mission.threatGuideEntry
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.inMapInks
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -226,7 +229,7 @@ fun WdpMapPage(mission: WdpMission, modifier: Modifier = Modifier) {
     val coords = remember(mission.coords) { DtcCoords(mission.coords) }
     // the package's other flights are off at the start, as in WDP: the options' PACKAGE section shows each one asked for
 
-    BoxWithConstraints(modifier.fillMaxSize().background(Hud.Bg)) {
+    BoxWithConstraints(modifier.fillMaxSize().hudGround()) {
         // the widths the rest of the app lays out by (isWide, isMedium), measured on the page's own box: the Planner's
         // box is the window less its rail
         val wide = maxWidth >= 840.dp
@@ -1802,9 +1805,9 @@ private fun MapArea(image: String?, sizeFt: Double, d: WdpMapData, actions: MapA
 
 /** Fit: the flight's area again (the first view's framing), above the zoom keys. */
 @Composable
-private fun FitKey(onFit: () -> Unit) {
+private fun FitKey(onFit: () -> Unit) { com.bmscompanion.app.ui.theme.Steady {
     Box(
-        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Hud.Surface.copy(alpha = 0.92f))
+        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Hud.veil(Hud.Surface, 0.92f))
             .border(1.dp, Hud.Outline.copy(alpha = 0.7f), RoundedCornerShape(12.dp)).clickable(onClick = onFit).mapControl("Fit"),
         contentAlignment = Alignment.Center,
     ) {
@@ -1819,7 +1822,7 @@ private fun FitKey(onFit: () -> Unit) {
             drawCircle(ink, w * 0.1f, Offset(w / 2, w / 2))
         }
     }
-}
+} }
 
 /**
  * Save Map (WDP's `btnSaveMap_Click`): the map as it is shown, every overlay but none of the page's chips, as a JPEG
@@ -2159,7 +2162,7 @@ private fun DrawScope.drawPlanner(
     if (layers.route) {
         val route = shown.route
         val mission = layers.viewing == 2
-        val ink = if (hsd) HsdInk.white else if (mission) Hud.Amber.copy(alpha = 0.7f) else Hud.Amber
+        val ink = if (hsd) HsdInk.white else if (mission) Hud.Amber.ink(0.7f) else Hud.Amber
         val arrival = route.indexOfFirst { it.action == PlannerIntel.LAND }
         // every map's legs (no leg between a refuel point and a landing, the alternate's thin and dashed)
         if (!hsd) drawRouteLegs(
@@ -2345,7 +2348,7 @@ private fun fieldRoles(role: String): String =
 private fun Controls(d: WdpMapData, wide: Boolean, phone: Boolean, touch: Boolean, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Hud.Bg.copy(alpha = 0.85f)).horizontalScroll(rememberScrollState())
+            Modifier.clip(RoundedCornerShape(12.dp)).background(Hud.veil(Hud.Bg, 0.85f)).horizontalScroll(rememberScrollState())
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -2383,7 +2386,7 @@ private fun HsdControls(d: WdpMapData) {
     val centre = WdpMapView.hsdCentre?.takeIf { n -> d.shown.stpt(n) != null } ?: PlannerMap.defaultCentre(d.shown)
     val range = WdpMapView.hsdRange.takeIf { it in PlannerMap.HSD_RANGES } ?: 60
     Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(Hud.Bg.copy(alpha = 0.85f)).padding(horizontal = 6.dp, vertical = 2.dp),
+        Modifier.clip(RoundedCornerShape(12.dp)).background(Hud.veil(Hud.Bg, 0.85f)).padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         val i = route.indexOfFirst { it.n == centre }
@@ -2407,7 +2410,7 @@ private fun MoveBanner(m: MapPick) {
         else -> "it"
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Hud.Surface).border(1.dp, Hud.Magenta, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).hudPlate().border(1.dp, Hud.Magenta, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Tap the map where $what goes.", color = Hud.Text, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -2434,7 +2437,7 @@ private fun NoCartridgeChip(modifier: Modifier) {
 private fun PageNote(title: String, text: String, button: String?, onClick: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(12.dp)).background(Hud.Surface).border(1.dp, Hud.Outline, RoundedCornerShape(12.dp)).padding(22.dp),
+            Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(12.dp)).hudPlate().border(1.dp, Hud.Outline, RoundedCornerShape(12.dp)).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, color = Hud.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -2486,7 +2489,7 @@ private fun KindTag(text: String, inDtc: Boolean?) {
 private fun ActionButton(a: MapAction, touch: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.heightIn(min = if (touch) 44.dp else 30.dp).clip(RoundedCornerShape(3.dp))
-            .border(1.dp, if (a.primary) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
+            .border(1.dp, if (a.primary) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .clickable(onClick = onClick).then(if (a.label == OpenBankChooser.LABEL) Modifier.mapControl("OpenBank") else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
@@ -2509,7 +2512,7 @@ private fun ListSheet(d: WdpMapData, actions: MapActions, touch: Boolean) {
  */
 @Composable
 private fun ListScreen(d: WdpMapData, actions: MapActions, touch: Boolean, modifier: Modifier) {
-    Column(modifier.background(Hud.Bg).pointerInput(Unit) { detectTapGestures { } }) {
+    Column(modifier.hudGround().pointerInput(Unit) { detectTapGestures { } }) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("On the map", color = Hud.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable { WdpMapView.listOpen = false }, contentAlignment = Alignment.Center) {
@@ -2586,7 +2589,7 @@ private fun PanelContent(d: WdpMapData, actions: MapActions, touch: Boolean) {
 }
 
 @Composable
-private fun Head(text: String) = Text(text.uppercase(), color = Hud.TextFaint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+private fun Head(text: String) = Text(text.uppercase(), color = Hud.Head, fontSize = 11.5.sp, letterSpacing = 0.6.sp, fontWeight = FontWeight.Bold)
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -2600,7 +2603,7 @@ private fun Row2(key: String, value: String, ink: Color? = null, onLong: (() -> 
             .padding(vertical = 3.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(key, color = ink ?: Hud.TextDim, fontSize = if (touch) 13.sp else 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(if (touch) 70.dp else 64.dp), maxLines = 1)
+        Text(key, color = ink ?: Hud.Label, fontSize = if (touch) 13.sp else 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(if (touch) 70.dp else 64.dp), maxLines = 1)
         Text(value, color = Hud.Text, fontSize = if (touch) 14.sp else 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

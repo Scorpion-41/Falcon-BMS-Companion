@@ -306,13 +306,16 @@ internal object HangarRender {
         val keepFetch = HangarClient.fetch
         val load = pageLoad()
         // the previews' OPEN IN HANGAR link (AppRoot sets the real one)
-        com.bmscompanion.app.ui.screens.HangarEntry.opener = { a, l -> appendLine("(opened the Hangar on $a with $l)") }
+        com.bmscompanion.app.ui.screens.HangarEntry.opener = { a, l, _, _ -> appendLine("(opened the Hangar on $a with $l)") }
         appendLine("the page's loadout: $load")
         try {
             HangarClient.fetch = { p -> synchronized(asked) { asked += p }; fakePc(p) }
             for ((name, w, h, d) in listOf(Shot("phone", 400, 800, 2f), Shot("tablet", 1280, 800, 1.5f), Shot("pc", 1600, 1000, 1f))) {
                 shot(out, "page-$name-pc", w, h, d, frames = 60) { HangarScreen(rememberNavController(), "f-16cm-52", load) }
             }
+            // as the Command section's flight opens it: another theater's file, the jet's second paint, the way back
+            shot(out, "page-pc-linked", 1280, 720, 1f, frames = 60) { HangarScreen(rememberNavController(), "f-16cm-52", load, "balkans", 1) }
+            if (synchronized(asked) { asked.none { it.startsWith("/api/hangar/scene") && "theater=balkans" in it } }) appendLine("FAIL: a link's theater was not asked for")
             val scenes = asked.filter { it.startsWith("/api/hangar/scene") }
             appendLine("asked of the made-up PC: ${asked.count { it.startsWith("/api/hangar/info") }} info, ${scenes.size} scenes, ${asked.count { it.startsWith("/api/hangar/atlas") }} atlases")
             appendLine("   atlas sizes asked: ${scenes.map { Regex("atlas=(\\d+)").find(it)?.groupValues?.get(1) }.distinct()}")
@@ -344,7 +347,7 @@ internal object HangarRender {
         appendLine("== (c) a real BMS folder through the built-in bridge")
         if (bms == null) { appendLine("skipped: no BMS folder given"); return@buildString }
         Bridge.startForCheck()
-        Bridge.update { it.copy(BmsDirOverride = bms.path, AutoEzBoardsOnPrint = false) }
+        Bridge.update { it.copy(BmsDirOverride = bms.path, PagesOnPrint = false) }
         MissionLink.useThisPc()
         val theater = Repo.selectedTheater.value
         val probe = get(HangarClient.infoPath(theater, "f-16cm-52"))

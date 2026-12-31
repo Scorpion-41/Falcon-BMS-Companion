@@ -1,5 +1,8 @@
 package com.bmscompanion.app.ui.components
 
+import com.bmscompanion.app.ui.theme.hudGround
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.animation.AnimatedVisibility
@@ -108,10 +111,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 import com.bmscompanion.app.ui.theme.Mono
 import java.util.Locale
@@ -154,7 +165,7 @@ fun BmsTopBar(
 ) {
     if (!Hud.onPaper) {
         // the Panel's top bar: a 52 dp row on the ground, the title engraved in capitals, a hairline under it
-        Column(Modifier.fillMaxWidth().background(Hud.Bg)) {
+        Column(Modifier.fillMaxWidth().hudGround()) {
             Row(
                 Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -231,12 +242,12 @@ fun PinnedSearchField(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     if (trailing == null) {
-        Box(modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+        Box(modifier.fillMaxWidth().hudGround().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
             SearchField(value, onValueChange, placeholder)
         }
         return
     }
-    BoxWithConstraints(modifier.fillMaxWidth().background(Hud.Bg).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().hudGround().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
         if (maxWidth >= 560.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { SearchField(value, onValueChange, placeholder) }
@@ -397,25 +408,26 @@ fun SectionCard(
         }
         return
     }
-    // a section, not a card (the owner, 12-06: as professional as possible, cards not prominent): no box, no fill, no
-    // edge — an engraved legend in the panel's grey, a hairline rule under it, and the content on the panel's own
-    // ground; the gap between sections does the separating. No coloured tick and no hue ([accent] is paper's alone):
-    // a thin brass bar is what selection looks like on the rail and in lists, so a heading must not wear one.
+    // a section, not a card (the owner, 12-06: as professional as possible, cards not prominent): no box round it, the
+    // content on the panel's own ground. Its heading is a thin band ([headBand], the owner, 12-31: a page must be
+    // readable at a glance), the one strong thing on a page; no brass bar, which is what selection looks like.
     // a Setup section says where its settings are kept (review #27): the scope Setup placed it under, on this heading only
     val scope = com.bmscompanion.app.ui.screens.mission.LocalSettingScope.current
     Column(modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 2.dp, bottom = 10.dp)) {
         if (title != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().headBand().heightIn(min = 30.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 HeadingMark(accent)
-                Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = headingInk(accent), modifier = Modifier.weight(1f))
+                Text(title.uppercase(Locale.US), style = headingStyle(), color = Hud.Head, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
                 trailing?.invoke()
                 if (scope != null) com.bmscompanion.app.ui.screens.mission.ScopeTag(scope, Modifier.padding(start = 10.dp))
             }
-            Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(Hud.Outline))
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
         }
-        if (scope != null) androidx.compose.runtime.CompositionLocalProvider(com.bmscompanion.app.ui.screens.mission.LocalSettingScope provides null) { content() }
-        else content()
+        // the rows in it marked [bandRow] are shaded, every second one
+        BandedRows(Modifier.padding(horizontal = if (title != null) 4.dp else 0.dp), bleed = if (title != null) 4.dp else 0.dp, marked = true) {
+            if (scope != null) androidx.compose.runtime.CompositionLocalProvider(com.bmscompanion.app.ui.screens.mission.LocalSettingScope provides null) { content() }
+            else content()
+        }
     }
 }
 
@@ -458,8 +470,8 @@ fun CollapsibleCard(
     ) {
         Column {
             Row(
-                Modifier.fillMaxWidth().clickable(onClick = toggle)
-                    .padding(horizontal = if (paper) 16.dp else 2.dp, vertical = if (paper) 14.dp else 8.dp),
+                if (paper) Modifier.fillMaxWidth().clickable(onClick = toggle).padding(horizontal = 16.dp, vertical = 14.dp)
+                else Modifier.fillMaxWidth().padding(horizontal = 2.dp).headBand().clickable(onClick = toggle).heightIn(min = 34.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // (on screen no tick: a heading is a legend over a rule, never selection's brass bar)
@@ -470,23 +482,20 @@ fun CollapsibleCard(
                 if (paper) Text(title, style = MaterialTheme.typography.titleSmall, color = Color.Unspecified, modifier = Modifier.weight(1f))
                 else {
                     HeadingMark(accent)
-                    Text(title.uppercase(Locale.US), style = LocalExtra.current.legend, color = headingInk(accent), modifier = Modifier.weight(1f))
+                    Text(title.uppercase(Locale.US), style = headingStyle(), color = Hud.Head, modifier = Modifier.weight(1f).padding(vertical = 4.dp))
                 }
                 Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = Hud.TextDim)
             }
             if (!open && !preview.isNullOrBlank()) {
                 Text(
-                    preview, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
+                    facts(preview), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Hud.TextDim,
                     modifier = Modifier.fillMaxWidth().clickable(onClick = toggle)
-                        .padding(start = if (paper) 27.dp else 2.dp, end = if (paper) 16.dp else 2.dp, bottom = if (paper) 14.dp else 8.dp),
+                        .padding(start = if (paper) 27.dp else 10.dp, end = if (paper) 16.dp else 10.dp, top = if (paper) 0.dp else 6.dp, bottom = if (paper) 14.dp else 8.dp),
                 )
             }
             AnimatedVisibility(open, enter = fadeIn()) {
                 if (paper) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { content() }
-                else Column {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 2.dp).height(1.dp).background(Hud.Outline))
-                    Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 10.dp)) { content() }
-                }
+                else BandedRows(Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 10.dp), marked = true) { content() }
             }
         }
     }
@@ -507,19 +516,22 @@ fun StatGrid(stats: List<Stat>, minCell: Dp = 150.dp) {
     val visible = stats.filter { !it.value.isNullOrBlank() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cols = (maxWidth / minCell).toInt().coerceIn(2, 6)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            visible.chunked(cols).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val rows = visible.chunked(cols)
+        // three rows of figures or more: every second row shaded; fewer keep the hairline under each figure
+        val banded = !Hud.onPaper && rows.size >= 3
+        val body: @Composable () -> Unit = {
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { s ->
                         // on screen a figure under its label with a hairline below (the overhaul: no tinted tiles); paper as before
                         Column(
                             if (Hud.onPaper) Modifier.weight(1f).background(Hud.Surface2, hudRound(10)).padding(horizontal = 10.dp, vertical = 8.dp)
-                            else Modifier.weight(1f).ruledRow().padding(horizontal = 2.dp, vertical = 6.dp),
+                            else Modifier.weight(1f).then(if (banded) Modifier else Modifier.ruledRow()).padding(horizontal = 2.dp, vertical = 6.dp),
                         ) {
-                            Text(s.label, style = MaterialTheme.typography.labelSmall, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(s.label, style = MaterialTheme.typography.labelSmall, color = Hud.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                s.value!!,
-                                style = if (s.mono) LocalExtra.current.mono else MaterialTheme.typography.bodyMedium,
+                                figures(s.value!!),
+                                style = (if (s.mono) LocalExtra.current.mono else MaterialTheme.typography.bodyMedium).valueWeight(s.value),
                                 color = s.color ?: Hud.Text,
                             )
                         }
@@ -528,21 +540,214 @@ fun StatGrid(stats: List<Stat>, minCell: Dp = 150.dp) {
                 }
             }
         }
+        if (banded) BandedRows { body() } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { body() }
     }
 }
 
 @Composable
 fun KeyValueRow(label: String, value: String?, mono: Boolean = false, valueColor: Color = Hud.Text) {
     if (value.isNullOrBlank()) return
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, modifier = Modifier.weight(0.42f))
+    Row(Modifier.bandRow().fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+        // on screen the label takes 42 % of a narrow column and never more than 190 dp of a wide one: a value a hand's
+        // width from its label is not read as its value
+        if (Hud.onPaper) Text(label, style = MaterialTheme.typography.bodyMedium, color = Hud.TextDim, modifier = Modifier.weight(0.42f))
+        else Text(label, style = labelStyle(), color = Hud.Label, modifier = Modifier.labelColumn(0.42f, 190.dp).padding(top = 1.dp, end = 10.dp))
         Text(
-            value,
-            style = if (mono) LocalExtra.current.mono.copy(fontSize = 14.sp) else MaterialTheme.typography.bodyMedium,
+            figures(value),
+            style = (if (mono) LocalExtra.current.mono.copy(fontSize = 14.sp) else MaterialTheme.typography.bodyMedium).valueWeight(value),
             color = valueColor,
-            modifier = Modifier.weight(0.58f),
+            modifier = Modifier.weight(if (Hud.onPaper) 0.58f else 1f),
         )
     }
+}
+
+/** At most [share] of the room the row gives and at most [max]: the label's column of a [KeyValueRow]. */
+private fun Modifier.labelColumn(share: Float, max: Dp): Modifier = layout { m, c ->
+    val w = if (c.hasBoundedWidth) minOf((c.maxWidth * share).toInt(), max.roundToPx()) else max.roundToPx()
+    val p = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(w, p.height) { p.place(0, 0) }
+}
+
+// ---------------- reading at a glance: heading, label, value, unit ----------------
+
+/** A section heading's band on screen: a strip a shade off the ground with a rule along its foot, square, no box. */
+fun Modifier.headBand(): Modifier = drawBehind {
+    drawRect(Hud.Band)
+    val h = 1.dp.toPx()
+    drawRect(Hud.OutlineStrong, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
+}
+
+// ---------------- every second row shaded ----------------
+
+/** What a child of a [BandedRows] or of a section says of itself: a row of the list ([row]), or a break in it. */
+private class BandPart(val row: Boolean) : androidx.compose.ui.layout.ParentDataModifier {
+    override fun androidx.compose.ui.unit.Density.modifyParentData(parentData: Any?): Any = this@BandPart
+}
+
+private val BAND_ROW = BandPart(true)
+private val BAND_HEAD = BandPart(false)
+
+/** Marks a row of values standing straight in a [SectionCard] or [CollapsibleCard]: the section shades every second one. */
+fun Modifier.bandRow(): Modifier = this then BAND_ROW
+
+/** Marks a child of [BandedRows] as a sub-heading, a rule, a note or a gap: not shaded, and the count starts again. */
+fun Modifier.bandHead(): Modifier = this then BAND_HEAD
+
+/** The shade of row [index] of a list whose rows are drawn one at a time (a LazyColumn): every second one. Not on paper. */
+fun Modifier.rowBand(index: Int): Modifier = if (index % 2 == 0) this else drawBehind { if (!Hud.onPaper) drawRect(Hud.RowBand) }
+
+/**
+ * A list of values, one under the other, with every second row shaded so a value is read against its own label (the
+ * owner, 12-31; one shade in the whole app, [Hud.RowBand], in place of hairlines). Each child is a row; one that draws
+ * nothing is not counted, [bandHead] starts the count again, and a list of fewer than [least] rows stays plain. The shade
+ * reaches [bleed] past both sides, to the edges of the section heading's band. With [marked] only the children marked
+ * [bandRow] are rows: a section's own column, where anything may stand between them. On paper a plain column.
+ */
+@Composable
+fun BandedRows(modifier: Modifier = Modifier, bleed: Dp = 4.dp, minRow: Dp = 26.dp, least: Int = 3, marked: Boolean = false, content: @Composable () -> Unit) {
+    if (Hud.onPaper) { Column(modifier.fillMaxWidth()) { content() }; return }
+    // where each shaded row begins and ends, written when the rows are measured and read when they are drawn
+    val bands = remember { mutableStateOf(emptyList<Int>()) }
+    val policy = remember(minRow, least, marked) { BandedPolicy(bands, minRow, least, marked) }
+    androidx.compose.ui.layout.Layout(
+        content,
+        modifier.fillMaxWidth().drawBehind {
+            val out = bleed.toPx()
+            val ink = Hud.RowBand
+            val at = bands.value
+            for (i in 0 until at.size / 2) drawRect(
+                ink, topLeft = Offset(-out, at[2 * i].toFloat()),
+                size = androidx.compose.ui.geometry.Size(size.width + 2 * out, (at[2 * i + 1] - at[2 * i]).toFloat()),
+            )
+        },
+        policy,
+    )
+}
+
+/** A column that also says which of its rows are shaded. */
+private class BandedPolicy(val bands: androidx.compose.runtime.MutableState<List<Int>>, val minRow: Dp, val fewest: Int, val marked: Boolean) : androidx.compose.ui.layout.MeasurePolicy {
+    private fun isRow(data: Any?): Boolean = (data as? BandPart)?.row ?: !marked
+
+    override fun androidx.compose.ui.layout.MeasureScope.measure(
+        measurables: List<androidx.compose.ui.layout.Measurable>, constraints: androidx.compose.ui.unit.Constraints,
+    ): androidx.compose.ui.layout.MeasureResult {
+        val least = minRow.roundToPx()
+        val tops = IntArray(measurables.size)
+        val shade = ArrayList<Int>()
+        var y = 0
+        var n = 0
+        var rows = 0
+        val placed = measurables.mapIndexed { i, m ->
+            // as a Column hands its children what is left of its height
+            val left = if (constraints.hasBoundedHeight) (constraints.maxHeight - y).coerceAtLeast(0) else constraints.maxHeight
+            val p = m.measure(androidx.compose.ui.unit.Constraints(maxWidth = constraints.maxWidth, maxHeight = left))
+            tops[i] = y
+            if (isRow(m.parentData)) {
+                if (p.height > 0) {
+                    val h = maxOf(p.height, least)
+                    tops[i] = y + (h - p.height) / 2
+                    if (n % 2 == 1) { shade += y; shade += y + h }
+                    y += h
+                    n++; rows++
+                }
+            } else if (p.height > 0) { y += p.height; n = 0 }
+            p
+        }
+        val now: List<Int> = if (rows < fewest) emptyList() else shade
+        if (now != bands.value) bands.value = now
+        val w = if (constraints.hasBoundedWidth) constraints.maxWidth else placed.maxOfOrNull { it.width } ?: 0
+        return layout(w.coerceAtLeast(constraints.minWidth), y.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            placed.forEachIndexed { i, p -> p.placeRelative(0, tops[i]) }
+        }
+    }
+
+    private fun androidx.compose.ui.layout.IntrinsicMeasureScope.tall(l: List<androidx.compose.ui.layout.IntrinsicMeasurable>, one: (androidx.compose.ui.layout.IntrinsicMeasurable) -> Int): Int =
+        l.sumOf { m -> one(m).let { if (it > 0 && isRow(m.parentData)) maxOf(it, minRow.roundToPx()) else it } }
+
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int): Int =
+        tall(measurables) { it.minIntrinsicHeight(width) }
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int): Int =
+        tall(measurables) { it.maxIntrinsicHeight(width) }
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int): Int =
+        measurables.maxOfOrNull { it.minIntrinsicWidth(height) } ?: 0
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int): Int =
+        measurables.maxOfOrNull { it.maxIntrinsicWidth(height) } ?: 0
+}
+
+/** The heading legend on that band. */
+@Composable
+fun headingStyle(): TextStyle = LocalExtra.current.legend.copy(fontSize = 15.sp)
+
+/** A label beside its value; its colour is [Hud.Label]. On paper the body style, as it was. */
+@Composable
+fun labelStyle(): TextStyle =
+    if (Hud.onPaper) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium)
+
+/** A small label's weight beside its value: medium on screen, as it was on paper. */
+fun labelWeight(): FontWeight? = if (Hud.onPaper) null else FontWeight.Medium
+
+/** A short value's weight where the style is set by hand: semi-bold on screen, as it was on paper. */
+fun valueWeight(): FontWeight? = if (Hud.onPaper) null else FontWeight.SemiBold
+
+/** A value's weight on screen: semi-bold, but a sentence stays regular, or a page of notes would be one bold block. */
+fun TextStyle.valueWeight(value: String?): TextStyle =
+    if (Hud.onPaper || (value?.length ?: 0) > 60) this else copy(fontWeight = FontWeight.SemiBold)
+
+private val UNIT = Regex("(?<=[0-9])\\s?(ft|nm|kt|kts|lb|lbs|kg|km|m|sec|s|min|pph|G|gal|MHz|Hz|in|mm|°C|hPa|inHg)(?![A-Za-z0-9])")
+
+private val WORD = Regex("[A-Za-z]{3,}")
+
+/**
+ * A figure with its units set back (regular, in the dim ink), so the number is what is seen. A value with a word in it
+ * ("5 nm south of Osan") is a phrase and stays as it is, and so does paper.
+ */
+@Composable
+fun figures(value: String): AnnotatedString {
+    if (Hud.onPaper || value.length > 40) return AnnotatedString(value)
+    val ink = Hud.TextDim
+    return remember(value, ink) {
+        if (WORD.containsMatchIn(UNIT.replace(value, ""))) AnnotatedString(value)
+        else buildAnnotatedString {
+            var at = 0
+            UNIT.findAll(value).forEach { m ->
+                append(value.substring(at, m.range.first))
+                withStyle(SpanStyle(color = ink, fontWeight = FontWeight.Normal, fontSize = 0.92.em)) { append(m.value) }
+                at = m.range.last + 1
+            }
+            append(value.substring(at))
+        }
+    }
+}
+
+/**
+ * A line of facts ("Range: 24 nm · Guidance: SARH · ALIC 6") with each label in the label's ink and each value in the
+ * text's, semi-bold, so a packed line can be scanned. A line with no "Label:" in it comes back as it is; so does paper.
+ */
+@Composable
+fun facts(line: String): AnnotatedString {
+    if (Hud.onPaper) return AnnotatedString(line)
+    val label = Hud.Label
+    val text = Hud.Text
+    return remember(line, label, text) {
+        val parts = line.split(" · ")
+        if (parts.none { labelEnd(it) > 0 }) AnnotatedString(line)
+        else buildAnnotatedString {
+            parts.forEachIndexed { i, p ->
+                if (i > 0) append(" · ")
+                val c = labelEnd(p)
+                if (c > 0) {
+                    withStyle(SpanStyle(color = label, fontWeight = FontWeight.Medium)) { append(p.substring(0, c + 1)) }
+                    withStyle(SpanStyle(color = text, fontWeight = FontWeight.SemiBold)) { append(p.substring(c + 1)) }
+                } else append(p)
+            }
+        }
+    }
+}
+
+/** Where a short "Label: value" has its colon, or -1: a sentence with a colon in it, or a time, is no label. */
+private fun labelEnd(p: String): Int {
+    val c = p.indexOf(": ")
+    return if (c in 1..32 && p.length - c <= 60 && p.take(c).none { it == '.' || it == ',' }) c else -1
 }
 
 @Composable
@@ -670,7 +875,7 @@ private fun Key(label: String, modifier: Modifier = Modifier, accent: Boolean = 
         label,
         modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (accent) Hud.Amber.copy(alpha = 0.25f) else Hud.Surface)
+            .background(if (accent) Hud.tint(Hud.Amber, 0.25f) else Hud.Surface)
             .border(1.dp, Hud.Outline.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
@@ -765,7 +970,8 @@ fun HudChip(text: String, selected: Boolean, onClick: () -> Unit) {
 fun LampToggle(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    val lamp = if (on) Hud.Text else Hud.TextFaint
+    // the light panel's legend ink is nearly black, and a black lamp reads as a dead one: olive for on there
+    val lamp = if (Hud.screenLight) (if (on) Hud.Green else Hud.TextDim) else if (on) Hud.Text else Hud.TextFaint
     Row(
         modifier
             .height(if (com.bmscompanion.app.data.Platform.touchFirst) 44.dp else 36.dp)
@@ -910,12 +1116,12 @@ fun ListRow(
 @Composable
 fun GroupHeader(text: String, count: Int? = null) {
     val paper = Hud.onPaper
-    Column(Modifier.fillMaxWidth().background(Hud.Bg)) {
+    Column(Modifier.fillMaxWidth().hudGround()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text.uppercase(Locale.US), style = LocalExtra.current.overline, color = if (paper) Hud.Green else Hud.TextDim, modifier = Modifier.weight(1f))
+            Text(text.uppercase(Locale.US), style = LocalExtra.current.overline, color = if (paper) Hud.Green else Hud.Head, modifier = Modifier.weight(1f))
             if (count != null) Text("$count", style = LocalExtra.current.monoSmall, color = if (paper) Hud.TextFaint else Hud.TextDim)
         }
         // the Panel: an engraved legend over a hairline
@@ -984,7 +1190,7 @@ fun KeyButton(
         disabledContainerColor = Color.Transparent, disabledContentColor = Hud.TextFaint,
     ),
     elevation: ButtonElevation? = null,
-    border: BorderStroke? = BorderStroke(1.dp, if (enabled) Hud.Amber.copy(alpha = 0.8f) else Hud.Outline),
+    border: BorderStroke? = BorderStroke(1.dp, if (enabled) Hud.Amber.ink(0.8f) else Hud.Outline),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
@@ -1092,6 +1298,8 @@ private fun SwitchPosition(label: String, active: Boolean, enabled: Boolean, onC
         Modifier.fillMaxHeight().widthIn(min = 40.dp)
             .drawBehind {
                 if (active && enabled) {
+                    // on the light panel the bar alone did not tell the chosen half at arm's length: a neutral plate too
+                    if (Hud.screenLight) drawRect(Hud.Surface3)
                     val h = 2.dp.toPx()
                     drawRect(bar, topLeft = Offset(0f, size.height - h), size = size.copy(height = h))
                 }
@@ -1216,7 +1424,7 @@ fun Modifier.quietKey(): Modifier = clip(RoundedCornerShape(3.dp)).border(1.dp, 
  */
 fun Modifier.ruledRow(marked: Boolean = false): Modifier = drawBehind {
     drawLine(Hud.Outline, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f)
-    if (marked) drawRect(Hud.Amber.copy(alpha = 0.85f), topLeft = Offset.Zero, size = size.copy(width = 2.dp.toPx()))
+    if (marked) drawRect(Hud.Amber.ink(0.85f), topLeft = Offset.Zero, size = size.copy(width = 2.dp.toPx()))
 }
 
 /**
@@ -1226,7 +1434,7 @@ fun Modifier.ruledRow(marked: Boolean = false): Modifier = drawBehind {
 fun Modifier.markBar(on: Boolean, foot: Boolean = false): Modifier = if (!on) this else drawBehind {
     val t = 2.dp.toPx()
     if (foot) drawRect(Hud.Amber, topLeft = Offset(0f, size.height - t), size = size.copy(height = t))
-    else drawRect(Hud.Amber.copy(alpha = 0.85f), topLeft = Offset.Zero, size = size.copy(width = t))
+    else drawRect(Hud.Amber.ink(0.85f), topLeft = Offset.Zero, size = size.copy(width = t))
 }
 
 /**
@@ -1252,10 +1460,6 @@ internal fun HeadingMark(accent: Color) {
     if (!accent.isSpecified) return
     Box(Modifier.padding(end = 9.dp).size(6.dp).background(androidx.compose.ui.graphics.lerp(accent, Hud.TextFaint, 0.15f)))
 }
-
-/** The heading legend's ink: the panel's grey with a third of the section's colour in it. */
-internal fun headingInk(accent: Color): Color =
-    if (accent.isSpecified) androidx.compose.ui.graphics.lerp(Hud.TextDim, accent, 0.4f) else Hud.TextDim
 
 /**
  * Sub-pages of a page (sign-off M7): a row of [OptionKey]s — the tier under the page keys, never above them: 13 sp
@@ -1290,7 +1494,7 @@ fun SquareZoomKey(
     /** lit (the map's locate key while it follows the jet): the glyph in brass and the brass bar under it */
     on: Boolean = false,
     onClick: () -> Unit,
-) {
+) { com.bmscompanion.app.ui.theme.Steady {
     val brass = Hud.Amber
     androidx.compose.foundation.layout.Box(
         Modifier.size(size).clip(hudRound(8))
@@ -1301,5 +1505,26 @@ fun SquareZoomKey(
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
         androidx.compose.material3.Icon(icon, description, tint = if (!enabled) Hud.TextFaint else if (on) brass else ink, modifier = Modifier.size(size * 0.5f))
+    }
+} }
+
+/**
+ * A page's scroll that comes back to where it was after a page opened from it (1.5.1). A plain `rememberScrollState`
+ * remembers the figure, but a page whose link or pictures come back a moment later is short until then (it may even be
+ * tall for one frame first), and the short page cuts the figure down: going back from a large preview landed far above
+ * the place it was opened from. Here the page keeps the height it needs for that place for its first five seconds, so
+ * nothing is cut and nothing jumps; after that its own height counts again. Put it where `verticalScroll` would stand.
+ */
+@Composable
+fun Modifier.keptVerticalScroll(): Modifier {
+    val s = androidx.compose.foundation.rememberScrollState()
+    val start = androidx.compose.runtime.remember { s.value }
+    var hold by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(start > 0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (hold) { kotlinx.coroutines.delay(5_000); hold = false } }
+    return this.verticalScroll(s).layout { m, c ->
+        val p = m.measure(c)
+        // the least height a scrolled child is given is the room it scrolls in
+        val h = if (hold) maxOf(p.height, start + c.minHeight) else p.height
+        layout(p.width, h) { p.place(0, 0) }
     }
 }

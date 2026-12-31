@@ -67,6 +67,9 @@ data class CmdLayerPrefs(
     val adLong: Boolean = true,
     val adMedium: Boolean = true,
     val adShort: Boolean = false,
+    /** the areas of the primary objectives (PAKs), shaded by [pakTeam]'s priorities (0 = plain colours) */
+    val paks: Boolean = false,
+    val pakTeam: Int = 0,
     // air
     val squadrons: Boolean = true,
     val flights: Boolean = true,
@@ -125,7 +128,7 @@ object CmdLayers {
 }
 
 /** BMS's team colours (white, green, blue, brown, orange, yellow, red, grey) as map inks. */
-fun teamInk(colour: Int): Color = when (colour) {
+fun teamInk(colour: Int): Color = if (Hud.screenLight) teamInkOnLight(colour) else when (colour) {
     0 -> Color(0xFFF2F2F2)
     1 -> Color(0xFF2E9E3E)
     2 -> Color(0xFF3B6FE0)
@@ -134,6 +137,18 @@ fun teamInk(colour: Int): Color = when (colour) {
     5 -> Color(0xFFE8D020)
     6 -> Color(0xFFE03A30)
     else -> Color(0xFF8C8C8C)
+}
+
+/** The same team colours as inks on the light panel (a name, a swatch): each at least 4.5:1 there. A map keeps [teamInk]'s. */
+private fun teamInkOnLight(colour: Int): Color = when (colour) {
+    0 -> Color(0xFF444A3F)
+    1 -> Color(0xFF2A6A30)
+    2 -> Color(0xFF2F55B0)
+    3 -> Color(0xFF7A4520)
+    4 -> Color(0xFF96530C)
+    5 -> Color(0xFF6E5E00)
+    6 -> Color(0xFFA82C24)
+    else -> Color(0xFF5C6356)
 }
 
 // ------------------------------------------------------------------ the panel
@@ -221,6 +236,18 @@ internal fun LayersPanel(doc: CmdDocument?) {
                         set { it.copy(adTeams = if (v) it.adTeams + tm.n else it.adTeams - tm.n) }
                     }
                 }
+            }
+            Tip("The primary areas of knowledge: every target belongs to the area of one city, and a team can rank the areas. The table and the priorities are on the Campaign page, PAKs.") {
+                CheckLine("PAKs", p.paks) { v -> set { it.copy(paks = v) } }
+            }
+            if (p.paks) {
+                Text("Shade by the priorities of", color = Hud.TextFaint, fontSize = 11.sp, modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+                MiniWrap {
+                    MiniChip("No team", p.pakTeam == 0) { set { it.copy(pakTeam = 0) } }
+                    teams.filter { it.n > 0 }.forEach { tm -> MiniChip(tm.name, p.pakTeam == tm.n, teamInk(tm.colour), lead = { TeamFlagLead(tm.name, tm.colour) }) { set { it.copy(pakTeam = tm.n) } } }
+                }
+                if (p.pakTeam > 0) SmallNote("Amber: the higher the priority, the stronger. Red: no air missions. Grey: the headquarters decides.")
+                doc?.let { d -> SmallNote(remember(d, v) { d.paks().shown.why }) }
             }
         }
         Fold("Air units", "air") {

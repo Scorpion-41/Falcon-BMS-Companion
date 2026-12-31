@@ -1,8 +1,10 @@
 package com.bmscompanion.desktop.bridge
 
 import com.bmscompanion.app.data.Repo
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.time.LocalTime
@@ -12,6 +14,7 @@ import java.time.format.DateTimeFormatter
  * Settings of the part of BMS Companion that reads Falcon BMS and serves devices, in %APPDATA%\BMS Companion\bridge-settings.json
  * (the same file and keys the earlier separate bridge used, so existing settings carry over).
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BridgeSettings(
     val Port: Int = 47474,
@@ -26,7 +29,6 @@ data class BridgeSettings(
      * The registry's installs are found by themselves and are not kept here.
      */
     val BmsInstalls: List<BmsInstallSetting> = emptyList(),
-    val EzBoardsDir: String? = null,
     /** UOAF's kneeboard exporter, a separate download (looked for in Tools\\html_brief_win). Null means "the default place". */
     val KneeboardExporterDir: String? = null,
     /**
@@ -46,14 +48,25 @@ data class BridgeSettings(
     /** Screenshot folder when it isn't the one BMS reports (rarely needed). */
     val PicturesDirOverride: String? = null,
     /**
-     * Generate the BMS kneeboards whenever the briefing is printed. **On.**
-     *
-     * Pressing PRINT in the briefing is the moment a pilot's kneeboards ought to appear, and it is what every page
-     * in this program says happens. It was off to begin with, and following those instructions on a tablet did
-     * nothing and said nothing. It only ever runs the EZBoards folder that has been configured, so with none set
-     * it does nothing at all.
+     * Make the briefing pages of the cockpit kneeboard whenever the briefing is printed ([PageMaker]). **On**: pressing
+     * PRINT is the moment they ought to appear, and it is what every page of this program says happens. (Up to 1.5.0 it
+     * was stored under the second name.)
      */
-    val AutoEzBoardsOnPrint: Boolean = true,
+    @JsonNames("AutoEzBoardsOnPrint")
+    val PagesOnPrint: Boolean = true,
+    /** The look of those pages, the pilot's choice on the Kneeboards page of any device: a `BriefDesign` id. */
+    val BriefDesign: String = com.bmscompanion.app.data.mission.BriefDesign.DEFAULT.id,
+    /** Dark paper, chosen by hand. */
+    val BriefDark: Boolean = false,
+    /** Dark paper by itself when the mission is flown at night (`NightFlight`), whatever [BriefDark] says. */
+    val BriefNightAuto: Boolean = true,
+    /** The F-16's kneeboard page they are written on, both knees; the F-15C's right leg gets this page and the next. */
+    val BriefPage: Int = 1,
+    /**
+     * The page numbers they were written on, per kneeboard folder (theaters have their own, or share one): when the pilot
+     * moves them, each folder's old page gets BMS's own picture back the next time pages are made there ([PageMaker.tidy]).
+     */
+    val BriefPagesAt: Map<String, List<Int>> = emptyMap(),
     val TacviewEnabled: Boolean = true,
     val TacviewHost: String = "127.0.0.1",
     val TacviewPort: Int = 42674,
@@ -75,11 +88,11 @@ data class BridgeSettings(
     /** What each VR board shows. Null until the pilot opens the VR board page, which starts from the defaults. */
     val Boards: com.bmscompanion.app.data.mission.BoardConfig? = null,
     /**
-     * Where the Mission section's data comes from, on every device: `"ezboards"` (**EZBoards mode**, Falcon BMS's
-     * printed briefing and the cartridge — the default, and the app as it always was) or `"wdp"` (**WDP mode**, the
+     * Where the Mission section's data comes from, on every device: `"briefing"` (**BMS briefing mode**, Falcon BMS's
+     * printed briefing and the cartridge — the default, and the app as it always was) or `"wdp"` (**Planner mode**, the
      * snapshot the Planner's Populate from Planner took). See [MissionSource]; `MissionMode` has the words.
      */
-    val MissionSource: String = com.bmscompanion.app.data.mission.MissionMode.EZBOARDS,
+    val MissionSource: String = com.bmscompanion.app.data.mission.MissionMode.BRIEFING,
     /** When [MissionSource] was last switched (ms since 1970); 0 = never. */
     val MissionSourceSince: Long = 0,
     /**
@@ -120,7 +133,7 @@ data class BridgeSettings(
         private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true; explicitNulls = true }
 
         /** The settings layout this build writes. Bump it when a default changes and add the step to [migrate]. */
-        const val CURRENT = 6
+        const val CURRENT = 7
 
         fun load(): BridgeSettings = runCatching {
             val text = file.readText()
@@ -140,8 +153,8 @@ data class BridgeSettings(
          * 1: **kneeboards on PRINT.** It is on for a new install and every page in the program says PRINT produces
          *    them, but it was off to begin with and that off was written into everyone's file as a default rather
          *    than as a choice. Turned on once; a pilot who turns it off afterwards keeps it off.
-         * 2: **the Mission section's source** (1.3.8). Everyone who had the program before starts in EZBoards mode —
-         *    the printed briefing, exactly as it was — whatever the file holds; WDP mode is a choice made on the page.
+         * 2: **the Mission section's source** (1.3.8). Everyone who had the program before starts in BMS briefing mode —
+         *    the printed briefing, exactly as it was — whatever the file holds; Planner mode is a choice made on the page.
          * 3: **hostile contacts off** (1.3.8). The live feed's enemy is no longer shown unless the pilot turns
          *    [ShowHostiles] on; set off once whatever the file holds, and a pilot who turns it on afterwards keeps it on.
          * 4: **start each opened mission with clean lines, PPTs and Open 1/2 steerpoints** (1.3.9). [CleanOpenedMission] set on once whatever the file
@@ -151,6 +164,8 @@ data class BridgeSettings(
          *    the file holds: the Planner asks the next time it would clean, and the answer is the setting from then on.
          * 6: **the list of installs** (1.4.1). A BMS folder set by hand before ([BmsDirOverride]) is put in [BmsInstalls]
          *    once, so it stays in the list after the pilot switches to another install; it stays the active one.
+         * 7: **the app's own briefing pages** (1.5.1): no other program makes them any more, so the folder of the one that
+         *    did is dropped; whether PRINT makes them is kept as the pilot had it, and the briefing's mode has its new name.
          */
         internal fun migrate(s: BridgeSettings): BridgeSettings = migrate(s, save = true)
 
@@ -159,12 +174,12 @@ data class BridgeSettings(
             if (s.SettingsVersion >= CURRENT) return s
             var next = s
             if (next.SettingsVersion < 1) {
-                next = next.copy(AutoEzBoardsOnPrint = true, SettingsVersion = 1)
+                next = next.copy(PagesOnPrint = true, SettingsVersion = 1)
                 BridgeLog.info("Settings brought forward to 1: kneeboards are now generated when the briefing is printed")
             }
             if (next.SettingsVersion < 2) {
-                next = next.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.EZBOARDS, MissionSourceSince = 0, SettingsVersion = 2)
-                BridgeLog.info("Settings brought forward to 2: the Mission section is in EZBoards mode (the printed briefing)")
+                next = next.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.BRIEFING, MissionSourceSince = 0, SettingsVersion = 2)
+                BridgeLog.info("Settings brought forward to 2: the Mission section is in BMS briefing mode (the printed briefing)")
             }
             if (next.SettingsVersion < 3) {
                 next = next.copy(ShowHostiles = false, SettingsVersion = 3)
@@ -181,6 +196,10 @@ data class BridgeSettings(
             if (next.SettingsVersion < 6) {
                 next = next.withOverrideListed().copy(SettingsVersion = 6)
                 BridgeLog.info("Settings brought forward to 6: the BMS folder set by hand is in the list of installs")
+            }
+            if (next.SettingsVersion < 7) {
+                next = next.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.of(next.MissionSource) ?: com.bmscompanion.app.data.mission.MissionMode.BRIEFING, SettingsVersion = 7)
+                BridgeLog.info("Settings brought forward to 7: BMS Companion makes the briefing's kneeboard pages itself")
             }
             next = next.copy(SettingsVersion = CURRENT)
             if (save) next.save()

@@ -124,7 +124,7 @@ private fun WaypointFields(ctx: CmdContext, u: CmdUnit, i: Int, air: Boolean) {
     }
     if (i > 0) Line("Speed in", tip = "Ground speed of the leg into this waypoint, from the times; typing one sets the arrival") {
         val kts = AirOps.legKts(u.waypoints, i)
-        NumBox(kts?.roundToInt()?.toLong() ?: 0L, 30L..2000L, width = 60.dp) { v -> ctx.apply(AirOps.setLegSpeed(doc, u, i, v.toDouble())) }
+        NumBox(kts?.roundToInt()?.toLong() ?: 0L, AirOps.slowestKts(u).toLong()..2000L, width = 60.dp) { v -> ctx.apply(AirOps.setLegSpeed(doc, u, i, v.toDouble())) }
         Text("  kt · ${"%.1f".format(AirOps.legNm(u.waypoints, i))} nm" + (kts?.let { " · CAS ${AirOps.casOf(it, w.gridZ * 10.0).roundToInt()}" } ?: ""), color = Hud.TextFaint, fontSize = 11.sp)
     }
     Line("Locks") {

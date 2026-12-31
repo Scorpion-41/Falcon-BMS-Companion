@@ -17,11 +17,11 @@ import java.io.File
  *   ledger says the Planner wrote (lines, PPTs, steerpoints and targets, weapon targets, nav offsets) that still holds
  *   the Planner's value, whatever flight it was saved for and whenever — the current flight's too; cleared the way
  *   Clear clears them, kept in the ledger for the Undo route.
- * - **The cockpit kneeboard pages** (unchanged): to EZBoards mode, every half Upd Kneeboard made; to WDP mode, every
- *   half EZBoards or html_brief made — each given Falcon BMS's own shipped page back
+ * - **The cockpit kneeboard pages** (unchanged): to BMS briefing mode, every half Upd Kneeboard made; to Planner mode, every
+ *   half made at PRINT or by html_brief — each given Falcon BMS's own shipped page back
  *   ([KneeboardPrint.putShippedHalves]) when it was written before the current flight began ([start]: printed or
  *   opened in the Planner), only where the theater ships one; no file is ever created, each keeps its format.
- * - **WDP mode's snapshot**: kept on a switch to EZBoards mode (it is not shown there); on a switch to WDP mode,
+ * - **Planner mode's snapshot**: kept on a switch to BMS briefing mode (it is not shown there); on a switch to Planner mode,
  *   discarded when it is not the current flight's (the Planner's open flight on the switching device, `for=`, else the
  *   printed briefing's), so the Mission section says "not populated yet" instead.
  *
@@ -29,8 +29,8 @@ import java.io.File
  * ([SwitchReset]) is still served with the mode for [SHOWN_MS] and the Undo route still answers, for compatibility.
  * Nothing here throws; a developer run writes only into a copy ([DevGuard]).
  *
- * **A new mission** (1.3.8) clears the cartridge and the TEs' files by itself: a PRINT of another flight in EZBoards
- * mode ([printed], from the tick, and once at start), another flight opened in the Planner in WDP mode ([opened],
+ * **A new mission** (1.3.8) clears the cartridge and the TEs' files by itself: a PRINT of another flight in BMS briefing
+ * mode ([printed], from the tick, and once at start), another flight opened in the Planner in Planner mode ([opened],
  * `POST /api/mission/opened`, which also discards another flight's snapshot) or populated ([opened] from the
  * Populate). It clears everything the Planner saved for **any other flight**, whenever (a key saved with no flight
  * known is kept), and never touches the cockpit pages.
@@ -70,7 +70,7 @@ object ModeSwitchReset {
         }
         last = r
         // the flight the switch reset for is the one a new-mission check compares the next PRINT or Open with
-        if (to == MissionMode.EZBOARDS) r.now?.let { lastPrinted = it }
+        if (to == MissionMode.BRIEFING) r.now?.let { lastPrinted = it }
         else planner?.let { if (lastOpened?.sameFlight(it) != true) openedAt = System.currentTimeMillis(); lastOpened = it }
         return r
     }
@@ -94,15 +94,15 @@ object ModeSwitchReset {
 
     // ------------------------------------------------------------------------------------------------ a new mission
 
-    /** The flight the last new-mission check was made for: EZBoards mode's printed flight, WDP mode's opened one. */
+    /** The flight the last new-mission check was made for: BMS briefing mode's printed flight, Planner mode's opened one. */
     @Volatile private var lastPrinted: LedgerMission? = null
     @Volatile private var lastOpened: LedgerMission? = null
 
-    /** When (this PC's clock) the flight [lastOpened] names was first opened in the Planner in WDP mode; 0 before any. */
+    /** When (this PC's clock) the flight [lastOpened] names was first opened in the Planner in Planner mode; 0 before any. */
     @Volatile private var openedAt: Long = 0
 
     /**
-     * WDP mode's flight as the Planner last opened it, and when it was first opened ([openedAt]), for the Kneeboards
+     * Planner mode's flight as the Planner last opened it, and when it was first opened ([openedAt]), for the Kneeboards
      * page's "written for this mission" ([KneeboardPrint.missionSince]); null before any open since the program started.
      */
     internal fun openedFlight(): Pair<LedgerMission, Long>? = lastOpened?.let { m -> openedAt.takeIf { it > 0 }?.let { m to it } }
@@ -111,7 +111,7 @@ object ModeSwitchReset {
     internal fun forgetFlights() { lastPrinted = null; lastOpened = null; openedAt = 0 }
 
     /**
-     * EZBoards mode: BMS printed a briefing (the tick saw a new `briefing.txt`), or the program started with one. A
+     * BMS briefing mode: BMS printed a briefing (the tick saw a new `briefing.txt`), or the program started with one. A
      * **new mission** when it is another flight than the last print looked at — a PRINT of the same flight again
      * clears nothing. Clears what the Planner saved for any other flight ([newMission]); the answer, or null when
      * nothing was cleared. Never throws.
@@ -126,7 +126,7 @@ object ModeSwitchReset {
             // the TE the printed flight is in (BMS's mission file beside its save, when provably that flight's): its
             // delivery data goes with the cartridge's
             val teSave = safe(null) { MissionDtcFile.current()?.save?.takeIf { it.isNotBlank() } }
-            newMission(MissionMode.EZBOARDS, now, null, teSave)
+            newMission(MissionMode.BRIEFING, now, null, teSave)
         }
     } catch (e: Throwable) {
         BridgeLog.warn("New mission: the check after PRINT did not run: ${e.message}")
@@ -134,9 +134,9 @@ object ModeSwitchReset {
     }
 
     /**
-     * WDP mode: the Planner on a device opened [planner] (Open mission… or Pick a flight; `POST /api/mission/opened`),
+     * Planner mode: the Planner on a device opened [planner] (Open mission… or Pick a flight; `POST /api/mission/opened`),
      * or is populating it. A **new mission** when it is another flight than the last one opened: what the Planner saved
-     * for any other flight is cleared from the cartridge and the TEs' files, and WDP mode's snapshot is discarded when
+     * for any other flight is cleared from the cartridge and the TEs' files, and Planner mode's snapshot is discarded when
      * it is another flight's, so nothing of the last mission stays on the Mission map, the VR boards or in their attack
      * ([discardSnapshot] false for a Populate, which replaces it anyway). The answer, or null when nothing was done.
      * Never throws.
@@ -177,7 +177,7 @@ object ModeSwitchReset {
         // what a Planner before 1.3.8 posted by itself to the VR boards' map goes with the mission (never drawn now)
         runCatching { Bridge.forgetPostedAttack() }
         val done = ArrayList<String>()
-        if (dropped != null) done += "WDP mode's last Populate ($dropped) was for another flight and was discarded: populate ${now.label} from the Planner."
+        if (dropped != null) done += "Planner mode's last Populate ($dropped) was for another flight and was discarded: populate ${now.label} from the Planner."
         if (cart.keys.isNotEmpty()) {
             val from = cart.keys.groupBy { it.from?.label }.maxByOrNull { it.value.size }?.value?.firstOrNull()?.from
             val files = cart.keys.map { it.file.ifEmpty { cart.file ?: "the cartridge" } }.distinct().joinToString(" and ")
@@ -212,7 +212,7 @@ object ModeSwitchReset {
         val done = ArrayList<String>()
         val left = ArrayList<String>()
 
-        // ---- WDP mode's snapshot
+        // ---- Planner mode's snapshot
         var dropped: String? = null
         var kept: LedgerMission? = null
         if (to == MissionMode.WDP) {
@@ -224,8 +224,8 @@ object ModeSwitchReset {
                 if (cur != null && !pm.sameFlight(cur)) {
                     if (MissionSource.discardSnapshot()) {
                         dropped = describe(pm, p.at)
-                        done += "WDP mode's last Populate ($dropped) was for another flight and was discarded: populate ${cur.label} from the Planner."
-                    } else left += "WDP mode's last Populate (${describe(pm, p.at)}) is another flight's but could not be discarded."
+                        done += "Planner mode's last Populate ($dropped) was for another flight and was discarded: populate ${cur.label} from the Planner."
+                    } else left += "Planner mode's last Populate (${describe(pm, p.at)}) is another flight's but could not be discarded."
                 } else kept = pm
             }
         }
@@ -247,8 +247,8 @@ object ModeSwitchReset {
         // ---- the cockpit kneeboard pages
         val pages = ArrayList<String>()
         val base = install.baseDir
-        val gone = if (to == MissionMode.EZBOARDS) setOf(KbOwner.COMPANION) else setOf(KbOwner.EZBOARDS, KbOwner.HTMLBRIEF)
-        val whose = if (to == MissionMode.EZBOARDS) "Upd Kneeboard's" else "EZBoards' or html_brief's"
+        val gone = if (to == MissionMode.BRIEFING) setOf(KbOwner.COMPANION) else setOf(KbOwner.HTMLBRIEF)
+        val whose = if (to == MissionMode.BRIEFING) "Upd Kneeboard's" else "the BMS briefing's"
         if (base != null) {
             val place = safe(null) { KneeboardPrint.place(File(base), theater) }
             if (place != null && place.error == null) {
@@ -257,7 +257,12 @@ object ModeSwitchReset {
                 val written = ArrayList<String>()
                 for (n in 1..KneeboardPrint.PAGES) {
                     val o = KneeboardPrint.ownersOf(place, n) ?: continue
-                    val sides = (0..1).filter { (if (it == 0) o.left else o.right) in gone }.toSet()
+                    // the app's own briefing pages (made at PRINT, 1.5.1) are the BMS briefing's
+                    val sides = (0..1).filter {
+                        val owner = if (it == 0) o.left else o.right
+                        val atPrint = owner == KbOwner.COMPANION && (if (it == 0) o.leftKind else o.rightKind) in com.bmscompanion.app.data.mission.KbKind.AT_PRINT
+                        if (atPrint) to != MissionMode.BRIEFING else owner in gone
+                    }.toSet()
                     if (sides.isEmpty()) continue
                     val f = place.page(n) ?: continue
                     if (now == null || s <= 0L || safe(Long.MAX_VALUE) { f.lastModified() } >= s) { current += n; continue }
@@ -352,7 +357,8 @@ object ModeSwitchReset {
      *   take the TE's authored lines and threats from the jet;
      * - a campaign: the cartridge, and the mission file beside the save holding the flight (`<SaveFile>.ini`, the file
      *   LOAD reads in a campaign whenever it exists and the 2D map loads the lines from) — the save the Planner opened,
-     *   else the newest one holding the flight (callsign, package and flight number), so `Auto Save.ini` when that is it;
+     *   else the newest one holding the flight (callsign, package and flight number), so `Auto Save.ini` when that is it,
+     *   and the newest other save of that same flight ([otherSave]), which may be the one BMS has loaded;
      *   not when a save of the same name and another kind was saved later (`Auto Save.tac`: the file is then that TE's);
      * - no save holding the flight found: the cartridge alone when the newest save is a campaign's, else null.
      */
@@ -376,15 +382,36 @@ object ModeSwitchReset {
         if (CampaignStarts.byName(holding.name) != null) return@safe emptyList()
         val twin = saves.any { !it.name.equals(holding.name, true) && it.nameWithoutExtension.equals(holding.nameWithoutExtension, true) && it.lastModified() > holding.lastModified() }
         if (twin) return@safe emptyList()
-        listOfNotNull(MissionDtcFile.iniFor(CampaignArchive.cached(holding, names)))
+        listOfNotNull(
+            MissionDtcFile.iniFor(CampaignArchive.cached(holding, names)),
+            now?.let { otherSave(set, t, holding, it) }?.let { MissionDtcFile.iniFor(CampaignArchive.cached(it, names)) },
+        ).distinctBy { it.path.lowercase() }
+    }
+
+    /**
+     * The newest **other** campaign save of [t] that holds the same flight as [file]: [m]'s callsign, package and flight
+     * number, on the same route cell for cell (1.5.1). BMS's LOAD reads the mission file of the save the pilot has
+     * loaded, and nothing outside BMS says which that is: a campaign saved by hand and its `Auto Save.cam` hold one flight
+     * under two names, so a Save to DTC made with one open never reached the other. Null for a TE, and when [m] does not
+     * name its package and flight.
+     */
+    internal fun otherSave(set: Theaters.TheaterSet, t: Theaters.Theater, file: File, m: LedgerMission): File? = safe(null) {
+        fun campaign(f: File) = CampaignArchive.kindOfName(f.name) == com.bmscompanion.app.data.mission.CampKind.CAMPAIGN
+        if (!campaign(file) || m.callsign.isBlank() || m.packageId == null) return@safe null
+        val names = CampaignArchive.names(set, t)
+        val route = flightOf(CampaignArchive.cached(file, names), names, m)?.waypoints?.map { it.north to it.east } ?: return@safe null
+        set.saves(t).filter { campaign(it) && !it.nameWithoutExtension.equals(file.nameWithoutExtension, ignoreCase = true) && CampaignStarts.byName(it.name) == null }
+            .take(HOLDING_LOOK).firstOrNull { f -> flightOf(CampaignArchive.cached(f, names), names, m)?.waypoints?.map { it.north to it.east } == route }
     }
 
     /** How many of the newest saves are looked through for the one holding the flight. */
     private const val HOLDING_LOOK = 8
 
     /** [save] holds the flight [m]: its callsign, and its package and flight number where [m] says them. */
-    private fun holds(save: CampaignArchive.Save, names: CampaignArchive.Names, m: LedgerMission): Boolean =
-        m.callsign.isNotBlank() && save.flights.any { f ->
+    private fun holds(save: CampaignArchive.Save, names: CampaignArchive.Names, m: LedgerMission): Boolean = flightOf(save, names, m) != null
+
+    private fun flightOf(save: CampaignArchive.Save, names: CampaignArchive.Names, m: LedgerMission): CampaignArchive.Flight? =
+        if (m.callsign.isBlank()) null else save.flights.firstOrNull { f ->
             names.callsign(f)?.trim()?.equals(m.callsign.trim(), ignoreCase = true) == true &&
                 (m.packageId == null || save.packageOf(f)?.campId == m.packageId) && (m.flightId == null || f.campId == m.flightId)
         }

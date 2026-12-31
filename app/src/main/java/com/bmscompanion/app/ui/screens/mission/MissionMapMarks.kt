@@ -86,7 +86,7 @@ object SamInk {
 /** [SamInk] for what is being drawn on now. */
 val SamRed: Color get() = when {
     Hud.paperInks -> if (com.bmscompanion.app.ui.theme.HudSkin.night) SamInk.paperNight else SamInk.paperDay
-    Hud.onLightMap -> SamInk.light
+    Hud.lightGround -> SamInk.light
     else -> SamInk.dark
 }
 
@@ -128,7 +128,7 @@ internal fun DrawScope.onMap(p: Offset, pad: Float = 60f) = p.x > -pad && p.y > 
 internal fun DrawScope.ringOnMap(c: Offset, r: Float) = !(c.x + r < 0 || c.y + r < 0 || c.x - r > size.width || c.y - r > size.height)
 
 /** A line the cartridge draws on the HSD: a pale ink on the dark maps, a slate one on the chart. */
-internal val LineInk: Color get() = if (Hud.paperInks) Hud.Text else if (Hud.onLightMap) Color(0xFF37474F) else Color(0xFFE8ECEF)
+internal val LineInk: Color get() = if (Hud.paperInks) Hud.Text else if (Hud.lightGround) Color(0xFF37474F) else Color(0xFFE8ECEF)
 internal val LineDash = PathEffect.dashPathEffect(floatArrayOf(14f, 8f), 0f)
 /** the same patterns as plain arrays, for dashes drawn as strokes (drawDashedLine, drawDashedCircle) */
 internal val LineDashOn = floatArrayOf(14f, 8f)

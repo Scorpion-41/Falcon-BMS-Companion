@@ -2,6 +2,7 @@
 
 package com.bmscompanion.app.ui.screens.editor
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -185,7 +186,7 @@ private fun CampaignTime.floorDay(): CampaignTime = if (day < 1) CampaignTime(1,
 private fun TextInput(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = true, placeholder: String = "") {
     Box(
         modifier.clip(RoundedCornerShape(4.dp))
-            .background(Hud.Surface)
+            .hudPlate()
             .border(1.dp, Hud.Outline.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
@@ -233,7 +234,7 @@ private fun Inspector(th: Theater?, st: WxGenState, airports: List<Airport>) {
         if (st.cells.size > 1) {
             Text(
                 "LAST PICKED", Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp),
-                color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
@@ -245,7 +246,7 @@ private fun Inspector(th: Theater?, st: WxGenState, airports: List<Airport>) {
         val step = p.movement.stepMin
         Text(
             "FORECAST, EVERY ${step.roundToInt()} MIN", Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp),
-            color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+            color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
         )
         ForecastStrip(remember(p, sel) { WxModel.forecast(p, sel.first, sel.second, step, 6) })
 
@@ -260,7 +261,7 @@ private fun Inspector(th: Theater?, st: WxGenState, airports: List<Airport>) {
             var query by remember { mutableStateOf("") }
             Text(
                 "AIRFIELD", Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
-                color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
             )
             TextInput(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Find an airfield by name or ICAO")
             if (query.isNotBlank()) {
@@ -325,8 +326,8 @@ private fun CellsSummary(st: WxGenState, g: com.bmscompanion.app.data.weather.Wx
     Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
         for ((k, v) in lines) {
             Row(Modifier.padding(vertical = 2.dp)) {
-                Text(k, Modifier.width(92.dp), color = Hud.TextFaint, fontSize = 12.sp)
-                Text(v, color = Hud.Text, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+                Text(k, Modifier.width(92.dp), color = Hud.LabelFaint, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), fontSize = 12.sp)
+                Text(v, color = Hud.Text, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace, fontWeight = com.bmscompanion.app.ui.components.valueWeight())
             }
         }
     }
@@ -351,12 +352,12 @@ private fun CellFacts(c: WxCell, p: WxGenParams) {
     Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
         for ((k, v) in lines) {
             Row(Modifier.padding(vertical = 2.dp)) {
-                Text(k, Modifier.width(92.dp), color = Hud.TextFaint, fontSize = 12.sp)
-                Text(v, color = Hud.Text, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace)
+                Text(k, Modifier.width(92.dp), color = Hud.LabelFaint, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), fontSize = 12.sp)
+                Text(v, color = Hud.Text, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace, fontWeight = com.bmscompanion.app.ui.components.valueWeight())
             }
         }
         Row(Modifier.padding(vertical = 2.dp)) {
-            Text("Wind", Modifier.width(92.dp), color = Hud.TextFaint, fontSize = 12.sp)
+            Text("Wind", Modifier.width(92.dp), color = Hud.LabelFaint, fontWeight = com.bmscompanion.app.ui.components.labelWeight(), fontSize = 12.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 WxDefaults.WIND_ALTS.forEachIndexed { k, alt ->
                     Row {
@@ -376,7 +377,7 @@ private fun ForecastStrip(rows: List<Pair<CampaignTime, WxCell>>) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((t, c) in rows) {
             Column(
-                Modifier.width(78.dp).clip(RoundedCornerShape(4.dp)).background(Hud.Surface)
+                Modifier.width(78.dp).clip(RoundedCornerShape(4.dp)).hudPlate()
                     .border(1.dp, typeSwatch(c.type).copy(alpha = 0.55f), RoundedCornerShape(4.dp))
                     .padding(horizontal = 6.dp, vertical = 5.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
@@ -747,7 +748,7 @@ private fun AtmospherePanel(st: WxGenState) {
                 }
             }
         }
-        Text("HIGH CLOUD", Modifier.padding(start = 4.dp, top = 8.dp), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("HIGH CLOUD", Modifier.padding(start = 4.dp, top = 8.dp), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         NumRow("Sunny / fair", p.clouds.stratusFairFt.toDouble(), 0.0, 60000.0, "ft", 500.0) { v -> st.edit { it.copy(clouds = it.clouds.copy(stratusFairFt = v.toInt())) } }
         NumRow("Poor / incl.", p.clouds.stratusInclementFt.toDouble(), 0.0, 60000.0, "ft", 500.0) { v -> st.edit { it.copy(clouds = it.clouds.copy(stratusInclementFt = v.toInt())) } }
 
@@ -791,7 +792,7 @@ private fun AtmospherePanel(st: WxGenState) {
             }
         }
 
-        Text("WINDS ALOFT", Modifier.padding(start = 4.dp, top = 10.dp), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text("WINDS ALOFT", Modifier.padding(start = 4.dp, top = 10.dp), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         WrapRow("Level") {
             WxDefaults.WIND_ALTS.drop(1).forEachIndexed { k, alt -> EditorChip(altLabel(alt), selected = level == k) { level = k } }
         }
@@ -923,7 +924,7 @@ private fun SavePanel(
                 val mapName = "BMSC " + name.trim().ifEmpty { "<name>" }
                 // BMS's own update maps: null from an older PC, which is taken as "there may be some"
                 val bmsMaps = wx.bmsUpdates
-                Text("MAP", Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("MAP", Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 TextInput(name, { name = it.take(40) }, Modifier.fillMaxWidth(), placeholder = "Map name")
                 Spacer(Modifier.height(8.dp))
                 ActionButton(if (busy) "Writing…" else "Save map as \"BMSC ${name.trim()}\"", enabled = !busy && name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
@@ -935,7 +936,7 @@ private fun SavePanel(
                         (if (!wx.stockMaps) " " + gridNote(wx.gridFrom) else ""),
                 )
 
-                Text("SERIES", Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("SERIES", Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 val step = p.movement.stepMin.roundToInt().coerceAtLeast(55)
                 MissionClockRow(wx, busy) { t0 ->
                     // the weather shown becomes the weather at the mission's hour (Time → Set to), and the series starts
@@ -972,7 +973,7 @@ private fun SavePanel(
                 val maps = wx.added.filter { !it.contains('/') }
                 val updates = wx.replaced.size + wx.added.count { it.contains('/') }
                 if (maps.isNotEmpty() || updates > 0) {
-                    Text("WRITTEN BY THIS APP", Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("WRITTEN BY THIS APP", Modifier.padding(start = 4.dp, top = 10.dp, bottom = 2.dp), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     for (m in maps) {
                         Row(Modifier.fillMaxWidth().heightIn(min = ROW).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(m, Modifier.weight(1f), color = Hud.Text, fontSize = 12.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1)
@@ -1022,7 +1023,7 @@ private fun SavePanel(
  */
 @Composable
 private fun InBms(map: String, hourlyMaps: Boolean) {
-    Text("IN BMS, WITH THE CAMPAIGN OR TE LOADED", Modifier.padding(start = 4.dp, top = 12.dp, bottom = 3.dp), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    Text("IN BMS, WITH THE CAMPAIGN OR TE LOADED", Modifier.padding(start = 4.dp, top = 12.dp, bottom = 3.dp), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     Step("1", "Weather → WEATHER tab → Weather Model: Map Model")
     Step("2", "Pick \"$map\" (BMS says MAP LOADED)")
     Step("3", "MAPS AUTO UPDATE: on for a series, off for a single map" + if (hourlyMaps) " (or BMS's hourly maps take over)" else "")
@@ -1115,7 +1116,7 @@ private fun missionClock(theater: String): Pair<CampaignTime, String>? {
 private fun SettingsBox(st: WxGenState) {
     var text by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf<String?>(null) }
-    Text("SETTINGS", Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp), color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    Text("SETTINGS", Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp), color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     WrapRow(null) {
         EditorChip("Show as text") { text = Repo.json.encodeToString(WxGenParams.serializer(), st.params); msg = "Copy this text to keep it or share it." }
         EditorChip("Load text", enabled = text.isNotBlank()) {

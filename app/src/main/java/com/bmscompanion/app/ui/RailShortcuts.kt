@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,6 +58,7 @@ import com.bmscompanion.app.data.mission.prefState
 import com.bmscompanion.app.ui.screens.mission.MissionTab
 import com.bmscompanion.app.ui.screens.mission.MissionTabRequest
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 
 /**
  * Shortcuts under the rail's sections (a forum suggestion: the home field's ground chart and the wind triangle a press
@@ -147,7 +149,7 @@ fun RailShortcutsChooser() {
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val ink = if (on) Hud.Text else Hud.TextFaint
+                val ink = if (Hud.screenLight) (if (on) Hud.Green else Hud.TextDim) else if (on) Hud.Text else Hud.TextFaint
                 Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (on) ink else androidx.compose.ui.graphics.Color.Transparent).border(1.dp, ink, RoundedCornerShape(2.dp)))
                 Spacer(Modifier.width(10.dp))
                 Icon(s.icon, null, tint = if (on) Hud.Text else Hud.TextFaint, modifier = Modifier.size(18.dp))
@@ -160,24 +162,24 @@ fun RailShortcutsChooser() {
 }
 
 /**
- * "Making kneeboards…" over every page while the cockpit's kneeboard pages are being written: EZBoards running on the
- * PC (after a PRINT, or GENERATE NOW from any device) or an Upd Kneeboard print from this device. A forum suggestion:
+ * "Making kneeboards…" over every page while the cockpit's kneeboard pages are being written: the briefing pages on the
+ * PC (after a PRINT, or MAKE THE PAGES NOW from any device) or an Upd Kneeboard print from this device. A forum suggestion:
  * a pilot in another section did not know a PRINT was still making the pages BMS reads on entering the cockpit.
  */
 @Composable
 fun KneeboardBusyPill(modifier: Modifier = Modifier) {
     val info by com.bmscompanion.app.data.mission.MissionLink.info.collectAsState()
-    val ez by com.bmscompanion.app.data.mission.MissionLink.ez.collectAsState()
-    val ezRunning = ez.running || info?.ezBoards?.running == true
+    val made by com.bmscompanion.app.data.mission.MissionLink.pagesRun.collectAsState()
+    val pagesRunning = made.running || info?.pages?.running == true
     val upd = com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.busy && com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.printing != null
-    if (!ezRunning && !upd) return
+    if (!pagesRunning && !upd) return
     Row(
-        modifier.clip(hudRound(12)).background(Hud.Surface).border(1.dp, Hud.Amber.copy(alpha = 0.7f), hudRound(12))
+        modifier.clip(hudRound(12)).hudPlate().border(1.dp, Hud.Amber.ink(0.7f), hudRound(12))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.CircularProgressIndicator(Modifier.size(12.dp), color = Hud.Amber, strokeWidth = 2.dp)
         Spacer(Modifier.width(8.dp))
-        Text(if (ezRunning) "EZBoards: making kneeboards…" else "Upd Kneeboard: printing…", color = Hud.Amber, fontSize = 12.sp, maxLines = 1)
+        Text(if (pagesRunning) "Making kneeboards…" else "Upd Kneeboard: printing…", color = Hud.Amber, fontSize = 12.sp, maxLines = 1)
     }
 }

@@ -32,12 +32,17 @@ const ATTACK = (tgtLabel, ipAtVrp) => ({
 });
 
 /** Controls an earlier run added and the Planner no longer has: taken out of a layout patched in place. */
-export const DROP = ['btnSendToCard'];
+export const DROP = ['btnSendToCard', 'btnHdgRef'];
 
 export const ADDED = {
   cntPopUp: ATTACK('lblWaypoint', true),
   cntHADB: ATTACK('lblWaypoint', false),
   cntTOSS: ATTACK('lblTGTwp', true),
+  // the DataCard's heading column true or magnetic (Razor161's request): its heading is pressed, as WDP's own Form
+  // heading is. "HDG" itself is part of the card's picture, so the label lies over it
+  cntDataCard: { parent: 'pnlPage_1', move: {}, add: [
+    { name: 'lblHdgHead', kind: 'label', winKind: 'Label', bg: 'PaleGoldenrod', font: 'Arial', fontSize: 6.75, x: 179, y: 283, w: 42, h: 13, text: 'HDG T', align: 'TopCenter' },
+  ] },
 };
 
 /** Applies [ADDED] for [form] to its control tree [roots] (in place); a control already there is replaced, not doubled. */
@@ -52,12 +57,15 @@ export function applyAdded(form, roots) {
     }
     return null;
   };
-  const parent = find(roots);
+  const parent = a.parent ? find(roots) : { children: roots };
   if (!parent) throw new Error(form + ': no ' + a.parent);
   parent.children = parent.children || [];
   for (const c of parent.children) if (a.move[c.name]) Object.assign(c, a.move[c.name]);
-  const names = new Set(a.add.map(c => c.name).concat(DROP));
+  const drop = (cs) => cs.filter(c => !DROP.includes(c.name)).map(c => { if (c.children) c.children = drop(c.children); return c; });
+  roots.splice(0, roots.length, ...drop(roots));
+  const names = new Set(a.add.map(c => c.name));
   parent.children = parent.children.filter(c => !names.has(c.name)).concat(a.add.map(c => ({ ...c })));
+  if (!a.parent) roots.splice(0, roots.length, ...parent.children);
   return roots;
 }
 

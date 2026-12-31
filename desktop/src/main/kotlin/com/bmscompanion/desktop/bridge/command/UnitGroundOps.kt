@@ -45,6 +45,13 @@ object GroundOps {
     val SPECIALTIES = listOf("General", "Air-to-air", "Air-to-ground", "Anti-ship", "SEAD", "CSAR")
     val PILOT_STATUS = listOf("Available", "Killed", "Missing", "Rescued", "Flying")
 
+    /**
+     * The orders a unit of sub type [sub] can be given: not Reserve for an air-defence battalion, which BMS turns into
+     * Air defence at once (BattalionClass::SetUnitOrders); listed still where the file holds it ([now]).
+     */
+    fun ordersFor(sub: Int, now: Int? = null): List<Pair<Int, String>> =
+        ORDERS.mapIndexed { i, s -> i to s }.filter { it.first != 0 || sub != SUB_AIR_DEFENCE || now == 0 }
+
     /** An objective's cell: from its position in feet where it has one (BMS places by it), else its stored cell. */
     fun objCell(o: CmdObjective): Pair<Int, Int> {
         val n = o.simNorth; val e = o.simEast
@@ -239,6 +246,45 @@ object GroundOps {
         syncInfo(this, sq)
     }
 
+    /** The roles BMS scores a squadron for (MissionRollEnum), by their place in its ratings; 0 is no role. */
+    val ROLES = listOf(
+        "", "Counter air", "Tactical transport", "Strike", "Ground attack", "Strategic bombing", "ECM", "SEAD", "Anti-submarine",
+        "Anti-ship", "Recon", "Transport", "AWACS", "JSTARS and ELINT", "Tanker", "Forward air control",
+    )
+    const val ROLE_SEAD = 7
+    /** the campaign's own rating when it says nothing: the class's counts */
+    const val NO_RATING = 255
+    /** BMS's air tasking passes a squadron over for a role it scores below this in */
+    const val LEAST_RATING = 2
+
+    /** The squadron class's own rating (0-100) for role [role]. */
+    fun classRating(doc: CommandSave, sq: CmdSquadron, role: Int): Int = UnitClasses.of(doc).ucd(sq)?.int("RoleScore_$role") ?: 0
+
+    /** The rating this campaign gives the squadron for [role]; [NO_RATING] = none of its own. */
+    fun ownRating(sq: CmdSquadron, role: Int): Int = sq.campSpecificRating[role].toInt() and 0xFF
+
+    /** What BMS scores it by: the lower of the two. */
+    fun rating(doc: CommandSave, sq: CmdSquadron, role: Int): Int = minOf(classRating(doc, sq, role), ownRating(sq, role))
+
+    fun setRating(doc: CommandSave, sq: CmdSquadron, role: Int, value: Int): CommandEdit =
+        ratings(doc, sq, "${ROLES.getOrElse(role) { "Role $role" }} rating of ${AirOps.nameOf(doc, sq)}") {
+            if (role !in 1 until ROLES.size || value !in 0..NO_RATING) UnitEdit.refuse("a rating is 0 to 100")
+            it[role] = value.toByte()
+        }
+
+    /** Only the missions of [role]: 0 for every other. */
+    fun onlyRole(doc: CommandSave, sq: CmdSquadron, role: Int): CommandEdit = ratings(doc, sq, "Only ${ROLES[role]} for ${AirOps.nameOf(doc, sq)}") {
+        if (classRating(doc, sq, role) < LEAST_RATING) UnitEdit.refuse("its aircraft are not rated for ${ROLES[role]}")
+        for (r in 1 until it.size) it[r] = if (r == role) NO_RATING.toByte() else 0
+    }
+
+    fun clearRatings(doc: CommandSave, sq: CmdSquadron): CommandEdit = ratings(doc, sq, "Every mission again for ${AirOps.nameOf(doc, sq)}") { java.util.Arrays.fill(it, NO_RATING.toByte()) }
+
+    private fun ratings(doc: CommandSave, sq: CmdSquadron, label: String, set: (ByteArray) -> Unit): CommandEdit = UnitEdit.mutate(label, doc) {
+        if (sq.ver < 101) UnitEdit.refuse("this file's format keeps no ratings of its own for a squadron")
+        touch(sq); set(sq.campSpecificRating)
+    }
+
     // ---------------------------------------------------------------- ground units
 
     /** Sets [u]'s cell (a battalion's or brigade's destination follows: the cell + 1 when it was standing still). */
@@ -308,18 +354,23 @@ object GroundOps {
             if (to.elements.size >= 5) UnitEdit.refuse("brigade ${to.nameId} has five battalions, BMS's most")
             if (!AirOps.allied(doc, b.owner, to.owner)) UnitEdit.refuse("the brigade belongs to a team not allied to the battalion's")
         } else if (from == null && b.parentId.isNone) UnitEdit.refuse("it is in no brigade")
-        touch(b); touch(from); touch(to)
+        touch(b); touch(from)
         from?.elements?.removeAll { it == b.id }
         doc.brigades.filter { it !== from && it !== to && b.id in it.elements }.forEach { touch(it); it.elements.removeAll { e -> e == b.id } }
-        if (to != null) {
-            to.elements += b.id
-            b.parentId = to.id; b.division = to.division
-            b.unitFlags = b.unitFlags and U_PARENT.inv()
-            if (b.cargoId == to.id) b.cargoId = VuId.NONE
-        } else {
+        if (to != null) join(this, b, to)
+        else {
             b.parentId = VuId.NONE
             b.unitFlags = b.unitFlags or U_PARENT
         }
+    }
+
+    /** Both ways of battalion [b]'s link to brigade [to]. */
+    internal fun join(s: UnitEdit.Scope, b: CmdBattalion, to: CmdBrigade) {
+        s.touch(b); s.touch(to)
+        to.elements += b.id
+        b.parentId = to.id; b.division = to.division
+        b.unitFlags = b.unitFlags and U_PARENT.inv()
+        if (b.cargoId == to.id) b.cargoId = VuId.NONE
     }
 
     /** An air-defence or supply battalion protects or supplies brigade [to] (its cargo id), staying a parent. */
@@ -352,11 +403,15 @@ object GroundOps {
 
     /** Whether a squadron is based off the map: no base objective or task force, or its cell outside the theater. */
     fun offMap(doc: CommandSave, sq: CmdSquadron): Boolean {
-        if (sq.airbaseId.isNone) return true
+        return sq.airbaseId.isNone || outside(doc, sq.x, sq.y)
+    }
+
+    /** A cell outside the theater (false when the file's header does not say how large it is). */
+    fun outside(doc: CommandSave, x: Int, y: Int): Boolean {
         val h = doc.cmp ?: return false
         val n = h.theaterSizeX.takeIf { it > 0 } ?: return false
         val m = h.theaterSizeY.takeIf { it > 0 } ?: n
-        return sq.x < 0 || sq.y < 0 || sq.x >= n || sq.y >= m
+        return x < 0 || y < 0 || x >= n || y >= m
     }
 
     /**

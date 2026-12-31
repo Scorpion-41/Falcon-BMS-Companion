@@ -34,12 +34,12 @@ import java.util.Locale
  * Where the Mission section's data comes from, on every device (docs/PROTOCOL.md, "Mission source"; the words are in
  * `MissionMode`):
  *
- * - **EZBoards mode** (the default, [BridgeSettings.MissionSource] `"ezboards"`): Falcon BMS's printed briefing and the
+ * - **BMS briefing mode** (the default, [BridgeSettings.MissionSource] `"briefing"`): Falcon BMS's printed briefing and the
  *   pilot's cartridge, read again whenever BMS writes them — `/api/mission` exactly as it always was, except that
  *   nothing is laid over it any more (the Planner's Send to Mission is gone, and a plan it once sent is not served).
- * - **WDP mode** (`"wdp"`): a **snapshot** the pilot takes with **Populate from Planner** (`POST /api/mission/populate`):
+ * - **Planner mode** (`"wdp"`): a **snapshot** the pilot takes with **Populate from Planner** (`POST /api/mission/populate`):
  *   the flight the Planner has open in a save (its route, package, loadout, support, intel, and its briefing: **BMS's
- *   printed briefing when it is that flight's** — exactly what EZBoards mode shows, so the same flight shows the same
+ *   printed briefing when it is that flight's** — exactly what BMS briefing mode shows, so the same flight shows the same
  *   mission in both modes (`Briefing.origin` "printed", `Populated.briefingFrom`) — else the one [CampaignFiles.flight]
  *   words out of the save), the pilot's cartridge **as saved** on disk (parsed as `MissionData.dtc` always is, the
  *   theater's PPT names on it), the mission file beside the save where it is that flight's (and a TE's PPTs and lines),
@@ -49,13 +49,13 @@ import java.util.Locale
  *   the attack the Planner worked out (or the one the cartridge's `[NAV OFFSETS]` lay out). It is served by
  *   `/api/mission` for as long as the mode is WDP, and **never taken again by itself**: when the save, the cartridge,
  *   the mission file or the weather file changes on disk, [Populated.changed] says so and the page offers Populate
- *   again. Meanwhile EZBoards' own
- *   generation is suspended ([suspended]) without its setting being touched.
+ *   again. Meanwhile the briefing
+ *   pages at PRINT are suspended ([suspended]) without their setting being touched.
  *
  * Switching is instant, asks nothing and shows nothing. Since 1.3.8 it clears every leftover ([ModeSwitchReset]: every
  * key the Planner wrote that the cartridge or a TE's file still holds; the other mode's cockpit pages from an earlier
  * flight, given BMS's own back; a snapshot that is not the current flight's). The snapshot survives a switch to
- * EZBoards mode and back (for the same flight), and a restart: it is kept in `%APPDATA%\BMS Companion\wdp-mission.json` (**never in the BMS
+ * BMS briefing mode and back (for the same flight), and a restart: it is kept in `%APPDATA%\BMS Companion\wdp-mission.json` (**never in the BMS
  * folder**), written through a temporary file and an atomic move, and read back at start. A write that fails refuses
  * the Populate with the reason and leaves the snapshot in memory as it was, so what the devices see is what is on disk.
  *
@@ -113,13 +113,13 @@ object MissionSource {
 
     // ================================================================================================ for the bridge
 
-    /** [MissionMode.EZBOARDS] or [MissionMode.WDP], as the settings have it (anything unreadable is EZBoards mode). */
-    fun mode(): String = MissionMode.of(Bridge.settings.value.MissionSource) ?: MissionMode.EZBOARDS
+    /** [MissionMode.BRIEFING] or [MissionMode.WDP], as the settings have it (anything unreadable is BMS briefing mode). */
+    fun mode(): String = MissionMode.of(Bridge.settings.value.MissionSource) ?: MissionMode.BRIEFING
 
-    /** WDP mode: `/api/mission` serves the snapshot. */
+    /** Planner mode: `/api/mission` serves the snapshot. */
     val wdp: Boolean get() = mode() == MissionMode.WDP
 
-    /** EZBoards' generation (the button and the run on PRINT) is suspended: WDP mode. */
+    /** The briefing pages (the button and the making at PRINT) are suspended: Planner mode. */
     val suspended: Boolean get() = wdp
 
     /** When the mode was last switched (ms); 0 = never. */
@@ -139,7 +139,7 @@ object MissionSource {
     }
 
     /**
-     * `/api/mission` in WDP mode: the snapshot with "changed since" worked out now, or — before the first Populate —
+     * `/api/mission` in Planner mode: the snapshot with "changed since" worked out now, or — before the first Populate —
      * nothing but the mode, which every view shows as [MissionMode.NOT_POPULATED].
      */
     fun mission(): MissionData = safe(MissionData(version = "wdp-none", mode = MissionMode.WDP)) {
@@ -150,7 +150,7 @@ object MissionSource {
     /** The snapshot's description with "changed since" worked out now; null before the first Populate. */
     fun populated(): Populated? = snapshot()?.let { it.populated.copy(changed = changed(it)) }
 
-    /** The attack of the snapshot, for the VR boards' map (`/api/attack`); null in EZBoards mode (the cartridge's is `Bridge.boardAttack`'s) and before a Populate. */
+    /** The attack of the snapshot, for the VR boards' map (`/api/attack`); null in BMS briefing mode (the cartridge's is `Bridge.boardAttack`'s) and before a Populate. */
     fun attack(): com.bmscompanion.app.data.mission.AttackOverlay? =
         if (!wdp) null else snapshot()?.mission?.plan?.attack?.takeIf { it.cues.isNotEmpty() }
 
@@ -159,7 +159,7 @@ object MissionSource {
         synchronized(changeLock) {
             val s = readStored(File(folder, FILE_NAME))
             synchronized(lock) { cur = s; changedKey = null; loaded = true }
-            if (s != null) BridgeLog.info("WDP mode's snapshot (${describe(s.populated)}, populated ${clock(s.populated.at)}) was read back")
+            if (s != null) BridgeLog.info("Planner mode's snapshot (${describe(s.populated)}, populated ${clock(s.populated.at)}) was read back")
         }
     }
 
@@ -192,14 +192,14 @@ object MissionSource {
     // ================================================================================================ the routes
 
     /**
-     * `POST /api/mission/source?mode=ezboards|wdp[&for=<LedgerMission JSON>]`: instant and asks nothing. Since 1.3.8 a
+     * `POST /api/mission/source?mode=briefing|wdp[&for=<LedgerMission JSON>]`: instant and asks nothing. Since 1.3.8 a
      * switch also clears every leftover ([ModeSwitchReset]: the Planner's keys in the cartridge and the TEs' files, the
      * other mode's cockpit pages from an earlier flight, a snapshot that is not the current flight's); `for=` is the
      * flight the switching device's Planner has open. The answer carries the summary (`reset`), which no device draws.
      */
     private fun switch(req: ApiRequest): ApiResponse {
         val said = req.query["mode"] ?: req.body.toString(Charsets.UTF_8).trim().trim('"')
-        val want = MissionMode.of(said) ?: return error(400, "Say which mode: mode=ezboards (the BMS briefing) or mode=wdp (the Planner).")
+        val want = MissionMode.of(said) ?: return error(400, "Say which mode: mode=briefing (the BMS briefing) or mode=wdp (the Planner).")
         if (want != mode()) {
             val now = maxOf(System.currentTimeMillis(), since + 1)
             val planner = req.query["for"]?.takeIf { it.isNotBlank() }?.let { s ->
@@ -210,10 +210,10 @@ object MissionSource {
             Bridge.update(reapply = false) { it.copy(MissionSource = want, MissionSourceSince = now) }
             val p = populated()
             BridgeLog.info(
-                if (want == MissionMode.WDP) "Mission section: WDP mode — " +
+                if (want == MissionMode.WDP) "Mission section: Planner mode — " +
                     (p?.let { "the Planner's snapshot (${describe(it)}, populated ${clock(it.at)})" } ?: "not populated yet") +
-                    "; EZBoards on PRINT suspended"
-                else "Mission section: EZBoards mode — the BMS briefing",
+                    "; the briefing pages at PRINT suspended"
+                else "Mission section: BMS briefing mode — the BMS briefing",
             )
         }
         return answer(info(Bridge.printedAt()))
@@ -231,9 +231,9 @@ object MissionSource {
 
     /**
      * `POST /api/mission/opened?for=<LedgerMission JSON>`: the Planner on a device opened that flight (Open mission… or
-     * Pick a flight). In WDP mode another flight than the last one opened is a **new mission**: what the Planner saved
+     * Pick a flight). In Planner mode another flight than the last one opened is a **new mission**: what the Planner saved
      * for any other flight is cleared from the cartridge and the TEs' files, and a snapshot of another flight discarded
-     * ([ModeSwitchReset.opened]); the answer is the source with its summary (`reset`). In EZBoards mode nothing is done.
+     * ([ModeSwitchReset.opened]); the answer is the source with its summary (`reset`). In BMS briefing mode nothing is done.
      * `clean=1` (1.3.9, in either mode): the Planner planned another flight than it had, and with **Start each opened
      * mission with clean lines, PPTs and Open 1/2 steerpoints** on, the cartridge and the campaign mission file LOAD reads for that flight are
      * cleaned of lines and PPTs ([ModeSwitchReset.cleanOpened]); `reset` then says so (kind `mission`).
@@ -251,7 +251,7 @@ object MissionSource {
     }
 
     /**
-     * Discards WDP mode's snapshot (a switch to WDP mode or a new mission found it another flight's, [ModeSwitchReset]): the file moved
+     * Discards Planner mode's snapshot (a switch to Planner mode or a new mission found it another flight's, [ModeSwitchReset]): the file moved
      * aside to `wdp-mission.discarded.json` in the same folder, never into the BMS folder; the Mission section then says
      * "not populated yet". True when it is gone.
      */
@@ -264,30 +264,30 @@ object MissionSource {
             loaded = true
             true
         } catch (e: Throwable) {
-            BridgeLog.warn("WDP mode's snapshot could not be discarded: ${e.message}")
+            BridgeLog.warn("Planner mode's snapshot could not be discarded: ${e.message}")
             false
         }
     }
 
     /**
-     * Another Falcon BMS install is read now ([Installs.switched]): WDP mode's snapshot is discarded ([discardSnapshot])
+     * Another Falcon BMS install is read now ([Installs.switched]): Planner mode's snapshot is discarded ([discardSnapshot])
      * when its save is not in [baseDir], so a flight of the other install never shows. A snapshot of this install stays.
      */
     internal fun discardIfNotIn(baseDir: String?) {
         val save = snapshot()?.savePath ?: return
         val base = baseDir?.trimEnd('\\', '/')?.lowercase()
         if (base != null && save.lowercase().startsWith("$base\\")) return
-        if (discardSnapshot()) BridgeLog.info("WDP mode's snapshot was of another Falcon BMS install, and was put aside")
+        if (discardSnapshot()) BridgeLog.info("Planner mode's snapshot was of another Falcon BMS install, and was put aside")
     }
 
     /**
-     * `POST /api/mission/populate`: the Planner's flight, the cartridge as saved, the attack — kept as WDP mode's
+     * `POST /api/mission/populate`: the Planner's flight, the cartridge as saved, the attack — kept as Planner mode's
      * snapshot. One at a time: a second press waits for the first (a Populate reads for a tenth of a second or so).
      */
     private fun populate(req: ApiRequest): ApiResponse = synchronized(changeLock) { populateNow(req) }
 
     private fun populateNow(req: ApiRequest): ApiResponse {
-        if (!wdp) return error(409, "Populate from Planner works in WDP mode: switch the Mission section to WDP mode first.")
+        if (!wdp) return error(409, "Populate from Planner works in Planner mode: switch the Mission section to Planner mode first.")
         if (req.body.size > MAX_BODY_BYTES) return error(400, "That is too large to be a Populate request (${req.body.size / 1024} KB).")
         val sent = try {
             lenient.decodeFromString(PopulateSend.serializer(), req.body.toString(Charsets.UTF_8).ifBlank { "{}" })
@@ -371,7 +371,7 @@ object MissionSource {
         // the tankers and the AWACS of that save, by the rules of the printed mission's (Bridge.supportTracks)
         val tracks = tracksOf(install, set, t, saveFile, flight)
 
-        // BMS's printed briefing, when it is this flight's: the snapshot then carries it exactly as EZBoards mode shows
+        // BMS's printed briefing, when it is this flight's: the snapshot then carries it exactly as BMS briefing mode shows
         // it, so the same flight shows the same mission in both modes; the save's own wording only where no print is
         val printed = printedFor(flight, t, bmsTheater)
 
@@ -417,7 +417,6 @@ object MissionSource {
             briefingModified = 0L,
             briefing = briefing,
             dtc = dtc,
-            board = null,
             tracks = tracks,
             route = route,
             plan = PlanOverlay(
@@ -440,7 +439,7 @@ object MissionSource {
             mode = MissionMode.WDP,
             populated = populated,
             // the flight's ground picture from its save, which every map draws by default (MissionGrounds): with the
-            // printed briefing, the sites its Threat Analysis names, as EZBoards mode places them
+            // printed briefing, the sites its Threat Analysis names, as BMS briefing mode places them
             ground = MissionGrounds.forFlight(set, t, saveFile, cleanRef.flight, flight, printed?.first, save, wdp = true),
         )
         val stored = Stored(
@@ -551,7 +550,7 @@ object MissionSource {
         if (s.missionPath != null && time(s.missionPath) != p.missionFileModified) out += "mission file"
         if (s.weatherPath != null && time(s.weatherPath) != p.weatherFileModified) out += "weather file"
         // BMS printed a briefing after the Populate: the next mission is being set up (PRINT comes before Open mission…
-        // and Populate in WDP mode's order), which a save under a new name alone would never show
+        // and Populate in Planner mode's order), which a save under a new name alone would never show
         if (safe(0L) { Bridge.printedAt() } > p.at) out += "printed briefing"
         synchronized(lock) { changedKey = key; changedAt = now; changedList = out }
         return out
@@ -592,7 +591,7 @@ object MissionSource {
             }
             null
         } catch (e: Throwable) {
-            BridgeLog.warn("WDP mode's snapshot could not be kept in ${dir.path}: ${e.message}")
+            BridgeLog.warn("Planner mode's snapshot could not be kept in ${dir.path}: ${e.message}")
             cannotKeep(dir, why(e))
         }
     }

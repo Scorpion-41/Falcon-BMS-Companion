@@ -1,5 +1,6 @@
 package com.bmscompanion.app.ui.screens.wdp
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.components.markBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,6 +89,7 @@ import com.bmscompanion.app.data.mission.PcFolder
 import com.bmscompanion.app.data.mission.PcPlace
 import com.bmscompanion.app.data.mission.PcPlaces
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlinx.coroutines.launch
 
 /**
@@ -294,7 +296,7 @@ private fun ColumnScope.PcFileWindow(s: BrowseSession, wide: Boolean) {
     // ---- the answer
     question?.let { q ->
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Caution.copy(alpha = 0.7f), RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).border(1.dp, Hud.Caution.ink(0.7f), RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("${q.name} is already there. Replace it?", color = Hud.Caution, fontSize = fingerSp(13f), modifier = Modifier.weight(1f).plannerProbe("Files/Replace?"))
@@ -343,7 +345,7 @@ private fun ColumnScope.PcFileWindow(s: BrowseSession, wide: Boolean) {
     if (r.mode == FileMode.SAVE) {
         val field = @Composable { m: Modifier ->
             Row(
-                m.heightIn(min = if (finger) 42.dp else 32.dp).clip(RoundedCornerShape(6.dp)).background(Hud.Surface)
+                m.heightIn(min = if (finger) 42.dp else 32.dp).clip(RoundedCornerShape(6.dp)).hudPlate()
                     .border(1.dp, Hud.Outline, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -521,7 +523,7 @@ private fun PlaceChips(places: PcPlaces?, current: String, onGo: (String) -> Uni
 @Composable
 private fun ListHead(text: String) {
     Text(
-        text.uppercase(), color = Hud.TextFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+        text.uppercase(), color = Hud.LabelFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp),
     )
 }

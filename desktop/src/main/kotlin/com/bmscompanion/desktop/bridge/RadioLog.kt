@@ -262,6 +262,8 @@ object RadioLog {
                         RadioLogKeepDays = q["days"]?.let { it == "1" || it.equals("true", true) } ?: s.RadioLogKeepDays,
                     )
                 }
+                // the count of files to delete belongs to the choice just made, not to the last one for ten seconds more
+                synchronized(this) { planCached = null }
                 ApiResponse.json(json.encodeToString(RadioLogStatus.serializer(), status(install)))
             }
             "POST" to "/api/radio/cleanup/now" -> {

@@ -1,5 +1,7 @@
 package com.bmscompanion.app.ui
 
+import com.bmscompanion.app.ui.theme.hudGround
+import com.bmscompanion.app.ui.theme.hudPlate
 import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -102,6 +104,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.flow.first
 
 object Routes {
     const val HOME = "home"
@@ -117,8 +120,12 @@ object Routes {
     const val COMMAND = "command"
     fun aircraft(key: String) = "aircraft/${Uri.encode(key)}"
     const val HANGAR = "hangar"
-    /** The Reference section's Hangar on [aircraft] (an app aircraft key) with [load] (`n:storeKey:count,…`) on it. */
-    fun hangar(aircraft: String, load: String = "") = "hangar?aircraft=${Uri.encode(aircraft)}&load=${Uri.encode(load)}"
+    /**
+     * The Reference section's Hangar on [aircraft] (an app aircraft key) with [load] (`n:storeKey:count,…`) on it, in
+     * skin [skin]; with a [theater] (the Command section's open file's) in that one, with a way back.
+     */
+    fun hangar(aircraft: String, load: String = "", theater: String = "", skin: Int = 0) =
+        "hangar?aircraft=${Uri.encode(aircraft)}&load=${Uri.encode(load)}&theater=${Uri.encode(theater)}&skin=$skin"
     fun weapon(key: String) = "weapon/${Uri.encode(key)}"
     fun threat(id: String) = "threat/${Uri.encode(id)}"
     fun airport(theater: String, id: Int) = "airport/${Uri.encode(theater)}/$id"
@@ -235,7 +242,9 @@ fun NavHostController.go(route: String) = navigate(route) { launchSingleTop = tr
 
 @Composable
 fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavController()) {
-    androidx.compose.runtime.LaunchedEffect(startRoute) { if (startRoute != null) nav.navigate(startRoute) }
+    // (only once the NavHost has its graph: it is laid in a layout pass that can come after this effect, and navigating
+    // before it throws)
+    androidx.compose.runtime.LaunchedEffect(startRoute) { if (startRoute != null) { nav.currentBackStackEntryFlow.first(); nav.navigate(startRoute) } }
     // Ask once, quietly, when the app starts. Nothing is shown unless there is a newer version, and nothing is
     // downloaded: the pilot decides that on the About page.
     androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { com.bmscompanion.app.data.update.Updates.check() } }
@@ -250,7 +259,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     com.bmscompanion.app.ui.screens.TheaterFollow()
     // the Hangar from a place with no navigation of its own (the Planner's Loadout window's preview)
     androidx.compose.runtime.DisposableEffect(nav) {
-        com.bmscompanion.app.ui.screens.HangarEntry.opener = { a, l -> nav.go(Routes.hangar(a, l)) }
+        com.bmscompanion.app.ui.screens.HangarEntry.opener = { a, l, t, s -> nav.go(Routes.hangar(a, l, t, s)) }
         onDispose { com.bmscompanion.app.ui.screens.HangarEntry.opener = null }
     }
     val entry by nav.currentBackStackEntryAsState()
@@ -337,7 +346,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
     // the Mission section as the pilot left it on another device: its settings and the Planner's entries live, where the
     // pilot was when this device becomes active (MissionSync, 1.4.2)
     // (the page the other device was on is already MissionNav's: only the section is opened here)
-    com.bmscompanion.app.ui.screens.mission.MissionSyncWatcher(ownerRoute == Routes.MISSION) { goMission(false) }
+    com.bmscompanion.app.ui.screens.mission.MissionSyncWatcher(ownerRoute == Routes.MISSION, ready = entry != null) { goMission(false) }
 
     // a board's sections are the ones it always had: Mission, Reference, Cockpit
     val kneeCurrent = if (head in cockpitHeads) Routes.COCKPIT else ownerRoute
@@ -376,11 +385,11 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
         LocalContentColor provides Hud.Text,
         LocalDensity provides if (knee) Density(Kneeboard.densityFor(boardPx, density.density), density.fontScale) else density,
     ) {
-    Row(Modifier.fillMaxSize().background(Hud.Bg)) {
+    Row(Modifier.fillMaxSize().hudGround()) {
         if (rail) {
             Column(
                 // the insets are this padding's alone: the rail's own would follow the bar the keyboard brings with it
-                Modifier.width(76.dp).fillMaxHeight().background(Hud.Bg)
+                Modifier.width(76.dp).fillMaxHeight().hudGround()
                     .windowInsetsPadding(noKeyboard.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -471,9 +480,12 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                     composable(Routes.ARSENAL) { ArsenalScreen(nav) }
                     composable(Routes.THREATS) { ThreatsScreen(nav) }
                     composable(
-                        "hangar?aircraft={aircraft}&load={load}",
-                        arguments = listOf(navArgument("aircraft") { defaultValue = "" }, navArgument("load") { defaultValue = "" }),
-                    ) { com.bmscompanion.app.ui.screens.HangarScreen(nav, it.arguments?.getString("aircraft").orEmpty(), it.arguments?.getString("load").orEmpty()) }
+                        "hangar?aircraft={aircraft}&load={load}&theater={theater}&skin={skin}",
+                        arguments = listOf("aircraft", "load", "theater", "skin").map { navArgument(it) { defaultValue = "" } },
+                    ) {
+                        fun arg(k: String) = it.arguments?.getString(k).orEmpty()
+                        com.bmscompanion.app.ui.screens.HangarScreen(nav, arg("aircraft"), arg("load"), arg("theater"), arg("skin").toIntOrNull() ?: 0)
+                    }
                     composable(Routes.AIRPORTS) { AirportsScreen(nav) }
                     composable(Routes.COCKPIT) { CockpitHubScreen(nav) }
                     composable(Routes.MISSION) { com.bmscompanion.app.ui.screens.mission.MissionScreen(nav) }
@@ -497,6 +509,10 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                     // one half of the cockpit kneeboard, large (the Kneeboards page and the Dashboard's card open it)
                     composable("m/kneeboardview?k={k}", arguments = listOf(navArgument("k") { defaultValue = "0" })) {
                         com.bmscompanion.app.ui.screens.mission.CockpitKneeboardViewer(nav, it.arguments?.getString("k")?.toIntOrNull() ?: 0)
+                    }
+                    // a design of the briefing pages, large (the Kneeboards page's PREVIEW keys open it)
+                    composable("m/briefdesign?d={d}", arguments = listOf(navArgument("d") { defaultValue = "" })) {
+                        com.bmscompanion.app.ui.screens.mission.BriefDesignViewer(nav, it.arguments?.getString("d").orEmpty())
                     }
                     composable("aircraft/{key}") { AircraftDetailRoute(nav, it.arguments?.getString("key").orEmpty()) }
                     composable("weapon/{key}") { WeaponDetailRoute(nav, it.arguments?.getString("key").orEmpty()) }
@@ -549,7 +565,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
                     }
                 }
               }
-              // the cockpit's kneeboard pages being written (EZBoards, Upd Kneeboard), top middle, on every page
+              // the cockpit's kneeboard pages being written (at PRINT, Upd Kneeboard), top middle, on every page
               if (!immersive && !knee) KneeboardBusyPill(Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
               // A newer version, said once in the corner and nowhere else until it is wanted.
               if (!immersive && !knee) {
@@ -561,7 +577,7 @@ fun AppRoot(startRoute: String? = null, nav: NavHostController = rememberNavCont
             }
             if (!rail && !immersive && !knee) {
                 // the phone's bar: a rule on top, one item per section, the lit one amber with a bar on its top edge
-                Column(Modifier.fillMaxWidth().background(Hud.Surface)) {
+                Column(Modifier.fillMaxWidth().hudPlate()) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Hud.Outline))
                     Row(
                         Modifier.fillMaxWidth().windowInsetsPadding(noKeyboard.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).height(56.dp),

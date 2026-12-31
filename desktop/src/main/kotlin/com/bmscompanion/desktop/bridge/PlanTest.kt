@@ -585,15 +585,15 @@ object PlanTest {
                 ok(attack()?.cues?.isEmpty() == true, "no plan applied and nothing posted: GET /api/attack has no cues")
                 val posted = AttackOverlay(page = "TOSS", cues = listOf(AttackCue("TGT", 1_136_513.0, 1_162_753.0, AttackCue.Kind.TARGET)), theater = "korea-kto")
                 val p = Bridge.handle(ApiRequest("POST", "/api/attack", body = Bridge.json.encodeToString(AttackOverlay.serializer(), posted).toByteArray()))
-                // since 1.3.8 (Bridge.boardAttack) a posted attack is taken and no longer drawn in EZBoards mode
-                ok(p.status == 200 && attack()?.cues?.isEmpty() == true, "an attack an older Planner posts is taken (200) and not drawn: GET /api/attack has no cues in EZBoards mode")
+                // since 1.3.8 (Bridge.boardAttack) a posted attack is taken and no longer drawn in BMS briefing mode
+                ok(p.status == 200 && attack()?.cues?.isEmpty() == true, "an attack an older Planner posts is taken (200) and not drawn: GET /api/attack has no cues in BMS briefing mode")
                 line("   (no plan applied here: PlanStore.current() is ${if (plan == null) "null" else "parked"}; the plan's attack taking over is checked once PlanStore holds one)")
                 Bridge.handle(ApiRequest("POST", "/api/attack", body = Bridge.json.encodeToString(AttackOverlay.serializer(), AttackOverlay()).toByteArray()))
             } else {
                 ok(attack() == (plan.attack?.takeIf { it.cues.isNotEmpty() } ?: AttackOverlay()), "a plan is applied: GET /api/attack answers its attack (${plan.attack?.page})")
             }
 
-            // a PRINT that another caller saw first still reaches the tick (EZBoards on PRINT)
+            // a PRINT that another caller saw first still reaches the tick (the briefing pages at PRINT)
             val brief = File(root, "User/Briefings/briefing.txt")
             val was = brief.lastModified()
             val pending = runCatching { Bridge::class.java.getDeclaredField("printedPending").apply { isAccessible = true } }.getOrNull()

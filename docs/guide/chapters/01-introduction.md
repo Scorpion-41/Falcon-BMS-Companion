@@ -17,17 +17,24 @@ The PC program reads the sim locally and sends plain data, never screen captures
 
 ## What is new in {{version}}
 
-Version 1.5.0 is a new layout of the same app. Nothing was taken away; much was moved:
+BMS Companion now makes the cockpit kneeboard's briefing pages itself, and every device has a look and a text size of its own.
 
-- **Home** shows the theaters on a world map, one search over the reference and the Handbook, and the REFERENCE and HANDBOOK modules; until a device is linked it also lists three steps to get started ({{ref:home}}).
-- **Mission** is now three sections on the rail, in the order a mission is flown: **Plan**, **Brief** and **Fly** (chapter {{chap:mission}}).
-- **Setup** has five pages: Connection, Falcon BMS, VR boards (on the PC), Preferences and Help ({{ref:setup}}).
-- **Reference** has a fifth page, **Handbook**: HOTAS, checklists, comms and brevity, the Bullseye Trainer, the tools, HARM & RWR, the Encyclopedia and your favourites.
-- A quieter look: muted colours, flat sections, and one brass bar marking what is selected. Maps, the paper kneeboards, the VR boards and the Planner's WDP pages look as before.
+- **Briefing pages without EZBoards.** At every PRINT the PC program makes two pages for the knee: the package and comms, and the steerpoints with fuel, weather and threats. Five designs, light or dark paper, on the page you choose ({{ref:briefpages}}). EZBoards and the .NET runtime are no longer needed.
+- **New names for the two modes.** EZBoards mode is now **BMS briefing mode**, and WDP mode is now **Planner mode** ({{ref:modes}}). They work as before.
+- **Looks and text size.** Setup → Display offers Dark, Olive, Sand, Light or Follow system, and text from 90 to 150 % ({{ref:display}}). Headings, labels and values are easier to tell apart, and lists and tables shade every second row.
+- **Updates install where the program is,** for the installed and the portable copy ({{ref:updates}}), and the program has an **Exit** ({{ref:pcprogram}}).
+- **Planner:** DataCard headings true or magnetic, and stores, weights and drag read from your own Falcon BMS (chapter {{chap:planner}}).
+- **Command:** MissionData in plain words, team priorities with names, PAKs, squadrons off the map and brigades in bulk (chapter {{chap:command}}).
+- **Fly:** the Dashboard names the parking spot you stand on ({{ref:dashboard}}).
+- **Theater data** for HTO 1.0.5, Balkans HF1 and the Falklands for Falcon BMS 4.38.2.
+
+The changelog on the project's GitHub page has the full list.
 
 ![The Briefing on a phone](images/phone-briefing.jpg)
 
 ## Where the 1.4.x pages went {#moved}
+
+Version 1.5 arranged the pages in a new way. Coming from 1.4.x, look here:
 
 {{needspace:60}}
 | Before (1.4.x) | Now ({{version}}) |
@@ -44,7 +51,8 @@ Version 1.5.0 is a new layout of the same app. Nothing was taken away; much was 
 | Config section | Setup → Falcon BMS → BMS config ({{ref:config}}) |
 | About | Setup → Help → About and updates, or the update icon ({{ref:updates}}) |
 | The AWACS and Config switches | Setup → Preferences → Optional features ({{ref:optins}}) |
-| The EZBoards / WDP switch | the [[SOURCE]] switch on the Plan bar: [[BMS BRIEFING]] (EZBoards mode) or [[PLANNER]] (WDP mode) ({{ref:modes}}) |
+| The EZBoards / WDP switch | the [[SOURCE]] switch on the Plan bar: [[BMS BRIEFING]] (BMS briefing mode) or [[PLANNER]] (Planner mode) ({{ref:modes}}) |
+| The EZBoards card and its folder | not needed any more: the [[BRIEFING PAGES]] card on Plan → Kneeboards ({{ref:briefpages}}) |
 
 ## Where the data comes from
 
@@ -71,7 +79,7 @@ On-screen names are quoted exactly as the app shows them, drawn as a label (or i
 
 | Style | Meaning |
 |---|---|
-| [[RUN EZBOARDS]], [[Save to DTC]] | A button, page, card, menu entry, switch or other label exactly as the app shows it. |
+| [[MAKE THE PAGES NOW]], [[Save to DTC]] | A button, page, card, menu entry, switch or other label exactly as the app shows it. |
 | `User\Config` | A file, folder or value typed into a file. |
 | **Bold** | A term being defined, or a word to stress. |
 | Plan → Kneeboards | A path through the app: open Plan on the rail, then its Kneeboards page. |

@@ -2,6 +2,7 @@
 
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.theme.hudRound
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -184,14 +185,14 @@ fun MissionVrBoardsPane() {
 
         SectionCard("3 · How the boards read", accent = Hud.Green) {
             if (c == null) return@SectionCard
-            Text("LIGHT", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Text("LIGHT", style = LocalExtra.current.overline, color = Hud.LabelFaint)
             FlowRow(Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choice("Daylight paper", !c.night) { push(c.copy(night = false)) }
                 Choice("Night", c.night) { push(c.copy(night = true)) }
             }
             Text("Pages that are pictures — the map and the charts — are printed as they are either way.", fontSize = 12.sp, color = Hud.TextFaint)
             Spacer(Modifier.height(8.dp))
-            Text("PRINT SIZE", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Text("PRINT SIZE", style = LocalExtra.current.overline, color = Hud.LabelFaint)
             FlowRow(Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Kneeboard.textSizes.forEachIndexed { i, t -> Choice(t.label, c.print == i) { push(c.copy(print = i)) } }
             }
@@ -282,7 +283,7 @@ private fun BoardRow(
                     Text(kind.label, Modifier.weight(1f), color = Hud.Text, fontSize = 13.sp, maxLines = 1)
                     Icon(Icons.Default.ExpandMore, null, tint = Hud.TextDim, modifier = Modifier.size(16.dp))
                 }
-                DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.background(Hud.Surface)) {
+                DropdownMenu(open, onDismissRequest = { open = false }, modifier = Modifier.hudPlate()) {
                     BoardKind.entries.forEach { k ->
                         Column(
                             Modifier.fillMaxWidth().markBar(k == kind).clickable { onKind(k); open = false }.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -317,7 +318,7 @@ private fun BoardRow(
         if (tuning && kind == BoardKind.NOTES) NotesOptions(slot.options, onOptions)
         // the pen (Setup → Opt-in features): a button on the board, or a board that is always drawn on
         if (penOn) Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("PEN", style = LocalExtra.current.overline, color = Hud.TextFaint)
+            Text("PEN", style = LocalExtra.current.overline, color = Hud.LabelFaint)
             Spacer(Modifier.width(4.dp))
             Choice("Button on the board", slot.options["draw"] != "1") { onOptions(slot.options - "draw") }
             Choice("Always drawing", slot.options["draw"] == "1") { onOptions(slot.options + ("draw" to "1")) }
@@ -329,7 +330,7 @@ private fun BoardRow(
 @Composable
 private fun NotesOptions(options: Map<String, String>, onChange: (Map<String, String>) -> Unit) {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("WHICH NOTEBOARD", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("WHICH NOTEBOARD", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Noteboard 1" to "1", "Noteboard 2" to "2", "Both (two pages)" to "both").forEach { (label, key) ->
                 Choice(label, (options["board"] ?: "1") == key) { onChange(options + ("board" to key)) }
@@ -351,7 +352,7 @@ private fun NotesOptions(options: Map<String, String>, onChange: (Map<String, St
 private fun LiveTaxiOptions(options: Map<String, String>, onChange: (Map<String, String>) -> Unit) {
     fun set(key: String, value: String) = onChange(options + (key to value))
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("CHART", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("CHART", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Night" to "night", "Day" to "day").forEach { (label, key) ->
                 Choice(label, (options["chart"] ?: "night") == key) { set("chart", key) }
@@ -375,14 +376,14 @@ private fun GroundChartOptions(options: Map<String, String>, onChange: (Map<Stri
     fun set(key: String, value: String) = onChange(options + (key to value))
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FieldsOption(options, onChange, "One page per runway of each field, departure first; on the ground at another field, that field comes first.")
-        Text("CHART", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("CHART", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Night" to "night", "Day" to "day").forEach { (label, key) ->
                 Choice(label, (options["chart"] ?: "night") == key) { set("chart", key) }
             }
         }
         Text("Night by default: a page of pale concrete is a lamp in the face in a dark cockpit.", fontSize = 11.sp, color = Hud.TextFaint)
-        Text("WHICH WAY UP", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("WHICH WAY UP", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Best fit" to "fit", "Heading up" to "heading", "North up" to "north").forEach { (label, key) ->
                 Choice(label, (options["up"] ?: "fit") == key) { set("up", key) }
@@ -394,7 +395,7 @@ private fun GroundChartOptions(options: Map<String, String>, onChange: (Map<Stri
                 + "with the jet instead, for taxiing.",
             fontSize = 11.sp, color = Hud.TextFaint,
         )
-        Text("HOW CLOSE", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("HOW CLOSE", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Very close" to "1800", "Close" to "3600", "Wide" to "7000", "The ramp" to "12000").forEach { (label, key) ->
                 Choice(label, (options["span"] ?: "3600") == key) { set("span", key) }
@@ -411,7 +412,7 @@ private fun GroundChartOptions(options: Map<String, String>, onChange: (Map<Stri
 @Composable
 private fun FieldsOption(options: Map<String, String>, onChange: (Map<String, String>) -> Unit, note: String) {
     val on = (options["fields"] ?: "dep,arr,alt").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-    Text("FIELDS", style = LocalExtra.current.overline, color = Hud.TextFaint)
+    Text("FIELDS", style = LocalExtra.current.overline, color = Hud.LabelFaint)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("Departure" to "dep", "Arrival" to "arr", "Alternate" to "alt").forEach { (label, key) ->
             Toggle(label, key in on) {
@@ -429,20 +430,20 @@ private fun MapOptions(options: Map<String, String>, onChange: (Map<String, Stri
     fun set(key: String, value: String) = onChange(options + (key to value))
     fun flag(key: String, default: Boolean = true) = options[key]?.let { it == "1" } ?: default
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("MAP STYLE", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("MAP STYLE", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MapLook.styles.forEach { (key, name) ->
                 Choice(name, (options["style"] ?: MapLook.style) == key) { set("style", key) }
             }
         }
-        Text("ZOOM", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("ZOOM", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Theater" to "1", "Wide" to "2", "Route" to "4", "Close" to "8", "Very close" to "16").forEach { (label, z) ->
                 Choice(label, (options["zoom"] ?: "4") == z) { set("zoom", z) }
             }
         }
         Text("The board opens at this zoom and stays there, centred on your jet.", fontSize = 11.sp, color = Hud.TextFaint)
-        Text("LAYERS", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("LAYERS", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // hostile traffic is a choice only while the PC sends hostile contacts at all (HostileContacts, off by default)
             val hostilesOn = rememberHostilesOn()
@@ -457,7 +458,7 @@ private fun MapOptions(options: Map<String, String>, onChange: (Map<String, Stri
                 Toggle(label, flag(key)) { set(key, if (flag(key)) "0" else "1") }
             }
         }
-        // what the mission puts on the map besides the route: the DTC's lines, the attack (WDP mode's populated one), and
+        // what the mission puts on the map besides the route: the DTC's lines, the attack (Planner mode's populated one), and
         // a plan a PC still lays over the briefing (off = the briefing and the cartridge as BMS has them)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("lines" to "Lines", "attack" to "Attack", "plan" to "Planner's plan").forEach { (key, label) ->
@@ -472,7 +473,7 @@ private fun MapOptions(options: Map<String, String>, onChange: (Map<String, Stri
             Toggle("All airfields", flag("allfields", false)) { set("allfields", if (flag("allfields", false)) "0" else "1") }
             Toggle("Follow the jet", flag("follow")) { set("follow", if (flag("follow")) "0" else "1") }
         }
-        Text("YOUR JET", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("YOUR JET", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             com.bmscompanion.app.ui.components.OwnJetLook.names.forEachIndexed { i, name ->
                 Choice(name, (options["jet"] ?: "1") == i.toString()) { set("jet", i.toString()) }
@@ -489,7 +490,7 @@ private fun MapOptions(options: Map<String, String>, onChange: (Map<String, Stri
                 Choice(name, (options["jetcolor"] ?: "0") == i.toString()) { set("jetcolor", i.toString()) }
             }
         }
-        Text("TOWNS", style = LocalExtra.current.overline, color = Hud.TextFaint)
+        Text("TOWNS", style = LocalExtra.current.overline, color = Hud.LabelFaint)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             MapLook.placeOptions.forEach { (i, name) ->
                 Choice(name, (options["towns"] ?: MapLook.places.toString()) == i.toString()) { set("towns", i.toString()) }

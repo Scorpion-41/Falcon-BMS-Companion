@@ -59,6 +59,7 @@ import com.bmscompanion.app.data.mission.LinkState
 import com.bmscompanion.app.data.mission.MissionLink
 import com.bmscompanion.app.ui.components.SearchField
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -335,7 +336,7 @@ private fun LazyListScope.recentItems(files: CampFiles) {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("RECENT", color = Hud.TextFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("RECENT", color = Hud.LabelFaint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             for (r in recent) {
                 val t = files.theaters.firstOrNull { it.name.equals(r.theater, true) }
                 val f = t?.files?.firstOrNull { it.name.equals(r.file, true) }
@@ -532,7 +533,7 @@ internal fun PlannerButton(
         Modifier.then(if (slim) Modifier else if (small) Modifier.heightIn(min = toolHeight) else Modifier.fingerHeight())
             .clip(RoundedCornerShape(3.dp))
             // a key (the overhaul, 2.6): no fill, a hairline edge, brass for the primary one
-            .border(1.dp, if (primary && enabled) Hud.Amber.copy(alpha = 0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
+            .border(1.dp, if (primary && enabled) Hud.Amber.ink(0.8f) else Hud.OutlineStrong, RoundedCornerShape(3.dp))
             .plannerPress(enabled) { onClick() }
             .padding(horizontal = if (small) 10.dp else 12.dp, vertical = if (small || slim) 4.dp else 7.dp)
             .alpha(if (enabled) 1f else 0.45f)
@@ -575,7 +576,7 @@ internal fun PlannerTag(text: String, color: Color, size: TextUnit = 10.5.sp, mo
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text.uppercase(), color = Hud.TextFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, start = 2.dp))
+    Text(text.uppercase(), color = Hud.LabelFaint, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, start = 2.dp))
 }
 
 @Composable

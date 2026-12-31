@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.ui.command.inspectors
 
+import com.bmscompanion.app.ui.components.rowBand
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import com.bmscompanion.desktop.bridge.command.CommandSave
 import com.bmscompanion.desktop.bridge.command.Edits
 import com.bmscompanion.desktop.bridge.command.ObjLink
 import com.bmscompanion.desktop.bridge.command.ObjectiveOps
+import com.bmscompanion.desktop.bridge.command.PakOps
 import com.bmscompanion.desktop.bridge.command.ObjectiveOps.FeatureStates
 import com.bmscompanion.desktop.ui.command.CmdAction
 import com.bmscompanion.desktop.ui.command.CmdContext
@@ -132,6 +134,8 @@ private fun One(ctx: CmdContext, o: CmdObjective) {
     if (full) EdChoice("First owner", o.firstOwner, ctx.teamChoices(), true, tip = "Who held it when the campaign began", ink = { ctx.teamInkOf(it) }, lead = { ctx.teamFlag(it) }) { t ->
         ctx.edit(ObjectiveOps.field("First owner of $name", { o.firstOwner }, { o.firstOwner = it }, t))
     } else FactRow("First owner", ctx.world.team(o.firstOwner)?.name ?: "${o.firstOwner}", lead = ctx.teamFlag(o.firstOwner))
+    val pak = remember(core, o, CommandSession.version) { PakOps.pakOf(core, o)?.let { p -> "${PakOps.primaries(core).indexOf(p) + 1} · ${ObjectiveOps.displayName(core, p)}" } }
+    FactRow("PAK", pak ?: "none", ink = if (pak == null) Hud.TextDim else Hud.Text)
     if (mode == ObjectiveOps.Mode.DELTAS) FactRow("In this save", if (delta == null) "as its start" else "changed (owner, supply or buildings)", ink = if (delta == null) Hud.TextDim else Hud.Amber)
 
     // an airbase or airstrip: its squadrons, and a new one (units live in the save: any file, not only a start)
@@ -266,9 +270,10 @@ internal fun Buildings(ctx: CmdContext, o: CmdObjective, full: Boolean, can: Boo
     val rows = if (list.isNotEmpty()) list else (0 until count).map { Triple(it, "Building ${it + 1}", 0) }
     var showAll by remember(o) { mutableStateOf(false) }
     val shown = if (showAll) rows else rows.filter { it.third > 0 || FeatureStates.get(states, it.first, count) != 0 }.ifEmpty { rows.take(12) }
-    for ((i, nm, value) in shown) {
+    for ((row, building) in shown.withIndex()) {
+        val (i, nm, value) = building
         val s = FeatureStates.get(states, i, count)
-        Row(Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().rowBand(row).height(24.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${i + 1}", color = Hud.TextFaint, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(22.dp))
             Text(nm + if (value > 0) "  ·$value" else "", color = Hud.Text, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             listOf(0 to "OK", 2 to "Dmg", 3 to "Dest").forEach { (st, w) ->
@@ -279,7 +284,6 @@ internal fun Buildings(ctx: CmdContext, o: CmdObjective, full: Boolean, can: Boo
                 )
             }
         }
-        Rule(0.1f)
     }
     if (shown.size < rows.size || showAll) Text(if (showAll) "Fewer" else "All ${rows.size} (also those of no value)", color = Hud.Amber, fontSize = 11.sp, modifier = Modifier.padding(6.dp).clickable { showAll = !showAll })
 }
@@ -300,9 +304,9 @@ private fun Links(ctx: CmdContext, o: CmdObjective) {
         MOVES.forEach { Text(it.take(2).uppercase(), color = Hud.TextFaint, fontSize = 9.5.sp, modifier = Modifier.width(22.dp), textAlign = TextAlign.End) }
         Text("", modifier = Modifier.width(18.dp))
     }
-    for (l in o.links.toList()) {
+    for ((row, l) in o.links.toList().withIndex()) {
         val b = core.objective(l.id)
-        Row(Modifier.fillMaxWidth().height(23.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().rowBand(row).height(23.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(b?.let { ObjectiveOps.displayName(core, it) } ?: "${l.id} (missing)", color = if (b == null) Hud.Red else Hud.Text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).clickable(enabled = b != null) { b?.let { ctx.focus(CmdRef(CmdKind.OBJECTIVE, it.id.toString())) } })
             Text(b?.let { "%.0f".format(ObjectiveOps.cellKm(o, it)) } ?: "", color = Hud.TextDim, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(34.dp), textAlign = TextAlign.End)
@@ -314,7 +318,6 @@ private fun Links(ctx: CmdContext, o: CmdObjective) {
                 ctx.edit(if (b != null) ObjectiveOps.unlink(core, o, b) else Edits.remove("Remove $name's link to ${l.id}", "obj", o.links, l))
             }, textAlign = TextAlign.End)
         }
-        Rule(0.1f)
     }
     EdRow("Link to CampId", tip = "Type the CampId of the objective to link (both ways); the map's Link + tool clicks two objectives") {
         EdField("", mono = true, width = 90.dp) { s ->

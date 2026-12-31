@@ -28,7 +28,7 @@ Tap any figure to copy it. A carrier's position "moves with the ship".
 
 While the device reaches the PC, the radios, TACAN and ILS are read live from the theater's `Stations+Ils.dat` in your Falcon BMS installation, so a frequency you edited there shows as edited, here and wherever the app gives a field's frequencies (the Mission map's airfield card, the Planner, the kneeboards). Without the PC the app's own Falcon BMS {{bms}} figures are shown.
 
-> NOTE: The coordinates and runway lengths are BMS's own figures: the latitude and longitude as BMS prints them, and the runway length BMS's ground charts print. Navaids and Radio are sub-tabs of the Airfields page.
+> NOTE: The coordinates and runway lengths are BMS's own figures: the latitude and longitude as BMS prints them, and the runway length BMS's ground charts print. The magnetic declination at the head of the page (Mag var) is BMS's own for the field, read through the PC. Navaids and Radio are sub-tabs of the Airfields page.
 
 ### Ground charts
 
@@ -71,10 +71,10 @@ An aircraft as Falcon BMS draws it: its own 3D model, in any of its skins, with 
 
 - **The aircraft:** each theater opens on its own F-16 (Hellas the HAF Block 52+, the Balkans the F-16CG-40, Israel the F-16I, the Falklands the FAC Block 50, elsewhere the F-16CM-52) and remembers the last one picked there. Press its name to search the theater's aircraft by name or type; [[OPEN IN HANGAR ›]] on an aircraft's Arsenal page opens it here.
 - **Skins** are BMS's texture sets for that model, shown as Skin 1, Skin 2 …: BMS gives them no names. [[GEAR DOWN]] shows the jet parked, where the model's gear pose is known.
-- **The view:** drag to turn it, the wheel or a pinch to zoom, a double tap to put it back. Tap a store to pick its station in the panel.
-- **The panel:** one row per station, its store and how many; tap a row to choose from what the station takes (a window in the middle of the screen, with a search when the list is long, and [[ARSENAL PAGE ›]] for the store on it); [[CLEAR ALL]]. Under it the load's weight, drag index and external fuel, the aircraft's empty, gross and maximum weights, and for the F-16 the Planner's Performance figures (take-off, MIL and MAX climbs, cruise and ceilings) on a standard day at sea level.
+- **The view:** drag to turn it, the wheel or a pinch to zoom, a double tap (or [[RESET VIEW]]) to put it back. [[INVERT VIEW AXIS]] sets which way a drag turns the aircraft; it is on to begin with, and each device keeps its own. Tap a store to pick its station in the panel.
+- **The panel:** one row per station, its store and how many; tap a row to choose from what the station takes (a window in the middle of the screen, with a search when the list is long, and [[ARSENAL PAGE ›]] for the store on it); [[CLEAR ALL]]. Under it the load's weight, drag index and external fuel, the aircraft's empty, gross and maximum weights, and for the F-16 the Planner's Performance figures (take-off, MIL and MAX climbs, cruise and ceilings) on a standard day at sea level. The stores, weights and drag are your own BMS's ([[From your BMS]]), or the built-in list when no PC is linked.
 
-The model and its textures are read from your Falcon BMS install on the PC and sent to the device when you open the page. Nothing is stored on the device. With no PC linked, the panel still works and the view shows a flat drawing of the stations. The same 3D view opens from the Planner's Loadout window ([[Preview]]) and the Briefing's Loadout card.
+The model and its textures are read from your Falcon BMS install on the PC and sent to the device when you open the page. Nothing is stored on the device. With no PC linked, the panel still works and the view shows a flat drawing of the stations. The same 3D view opens from the Planner's Loadout window ([[Preview]]), the Briefing's Loadout card and a flight's loadout in the Command section ([[View in 3D]]).
 
 ## Handbook {#handbook}
 

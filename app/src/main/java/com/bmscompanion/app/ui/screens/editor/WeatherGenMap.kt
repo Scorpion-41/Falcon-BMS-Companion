@@ -74,6 +74,7 @@ import com.bmscompanion.app.ui.components.MapProjection
 import com.bmscompanion.app.ui.components.TheaterMap
 import com.bmscompanion.app.ui.components.rememberMapState
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -362,7 +363,7 @@ internal fun WxGenMap(th: Theater, st: WxGenState, airports: List<Airport>) {
         Legend(Modifier.align(Alignment.TopStart))
         // A touch screen has no Shift key: this is it. On the PC and in a browser Shift- or Ctrl-click does the same.
         // on the map keys' dark ground (SquareZoomKey): a bare frame was pale over the weather's wash
-        Box(Modifier.align(Alignment.TopEnd).overlay("select").padding(10.dp).clip(RoundedCornerShape(3.dp)).background(Hud.Bg.copy(alpha = 0.88f)).wxProbe("select-several")) {
+        Box(Modifier.align(Alignment.TopEnd).overlay("select").padding(10.dp).clip(RoundedCornerShape(3.dp)).background(Hud.veil(Hud.Bg, 0.88f)).wxProbe("select-several")) {
             // short on a phone, where the legend takes most of the top edge; the banner below says what it does
             val roomy = com.bmscompanion.app.ui.components.isMedium()
             EditorChip(
@@ -547,7 +548,7 @@ private fun DrawScope.drawWeather(
         for ((c, r) in st.cells) {
             if (st.selected == c to r) continue
             drawRect(halo.copy(alpha = 0.7f), Offset(proj.left + c * cw, proj.top + r * ch), Size(cw, ch), style = Stroke(3f))
-            drawRect(Hud.Amber.copy(alpha = 0.85f), Offset(proj.left + c * cw, proj.top + r * ch), Size(cw, ch), style = Stroke(1.5f))
+            drawRect(Hud.Amber.ink(0.85f), Offset(proj.left + c * cw, proj.top + r * ch), Size(cw, ch), style = Stroke(1.5f))
         }
     }
     st.selected?.let { (c, r) ->
@@ -691,7 +692,7 @@ private fun Legend(modifier: Modifier) {
     Column(
         modifier.padding(10.dp).widthIn(max = 230.dp)
             .clip(RoundedCornerShape(5.dp))
-            .background(Hud.Bg.copy(alpha = 0.84f))
+            .background(Hud.veil(Hud.Bg, 0.84f))
             .border(1.dp, Hud.Outline.copy(alpha = 0.7f), RoundedCornerShape(5.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -757,8 +758,8 @@ private fun Banner(modifier: Modifier, text: String, action: String, onAction: (
     Row(
         modifier.padding(10.dp)
             .clip(RoundedCornerShape(5.dp))
-            .background(Hud.Bg.copy(alpha = 0.9f))
-            .border(1.dp, Hud.Amber.copy(alpha = 0.8f), RoundedCornerShape(5.dp))
+            .background(Hud.veil(Hud.Bg, 0.9f))
+            .border(1.dp, Hud.Amber.ink(0.8f), RoundedCornerShape(5.dp))
             .padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -776,7 +777,7 @@ private fun HoverCard(modifier: Modifier, xy: Pair<Int, Int>, c: WxCell) {
             "${windText(c.windDeg[0], c.windKt[0])}kt  ${cloudText(c)}  ${visText(c.visKm)} km",
         modifier.padding(10.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(Hud.Bg.copy(alpha = 0.88f))
+            .background(Hud.veil(Hud.Bg, 0.88f))
             .border(1.dp, Hud.Outline.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
             .padding(horizontal = 9.dp, vertical = 5.dp),
         color = Hud.Text, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,

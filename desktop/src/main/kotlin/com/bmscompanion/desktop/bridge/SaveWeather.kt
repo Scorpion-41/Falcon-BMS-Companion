@@ -13,7 +13,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * WDP mode's weather: **Populate from Planner** reads the save's own weather file, `<save>.twx` beside the save (and,
+ * Planner mode's weather: **Populate from Planner** reads the save's own weather file, `<save>.twx` beside the save (and,
  * when its model is a weather map, the map BMS flies with it at the save's clock), into the snapshot's briefing as
  * BMS's printed briefing words its weather block — Take Off, Target Area and Landing columns, a row per figure — so
  * the Dashboard's WEATHER card, the Briefing page and the VR boards show it as they show a printed briefing's. The

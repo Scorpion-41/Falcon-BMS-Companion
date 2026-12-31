@@ -26,7 +26,7 @@ import com.bmscompanion.app.ui.screens.mission.MissionEpoch
  * **Nothing reaches the Mission map by itself** (R3-PLAN A10). Up to 1.3.7 every change on an attack page was
  * published to the Mission map and the PC as it happened; the pilot asked for the hand-over to the rest of the app to
  * be a button. So the attack page's own map keeps its live preview, and [current] is what **Populate from Planner** sends
- * with the flight; the Mission map and the VR boards draw the populated attack (`plan.attack` in `/api/mission`, WDP mode).
+ * with the flight; the Mission map and the VR boards draw the populated attack (`plan.attack` in `/api/mission`, Planner mode).
  *
  * **One attack, drawn one way** (1.3.8): the attack is built by [AttackDrawing] and drawn by `drawAttackModel` on every
  * map, and only the current attack ([AttackFocus]) is drawn outside the attack pages and the DataCard.

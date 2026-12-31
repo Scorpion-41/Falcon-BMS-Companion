@@ -1,6 +1,7 @@
 // Theater discovery: theater.lst + .tdf files → resolved data directories.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DATA, readText, resolveCI, slug, exists, findFileCI } from './util.mjs';
 
 function parseTdf(file) {
@@ -12,6 +13,19 @@ function parseTdf(file) {
     if (m) out[m[1].toLowerCase()] = m[2].trim();
   }
   return out;
+}
+
+/**
+ * The theaters in the order `index.json` ships them, new ones after, whatever order the install's `theater.lst` is in:
+ * an add-on's installer may re-sort that file, and the order decides which variant is picked first, the
+ * encyclopedia's suffixes and the theater list.
+ */
+function shippedOrder(theaters) {
+  const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..', 'app/src/main/assets/data/index.json');
+  let ids = [];
+  try { ids = JSON.parse(fs.readFileSync(file, 'utf8')).theaters.map((t) => t.id); } catch { /* a first run: the file's own order */ }
+  const at = (t) => { const i = ids.indexOf(t.id); return i < 0 ? ids.length : i; };
+  return theaters.map((t, i) => [t, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([t]) => t);
 }
 
 /** Returns theaters with absolute, case-resolved directories. */
@@ -47,7 +61,7 @@ export function loadTheaters() {
     // Korea TvT has no terraindir: it falls back to default Korea terrain.
     theaters.push(th);
   }
-  return theaters;
+  return shippedOrder(theaters);
 }
 
 /**

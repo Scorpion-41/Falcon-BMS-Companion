@@ -158,6 +158,11 @@ object WdpDialogs {
 fun WdpDialogHost(modifier: Modifier = Modifier, pageScale: Float = 0f) {
     val stack = WdpDialogs.stack.toList()
     val top = stack.lastOrNull() ?: return
+    // Android's Back is Escape: the top window's Cancel, not the page behind it
+    androidx.activity.compose.BackHandler {
+        val cancel = (top as? WdpDialog)?.let { d -> CANCEL[d.form]?.takeIf { d.wiring != null } }
+        if (cancel != null) (top as WdpDialog).wiring?.onClick(cancel) else WdpDialogs.closeTop()
+    }
     BoxWithConstraints(
         modifier.fillMaxSize()
             // the page underneath takes nothing while a dialog is up, as with ShowDialog

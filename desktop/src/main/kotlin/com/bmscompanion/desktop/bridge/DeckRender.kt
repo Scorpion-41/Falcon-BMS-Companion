@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -135,7 +136,7 @@ object DeckRender {
             shot(out, "$slug-board", 360, 640, 1.25f) { AirfieldChart(f, null, ChartInks.night, Modifier.fillMaxSize(), you = jet, youHeading = 12.0, interactive = false, labelScale = 0.8f, fitRotation = true) }
             // the Taxi page as a phone shows it
             shot(out, "$slug-page", 400, 860, 2f) {
-                Box(Modifier.fillMaxSize().background(Hud.Bg)) {
+                Box(Modifier.fillMaxSize().hudGround()) {
                     TaxiView(f, Modifier.fillMaxSize(), live = TaxiLive(you = jet, heading = 12.0, onGround = true))
                 }
             }

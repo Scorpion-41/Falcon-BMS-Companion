@@ -1,5 +1,8 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import com.bmscompanion.app.ui.components.markBar
+import com.bmscompanion.app.ui.components.bandHead
+import com.bmscompanion.app.ui.components.BandedRows
 import com.bmscompanion.app.ui.theme.hudRound
 import com.bmscompanion.app.ui.components.quietAccent
 import com.bmscompanion.app.ui.components.ruledRow
@@ -49,6 +52,7 @@ import kotlin.math.sin
 import com.bmscompanion.app.ui.components.SectionCard
 import com.bmscompanion.app.ui.components.Tag
 import com.bmscompanion.app.ui.theme.Hud
+import com.bmscompanion.app.ui.theme.ink
 import com.bmscompanion.app.ui.theme.LocalExtra
 
 // Tankers and other support (AWACS, JSTARS, FAC) in one table, like WDP's support board:
@@ -93,8 +97,8 @@ data class SupportAsset(
 data class SupportRadio(val label: String, val uhf: String?, val ch: Int?, val vhf: String?)
 
 /** The tanker's mint and the AWACS's lilac are for a dark map; on the chart they wash out, so they go deeper. */
-val TankerColor: Color get() = if (Hud.onLightMap) Color(0xFF0B7A48) else Color(0xFF6FE3A0)
-val AwacsColor: Color get() = if (Hud.onLightMap) Color(0xFF6A25A8) else Color(0xFFC39BFF)
+val TankerColor: Color get() = if (Hud.lightGround) Color(0xFF0B7A48) else Color(0xFF6FE3A0)
+val AwacsColor: Color get() = if (Hud.lightGround) Color(0xFF6A25A8) else Color(0xFFC39BFF)
 
 /** Map colour of a friendly tanker / AWACS / JSTARS, or null for other aircraft. */
 fun supportColor(c: Contact): Color? = if (c.friendly && c.kind == "air") when (supportRole(c.name)) {
@@ -365,32 +369,33 @@ fun SupportCard(assets: List<SupportAsset>, title: String = "Tankers & support")
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= 520.dp
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (wide) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            val rows = @Composable {
+                if (wide) Row(Modifier.bandHead().fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = if (Hud.onPaper) 0.dp else 4.dp)) {
                     Head("ROLE", 70); Head("CALLSIGN · AIRCRAFT", 0, Modifier.weight(1f)); Head("TACAN", 78); Head("UHF", 96); Head("LOC", 70)
                 }
                 assets.forEach { a -> if (wide) WideRow(a) else CompactRow(a) }
                 if (assets.none { it.role == "Tanker" }) Text(
                     "No tanker in the briefing or in the live traffic. Ask AWACS for \"Vector to nearest tanker\" to get one's TACAN and UHF.",
-                    fontSize = 11.sp, color = Hud.TextFaint, lineHeight = 15.sp,
+                    Modifier.bandHead().padding(top = if (Hud.onPaper) 0.dp else 6.dp), fontSize = 11.sp, color = Hud.TextFaint, lineHeight = 15.sp,
                 )
                 if (assets.any { it.tacanDefault }) Text(
                     "* BMS default tanker TACAN (first tanker 92Y, then 126Y, 125Y…). Tie on with the channel after \"set\". AWACS \"Vector to tanker\" confirms it.",
-                    fontSize = 11.sp, color = Hud.TextFaint, lineHeight = 15.sp,
+                    Modifier.bandHead().padding(top = if (Hud.onPaper) 0.dp else 6.dp), fontSize = 11.sp, color = Hud.TextFaint, lineHeight = 15.sp,
                 )
             }
+            if (Hud.onPaper) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { rows() } else BandedRows(least = 2) { rows() }
         }
     }
 }
 
 @Composable
 private fun Head(text: String, widthDp: Int, modifier: Modifier = Modifier) =
-    Text(text, if (widthDp > 0) modifier.width(widthDp.dp) else modifier, fontSize = 10.sp, color = Hud.TextFaint, fontWeight = FontWeight.SemiBold)
+    Text(text, if (widthDp > 0) modifier.width(widthDp.dp) else modifier, fontSize = 10.sp, color = Hud.LabelFaint, fontWeight = FontWeight.SemiBold)
 
-/** A tanker/AWACS row: flat on screen (hairline, brass bar on yours, the overhaul); on paper the box it always had. */
+/** A tanker/AWACS row: flat on screen (every second one shaded, brass bar on yours); on paper the box it always had. */
 private fun supportRow(yours: Boolean): Modifier =
     if (Hud.onPaper) Modifier.fillMaxWidth().clip(hudRound(10)).background(if (yours) Hud.Amber.copy(alpha = 0.10f) else Hud.Surface2)
-    else Modifier.fillMaxWidth().ruledRow(marked = yours)
+    else Modifier.fillMaxWidth().markBar(yours)
 
 // a role is a word, not a hue (sign-off S2): the panel's dim ink on screen; paper keeps its inks
 private fun roleColor(role: String) = if (Hud.onPaper) (when (role) { "Tanker" -> Hud.Green; "AWACS" -> Hud.Cyan; "JSTARS" -> Hud.Magenta; else -> Hud.Amber }) else Hud.TextDim
@@ -411,18 +416,18 @@ private fun WideRow(a: SupportAsset) {
                 a.aircraft?.let { Text(it, fontSize = 11.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             Column(Modifier.width(78.dp)) {
-                Text((a.tacan ?: "—") + if (a.tacanDefault) "*" else "", style = LocalExtra.current.mono, color = if (a.tacan != null) Hud.Text else Hud.TextFaint)
+                Text((a.tacan ?: "—") + if (a.tacanDefault) "*" else "", style = LocalExtra.current.mono, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = if (a.tacan != null) Hud.Text else Hud.TextFaint)
                 a.tieOn?.let { Text("set $it", fontSize = 10.sp, color = Hud.TextDim) }
             }
             Column(Modifier.width(96.dp)) {
-                Text(a.uhf ?: "—", style = LocalExtra.current.mono, color = if (a.uhf != null) Hud.Text else Hud.TextFaint)
+                Text(a.uhf ?: "—", style = LocalExtra.current.mono, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = if (a.uhf != null) Hud.Text else Hud.TextFaint)
                 listOfNotNull(a.uhfCh?.let { "ch $it" } ?: if (a.uhfChFromPlan) "no preset" else null, a.vhf?.let { "V $it" }).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
                     Text(it, fontSize = 10.sp, color = if (a.uhfChFromPlan) PlanInk else Hud.TextDim, maxLines = 1)
                 }
             }
             Column(Modifier.width(70.dp)) {
                 val loc = a.loc ?: a.stationLoc
-                Text(loc ?: "—", style = LocalExtra.current.mono, color = if (a.loc != null) Hud.Cyan else if (loc != null) Hud.Cyan.copy(alpha = 0.7f) else Hud.TextFaint)
+                Text(loc ?: "—", style = LocalExtra.current.mono, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = if (a.loc != null) Hud.Cyan else if (loc != null) Hud.Cyan.ink(0.7f) else Hud.TextFaint)
                 a.live?.let { Text(flightLevel(it.altFt), fontSize = 10.sp, color = Hud.TextDim) } ?: a.stationLoc?.let { Text("station", fontSize = 10.sp, color = Hud.TextDim) }
             }
         }
@@ -442,7 +447,7 @@ private fun StationLine(a: SupportAsset, modifier: Modifier = Modifier) {
     if (st == null && !a.uhfChFromPlan) return
     Column(modifier) {
         if (st != null) Row {
-            Text("STATION", Modifier.alignByBaseline(), fontSize = 9.sp, color = Hud.TextFaint, fontWeight = FontWeight.SemiBold)
+            Text("STATION", Modifier.alignByBaseline(), fontSize = 9.sp, color = Hud.LabelFaint, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(8.dp))
             Text(st.fromText + (a.stationLoc?.let { " · bullseye $it" } ?: ""), Modifier.alignByBaseline(), fontSize = 11.sp, color = Hud.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -458,12 +463,12 @@ private fun StationLine(a: SupportAsset, modifier: Modifier = Modifier) {
 private fun RadiosLine(a: SupportAsset, modifier: Modifier = Modifier) {
     if (a.radios.isEmpty()) return
     Row(modifier.horizontalScroll(rememberScrollState())) {
-        Text("COMMS", Modifier.alignByBaseline(), fontSize = 9.sp, color = Hud.TextFaint, fontWeight = FontWeight.SemiBold)
+        Text("COMMS", Modifier.alignByBaseline(), fontSize = 9.sp, color = Hud.LabelFaint, fontWeight = FontWeight.SemiBold)
         a.radios.forEach { r ->
             Spacer(Modifier.width(10.dp))
-            Text(r.label, Modifier.alignByBaseline(), fontSize = 11.sp, color = Hud.TextDim)
+            Text(r.label, Modifier.alignByBaseline(), fontSize = 11.sp, color = Hud.Label, fontWeight = com.bmscompanion.app.ui.components.labelWeight())
             Spacer(Modifier.width(4.dp))
-            Text(r.uhf ?: r.vhf ?: "—", Modifier.alignByBaseline(), style = LocalExtra.current.mono.copy(fontSize = 12.sp), color = Hud.Text)
+            Text(r.uhf ?: r.vhf ?: "—", Modifier.alignByBaseline(), style = LocalExtra.current.mono.copy(fontSize = 12.sp), fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = Hud.Text)
             r.ch?.let { Text(" · ch $it", Modifier.alignByBaseline(), fontSize = 11.sp, color = Hud.Text, fontWeight = FontWeight.SemiBold) }
             if (r.uhf != null && r.vhf != null) Text(" · V ${r.vhf}", Modifier.alignByBaseline(), fontSize = 11.sp, color = Hud.TextDim)
         }
@@ -498,8 +503,8 @@ private fun CompactRow(a: SupportAsset) {
 @Composable
 private fun Stat(label: String, value: String, sub: String?, color: Color) {
     Column {
-        Text(label, fontSize = 9.sp, color = Hud.TextFaint, fontWeight = FontWeight.SemiBold)
-        Text(value, style = LocalExtra.current.mono, color = if (value == "—") Hud.TextFaint else color)
+        Text(label, fontSize = 9.sp, color = Hud.LabelFaint, fontWeight = FontWeight.SemiBold)
+        Text(value, style = LocalExtra.current.mono, fontWeight = com.bmscompanion.app.ui.components.valueWeight(), color = if (value == "—") Hud.TextFaint else color)
         sub?.let { Text(it, fontSize = 10.sp, color = Hud.TextDim) }
     }
 }

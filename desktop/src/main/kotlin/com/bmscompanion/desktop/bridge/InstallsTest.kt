@@ -103,7 +103,7 @@ object InstallsTest {
             MapTiles.holdForCheck("korea/relief/9/1/1")
             // folders inside the install read until now follow the switch; one outside it is the pilot's and stays
             val base0 = Bridge.install.baseDir
-            Bridge.update(reapply = false) { it.copy(EzBoardsDir = base0?.let { b -> "$b\\Tools\\EZBoards" }, KneeboardExporterDir = plain.path) }
+            Bridge.update(reapply = false) { it.copy(PicturesDirOverride = base0?.let { b -> "$b\\User\\Pictures" }, KneeboardExporterDir = plain.path) }
             val n0 = Installs.switches
             val (s1, l1) = post("active", "id" to "r:Falcon BMS 4.37")
             check(s1 == 200 && l1?.installs?.firstOrNull { it.active }?.id == "r:Falcon BMS 4.37", "POST active: Falcon BMS 4.37 in use (${l1?.message})")
@@ -113,10 +113,13 @@ object InstallsTest {
             else check(Bridge.install.theater == "Theater437", "and its own key's theater")
             check(Bridge.settings.value.BmsDirOverride.equals(d437.path, true), "kept as the active folder (BmsDirOverride)")
             check(Installs.switches == n0 + 1, "one switch")
-            check(base0 == null || Bridge.settings.value.EzBoardsDir == null, "EZBoards in the last install's Tools is not run for this one (${Bridge.settings.value.EzBoardsDir ?: "none"})")
+            check(base0 == null || Bridge.settings.value.PicturesDirOverride == null, "a folder inside the last install goes back to its default (${Bridge.settings.value.PicturesDirOverride ?: "none"})")
             check(Bridge.settings.value.KneeboardExporterDir.equals(plain.path, true), "a folder outside the last install stays")
             check(MapTiles.heldForCheck() == 0, "the map tiles of the last install are dropped")
             check(RadioLog.reader.file == null, "the radio log's calls of the last install are dropped")
+            // BMS leaves the end of a longer old callsign behind the NUL; what it reads itself stops there
+            check(Installs.regString(byteArrayOf(68, 97, 122, 0, 116, 111, 0)) == "Daz" && Installs.regString("Viper\u0000x ") == "Viper" && Installs.regString("Korea KTO ") == "Korea KTO",
+                "a registry text ends at its first NUL")
             val i1 = info()
             check(i1?.bms?.install == "Falcon BMS 4.37" && (i1.bms.installs) >= 3 && i1.bms.baseDir.equals(d437.path, true), "/api/info names it (${i1?.bms?.installs} installs)")
             check(post("active", "id" to "r:Falcon BMS 4.37").let { it.first == 200 && it.second?.message?.contains("already") == true } && Installs.switches == n0 + 1,
@@ -181,8 +184,7 @@ object InstallsTest {
             if (started) runCatching { Bridge.stop() }
             runCatching { root.deleteRecursively() }
         }
-        // (an empty EZBoards folder is filled in from the install read whenever settings are applied: the program's own doing)
-        check(Bridge.settings.value.copy(EzBoardsDir = was.EzBoardsDir) == was, "the settings are as they were")
+        check(Bridge.settings.value == was, "the settings are as they were")
     }
 
     /** A cartridge held in memory, answering the DTC page as the PC does; [text] is what the install read now holds. */

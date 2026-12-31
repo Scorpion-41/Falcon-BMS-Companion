@@ -2,6 +2,7 @@
 
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -124,7 +125,7 @@ object BrowserOutcome {
 
             // ---------------------------------------------------------------- 2. the list
             line("== 2. The list (This PC, the bridge on the copy)")
-            Bridge.update { it.copy(BmsDirOverride = root.path, AutoEzBoardsOnPrint = false, EzBoardsDir = null) }
+            Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = false) }
             Bridge.startForCheck()
             MissionLink.useThisPc()
             MissionLink.acquire(); acquired++
@@ -563,7 +564,7 @@ object BrowserOutcome {
                 ImageComposeScene(w, h, Density(1f), coroutineContext = ui) {
                     // the app's own theme, as every window has it (text fields take their colours from it)
                     com.bmscompanion.app.ui.theme.BmsTheme {
-                        Box(Modifier.fillMaxSize().background(Hud.Bg)) {
+                        Box(Modifier.fillMaxSize().hudGround()) {
                             if (planner) Planner()
                             PlannerWindowHost()
                         }

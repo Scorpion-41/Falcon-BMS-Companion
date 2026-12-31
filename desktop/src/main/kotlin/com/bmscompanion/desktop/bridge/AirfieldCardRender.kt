@@ -2,6 +2,7 @@
 
 package com.bmscompanion.desktop.bridge
 
+import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,7 +55,7 @@ import kotlin.math.sin
 /**
  * `--airfieldcardrender <out folder>` — the Mission map's airfield card (MissionFieldCard), headless, at a phone
  * (400 x 800 dp), a tablet (1280 x 800) and a PC window (1600 x 1000), with the mission of the settings' BMS folder (a
- * copy; EZBoards mode's `/api/mission`, read only): the flight's take-off field, else Osan with All airfields on.
+ * copy; BMS briefing mode's `/api/mission`, read only): the flight's take-off field, else Osan with All airfields on.
  * Per size: (1) a tap on the field's symbol opens its card (not STPT 1, which sits on it), the card's picture, and its
  * place — on a phone a sheet over at most 62 % of the map, elsewhere a card floating over the map, not covering it;
  * (2) a tap on nothing closes it; (3) close in, where the field is drawn as its diagram, a tap on a runway half a mile
@@ -137,7 +138,7 @@ internal object AirfieldCardRender {
                             LocalConfiguration provides Configuration(wDp, hDp),
                         ) {
                             val nav = rememberNavController()
-                            BmsTheme { Box(Modifier.fillMaxSize().background(Hud.Bg)) { MissionMapPane(MissionEnv(nav, theater, airports), st, sel, { sel = it }, {}) } }
+                            BmsTheme { Box(Modifier.fillMaxSize().hudGround()) { MissionMapPane(MissionEnv(nav, theater, airports), st, sel, { sel = it }, {}) } }
                         }
                     }
                 }

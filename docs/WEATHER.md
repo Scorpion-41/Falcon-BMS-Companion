@@ -78,13 +78,13 @@ campaign is not known. A TE changes at its schedule's times (the stock ones abou
 Every reader takes a snapshot, which decides the order: **choose the weather and save it in BMS before PRINT and
 before the Planner's Open mission…**.
 
-- **PRINT**: `Weather.b` words the weather BMS has loaded at that moment. In EZBoards mode the Mission section (the
-  Briefing page, the Dashboard's WEATHER card, the VR boards) and EZBoards read only that `briefing.txt`.
+- **PRINT**: `Weather.b` words the weather BMS has loaded at that moment. In BMS briefing mode the Mission section (the
+  Briefing page, the Dashboard's WEATHER card, the VR boards) and the briefing pages read only that `briefing.txt`.
 - **The Planner's card** (DataCard, ATIS, weather list, Force QNH, the Performance page's take-off weather): a file
   Reload WX picked, until another mission; else the save's own `.twx`, read again at every Open mission and Pick a
   flight from the save's own theater, when no printed briefing of the same flight gives weather or when the `.twx` was
   saved after that PRINT with other weather; else the printed briefing, with the `.twx`'s QNH (WDP-PORT.md D68).
-- **WDP mode's Populate from Planner**: when the snapshot carries BMS's printed briefing of the same flight, its
+- **Planner mode's Populate from Planner**: when the snapshot carries BMS's printed briefing of the same flight, its
   weather, unless the save's `.twx` was saved after that PRINT with other weather (the card's rule); else the save's
   `.twx` read the same way into the snapshot's weather table (`SaveWeather.kt`), with the QNH. The PC notes the
   file's time (`Populated.changed`), but no screen says it changed: Populate again after saving new weather.
@@ -291,7 +291,7 @@ campaign save, and WeatherGen's own template admits "most of the below doesn't w
 The Weather tab has two pages: **Mission weather**, first, and **Make weather**, the generator (below). Mission weather
 is read only and shows, on every device, the weather the mission flies, drawn over the theater with the route, the
 flight's airfields and the target on top. The PC reads it (`GET /api/weather/mission`, docs/PROTOCOL.md) from the save
-BMS flies — in EZBoards mode the newest save of the theater and the printed flight in it, in WDP mode the populated save
+BMS flies — in BMS briefing mode the newest save of the theater and the printed flight in it, in Planner mode the populated save
 and flight — through the same reading of its `.twx` as the Planner's card and Populate (*Who reads the weather*).
 
 - **Map Model**: the save's own `<save>.fmap`; with MAPS AUTO UPDATE on, the update map in force at the save's clock

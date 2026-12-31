@@ -7,8 +7,8 @@ The Planner (Mission → Planner) is **WDP for Falcon BMS 4.38.1**: it runs on a
 the PC rather than only on the Windows machine beside the sim, and it is made for one version of the sim. Nothing here
 is claimed as BMS Companion's own: where a page computes something WDP computes, it computes what his program
 computes, and the About page, the Planner's own strip ("WDP by Falcas") and the last page of its Guide say whose work
-it is. The Planner works in the Mission section's **WDP mode** (the switch at the top of the section): in EZBoards mode
-it is greyed out, and what it plans reaches the rest of the app only through **Populate from Planner**.
+it is. The Planner works in the Mission section's **Planner mode** (the switch on Mission → Plan): in BMS briefing mode
+it is not offered, and what it plans reaches the rest of the app only through **Populate from Planner**.
 
 If you maintain the Planner, four rules decide what goes where.
 
@@ -94,7 +94,7 @@ the port.
 | The briefing texts of a save with no printed briefing (situation, ROE, emergency, intel) | `CampaignBriefing`: the logic of BMS's own briefing scripts (`Data/Campaign/*.b`) over the theater's `Strings.txt`; intel as WDP's `FillMissionBriefing` lists it | — (WDP showed the team's motto) |
 | Theaters and their folders (campaign, objects, 3D data) | BMS's theater definitions, `theater.lst` + each `.tdf` (`Theaters`) | WDP's folder-name guess (D49) |
 | Tanker, AWACS and JSTARS TACAN, UHF, location | the same support list as the Briefing page (`supportAssets`); a save's own tracks with the half cell (D43) | WDP's campaign reader |
-| The cockpit kneeboard pages | **Upd Kneeboard**: drawn on the device, written by the PC in each file's own format (`Dds.kt`, `KneeboardPrint.kt`); the Mission set (Briefing + Weather, DataCard, Coordination Card) on pages 1, 2 and 3 in WDP mode, where EZBoards is paused (on the first three pages EZBoards does not claim in EZBoards mode) | WDP's DevIL writer (D36, D47) |
+| The cockpit kneeboard pages | **Upd Kneeboard**: drawn on the device, written by the PC in each file's own format (`Dds.kt`, `KneeboardPrint.kt`); the Mission set (Briefing + Weather, DataCard, Coordination Card) on pages 1, 2 and 3 in Planner mode, where PRINT makes no pages (in BMS briefing mode the pages PRINT makes are left alone and none of the Planner's is offered) | WDP's DevIL writer (D36, D47) |
 | A picture on a kneeboard page (WDP's **Browse Picture**, "Selected Picture") | **Browse picture…**: the Open picture window on the BMS PC (`PcFiles`, WDP's title and its jpg/png/bmp/dds types after one showing all four, starting at the half's own picture, else the last picture, else the Falcon BMS folder), a preview read by the PC and sent as a PNG (`/api/files/picture`, `PictureFile.kt`: ImageIO; `.dds` in DXT1-DXT5 or any uncompressed masked layout, as DevIL reads them), a chooser with the page number, **← Insert left** / **Insert right →** and Cancel. **Printed by the PC from the file itself** (`KbHalf.picture`), stretched over the half at the page's full size, as WDP resizes the file to 1021 x 2046 without keeping its shape (`cntDataCard.cs:47281-47295`, `:47364-47378`); read again at each print, and a file gone by then leaves its half as it is with the reason. A half set to another kind keeps its picture (WDP's `m_Left[n].File`), so its **Picture…** reopens the chooser on it; the plan and every half's picture are kept on the device between launches, as WDP's Setup.ini keeps `[Kneeboard]` `Left1-16`/`LeftFile1-16` (`fclsMain.cs:9398-9428`, `:10292-10378`). **Deliberate differences**: the picture covers the whole 1024 x 2048 half, where WDP draws it at (2,1) and leaves a rim of the old page; transparent parts print white, where WDP blends the picture over the old page; a CMYK JPEG, which GDI+ reads and Java does not, is refused with a sentence saying to save it as RGB | WDP's `Image.FromFile` / DevIL on its own disk (`fclsKneeboardMulti.cs:2676-2860`) |
 | Latitude and longitude | WDP's own grid over the terrain BMS flies the theater on (`Theater.projection`: size, centre, heightmap length), which is BMS's own figure (D26); the Falklands: `Theater.txt`'s projection string | WDP's lookup of the terrain (none for Korea TvT) |
 | Aircraft, stores, weights, pylons and racks | the app's aircraft and weapon data, the mission theater's own: its variant of the jet, and each store's weight, drag and fuel, the pylons and racks and the conformal tanks from `data/wdp/racks.json` (`wdpracks.mjs`) | — (WDP read the same files of the running theater; the app had no racks) |
@@ -452,7 +452,7 @@ toolbar always says which:
   it). **Back to BMS briefing**, in Open mission… and Pick a flight, returns to it.
 
 Either way the Planner reads **BMS's own files** (`MissionLink.bmsFiles`, `/api/mission?source=bms`), never the
-snapshot WDP mode serves to the Mission section, or it would plan the last Populate instead of the files.
+snapshot Planner mode serves to the Mission section, or it would plan the last Populate instead of the files.
 
 `WdpMission` carries the mission to every wired page (`WdpWiring.onMission`): the steerpoint table slot by slot
 (`slots`, by the pilot's answer to WDP's Precision STPT question, `precision`, D45 — Yes: the cartridge's slot when it
@@ -662,9 +662,9 @@ the child windows are `DtcDialogs.kt`. The Planner is for 4.38.1 only, so none o
   Save DTC does: at once, with no question, nothing to switch on and no backup copy (the user's decision; the 1.3.8
   test builds' one-time copy into `User/Config/BMS Companion Backup/` and its switch are gone, and a folder they left
   is never read); temporary file and atomic move; errors come back to the page. `--cartridgetest <folder with a copy> out.txt`.
-- **After a save the kneeboards are behind.** In EZBoards mode a save that wrote the file answers with **Generate
-  now**, the Kneeboards page's GENERATE NOW, when EZBoards is set up on the PC; it never runs by itself. In WDP mode it
-  offers nothing of the kind (EZBoards is suspended there; the cockpit kneeboards are Upd Kneeboard's).
+- **After a save the kneeboards are behind.** In BMS briefing mode the PC makes the briefing pages again by itself when
+  the saved cartridge changes what they say (`PageMaker.outdated`). In Planner mode nothing is made by itself: the
+  cockpit kneeboards are Upd Kneeboard's, pressed again.
 - **Clear asks** (D50), and a save that would set a placed point to zero asks once. The lamps and the Save to DTC
   count follow real edits: a press that changed nothing (Rebuild on an untouched list, Apply on an unchanged point,
   Clear All on an empty table) no longer turns them red; Clear All PPTs leaves empty slots empty rather than writing
@@ -908,9 +908,9 @@ of its own, the same on every page (`WdpScreen.kt`):
   Target List (`fclsAtoTargetList`) → the Planner's **ATO Targets** page, the last tab (`WdpPage.ATO`, a page of the
   app's own like the Map; `AtoTargetListWindow.kt`: `AtoTargetsPage`, `AtoTargetList.open` turns to it;
   `/api/campaign/atotargets`, D67): the same two lists and twelve columns, with the real latitudes and longitudes.
-- **Populate from Planner** (the Mission section in WDP mode) takes the flight of the save open in the Planner, the
+- **Populate from Planner** (the Mission section in Planner mode) takes the flight of the save open in the Planner, the
   cartridge **as saved** and the attack; edits not saved are asked about first. It replaced the Send to Mission button
-  of the first 1.3.8 builds, which laid a plan over BMS's briefing: in WDP mode the Mission section is the plan.
+  of the first 1.3.8 builds, which laid a plan over BMS's briefing: in Planner mode the Mission section is the plan.
 - **The Planner needs the PC**: on a phone, a tablet or in a browser that is not linked, it shows a note with Setup
   and the Guide instead of the pages, and the pages come back with the link.
 - **The Guide** (`PlannerGuideText.kt`): the evening from BMS to the cockpit (the Steps' ten lines in short, then step

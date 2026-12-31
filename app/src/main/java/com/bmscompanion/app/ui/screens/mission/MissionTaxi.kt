@@ -1,6 +1,9 @@
 package com.bmscompanion.app.ui.screens.mission
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.airfield.Airfield
@@ -130,6 +134,41 @@ private fun MissionTaxiBody(env: MissionEnv) {
         on = info?.radio?.state.let { it == com.bmscompanion.app.data.mission.RadioLogStatus.LIVE || it == com.bmscompanion.app.data.mission.RadioLogStatus.WAITING },
         periodMs = 2000,
     )
+}
+
+/**
+ * The Dashboard's one line while the jet stands on a ramp spot: "ON SPOT 40 · OSAN AB", a tap opens the Taxi page. The
+ * field, the network and the 220 ft are the Taxi page's own rules ([routeForPosition]), so both say the same number.
+ * Nothing on a ship (its spots carry no numbers the deck crew uses), rolling, in the air or between spots.
+ */
+@Composable
+internal fun SpotLine(env: MissionEnv, live: com.bmscompanion.app.data.mission.Live?, onTaxi: () -> Unit) {
+    val jet = live?.takeIf { it.flying && it.gsKts < 30 && (it.x != 0.0 || it.y != 0.0) } ?: return
+    val set = env.theater?.airfieldSet ?: return
+    val index by produceState(emptyMap<String, String>(), set) { value = Repo.airfieldIndex(set) }
+    // standing still, the position moves by inches: rounded, so the search runs once a stand
+    val px = (jet.x / 20).toInt(); val py = (jet.y / 20).toInt()
+    val airport = remember(env.set, index, px, py) {
+        env.set?.airports.orEmpty().filter { index.containsKey(it.id.toString()) }
+            .minByOrNull { hypot(it.x - jet.x, it.y - jet.y) }?.takeIf { hypot(it.x - jet.x, it.y - jet.y) < 4 * 6076 }
+    } ?: return
+    val field by produceState<Airfield?>(null, set, airport.id) { value = Repo.airfield(set, airport.id) }
+    val spot = remember(field, px, py) {
+        val f = field?.takeIf { it.ship == null } ?: return@remember null
+        val (e, n) = fieldOffset(f, jet.x, jet.y) ?: return@remember null
+        val route = com.bmscompanion.app.data.airfield.routeForPosition(f, e, n) ?: return@remember null
+        com.bmscompanion.app.data.airfield.TaxiNet(f, route).nearestSpot(e, n)?.takeIf { it.second < 220 }?.first?.n
+    } ?: return
+    androidx.compose.foundation.layout.Row(
+        Modifier.padding(top = 6.dp).clickable(onClick = onTaxi), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.bmscompanion.app.ui.components.Lamp(Hud.Green, on = true)
+        androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+        Text(
+            "ON SPOT ${com.bmscompanion.app.data.airfield.spotLabel(spot)} · ${airport.name.uppercase(java.util.Locale.US)} · TAXI ›",
+            style = com.bmscompanion.app.ui.theme.LocalExtra.current.legend.copy(fontSize = 13.sp), color = Hud.Text, maxLines = 1,
+        )
+    }
 }
 
 /**

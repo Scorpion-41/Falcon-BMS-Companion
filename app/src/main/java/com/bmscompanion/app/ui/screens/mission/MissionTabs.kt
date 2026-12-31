@@ -127,9 +127,9 @@ enum class MissionTab(val label: String, val icon: ImageVector, val short: Strin
 
     /**
      * Weapon Delivery Planner, Falcas's program ported into the app (docs/WDP-PORT.md): the same pages,
-     * read out of his own layout, running on the phone, the tablet, the browser and the PC alike. It works in **WDP
-     * mode** only: in EZBoards mode its page is not offered at all ([plannerHiddenNow]: no key on the Plan bar, Home's
-     * Go to row or anywhere else; a request for it opens Kneeboards). The SOURCE switch is the way to WDP mode.
+     * read out of his own layout, running on the phone, the tablet, the browser and the PC alike. It works in **Planner
+     * mode** only: in BMS briefing mode its page is not offered at all ([plannerHiddenNow]: no key on the Plan bar, Home's
+     * Go to row or anywhere else; a request for it opens Kneeboards). The SOURCE switch is the way to Planner mode.
      */
     PLANNER("Planner", Icons.Default.Calculate),
 
@@ -162,7 +162,7 @@ enum class MissionGroup(val label: String, val icon: ImageVector, val all: List<
     BRIEF("Brief", Icons.Default.Article, listOf(MissionTab.BRIEF, MissionTab.COMMS, MissionTab.WEATHER, MissionTab.COCKPIT, MissionTab.FILES)),
     FLY("Fly", Icons.Default.Flight, listOf(MissionTab.DASH, MissionTab.MAP, MissionTab.TAXI, MissionTab.RADIO, MissionTab.AWACS));
 
-    /** The pages shown now (AWACS, Radio and Files follow their prefs; the Planner only outside EZBoards mode). */
+    /** The pages shown now (AWACS, Radio and Files follow their prefs; the Planner only outside BMS briefing mode). */
     val tabs: List<MissionTab> get() = all.filter { it in missionTabs }
 
     companion object {
@@ -183,7 +183,7 @@ object MissionNav {
         if (!loaded) {
             loaded = true
             val raw = Repo.getString("mission_tab")?.let { s -> MissionTab.entries.firstOrNull { it.name == s } }
-            // the Planner left open in WDP mode, read back in EZBoards mode: Plan's Kneeboards page instead
+            // the Planner left open in Planner mode, read back in BMS briefing mode: Plan's Kneeboards page instead
             var saved = raw?.takeIf { it in missionTabs } ?: MissionTab.BOARDS.takeIf { raw == MissionTab.PLANNER }
             // the generator was the Weather page's second page until the overhaul (`weather_tab_page` 1): read once
             if (Repo.getInt("weather_tab_page", 0) == 1) {
@@ -207,7 +207,7 @@ object MissionNav {
     }
 
     /**
-     * A rail press on a group: the page used last in it, else its first. The Planner is passed over in EZBoards mode
+     * A rail press on a group: the page used last in it, else its first. The Planner is passed over in BMS briefing mode
      * (Plan opens on the Kneeboards page then): it is not offered there ([plannerHiddenNow]).
      */
     fun openGroup(g: MissionGroup, wdp: Boolean) {
@@ -250,7 +250,7 @@ object MissionNav {
 }
 
 /**
- * The Mission views that show the mission itself, and so show [NotPopulatedPane] instead in WDP mode before the first
+ * The Mission views that show the mission itself, and so show [NotPopulatedPane] instead in Planner mode before the first
  * Populate from Planner: nothing of the printed briefing may stand in for the Planner's flight. Kneeboards keeps its
  * page (the cockpit pages and the printer); Weather and the Planner are not views of it.
  */
@@ -288,9 +288,9 @@ object MissionTabPrefs {
 }
 
 /**
- * The Planner's page is not offered while the PC says the Mission section is in EZBoards mode (the owner's request: in
+ * The Planner's page is not offered while the PC says the Mission section is in BMS briefing mode (the owner's request: in
  * one mode nothing that belongs only to the other). Unknown (not linked yet) keeps it: there the Planner says it needs
- * the link ([com.bmscompanion.app.ui.screens.wdp.WdpPane]), and a section reopened on it in WDP mode stays on it.
+ * the link ([com.bmscompanion.app.ui.screens.wdp.WdpPane]), and a section reopened on it in Planner mode stays on it.
  * Read from [MissionLink.info]: every list of pages (the Mission bar, Home) is drawn by a composable that collects it.
  */
 val plannerHiddenNow: Boolean get() = MissionLink.info.value?.mission?.let { !it.wdp } == true
@@ -321,7 +321,7 @@ fun rememberMissionEnv(nav: NavHostController): MissionEnv {
     val theaterName by androidx.compose.runtime.remember {
         androidx.compose.runtime.derivedStateOf {
             val info = infoState.value
-            // WDP mode's snapshot is of the save's own theater, which need not be the one Falcon BMS is set to
+            // Planner mode's snapshot is of the save's own theater, which need not be the one Falcon BMS is set to
             val populatedIn = missionState.value?.populated?.theater?.takeIf { info.wdpMode && it.isNotBlank() }
             populatedIn ?: info?.bms?.theater ?: liveState.value?.theater
         }
@@ -397,23 +397,23 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
         focusVersion++
         onTab(MissionTab.MAP)
     }
-    // EZBoards mode: the Planner is not offered there ([plannerHiddenNow]). A page asked for by name (a link, a rail
+    // BMS briefing mode: the Planner is not offered there ([plannerHiddenNow]). A page asked for by name (a link, a rail
     // shortcut, another device) is shown as asked, except the Planner, which opens Plan's Kneeboards page instead; so
-    // does a section on the Planner when the mode becomes (or turns out to be) EZBoards
+    // does a section on the Planner when the mode becomes (or turns out to be) BMS briefing mode
     val pendingTab = MissionTabRequest.pending
     val mode = info?.mission?.mode
     // the Radio tab shows by itself while the PC has BMS's debug log (RadioTabPrefs)
     LaunchedEffect(info?.radio?.state) { com.bmscompanion.app.data.mission.RadioFeed.noteInfo(info) }
     LaunchedEffect(pendingTab, mode, tab) {
         if (com.bmscompanion.app.ui.Kneeboard.on) return@LaunchedEffect
-        val ez = mode == MissionMode.EZBOARDS
+        val briefing = mode == MissionMode.BRIEFING
         val want = MissionTabRequest.take()
-        val next = if (want != null && ez && want == MissionTab.PLANNER) MissionTab.BOARDS else want
+        val next = if (want != null && briefing && want == MissionTab.PLANNER) MissionTab.BOARDS else want
         if (next != null) {
             if (next != tab) onTab(next)
-        } else if (ez && tab == MissionTab.PLANNER) onTab(MissionTab.BOARDS)
+        } else if (briefing && tab == MissionTab.PLANNER) onTab(MissionTab.BOARDS)
     }
-    // WDP mode before the first Populate: one empty state on every view of the mission, nothing else
+    // Planner mode before the first Populate: one empty state on every view of the mission, nothing else
     if (tab in missionViewTabs && mission?.awaitingPopulate == true) { NotPopulatedPane(onTab); return }
     // the last radio calls under every page but the Radio page itself (RadioStripPrefs; off until chosen)
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
@@ -436,7 +436,7 @@ fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> U
         MissionTab.WEATHER -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env, make = false)
         MissionTab.WXMAKE -> com.bmscompanion.app.ui.screens.editor.WeatherEditorPane(env, make = true)
         MissionTab.COCKPIT -> CockpitPagesPane(env, onSetup = { env.nav.goSetup(com.bmscompanion.app.ui.screens.SetupPage.BMS) })
-        // (in EZBoards mode the page is on its way to Kneeboards, above: nothing is drawn for that frame)
+        // (in BMS briefing mode the page is on its way to Kneeboards, above: nothing is drawn for that frame)
         MissionTab.PLANNER -> if (info == null || info.wdpMode) {
             // the Plan bar above says what the Mission section shows while online: row B need not say it again
             val linkNow by MissionLink.state.collectAsState()
@@ -469,7 +469,7 @@ fun AcmiReminder(modifier: Modifier = Modifier) {
     val missing = i.tacview.enabled && live?.flying == true && !streaming
     if (!missing || dismissed.value) return
     Row(
-        modifier.clip(RoundedCornerShape(3.dp)).background(Hud.Bg.copy(alpha = 0.92f)).border(1.dp, Hud.Caution.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
+        modifier.clip(RoundedCornerShape(3.dp)).background(Hud.veil(Hud.Bg, 0.92f)).border(1.dp, Hud.Caution.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
             .padding(start = 10.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -508,7 +508,7 @@ fun AcmiCenterNotice(modifier: Modifier = Modifier, onSetup: (() -> Unit)? = nul
     val shape = RoundedCornerShape(3.dp)
     Column(
         modifier.widthIn(max = 440.dp)
-            .background(Hud.Bg.copy(alpha = 0.94f), shape)
+            .background(Hud.veil(Hud.Bg, 0.94f), shape)
             .border(1.dp, Hud.OutlineStrong, shape)
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
@@ -553,7 +553,7 @@ private fun NoticeLamp(label: String, state: String, ink: Color, lit: Boolean) {
 @Composable
 fun OverlayPill(text: String, color: Color = Hud.Text, modifier: Modifier = Modifier) {
     Text(
-        text, modifier.clip(hudRound(8)).background(Hud.Bg.copy(alpha = 0.82f)).border(1.dp, Hud.Outline.copy(alpha = 0.7f), hudRound(8)).padding(horizontal = 8.dp, vertical = 4.dp),
+        text, modifier.clip(hudRound(8)).background(Hud.veil(Hud.Bg, 0.82f)).border(1.dp, Hud.Outline.copy(alpha = 0.7f), hudRound(8)).padding(horizontal = 8.dp, vertical = 4.dp),
         color = color, style = LocalExtra.current.monoSmall, maxLines = 1,
     )
 }
