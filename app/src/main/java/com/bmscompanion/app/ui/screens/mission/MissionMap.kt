@@ -622,7 +622,7 @@ fun LiveMap(
                     legs.takeIf { it.size >= 2 }?.first()?.let { com.bmscompanion.app.data.wdp.DtcFromMission.Pt(it.x, it.y) },
                     legs.takeIf { it.size >= 2 }?.last()?.let { com.bmscompanion.app.data.wdp.DtcFromMission.Pt(it.x, it.y) },
                     trackInk(t.role), t.yours,
-                    if (MapLayers.labels) trackLabel(t.callsign ?: t.role.uppercase(), asset?.tacan, t.yours) else null, names,
+                    if (MapLayers.labels) trackLabel(t.callsign ?: t.role.uppercase(), asset?.let { it.tieOn ?: it.tacan }, t.yours) else null, names,
                 )
             }
 

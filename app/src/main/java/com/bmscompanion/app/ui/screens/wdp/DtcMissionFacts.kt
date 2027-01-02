@@ -83,7 +83,13 @@ internal object DtcMissionFacts {
             .filter { !it.tacan.isNullOrBlank() }.associate { norm(it.callsign) to it.tacan!! }
         fun tacanOf(call: String, a: com.bmscompanion.app.ui.screens.mission.SupportAsset?): Pair<String?, String?> {
             val own = saveTacan[norm(call)]
-            val m = own?.let { TACAN.find(it) } ?: return a?.tacan to a?.tieOn
+            val m = own?.let { TACAN.find(it) }
+            if (m == null) {
+                // BMS's default is the tanker's own channel; what the briefing prints is the receiver's (turned back here)
+                val said = a?.tacan?.let { TACAN.find(it) }
+                if (said == null || a.tieOn != null) return a?.tacan to a?.tieOn
+                return "${DtcFromMission.tieOn(said.groupValues[1].toInt())}${said.groupValues[2]}" to "${said.groupValues[1].toInt()}${said.groupValues[2]}"
+            }
             val ch = m.groupValues[1].toInt()
             return "$ch${m.groupValues[2]}" to "${DtcFromMission.tieOn(ch)}${m.groupValues[2]}"
         }

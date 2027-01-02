@@ -120,8 +120,11 @@ fun CommandSection(@Suppress("UNUSED_PARAMETER") nav: NavHostController?, local:
 /** Opens [file] in the background; the section shows it when it is read (or the reason in a dialog). */
 internal suspend fun openFile(file: File) {
     CommandSession.opening = file.name
-    val got = withContext(Dispatchers.IO) { CmdDocument.open(file, CommandSession.rootOverride) }
-    CommandSession.opening = null
+    val got = try {
+        withContext(Dispatchers.IO) { CmdDocument.open(file, CommandSession.rootOverride) }
+    } finally {
+        CommandSession.opening = null
+    }
     got.onSuccess { d ->
         CommandSession.selection.clear()
         CommandSession.doc = d
@@ -130,6 +133,13 @@ internal suspend fun openFile(file: File) {
         CommandSession.status = "${file.name}: ${d.world.objectives.size} objectives, ${d.world.units.size} units." +
             (d.world.notes.firstOrNull()?.let { "  $it" } ?: "")
     }.onFailure { CommandSession.error = "${file.name} could not be opened: ${it.message ?: it.javaClass.simpleName}" }
+}
+
+/** Opens [file] as the pilot asked, after a question when the file open now has edits not saved. */
+internal fun askOpen(file: File) {
+    if (CommandSession.opening != null) return
+    if (CommandSession.doc?.editing?.unsaved == true) CommandSession.openAsked = file
+    else CommandSession.scope.launch { openFile(file) }
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
@@ -150,7 +160,7 @@ private fun CommandWorkspace() {
                 val data = event.dragData() as? DragData.FilesList ?: return false
                 val f = data.readFiles().mapNotNull { runCatching { File(java.net.URI(it)) }.getOrNull() }
                     .firstOrNull { it.extension.lowercase() in setOf("cam", "tac", "trn") } ?: return false
-                scope.launch { openFile(f) }
+                askOpen(f)
                 return true
             }
         }
@@ -190,7 +200,7 @@ private fun CommandWorkspace() {
                 }
             },
     ) {
-        Toolbar(doc, onOpen = { CommandSession.openWindow = true }, onSaveAs = { saveAs = true }, onConfirm = { confirm = it }, onUndo = ::undo, onRedo = ::redo, scope = scope)
+        Toolbar(doc, onOpen = { CommandSession.openWindow = true }, onSaveAs = { saveAs = true }, onConfirm = { confirm = it }, onUndo = ::undo, onRedo = ::redo)
         PageStrip(doc)
         Rule(0.5f)
         if (doc == null) {
@@ -207,6 +217,18 @@ private fun CommandWorkspace() {
     if (CommandSession.openWindow) OpenWindow(onClose = { CommandSession.openWindow = false })
     if (saveAs && doc?.editing != null) SaveAsDialog(doc, doc.editing!!, onClose = { saveAs = false })
     confirm?.let { c -> ConfirmDialog(c, onClose = { confirm = null }) }
+    CommandSession.openAsked?.let { f ->
+        val again = f == doc?.file
+        ConfirmDialog(
+            Confirm(
+                if (again) "Read ${f.name} again?" else "Open ${f.name}?",
+                "${doc?.file?.name ?: "The open file"} has edits that are not saved. They are lost when " +
+                    (if (again) "it is read again from disk" else "another file is opened") + "; Save as… keeps them in a copy.",
+                if (again) "Read it again" else "Open it", danger = true,
+            ) { CommandSession.scope.launch { openFile(f) }; null },
+            onClose = { CommandSession.openAsked = null },
+        )
+    }
     if (doc != null) { val octx = remember(doc, mapState, CommandSession.version) { CmdContext(doc, CommandSession.selection, mapState) }; CommandSlots.overlays.forEach { it(octx) } }
     CommandSession.error?.let { msg ->
         AlertDialog(
@@ -287,7 +309,7 @@ private fun SaveAsDialog(doc: CmdDocument, e: CmdEditing, onClose: () -> Unit) {
 @Composable
 private fun Toolbar(
     doc: CmdDocument?, onOpen: () -> Unit, onSaveAs: () -> Unit, onConfirm: (Confirm) -> Unit,
-    onUndo: () -> Unit, onRedo: () -> Unit, scope: kotlinx.coroutines.CoroutineScope,
+    onUndo: () -> Unit, onRedo: () -> Unit,
 ) {
     val e = doc?.editing
     // (read so an edit, an undo or a save draws the buttons again: the edit log is not Compose state)
@@ -295,17 +317,17 @@ private fun Toolbar(
     Strip(Hud.Surface.copy(alpha = 0.75f)) {
         DeskButton("Open…", tip = "Open a campaign, TE or training of any theater  (Ctrl+O; or drop a file on the window)") { onOpen() }
         DeskButton(
-            "Save as…", enabled = e != null, strong = e != null && e.editCount > 0,
+            "Save as…", enabled = e != null, strong = e != null && e.unsaved,
             tip = if (e == null) "Saving comes with the editor, which is not in this build yet: the file is shown read only." else "Save a copy with your edits  (Ctrl+S)",
         ) { onSaveAs() }
         val over = e?.overwriteRefusal
         DeskButton(
-            "Overwrite…", enabled = e != null && over == null && e.editCount > 0,
+            "Overwrite…", enabled = e != null && over == null && e.unsaved,
             tip = over ?: if (e == null) "Comes with the editor." else "Write your edits into ${doc.file.name} itself (asks first)",
         ) {
             if (e != null) onConfirm(
                 Confirm(
-                    "Overwrite ${doc.file.name}?", "Your ${e.editCount} edit${if (e.editCount == 1) "" else "s"} will be written into ${doc.file.name} itself, " +
+                    "Overwrite ${doc.file.name}?", (if (e.editCount == 0) "The file as it was before your edits" else "Your ${e.editCount} edit${if (e.editCount == 1) "" else "s"}") + " will be written into ${doc.file.name} itself, " +
                         "in ${doc.file.parentFile?.name ?: "its folder"}. " +
                         (if (e.editingStart) "BMS's original stays in BMS Companion Backup\\Command beside it (Restore BMS's original puts it back)."
                         else "The file as it is now is not kept. Save as… keeps it and writes a copy instead."),
@@ -317,8 +339,8 @@ private fun Toolbar(
         DeskButton("Undo", enabled = e?.canUndo == true, tip = e?.undoName?.let { "Undo: $it  (Ctrl+Z)" } ?: "Undo  (Ctrl+Z)") { onUndo() }
         DeskButton("Redo", enabled = e?.canRedo == true, tip = e?.redoName?.let { "Redo: $it  (Ctrl+Y)" } ?: "Redo  (Ctrl+Y)") { onRedo() }
         VRule()
-        DeskButton("Reload", enabled = doc != null, tip = "Read the file again from disk (edits not saved are dropped)") {
-            if (doc != null) scope.launch { openFile(doc.file) }
+        DeskButton("Reload", enabled = doc != null, tip = "Read the file again from disk (asks first when there are edits not saved)") {
+            if (doc != null) askOpen(doc.file)
         }
         VRule()
         Identity(doc, onConfirm)

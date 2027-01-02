@@ -66,7 +66,7 @@ internal object TeamRelations {
     /**
      * The teams of the campaign BMS is flying, read again only when the save changes.
      *
-     * The save is the one the planned tracks come from ([PlannedRoutes.sourceFor]): the newest settled campaign save or
+     * The save is the one the planned tracks come from ([PlannedRoutes.missionSource]): the one that holds the printed flight, else the newest settled campaign save or
      * engagement in the current theater's own campaign folder, as its theater definition names it, never a start.
      * Folder guessing read Korea's alliances out of `Add-On Korea TvT`'s start (GREFOR against YELFOR) whatever
      * campaign was being flown in the base theater.
@@ -77,7 +77,7 @@ internal object TeamRelations {
         if (theater == lookedFor && now - lookedAt < RELOOK_MS) return cached
         lookedAt = now
         lookedFor = theater
-        val source = PlannedRoutes.sourceFor(install, theater) ?: return emptyList<Team>().also { cached = it; cacheKey = null }
+        val source = PlannedRoutes.missionSource(install, theater) ?: return emptyList<Team>().also { cached = it; cacheKey = null }
         val key = "${source.file.path}|${source.file.lastModified()}|${source.file.length()}"
         if (key == cacheKey) return cached
         val teams = runCatching { read(source.file) }.getOrDefault(emptyList())

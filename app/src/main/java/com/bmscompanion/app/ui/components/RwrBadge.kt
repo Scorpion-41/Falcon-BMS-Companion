@@ -76,7 +76,7 @@ fun rwrParts(symbol: String): List<String> {
 @Composable
 private fun alternating(parts: List<String>): String {
     if (parts.size < 2) return parts.first()
-    val i by produceState(0, parts) { while (true) { delay(650); value = (value + 1) % parts.size } }
+    val i by produceState(0, parts) { while (true) { delay(650); com.bmscompanion.app.data.AppVisible.await(); value = (value + 1) % parts.size } }
     return parts[i % parts.size]
 }
 
@@ -177,7 +177,9 @@ private fun DrawScope.drawCode(tm: androidx.compose.ui.text.TextMeasurer, code: 
 @Composable
 fun RwrSymbolGlyph(symbol: String, size: Dp = 40.dp, color: Color = com.bmscompanion.app.ui.theme.Hud.Green) {
     val s = symbol.lowercase()
-    val tick by produceState(0) { while (true) { delay(400); value++ } }
+    // only the symbols that flash, pulse or alternate redraw
+    val moves = s.startsWith("flashing") || s.startsWith("pulsing") || rwrParts(symbol.replace(" / ", "/")).size > 1
+    val tick by produceState(0, moves) { while (moves) { delay(400); com.bmscompanion.app.data.AppVisible.await(); value++ } }
     val on = tick % 2 == 0
     val parts = remember(symbol) { rwrParts(symbol.replace(" / ", "/")) }
     // an ALR-93 symbol in that RWR's cyan, as its badges are everywhere else

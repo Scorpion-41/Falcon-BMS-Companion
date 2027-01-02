@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -122,8 +123,14 @@ fun HomeScreen(nav: NavHostController) {
     val medium = isMedium()
     val go = remember(nav) { HomeGo(nav) }
     val linked = link is LinkState.Online && info != null
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        HomeHero(index, go, if (medium) 250.dp else 200.dp)
+    // every touch and mouse move on the page, counted for the banner (it rests when there are none for a while)
+    val touched = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    Column(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial); touched.intValue++ } }
+        }.verticalScroll(rememberScrollState()),
+    ) {
+        HomeHero(index, go, if (medium) 250.dp else 200.dp, touched)
         Column(Modifier.padding(horizontal = if (medium) 16.dp else 12.dp)) {
             ContentColumn(maxWidth = 1100.dp) {
                 SearchAndTheater(go, isWide())
@@ -158,7 +165,7 @@ private class HomeGo(val nav: NavHostController) {
  * the top. Still when the PC asked for easy graphics ([com.bmscompanion.app.data.Perf.easy]).
  */
 @Composable
-private fun HomeHero(index: DataIndex?, go: HomeGo, height: androidx.compose.ui.unit.Dp) {
+private fun HomeHero(index: DataIndex?, go: HomeGo, height: androidx.compose.ui.unit.Dp, touched: androidx.compose.runtime.IntState) {
     val theaters = index?.theaters.orEmpty()
     val nodes = remember(theaters) {
         theaters.filter { it.listed }.mapNotNull { t ->
@@ -177,7 +184,7 @@ private fun HomeHero(index: DataIndex?, go: HomeGo, height: androidx.compose.ui.
     // a fade runs through the colours between its ends: towards transparent black it smears a grey band over any look but Dark
     val clear = if (Hud.screenLight || Hud.screenOlive) bg.copy(alpha = 0f) else Color.Transparent
     Box(Modifier.fillMaxWidth().height(height)) {
-        WorldNetBackdrop(nodes, focus, Modifier.fillMaxSize(), animate = !com.bmscompanion.app.data.Perf.easy)
+        WorldNetBackdrop(nodes, focus, Modifier.fillMaxSize(), animate = !com.bmscompanion.app.data.Perf.easy, touched = touched)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to bg.copy(alpha = 0.92f), 0.42f to bg.copy(alpha = 0.25f), 0.7f to clear)))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.55f to clear, 1f to bg)))
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -201,7 +208,7 @@ private fun HomeHero(index: DataIndex?, go: HomeGo, height: androidx.compose.ui.
 /** UTC as the sim keeps it, hh:mm:ssZ, ticking (no time zones needed: the browser has none). */
 @Composable
 private fun ZuluNow() {
-    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(1000); com.bmscompanion.app.data.AppVisible.await() } }
     val d = (now / 1000) % 86400
     fun two(v: Long) = v.toString().padStart(2, '0')
     Text("ZULU ${two(d / 3600)}:${two(d / 60 % 60)}:${two(d % 60)}", fontFamily = Mono, fontSize = 11.sp, color = Hud.TextDim, maxLines = 1)

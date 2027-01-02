@@ -917,8 +917,10 @@ private fun SavePanel(
                     Hud.TextDim,
                 )
                 ActionButton(if (busy) "Copying…" else if (wx.stockMaps) "Back up this theater and enable" else "Enable this theater", enabled = !busy) {
-                    call { MissionLink.weatherBackUp(wx.id).also { reload() } }
+                    call { MissionLink.weatherBackUp(wx.id).also { if (it != null && it.error == null) reload() } }
                 }
+                error?.let { Note(it, Hud.Red) }
+                if (noAnswer) Note("The PC did not answer. Check the connection and try again.", Hud.Red)
             }
             else -> {
                 val mapName = "BMSC " + name.trim().ifEmpty { "<name>" }
@@ -982,7 +984,7 @@ private fun SavePanel(
                                 scope.launch {
                                     val r = pcSavedParams(wx.id, m.removeSuffix(".fmap"))
                                     if (r == null) {
-                                        openNote = "The PC has no settings kept with $m (a map written by an earlier version keeps none)."
+                                        openNote = "The PC sent no settings for $m: a map written by an earlier version has none, or the PC did not answer."
                                     } else {
                                         st.params = r.second
                                         st.origin = WxOrigin.Pc(r.first)

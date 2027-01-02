@@ -384,6 +384,13 @@ fun saveMissionTab(t: MissionTab) {
  */
 @Composable
 fun MissionTabContent(tab: MissionTab, env: MissionEnv, onTab: (MissionTab) -> Unit) {
+    // the pages that follow the jet read it four times a second; the others have a clock, a fuel figure or a frequency
+    com.bmscompanion.app.data.mission.LiveWanted(
+        when (tab) {
+            MissionTab.DASH, MissionTab.MAP, MissionTab.TAXI, MissionTab.AWACS -> com.bmscompanion.app.data.mission.LiveNeed.FULL
+            else -> com.bmscompanion.app.data.mission.LiveNeed.SLOW
+        },
+    )
     val mapState = rememberMapState()
     // a new mission or a switch of mode (MissionEpoch) clears the selection and the AWACS tools of the last one
     var mapSel by remember(MissionEpoch.n) { mutableStateOf<MapSel?>(null) }

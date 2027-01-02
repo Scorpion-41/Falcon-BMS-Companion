@@ -76,13 +76,16 @@ object FilesHtml {
             if (txt.text.isNotBlank()) {
                 out += when {
                     heading > 0 -> Heading(heading, txt)
-                    itemMarker != null -> Item(txt, itemMarker!!, (lists.size - 1).coerceAtLeast(0))
+                    // the marker stands at the item's first line only; its further paragraphs are indented under it
+                    itemMarker != null -> Item(txt, itemMarker!!, (lists.size - 1).coerceAtLeast(0)).also { itemMarker = "" }
                     else -> Para(txt, pre = pre > 0, quote = quote > 0)
                 }
             }
             b = AnnotatedString.Builder()
             pushed = 0
         }
+        /** In a table's cell a new block is a new word, not a new line: "Weight" and "500 lb" must not run together. */
+        fun gap() { cell?.let { c -> if (lastChar()?.isWhitespace() == false) c.append(' ') } }
         fun endRow() {
             cell?.let { c -> row?.add(trimmed(c.toAnnotatedString())) }
             cell = null
@@ -101,16 +104,19 @@ object FilesHtml {
             when (name) {
                 "br" -> if (cell != null) cell!!.append(' ') else { if (pre > 0) b.append('\n') else flush() }
                 "hr" -> { flush(); out += Rule }
-                "h1", "h2", "h3", "h4", "h5", "h6" -> { flush(); heading = if (closing) 0 else name[1] - '0' }
+                "h1", "h2", "h3", "h4", "h5", "h6" -> if (cell != null) gap() else { flush(); heading = if (closing) 0 else name[1] - '0' }
                 "pre" -> { flush(); pre = if (closing) (pre - 1).coerceAtLeast(0) else pre + 1 }
                 "blockquote" -> { flush(); quote = if (closing) (quote - 1).coerceAtLeast(0) else quote + 1 }
                 "ul", "ol" -> {
-                    flush(); itemMarker = null
+                    flush(); gap()
                     if (closing) { if (lists.isNotEmpty()) lists.removeAt(lists.size - 1) } else lists += (name == "ol") to 0
+                    // after a list inside an item, the rest is still that item's
+                    itemMarker = if (closing && lists.isNotEmpty() && cell == null) "" else null
                 }
                 "li" -> {
-                    flush()
+                    flush(); gap()
                     if (closing) itemMarker = null
+                    else if (cell != null) cell!!.append("• ")
                     else {
                         val k = lists.size - 1
                         itemMarker = if (k >= 0 && lists[k].first) {
@@ -154,7 +160,7 @@ object FilesHtml {
                         if (into === b && pushed > 0) pushed--
                     }
                 }
-                else -> if (name in BLOCKS) { if (cell == null) flush() }
+                else -> if (name in BLOCKS) { if (cell == null) flush() else gap() }
             }
         }
         text(src.substring(at))

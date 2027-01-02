@@ -49,6 +49,7 @@ import com.bmscompanion.app.ui.screens.wdp.WdpSession
 import com.bmscompanion.app.ui.screens.wdp.plannerMission
 import com.bmscompanion.app.ui.screens.wdp.plannerTheater
 import com.bmscompanion.app.ui.theme.Hud
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -663,7 +664,7 @@ object PrintPagesOutcome {
             check(stage.until(30_000) { MissionLink.state.value is LinkState.Online && s.state != null && !s.loading }, "the Print window is up with the link")
             // the pages read again in Planner mode (the window holds one plan per mode and asks for the Planner's flight's
             // targets in Planner mode only, 1.4.1): the state it had was read in BMS briefing mode
-            stage.onUi { runBlocking { s.load() } }
+            stage.load { s.load() }
             // the Planner mode's own plan (one per mode) still holds part 1's pages: only page 10 is printed here
             stage.onUi { s.leaveAll() }
             check(s.wdpMode(), "the window has the pages of Planner mode", "${s.state?.mode}")
@@ -815,10 +816,8 @@ object PrintPagesOutcome {
 
     private fun shaTree(root: File): Map<String, String> =
         root.walkTopDown().filter { it.isFile }.associate { f ->
-            // streamed: a copy holding BMS's 2 GB HeightMap.raw does not fit in a byte array
-            val md = MessageDigest.getInstance("SHA-256")
-            f.inputStream().use { s -> val buf = ByteArray(1 shl 16); while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
-            f.relativeTo(root).invariantSeparatorsPath to md.digest().joinToString("") { "%02x".format(it) }
+            // (terrain of a gigabyte or two, nothing the window writes: its size and time say enough)
+            f.relativeTo(root).invariantSeparatorsPath to if (f.length() > 64L shl 20) "${f.length()} ${f.lastModified()}" else sha(f.readBytes())
         }
 
     /** A scene of its own, whose composition, frames and coroutines all run on one thread, as a window's do. */
@@ -842,6 +841,12 @@ object PrintPagesOutcome {
 
         fun frames(n: Int, sleepMs: Long = 15) = repeat(n) { frame().close(); Thread.sleep(sleepMs) }
 
+        /** [block] on the UI thread as the window runs it: a load waits for one under way, which needs the thread free. */
+        fun load(block: suspend () -> Unit) {
+            val job = kotlinx.coroutines.CoroutineScope(ui).launch { block() }
+            check(until(120_000) { job.isCompleted }) { "a load did not end in two minutes" }
+        }
+
         fun until(timeoutMs: Long, cond: () -> Boolean): Boolean {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < timeoutMs) {
@@ -861,7 +866,8 @@ object PrintPagesOutcome {
 
         override fun close() {
             runCatching { onUi { scene.close() } }
-            exec.shutdown()
+            // a read the scene cancelled still has to end on this thread (its "loading" taken off), as on the app's own
+            exec.schedule({ exec.shutdown() }, 60, java.util.concurrent.TimeUnit.SECONDS)
         }
     }
 

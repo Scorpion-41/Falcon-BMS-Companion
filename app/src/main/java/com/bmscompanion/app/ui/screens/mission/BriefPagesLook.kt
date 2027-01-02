@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,8 @@ import com.bmscompanion.app.ui.theme.hudGround
 import com.bmscompanion.app.ui.theme.hudPlate
 import com.bmscompanion.app.ui.theme.LocalExtra
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * How the briefing pages look (1.5.1, [BriefDesign]): the five designs as pictures of the pilot's own two pages, light or
@@ -170,11 +173,20 @@ private fun LookChoices(pages: PagesStatus, briefing: BriefingStatus?, dark: Boo
  */
 @Composable
 private fun PageNumber(page: Int) {
-    var n by remember(page) { mutableStateOf(page) }
-    val now by rememberUpdatedState(n)
-    val sent by rememberUpdatedState(page)
-    LaunchedEffect(n) { if (n != page) { delay(900); MissionLink.setPagesLook(page = n) } }
-    DisposableEffect(Unit) { onDispose { if (now != sent) MissionLink.setPagesLook(page = now) } }
+    // the pilot's number until the PC has taken it: the PC's answer to an earlier press must not undo a later one
+    var picked by remember { mutableStateOf<Int?>(null) }
+    val n = picked ?: page
+    val pcs = rememberUpdatedState(page)
+    LaunchedEffect(picked) {
+        val p = picked ?: return@LaunchedEffect
+        if (p != pcs.value) {
+            delay(900)
+            MissionLink.setPagesLook(page = p)
+            withTimeoutOrNull(6_000) { snapshotFlow { pcs.value }.first { it == p } }
+        }
+        picked = null
+    }
+    DisposableEffect(Unit) { onDispose { picked?.let { p -> if (p != pcs.value) MissionLink.setPagesLook(page = p) } } }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Kneeboard page", color = Hud.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -184,9 +196,9 @@ private fun PageNumber(page: Int) {
             )
         }
         Spacer(Modifier.width(12.dp))
-        Step(Icons.Default.Remove, "Page before", n > 1, "Kneeboards/PageDown") { n-- }
+        Step(Icons.Default.Remove, "Page before", n > 1, "Kneeboards/PageDown") { picked = n - 1 }
         Text("$n", Modifier.width(40.dp), color = Hud.Text, style = LocalExtra.current.mono, textAlign = TextAlign.Center)
-        Step(Icons.Default.Add, "Page after", n < 16, "Kneeboards/PageUp") { n++ }
+        Step(Icons.Default.Add, "Page after", n < 16, "Kneeboards/PageUp") { picked = n + 1 }
     }
 }
 

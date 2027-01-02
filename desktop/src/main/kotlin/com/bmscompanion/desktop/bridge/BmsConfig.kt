@@ -115,6 +115,9 @@ class BmsConfig(private val install: BmsInstall) {
         profiles = (1..3).map { n -> profileFile(kind, n)?.isFile == true },
     )
 
+    /** The cfg files byte for byte: a folder name with an accent in them is 8-bit text, which UTF-8 would spoil. */
+    private val TEXT = Charsets.ISO_8859_1
+
     /** Profile 1 if the marker cannot be read: a missing note means nothing has been switched. */
     private fun selected(kind: Kind): Int = attempt({ 1 }) {
         markerFile(kind)?.takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull()?.coerceIn(1, 3) ?: 1
@@ -177,7 +180,7 @@ class BmsConfig(private val install: BmsInstall) {
                 ?: return@attempt CfgFile(kind.id, n, emptyList(), error)
             val lines = ArrayList<CfgLine>()
             var belowLauncher = false
-            for (raw in f.readLines()) {
+            for (raw in f.readLines(TEXT)) {
                 if (isMark(raw)) { belowLauncher = true; continue }
                 val m = SET.matchEntire(raw.trim()) ?: continue
                 lines += CfgLine(m.groupValues[1], m.groupValues[2], belowLauncher)
@@ -198,9 +201,10 @@ class BmsConfig(private val install: BmsInstall) {
     fun set(kind: Kind, profile: Int, key: String, value: String?): CfgFile =
         attempt({ read(kind, profile, it) }) {
             if (!key.matches(Regex("[A-Za-z0-9_]{1,64}"))) return@attempt read(kind, profile, "\"$key\" is not a setting name.")
+            if (value != null && !TEXT.newEncoder().canEncode(value)) return@attempt read(kind, profile, "Falcon BMS's config cannot hold a letter of that text: nothing was written.")
             val f = profileFile(kind, profile)?.takeIf { it.isFile }
                 ?: return@attempt read(kind, profile, "That profile has no file yet — press the backup button first.")
-            writeSafely(f, edited(f.readText(), key, value?.trim()?.takeIf { it.isNotEmpty() && '\n' !in it }))
+            writeSafely(f, edited(f.readText(TEXT), key, value?.trim()?.takeIf { it.isNotEmpty() && '\n' !in it }))
             if (selected(kind) == profile) apply(kind, profile)
             read(kind, profile)
         }
@@ -247,7 +251,7 @@ class BmsConfig(private val install: BmsInstall) {
         fun scan(f: File?, onLine: (key: String, value: String, belowMark: Boolean) -> Unit) {
             if (f == null || !f.isFile) return
             var below = false
-            for (raw in f.readLines()) {
+            for (raw in f.readLines(TEXT)) {
                 if (isMark(raw)) { below = true; continue }
                 val m = SET.matchEntire(raw.trim()) ?: continue
                 onLine(m.groupValues[1], m.groupValues[2].trim('"'), below)
@@ -281,7 +285,7 @@ class BmsConfig(private val install: BmsInstall) {
         var ipv6 = false
         for (f in listOfNotNull(File(dir, "Falcon BMS.cfg"), active(Kind.USER))) {
             if (!f.isFile) continue
-            for (raw in f.readLines()) {
+            for (raw in f.readLines(TEXT)) {
                 val m = SET.matchEntire(raw.trim()) ?: continue
                 val v = m.groupValues[2]
                 when (m.groupValues[1]) {
@@ -304,7 +308,7 @@ class BmsConfig(private val install: BmsInstall) {
     private fun writeSafely(file: File, text: String) {
         val tmp = File(file.parentFile, file.name + ".bmsc-new")
         try {
-            tmp.writeText(text)
+            tmp.writeText(text, TEXT)
             val from = tmp.toPath()
             val to = file.toPath()
             try {
@@ -361,8 +365,8 @@ class BmsConfig(private val install: BmsInstall) {
         val from = profileFile(kind, profile)?.takeIf { it.isFile } ?: return
         val to = active(kind) ?: return
         // the launcher's block belongs to the install, not to the profile, so it stays where it is
-        val keep = to.takeIf { it.isFile }?.readText()?.let { fromMark(it) }
-        val body = untilMark(from.readText())
+        val keep = to.takeIf { it.isFile }?.readText(TEXT)?.let { fromMark(it) }
+        val body = untilMark(from.readText(TEXT))
         writeSafely(to, if (keep == null) body else body.trimEnd() + "\r\n\r\n" + keep)
     }
 
@@ -383,7 +387,7 @@ class BmsConfig(private val install: BmsInstall) {
         val src = profileFile(kind, from)?.takeIf { it.isFile }
             ?: return@attempt read(kind, to, "Profile $from has no file to copy from.")
         val dst = profileFile(kind, to) ?: return@attempt read(kind, to, "Profile $to has no file yet.")
-        if (src.path != dst.path) writeSafely(dst, src.readText())
+        if (src.path != dst.path) writeSafely(dst, src.readText(TEXT))
         if (selected(kind) == to) apply(kind, to)
         read(kind, to)
     }
@@ -393,7 +397,7 @@ class BmsConfig(private val install: BmsInstall) {
         val orig = original(kind)?.takeIf { it.isFile }
             ?: return@attempt read(kind, profile, "There is no backup of that file to go back to.")
         val dst = profileFile(kind, profile) ?: return@attempt read(kind, profile, "Profile $profile has no file yet.")
-        writeSafely(dst, orig.readText())
+        writeSafely(dst, orig.readText(TEXT))
         if (selected(kind) == profile) apply(kind, profile)
         read(kind, profile)
     }

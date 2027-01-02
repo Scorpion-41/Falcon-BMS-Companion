@@ -68,6 +68,12 @@ internal fun ColumnScope.F15SitLinesWindow(onClose: () -> Unit) {
     LaunchedEffect(reload) {
         busy = true
         val c = runCatching { MissionLink.cartridge() }.getOrNull()
+        if ((c == null || !c.available) && lines.isNotEmpty()) {
+            // the PC did not answer: what was read before, and the pilot's changes to it, stay
+            status = c?.error ?: "Your cartridge could not be read from the PC. The lines below are as they were."
+            busy = false
+            return@LaunchedEffect
+        }
         text = c?.text; file = c?.file
         lines.clear(); lines.addAll(F15SitLines.read(c?.text))
         status = when {
@@ -123,14 +129,16 @@ internal fun ColumnScope.F15SitLinesWindow(onClose: () -> Unit) {
         PlannerButton("Read the cartridge", probe = "SitLines/Read", enabled = !busy) { reload++ }
         PlannerButton(if (busy) "Saving…" else "Save to DTC", probe = "SitLines/Save", primary = dirty, enabled = !busy && text != null) {
             busy = true
+            // what is sent: a line changed while the PC writes is still to be saved
+            val sent = lines.toList()
             scope.launch {
-                val r = runCatching { MissionLink.cartridgeSave(null, F15SitLines.edits(lines.toList())) }.getOrNull()
+                val r = runCatching { MissionLink.cartridgeSave(null, F15SitLines.edits(sent)) }.getOrNull()
                 status = when {
                     r == null -> "Not saved: the PC could not be reached."
                     r.error != null -> "Not saved: ${r.error}"
                     else -> "${r.file ?: file}: the SIT lines are saved. LOAD the cartridge in BMS's DTC window to fly them."
                 }
-                if (r?.error == null && r != null) { text = r.text; dirty = false }
+                if (r?.error == null && r != null) { text = r.text; dirty = lines.toList() != sent }
                 busy = false
             }
         }

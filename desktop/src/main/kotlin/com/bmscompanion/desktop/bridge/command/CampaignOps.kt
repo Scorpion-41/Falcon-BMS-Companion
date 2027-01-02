@@ -139,6 +139,8 @@ object CampaignOps {
         val model = h.squadInfo.firstOrNull() ?: return null
         val si = model.copy()
         si.id = s.id; si.descriptionIndex = s.type - 100; si.nameId = s.nameId; si.campId = s.campId
+        si.country = s.owner; si.specialty = s.specialty; si.squadronPath = s.squadronPatch
+        si.airbaseIcon = doc.objective(s.airbaseId)?.let { UnitClasses.of(doc).ocdOf(it)?.icon } ?: 0
         si.flags = s.unitFlags; si.texSet = s.texSet; si.currentStrength = rosterTotal(s.roster)
         val base = doc.objective(s.airbaseId)
         val north = base?.simNorth?.takeIf { it.isFinite() && it != 0.0 } ?: ((s.y + 0.5) * CampaignArchive.FEET_PER_CELL)
@@ -254,7 +256,7 @@ object CampaignOps {
     fun pilotUsageFromSquadrons(doc: CommandSave): IntArray {
         val n = doc.plt?.pilots?.size ?: 0
         val out = IntArray(n)
-        for (s in doc.squadrons) for (p in s.pilots) if (p.pilotId in 0 until n && p.status != 0) out[p.pilotId]++
+        for (s in doc.squadrons) for (p in s.pilots) if (p.pilotId in 0 until n) out[p.pilotId]++
         return out
     }
 

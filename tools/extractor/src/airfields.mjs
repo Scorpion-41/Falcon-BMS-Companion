@@ -32,6 +32,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { parseRecords, findFileCI, DATA, num, ocdDir } from './util.mjs';
+import { endPairs } from './airports.mjs';
 import { fieldTriangles, pavementShapes } from './pavement.mjs';
 import { shipShapes } from './ships.mjs';
 import { modelFootprint, placeFootprint } from './footprint.mjs';
@@ -405,8 +406,9 @@ function buildRunways(headers, points, ends) {
   };
   return headers.filter((h) => h.type === RUNWAY_HEADER).map((h) => {
     const slice = points.slice(h.first, h.first + h.count);
-    const corners = slice.filter((p) => p.type === TYPE.RUNWAY_EDGE).slice(0, 4);
-    if (corners.length < 4) return null;
+    const edge = slice.filter((p) => p.type === TYPE.RUNWAY_EDGE).slice(0, 4);
+    if (edge.length < 4) return null;
+    const corners = endPairs(edge);
     const a = mid(corners[0], corners[1]);
     const b = mid(corners[2], corners[3]);
     return {

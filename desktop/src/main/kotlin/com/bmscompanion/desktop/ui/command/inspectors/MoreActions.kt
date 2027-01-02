@@ -122,7 +122,6 @@ object ObjectiveAddDelete {
     /** Opens the save's start in the section (asking first when the save has edits not saved), then offers to edit it. */
     fun openStart(ctx: CmdContext) {
         val start = startOf(ctx) ?: run { ctx.say(refusal(ctx) ?: "This file has no start to open."); return }
-        val n = ctx.doc.editing?.editCount ?: 0
         val go: () -> String? = {
             CoroutineScope(Dispatchers.Main).launch {
                 openFile(start)
@@ -143,9 +142,9 @@ object ObjectiveAddDelete {
             }
             null
         }
-        if (n > 0) EdDialogs.ask = EdAsk(
+        if (ctx.doc.editing?.unsaved == true) EdDialogs.ask = EdAsk(
             "Open ${start.name}?",
-            "${ctx.doc.file.name} has $n edit${if (n == 1) "" else "s"} not saved: they are lost when its start is opened (Save as… first to keep them).",
+            "${ctx.doc.file.name} has edits not saved: they are lost when its start is opened (Save as… first to keep them).",
             "Open the start", danger = true, run = go,
         ) else go()
     }

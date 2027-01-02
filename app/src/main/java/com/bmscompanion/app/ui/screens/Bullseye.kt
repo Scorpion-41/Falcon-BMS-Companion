@@ -228,6 +228,7 @@ fun BullseyeScreen(nav: NavHostController) {
     if (m == null) {
         GameMenu(level, { level = it; Repo.putInt("bullseye_level", it.ordinal) }, onBack = { nav.popBackStack() }) { mode = it }
     } else {
+        androidx.activity.compose.BackHandler { mode = null }
         GamePlay(m, level) { mode = null }
     }
 }
@@ -267,7 +268,7 @@ private fun GameMenu(level: Level, onLevel: (Level) -> Unit, onBack: () -> Unit,
                 }
                 }
                 com.bmscompanion.app.ui.components.CollapsibleCard("Bullseye basics", accent = Hud.Green, preview = "A bullseye is a pre-briefed reference point. Positions are called as BEARING/RANGE FROM the bullseye…") {
-                    Paragraph("A bullseye is a pre-briefed reference point. Positions are called as BEARING/RANGE FROM the bullseye (e.g. “BULLSEYE 270/35” = 35 nm west of it). BRAA is bearing/range/altitude/aspect FROM YOUR JET. In BMS bearings are true and magnetic variation is 0°, so the HSD, HUD and calls agree.")
+                    Paragraph("A bullseye is a pre-briefed reference point. Positions are called as BEARING/RANGE FROM the bullseye (e.g. “BULLSEYE 270/35” = 35 nm west of it). BRAA is bearing/range/altitude/aspect FROM YOUR JET. This trainer measures every bearing from one north; in the jet the HSD and HUD show magnetic bearings, which differ from true by the theater's variation.")
                     Spacer(Modifier.height(6.dp))
                     Paragraph("Quick math: reciprocal = ±180°. Beam = threat bearing ±90°. Clock → bearing = heading + clock×30°. For BRAA from two bullseye positions, picture both points and read the vector between them.", Hud.TextDim)
                 }

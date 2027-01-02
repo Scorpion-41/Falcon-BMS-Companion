@@ -107,6 +107,9 @@ private object AndroidMesh {
     private val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply { color = android.graphics.Color.WHITE }
     private var soft: android.graphics.Bitmap? = null
 
+    /** `Platform.releaseMesh`: the texture and the software picture let go (the Hangar was left). */
+    fun release() { heldTexture = null; shader = null; soft = null; paint.shader = null }
+
     private fun shaderOf(t: androidx.compose.ui.graphics.ImageBitmap): android.graphics.BitmapShader? {
         if (t === heldTexture) return shader
         val bmp = runCatching { t.asAndroidBitmap() }.getOrNull() ?: return null
@@ -147,8 +150,13 @@ class MainActivity : ComponentActivity() {
     /** Old tablets run out of heap quickly: hand the cached images back when Android asks for memory. */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_RUNNING_LOW) Repo.trimBitmaps()
+        // the app left the screen, or Android is short of memory: everything that only saves time goes back
+        if (level >= TRIM_MEMORY_UI_HIDDEN) com.bmscompanion.app.data.MemoryCare.trim("Android asked ($level)")
+        else if (level >= TRIM_MEMORY_RUNNING_LOW) Repo.trimBitmaps()
     }
+
+    override fun onStart() { super.onStart(); com.bmscompanion.app.data.AppVisible.set(true) }
+    override fun onStop() { com.bmscompanion.app.data.AppVisible.set(false); super.onStop() }
 
     /** Setup › Display's text size as this activity was made with it (1 = the device's own density). */
     private var densityFactor = 1f
@@ -229,6 +237,9 @@ class MainActivity : ComponentActivity() {
         Platform.encodeJpeg = ::jpegOf
         Platform.decodeImage = ::imageOf
         Platform.drawMesh = AndroidMesh::draw
+        Platform.releaseMesh = AndroidMesh::release
+        com.bmscompanion.app.data.MemoryCare.onTrim("labels") { com.bmscompanion.app.ui.components.TextSprites.clear() }
+        com.bmscompanion.app.data.MemoryCare.after = { Runtime.getRuntime().gc() } // the pictures' memory is freed with their Java halves
         Platform.imageFromArgb = { argb, w, h ->
             runCatching { android.graphics.Bitmap.createBitmap(argb, w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap() }.getOrNull()
         }

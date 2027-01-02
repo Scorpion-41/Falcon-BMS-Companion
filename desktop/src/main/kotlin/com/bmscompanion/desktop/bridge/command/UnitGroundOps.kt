@@ -122,9 +122,11 @@ object GroundOps {
             else -> UnitEdit.refuse("a squadron's base is an airbase or a carrier")
         }
         if (base is CmdObjective && !AirOps.allied(doc, sq.owner, doc.ownerNow(base))) UnitEdit.refuse("${objName(doc, base)} belongs to a team not allied to the squadron's")
-        val old = sq.airbaseId
+        // an off-map squadron's flights leave from and land at the squadron itself, not at a base
+        val old = setOf(sq.airbaseId, sq.id)
         val now = doc.cmp?.currentTime ?: 0L
-        val wasAway = offMap(doc, sq) || doc.unit(old) is CmdTaskForce
+        val away = offMap(doc, sq)
+        val wasAway = away || doc.unit(sq.airbaseId) is CmdTaskForce
         touch(sq)
         sq.airbaseId = id; sq.x = cell.first; sq.y = cell.second
         // NoPlan on a carrier; taken off only when it was there for an off-map base or a carrier (one chosen for an airbase stays)
@@ -133,11 +135,13 @@ object GroundOps {
             touch(f)
             val w0 = f.waypoints[0]
             w0.gridX = cell.first; w0.gridY = cell.second
-            if (w0.targetId == old || !w0.hasTarget) w0.setTarget(id, 255)
-            w0.designated.forEach { if (it.id == old) it.id = id }
+            if (away) w0.gridZ = 0 // (an off-map flight's route begins and ends in the air)
+            if (w0.targetId in old || !w0.hasTarget) w0.setTarget(id, 255)
+            w0.designated.forEach { if (it.id in old) it.id = id }
             if (w0.depart >= now) { f.x = cell.first; f.y = cell.second }
-            for (w in f.waypoints.drop(1)) if (w.action == AirOps.ACTION_LAND && (w.targetId == old || !w.hasTarget)) {
-                w.gridX = cell.first; w.gridY = cell.second; w.setTarget(id, 255); w.designated.forEach { if (it.id == old) it.id = id }
+            for (w in f.waypoints.drop(1)) if (w.action == AirOps.ACTION_LAND && (w.targetId in old || !w.hasTarget)) {
+                w.gridX = cell.first; w.gridY = cell.second; if (away) w.gridZ = 0
+                w.setTarget(id, 255); w.designated.forEach { if (it.id in old) it.id = id }
             }
         }
         syncInfo(this, sq, baseName = name, icon = icon)
@@ -239,9 +243,7 @@ object GroundOps {
         cls.storesTemplate(newType)?.let { fillStores(sq, it) }
         for (f in flights) {
             touch(f)
-            f.type = ft!!; f.entityType = ft
-            f.roster = AirOps.flightRoster(cls, ft, f.aircraft.coerceAtLeast(1))
-            f.loadouts.clear(); f.loadouts += cls.bareLoadout(ft)
+            AirOps.refit(cls, f, ft!!)
         }
         syncInfo(this, sq)
     }

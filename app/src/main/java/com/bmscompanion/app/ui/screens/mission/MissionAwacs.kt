@@ -104,7 +104,7 @@ fun MissionAwacsPane(env: MissionEnv, aw: AwacsState, onOpenTab: (MissionTab) ->
     val all = contacts?.contacts.orEmpty()
     LaunchedEffect(contacts) { contacts?.let { aw.sample(it.contacts, it.t) } }
     val receivedAt = remember(contacts) { System.currentTimeMillis() }
-    val now by produceState(System.currentTimeMillis()) { while (true) { delay(250); value = System.currentTimeMillis() } }
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(250); com.bmscompanion.app.data.AppVisible.await(); value = System.currentTimeMillis() } }
     val dtH = ((now - receivedAt).coerceIn(0, 3000)) / 3_600_000.0
     val tracks = remember(all, now) {
         all.filter { it.kind != "bullseye" }.map { c ->
@@ -666,7 +666,7 @@ private fun CalcPanel(aw: AwacsState) {
             val h = dist / gs
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigStat("TIME", String.format(Locale.US, "%d:%02d", (h * 60).toInt() / 60, (h * 60).roundToInt() % 60), Modifier.weight(1f), Hud.Cyan)
+                BigStat("TIME", String.format(Locale.US, "%d:%02d", (h * 60).roundToInt() / 60, (h * 60).roundToInt() % 60), Modifier.weight(1f), Hud.Cyan)
                 BigStat("FUEL", "%,d".format(Locale.US, (h * ff).toInt()), Modifier.weight(1f), sub = "lb")
                 BigStat("WITH RESERVE", "%,d".format(Locale.US, (h * ff + res).toInt()), Modifier.weight(1f), Hud.Amber, sub = "lb")
             }

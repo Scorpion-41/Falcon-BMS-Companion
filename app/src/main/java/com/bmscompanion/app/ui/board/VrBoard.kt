@@ -252,6 +252,14 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
     }
     val cfg = config
     val board = cfg?.slots?.firstOrNull { it.n == slot }
+    // a board of print asks for nothing live; five boards in a headset used to read the jet twenty times a second
+    com.bmscompanion.app.data.mission.LiveWanted(
+        when (board?.let { BoardKind.of(it.kind) }) {
+            BoardKind.MAP, BoardKind.LIVETAXI, BoardKind.PICTURE -> com.bmscompanion.app.data.mission.LiveNeed.FULL
+            null, BoardKind.HARM, BoardKind.EXPORTED, BoardKind.NOTES, BoardKind.COCKPIT -> com.bmscompanion.app.data.mission.LiveNeed.NONE
+            else -> com.bmscompanion.app.data.mission.LiveNeed.SLOW
+        },
+    )
     LaunchedEffect(cfg?.night, cfg?.print) {
         cfg ?: return@LaunchedEffect
         Kneeboard.useNight(cfg.night)
@@ -354,6 +362,7 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
             canDraw || drawing -> { Kneeboard.setDraw?.invoke(false); drawing = false }
         }
     }
+    val keepsDrawing = rememberUpdatedState(drawBoard) // (the loop below outlives a change of the board's options)
     LaunchedEffect(slot, want) {
         var showing = 0
         var announce = false
@@ -361,7 +370,7 @@ fun VrBoardScreen(nav: NavHostController, slot: Int) {
         while (true) {
             delay(150)
             val turned = Kneeboard.takePage?.invoke() ?: -1
-            if (turned >= 0 && drawing && !drawBoard) {
+            if (turned >= 0 && drawing && !keepsDrawing.value) {
                 Kneeboard.setDraw?.invoke(false)
                 drawing = false
                 penEnded = true
@@ -1009,7 +1018,7 @@ private fun supportPages(env: MissionEnv): List<BoardPage> {
             Chips(
                 listOfNotNull(
                     a.tacan?.let { "TACAN" to it + if (a.tacanDefault) "*" else "" },
-                    a.tieOn?.let { "Tie-on" to it },
+                    a.tieOn?.let { "Tie-on (set)" to it },
                     a.uhf?.let { "UHF" to (a.uhfCh?.let { c -> "$c · " }.orEmpty() + it) },
                     a.vhf?.let { "VHF" to it },
                     a.loc?.let { "Bullseye" to it },
@@ -1074,17 +1083,12 @@ private fun threatPages(): List<BoardPage> {
     if (text.isBlank()) return packedPages("Threats", ppts).ifEmpty {
         listOf(BoardPage("Threats") { BoardNotice("No threats listed yet", "The briefing's threat section fills this board in.") })
     }
-    val named = all.filter { t ->
-        val keys = (listOf(t.name) + t.aliases).map { it.lowercase() }.filter { it.length >= 3 }
-        keys.any { text.contains(it) }
-    }.distinctBy { it.id }
-    if (named.isEmpty()) {
-        return packedPages("Threats", ppts + said.map { t ->
-            BoardBlock(t.title) { t.title?.let { Head(it) }; t.lines.forEach { Para(it) } }
-        }).ifEmpty { listOf(BoardPage("Threats") { BoardNotice("No threats listed yet", "The briefing's threat section fills this board in.") }) }
-    }
+    // the briefing's own lines always, then what the guide has on the systems they name: a system the guide does not know
+    // is a threat all the same (up to 1.5.1 one known system hid every unknown one)
+    val named = com.bmscompanion.app.ui.screens.mission.briefedGuides(merged.briefing, all)
+    val lines = said.map { t -> BoardBlock(t.title) { t.title?.let { Head(it) }; t.lines.forEach { Para(it) } } }
     // a system is a heading and a handful of figures, so a page each was a page each of empty board
-    val blocks = ppts + named.map { t ->
+    val blocks = ppts + lines + named.map { t ->
         BoardBlock(t.name) {
             Head(t.name)
             Rows(

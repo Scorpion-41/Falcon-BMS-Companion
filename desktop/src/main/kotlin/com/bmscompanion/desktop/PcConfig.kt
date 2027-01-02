@@ -117,6 +117,12 @@ object PcConfig {
      */
     private var startMinChoice by mutableStateOf(Repo.getInt("pc_start_min", -1))
     val startMinimized: Boolean get() = startMinChoice == 1
+    /** Close the program by itself once the pilot is in 3D ([PcCare]; 1.5.2, off). */
+    var closeIn3D by mutableStateOf(Repo.getInt("pc_close_3d", 0) == 1)
+        private set
+
+    fun closeWhenIn3D(on: Boolean) { closeIn3D = on; Repo.putInt("pc_close_3d", if (on) 1 else 0) }
+
     val startMinimizedChosen: Boolean get() = startMinChoice >= 0
 
     fun setStartMinimized(on: Boolean) {

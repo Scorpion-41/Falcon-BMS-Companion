@@ -165,6 +165,13 @@ round (Aviano's 050° end was "23"), with the other end's ATC pattern and, from 
 printed against the wrong number. The ground charts' `fixEndNames` had been repairing the names on the charts only;
 `airfieldrun.mjs`'s "disagree with their airport record" list went from 306 fields to 38 (cables and taxi gaps).
 
+**Two slips of single fields, corrected since 1.5.2** (the Kotlin importer does the same). *Corner order:* Sabiha Gokcen's
+two rectangles in Hellas start along the side instead of at an end, and read as they stand were runways 152 ft long lying
+across their own strips; `endPairs` turns the list by one corner when the strip would be wider than long and more than
+2,000 ft wide (a carrier's deck rectangle stays as it is): 06L/24R is 9,803 x 152 ft, 06R/24L 11,614 x 201 ft. *Course 0:*
+Korce's and Novo Mesto's taxi networks state 0 for both ends; `courseFor` takes the field's one rectangle's course where it
+agrees with the end's name, else the ATC file's axis: 13/31 is 130/310, 05/23 is 052/232.
+
 **Checked** by `node src/ilscheck.mjs` against every frequency-and-runway pair four theater documents print: the KTO
 AIP's ILS table (1.2.3), the Hellas and Israel navaid lists (whose ILS 1-4 columns label every slot with its runway) and
 the Balkans navaid list. 226 pairs agree (per theater set: KTO 56, Hellas and LHTO 24 each, Israel 24, Balkans and

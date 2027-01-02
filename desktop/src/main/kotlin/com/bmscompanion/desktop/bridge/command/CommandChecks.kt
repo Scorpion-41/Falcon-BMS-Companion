@@ -128,7 +128,7 @@ object CommandChecks {
                         "Drop them") { Edits.group("Drop missing battalions from $n", missing.map { m -> Edits.remove("Drop a missing battalion", "uni", u.elements, u.elements.first { it == m }) }) }
                 }
                 is CmdBattalion -> if (!u.parentId.isNone && units[u.parentId] !is CmdBrigade) out += CheckIssue("References", CheckSeverity.WARNING, "$n's brigade ${u.parentId} is not in the file.", ref(u),
-                    "Clear it") { Edits.set("Clear $n's missing brigade", "uni", { u.parentId }, { u.parentId = it }, VuId.NONE) }
+                    "Clear it") { GroundOps.setBrigade(doc, u, null) }
                 is CmdTaskForce -> Unit
             }
             if (objs.isEmpty()) continue // the start's objectives are not known: nothing to hold the rest against

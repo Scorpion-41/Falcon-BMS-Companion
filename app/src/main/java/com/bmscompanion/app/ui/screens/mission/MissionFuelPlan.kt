@@ -84,6 +84,33 @@ object FuelPrefs {
 
     /** The jet's fuel last seen on the ground in 3D this session: the take-off fuel once it is flying. */
     var groundFuel: Double? = null
+        private set
+    private var flown = false
+
+    /**
+     * The jet as it is now: its fuel on the ground in 3D is the take-off fuel until it has flown, and again after a
+     * refuel. [Live.flying] says "in 3D", not "airborne"; what shared memory still holds in BMS's menus is the last
+     * flight's and is never taken.
+     */
+    fun seen(live: Live?) {
+        if (live == null) return // a page drawn without the jet, or a page that asks for no live data: nothing was seen
+        if (!live.flying) { groundFuel = null; flown = false; return }
+        if (live.fuelTotal <= 0) return
+        if (live.gsKts > AIRBORNE_KTS) { flown = true; return }
+        if (!standing(live)) return
+        // no reading came while it flew (a page that asks for no live data): a jet standing much lighter has flown
+        if ((groundFuel ?: 0.0) - live.fuelTotal > 1000) flown = true
+        if (!flown || live.fuelTotal > (groundFuel ?: 0.0) + 200) { groundFuel = live.fuelTotal; flown = false }
+    }
+
+    /** In 3D and standing or taxiing: the jet's fuel is the take-off fuel. */
+    fun standing(live: Live): Boolean = live.flying && live.gsKts < GROUND_KTS && live.fuelTotal > 0
+
+    private const val GROUND_KTS = 40.0
+    private const val AIRBORNE_KTS = 100.0
+
+    /** Another mission: the last one's fuel is not this one's. */
+    fun newMission() { groundFuel = null; flown = false }
 }
 
 /**
@@ -179,9 +206,8 @@ fun rememberFuelLoad(merged: MergedMission, callsign: String?): FuelSources {
  * from the theater's airports when the route does not place them.
  */
 fun fuelPlanOf(merged: MergedMission, live: Live?, load: FuelLoad?, set: AirportSet?, settings: FuelPlan.Settings): FuelPlan.Result? {
-    val onGround = live != null && !live.flying && live.fuelTotal > 0
-    if (onGround) FuelPrefs.groundFuel = live!!.fuelTotal
-    val ground = if (onGround) live!!.fuelTotal else FuelPrefs.groundFuel
+    FuelPrefs.seen(live)
+    val ground = FuelPrefs.groundFuel
     val full = load?.totalLb
     val (start, from) = when {
         ground != null -> ground to "jet"
@@ -210,7 +236,7 @@ fun FuelPlanCard(merged: MergedMission, env: MissionEnv, compact: Boolean = fals
     val settings = FuelPrefs.settings
     val l = live
     // the plan follows the mission, the settings and the load; in 3D only the take-off fuel on the ground moves it
-    val groundKey = l?.takeIf { !it.flying && it.fuelTotal > 0 }?.fuelTotal?.let { (it / 50).roundToInt() }
+    val groundKey = l?.let { if (FuelPrefs.standing(it)) (it.fuelTotal / 50).roundToInt() else if (it.flying) -1 else null }
     val plan = remember(merged, src.load, env.set, settings, groundKey) { fuelPlanOf(merged, l, src.load, env.set, settings) }
     SectionCard("Fuel plan", accent = Hud.Amber, trailing = { if (!Hud.onPaper) ArrivalSwitch(settings) }) {
         if (plan == null) {

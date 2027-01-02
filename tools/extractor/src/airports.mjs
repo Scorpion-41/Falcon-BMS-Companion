@@ -129,6 +129,33 @@ function loadAtcDir(th) {
 const rad = (d) => (d * Math.PI) / 180;
 const norm360 = (d) => ((d % 360) + 360) % 360;
 
+/**
+ * A runway rectangle's four corners with one end's pair first and the other end's after it, as every record but one
+ * lists them: Sabiha Gokcen's in Hellas starts along the side, and read as it stands was a runway 152 ft long and
+ * 9,803 ft wide, lying across its own strip. Under 2,000 ft is no runway: a carrier's rectangle on its deck stays as it is.
+ */
+export function endPairs(c, e = (p) => p.e, n = (p) => p.n) {
+  const across = Math.hypot(e(c[1]) - e(c[0]), n(c[1]) - n(c[0]));
+  const along = Math.hypot((e(c[2]) + e(c[3]) - e(c[0]) - e(c[1])) / 2, (n(c[2]) + n(c[3]) - n(c[0]) - n(c[1])) / 2);
+  return across > along && across > 2000 ? [c[1], c[2], c[3], c[0]] : c;
+}
+
+/**
+ * The true course of a runway end whose header states 0 and means nothing by it (Korce's 13/31, Novo Mesto's 05/23): on
+ * a field with one rectangle it is that rectangle's course, the way round that [des] names, else (Korce, whose rectangle
+ * lies at 192) the axis the ATC file states for the end. A strip that does lie north-south keeps its 0, and so does a
+ * ship (no features). Null where the header's own course stands.
+ */
+function courseFor(h, des, geo, axisTrue) {
+  if (h.hdg !== 0 || !geo.feats.length || geo.strips.length !== 1) return null;
+  const num = parseInt(des, 10) * 10;
+  const off = (a) => Math.abs(((a - num) % 360 + 540) % 360 - 180);
+  const axis = geo.strips[0].axis, back = norm360(axis + 180);
+  const best = off(axis) <= off(back) ? axis : back;
+  if (off(0) < 30) return null;
+  return off(best) < 30 ? best : axisTrue != null && off(axisTrue) < 30 ? norm360(axisTrue) : null;
+}
+
 function runwayGeometry(th, db, ocdIdx) {
   const id = String(ocdIdx).padStart(5, '0');
   const dir = ocdDir(th, ocdIdx);
@@ -153,7 +180,7 @@ function runwayGeometry(th, db, ocdIdx) {
   // other's), as airfields.mjs draws it: where the field's elevation is read when its ATC file gives none
   const rectHeaders = phd.filter((h) => h && +h.Type === 8).map((h) => ({ rwyNo: +h.RunwayNumber, c: pd.slice(+h.FirstPtIdx, +h.FirstPtIdx + +h.PointCount)
     .filter((p) => p && +p.Type === 8).slice(0, 4).map((p) => ({ e: +p.OffsetX, n: +p.OffsetY })) }))
-    .filter((r) => r.c.length === 4);
+    .filter((r) => r.c.length === 4).map((r) => ({ rwyNo: r.rwyNo, c: endPairs(r.c) }));
   const rects = rectHeaders.map((r) => r.c);
   // and what each measures, exactly as airfields.mjs's buildRunways measures it for the ground charts (the middle of
   // one end's pair of corners to the middle of the other's; the width across the first pair) — the figure BMS's own
@@ -336,9 +363,10 @@ export function buildAirports(th) {
       const ends = geo.headers.map((h) => {
         const atcRwy = atcRunwayFor(atc, h);
         let des = designatorFor(h, geo) || atcRwy?.qfu || String(Math.round(h.hdg / 10) || 36).padStart(2, '0');
+        const course = courseFor(h, des, geo, atcRwy?.axisTrue);
         return {
-          h, des,
-          hdgTrue: Math.round(h.hdg * 10) / 10,
+          h, des, byStrip: course != null,
+          hdgTrue: Math.round((course ?? h.hdg) * 10) / 10,
           ils: st && ilsSlot.has(h) ? st.ils[ilsSlot.get(h)] || null : null,
           pattern: atcRwy ? {
             overheadSide: atcRwy.overheadSide ?? null, hasBase: !!atcRwy.hasBase, hasLongFinal: !!atcRwy.hasLongFinal,
@@ -368,7 +396,8 @@ export function buildAirports(th) {
         const used = new Set();
         for (const a of list) {
           if (used.has(a)) continue; used.add(a);
-          const b = list.find((x) => !used.has(x) && Math.abs(((x.hdgTrue - a.hdgTrue + 360) % 360) - 180) < 10 && Math.abs(x.h.lateral + a.h.lateral) < 200);
+          const b = list.find((x) => !used.has(x) && Math.abs(((x.hdgTrue - a.hdgTrue + 360) % 360) - 180) < 10
+            && (Math.abs(x.h.lateral + a.h.lateral) < 200 || x.byStrip && a.byStrip));
           if (b) used.add(b);
           pairs.push(b ? [a, b] : [a]);
         }

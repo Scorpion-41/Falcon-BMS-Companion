@@ -86,7 +86,7 @@ object KneeboardMorePages {
 
     /** What the page [kind] draws, loaded before it is captured: every chart the plan holds. */
     suspend fun preload(kind: String) {
-        if (kind == KbKind.CHART) for (c in KneeboardPrintSession.charts.values.toList()) loadChart(c.file)
+        if (kind == KbKind.CHART) for (c in KneeboardPrintSession.charts.values.toList()) { chartFailed.remove(c.file); loadChart(c.file) }
     }
 
     /**

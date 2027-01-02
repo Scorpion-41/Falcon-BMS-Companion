@@ -58,6 +58,7 @@ import com.bmscompanion.app.ui.screens.wdp.PlannerWindows
 import com.bmscompanion.app.ui.screens.wdp.WdpProbe
 import com.bmscompanion.app.ui.theme.BmsTheme
 import com.bmscompanion.app.ui.theme.Hud
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -240,7 +241,7 @@ object NoteboardOutcome {
                 check(stage.until(20_000) { MissionLink.state.value is LinkState.Online && s.state != null && !s.loading }, "the window reads the pages", "${MissionLink.state.value}")
                 // the pages read again for the mode the PC is in now (a part before may have left them read in another
                 // mode, and the plan is the mode's own: one set before the window catches up would be put aside with it)
-                stage.onUi { runBlocking { s.load() } }
+                stage.load { s.load() }
                 stage.frames(10, 30)
                 val n = (12 downTo 2).firstOrNull { s.printable(s.slot(it)) }
                 check(n != null, "a page to print into", s.state?.pages?.joinToString { "${it.n}:${it.problem ?: if (it.missing) "missing" else "ok"}" } ?: "")
@@ -351,11 +352,11 @@ object NoteboardOutcome {
                 // a plan of Planner mode's (the Mission set, the Planner's pages on pages 1-3), then BMS briefing mode again
                 val briefingPlan = s.plan.toMap()
                 Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.WDP) }
-                card.onUi { runBlocking { s.load() } }
+                card.load { s.load() }
                 val wdpPlan = s.plan.toMap()
                 check(s.kind(1, 'L') == KbKind.BRIEFING && s.kind(1, 'R') == KbKind.WEATHER, "Planner mode: its own plan, the Mission set from page 1", "$wdpPlan")
                 Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.BRIEFING) }
-                card.onUi { runBlocking { s.load() } }
+                card.load { s.load() }
                 card.frames(20, 30)
                 val back = s.state?.pages?.firstOrNull { it.n == 1 }
                 check(s.plan.toMap() == briefingPlan && s.kind(1, 'L') == KbKind.LEAVE && s.kind(1, 'R') == KbKind.LEAVE &&
@@ -364,10 +365,10 @@ object NoteboardOutcome {
                     "back in BMS briefing mode after a plan of Planner mode's: BMS briefing mode's own plan, page 1 the briefing's pages, no page of the Planner's", "${s.plan}")
                 card.shot(File(pics, "briefing-window-after-wdp.png"))
                 Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.WDP) }
-                card.onUi { runBlocking { s.load() } }
+                card.load { s.load() }
                 check(s.plan.toMap() == wdpPlan, "back in Planner mode: its plan comes back as it was", "${s.plan}")
                 Bridge.update(reapply = false) { it.copy(MissionSource = com.bmscompanion.app.data.mission.MissionMode.BRIEFING) }
-                card.onUi { runBlocking { s.load() } }
+                card.load { s.load() }
                 // printed in BMS briefing mode: nothing on page 1
                 if (page1 != null) {
                     val before1 = page1.readBytes()
@@ -471,6 +472,12 @@ object NoteboardOutcome {
 
         fun frames(n: Int, sleepMs: Long = 15) = repeat(n) { frame().close(); Thread.sleep(sleepMs) }
 
+        /** [block] on the UI thread as the window runs it: a load waits for one under way, which needs the thread free. */
+        fun load(block: suspend () -> Unit) {
+            val job = kotlinx.coroutines.CoroutineScope(ui).launch { block() }
+            check(until(120_000) { job.isCompleted }) { "a load did not end in two minutes" }
+        }
+
         fun until(timeoutMs: Long, cond: () -> Boolean): Boolean {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < timeoutMs) {
@@ -504,7 +511,8 @@ object NoteboardOutcome {
 
         override fun close() {
             runCatching { onUi { scene.close() } }
-            exec.shutdown()
+            // a read the scene cancelled still has to end on this thread (its "loading" taken off), as on the app's own
+            exec.schedule({ exec.shutdown() }, 60, java.util.concurrent.TimeUnit.SECONDS)
         }
     }
 

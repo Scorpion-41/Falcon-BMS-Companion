@@ -63,6 +63,7 @@ fun RttView(
             val gap = 1000L / target
             var tag = 0L
             while (true) {
+                com.bmscompanion.app.data.AppVisible.await()
                 val started = TimeSource.Monotonic.markNow()
                 val f = if (source != null) source(display, ask, tag) else MissionLink.rttFrame(display, ask, tag)
                 // A frame that does not arrive leaves the last one on screen rather than blinking to nothing: BMS
@@ -93,6 +94,7 @@ fun rememberRttState(everyMs: Long = 2500, enabled: Boolean = true): RttState? {
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
         while (true) {
+            com.bmscompanion.app.data.AppVisible.await()
             state = MissionLink.rttState()
             delay(everyMs)
         }

@@ -57,6 +57,18 @@ object PcServer {
         }
     }
 
+    /** When a page of this PC's own (a VR board in OpenKneeboard, a browser) last asked for something. */
+    @Volatile private var boardAt = 0L
+
+    /** A VR board or a browser on this PC asked within the last twenty seconds. */
+    fun boardSeen(): Boolean = System.currentTimeMillis() - boardAt < 20_000
+
+    /** Somebody besides this program's own window is being served. */
+    fun serving(): Boolean = boardSeen() || recentDevices().isNotEmpty()
+
+    /** Forgets the compressed copies of the app's files (made again when a browser asks). */
+    fun forget() = synchronized(gzipCache) { gzipCache.clear() }
+
     /** Devices seen in the last two minutes (this PC itself excluded). */
     fun recentDevices(): List<Device> {
         val cutoff = System.currentTimeMillis() - 120_000
@@ -81,11 +93,11 @@ object PcServer {
         attempt++
         val mine = attempt
         if (bind(port)) return
-        // the old copy is probably still letting go; keep the port and keep trying
+        // the old copy is probably still letting go; keep the port and keep trying, for as long as the page says it waits
         Thread({
-            val until = System.currentTimeMillis() + 60_000
-            while (System.currentTimeMillis() < until) {
-                Thread.sleep(1_000)
+            val quick = System.currentTimeMillis() + 60_000
+            while (true) {
+                Thread.sleep(if (System.currentTimeMillis() < quick) 1_000 else 5_000)
                 synchronized(this) {
                     if (mine != attempt) return@Thread
                     if (bind(port)) return@Thread
@@ -117,6 +129,7 @@ object PcServer {
 
     @Synchronized
     fun stop() {
+        attempt++ // a retry still waiting for the port gives up
         server?.stop(0)
         server = null
         _running.value = false
@@ -137,7 +150,8 @@ object PcServer {
             if (ex.requestMethod == "OPTIONS") return send(ex, ApiResponse(204, "text/plain", ByteArray(0)), cache = false)
 
             val isLocal = ex.remoteAddress.address.isLoopbackAddress
-            if (!isLocal) {
+            if (isLocal) { if (path.startsWith("/api/")) boardAt = System.currentTimeMillis() }
+            else {
                 val ua = ex.requestHeaders.getFirst("User-Agent").orEmpty()
                 val kind = when {
                     ua.contains("Dalvik") || ua.contains("okhttp") -> "Android app"
@@ -336,8 +350,9 @@ object PcServer {
         if (r.status == 204 || r.status == 304) { ex.sendResponseHeaders(r.status, -1); return }
         var body = r.body
         val compressible = !r.contentType.startsWith("image/") && body.size > 1024
-        if (compressible && ex.requestHeaders.getFirst("Accept-Encoding")?.contains("gzip") == true) {
-            body = if (gzipKey != null) synchronized(gzipCache) { gzipCache.getOrPut(gzipKey) { gzip(r.body) } } else gzip(r.body)
+        // on this PC itself (the VR boards) packing and unpacking is work twice over for nothing
+        if (compressible && !ex.remoteAddress.address.isLoopbackAddress && ex.requestHeaders.getFirst("Accept-Encoding")?.contains("gzip") == true) {
+            body = if (gzipKey != null) synchronized(gzipCache) { gzipCache.getOrPut(gzipKey) { gzip(r.body) } } else gzip(r.body, fast = true)
             ex.responseHeaders.add("Content-Encoding", "gzip")
         }
         if (ex.requestMethod == "HEAD") { ex.sendResponseHeaders(r.status, -1); return }
@@ -345,7 +360,10 @@ object PcServer {
         ex.responseBody.use { it.write(body) }
     }
 
-    private fun gzip(b: ByteArray): ByteArray = ByteArrayOutputStream(b.size / 3).also { out -> GZIPOutputStream(out).use { it.write(b) } }.toByteArray()
+    /** [fast]: an answer made for one request and read once, several a second in flight; a kept file is packed properly. */
+    private fun gzip(b: ByteArray, fast: Boolean = false): ByteArray = ByteArrayOutputStream(b.size / 3).also { out ->
+        (if (fast) object : GZIPOutputStream(out, 8192) { init { def.setLevel(java.util.zip.Deflater.BEST_SPEED) } } else GZIPOutputStream(out)).use { it.write(b) }
+    }.toByteArray()
 
     /** Forwards an API call to the BMS PC this PC is a client of. */
     private fun proxy(method: String, pathAndQuery: String, body: ByteArray): ApiResponse = runCatching {
@@ -353,7 +371,7 @@ object PcServer {
         try {
             c.requestMethod = method
             c.connectTimeout = 2500
-            c.readTimeout = if (pathAndQuery.startsWith("/api/pages/")) 95_000 else 15_000
+            c.readTimeout = 125_000 // (the devices have their own, shorter, limits; a page print or a weather series takes its time)
             if (method == "POST") {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")

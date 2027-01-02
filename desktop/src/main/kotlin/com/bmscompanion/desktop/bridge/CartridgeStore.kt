@@ -58,6 +58,10 @@ class CartridgeStore(
         private val LEDGER_JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false; prettyPrint = true }
     }
 
+    // Each change reads a file, edits the text and writes it back, so two at once (a device's Save to DTC while a PRINT
+    // clears an earlier flight's leftovers) would lose the first one's: every writer below is @Synchronized. The reads
+    // are not, and no writer asks ModeSwitchReset for anything while it holds the lock (it has its own, taken first).
+
     // ---------------------------------------------------------------- where the cartridge is
 
     private fun configDir(): File? = configOverride ?: install.configDir?.let(::File)
@@ -157,6 +161,7 @@ class CartridgeStore(
      * Writes [edits] into the cartridge as it is on disk now, directly, as WDP's Save DTC does: no copy is taken first
      * and nothing has to be switched on. A temporary file beside it, then one atomic move.
      */
+    @Synchronized
     fun save(callsign: String?, planned: List<CartridgeEdit>, mission: LedgerMission? = null, ledgered: Boolean = true): CartridgeState = attempt({ state(callsign, it) }) {
         val edits = withGround(planned)
         val f = fileFor(callsign)
@@ -221,6 +226,7 @@ class CartridgeStore(
      * Planner wrote — the same safe write as Save to DTC) or kept for [now] (the ledger's rows given to this mission, so
      * they are not called leftovers again). The answer is the cartridge as it then is, with a message saying what was done.
      */
+    @Synchronized
     fun settleLeftovers(callsign: String?, now: LedgerMission?, clear: Boolean): CartridgeState = attempt({ state(callsign, it) }) {
         val f = fileFor(callsign)
         if (f == null || !f.isFile) return@attempt state(callsign)
@@ -355,6 +361,7 @@ class CartridgeStore(
      * are never cleared here; the pilot carries them from mission to mission. Targets, weapon targets and the delivery
      * data still go as above.
      */
+    @Synchronized
     fun resetForSwitch(
         callsign: String?, keep: LedgerMission?, switchAt: Long, teSave: String? = null, teTheater: String? = null, loadIni: File? = null,
         keepCarried: Boolean = false,
@@ -461,6 +468,7 @@ class CartridgeStore(
      * writes (temp file, then a move); the cleared points go into the ledger's `cleared` under [at] (under no flight when
      * the Planner did not write them) for the Undo route. Never throws.
      */
+    @Synchronized
     fun cleanForOpen(callsign: String?, keep: LedgerMission?, at: Long, files: List<File>): SwitchCleared =
         attempt({ SwitchCleared(null, emptyList(), listOf("The cartridge could not be looked at: $it")) }) {
             val f = fileFor(callsign)?.takeIf { it.isFile } ?: return@attempt SwitchCleared(null, emptyList(), emptyList())
@@ -676,6 +684,7 @@ class CartridgeStore(
      * file still holds the empty value the switch wrote (BMS or the pilot having written it since makes it theirs) — and
      * its ledger row put back. Answers the keys put back and the sentences for what was not. Never throws.
      */
+    @Synchronized
     fun undoSwitch(callsign: String?, switchAt: Long): SwitchCleared =
         attempt({ SwitchCleared(null, emptyList(), listOf("Nothing was put back: $it")) }) {
             val f = fileFor(callsign)?.takeIf { it.isFile } ?: return@attempt SwitchCleared(null, emptyList(), listOf("There is no cartridge to put anything back into."))
@@ -783,6 +792,7 @@ class CartridgeStore(
      * [MissionIniResult.also]), by the same rules: LOAD reads the file of the save BMS has loaded, and nothing outside
      * BMS says whether that is `Auto Save` or the pilot's own.
      */
+    @Synchronized // the ledger is read, changed and written in here too
     fun saveTe(callsign: String?, planned: List<CartridgeEdit>, te: CampRef, for_: LedgerMission? = null): CartridgeState {
         // the heights filled once, so the cartridge, the mission file and the ledger hold the same text
         val edits = withGround(planned)
@@ -822,6 +832,7 @@ class CartridgeStore(
     }
 
     /** [ledgered] hears the edits written into the file that belong in the ledger (a campaign's without `target_n`). */
+    @Synchronized
     private fun writeTe(edits: List<CartridgeEdit>, te: CampRef, ledgered: (List<CartridgeEdit>) -> Unit = {}): MissionIniResult {
         val name = te.file.trim()
         var ini = teIniName(name)
@@ -912,7 +923,7 @@ class CartridgeStore(
 
     /** New bytes beside the file first, then moved over it in one step: a failed write cannot leave half a cartridge. */
     private fun writeSafely(file: File, bytes: ByteArray) {
-        val tmp = File(file.parentFile, file.name + ".bmsc-new")
+        val tmp = File(file.parentFile, file.name + ".bmsc-new" + System.nanoTime().toString(36))
         try {
             tmp.writeBytes(bytes)
             try {

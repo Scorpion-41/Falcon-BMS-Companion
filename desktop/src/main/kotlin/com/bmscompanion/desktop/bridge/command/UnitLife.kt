@@ -152,9 +152,18 @@ object UnitLife {
         else { val p = newPackage(doc, f, pkgType); insertUnit(this, p, f); f.packageId = p.id }
     }
 
+    /** The airbase, airstrip or carrier a squadron of [owner] can stand at within 6 km of a cell, the nearest. */
+    private fun baseAt(doc: CommandSave, owner: Int, x: Int, y: Int): Any? {
+        val cls = UnitClasses.of(doc)
+        fun far(cx: Int, cy: Int) = kotlin.math.hypot((cx - x).toDouble(), (cy - y).toDouble())
+        val fields = doc.objectives.filter { (cls.clsOfType(it.type)?.type ?: 0) in 1..2 && AirOps.allied(doc, owner, doc.ownerNow(it)) }.map { o -> GroundOps.objCell(o).let { far(it.first, it.second) } to o }
+        val ships = doc.taskForces.filter { cls.clsOfType(it.type)?.sub == 3 && AirOps.allied(doc, owner, it.owner) }.map { far(it.x, it.y) to it }
+        return (fields + ships).filter { it.first <= 6.0 }.minByOrNull { it.first }?.second
+    }
+
     private const val OFF_MAP_NAME = "Off map"
     /** 23,000 ft, in a waypoint's tens of feet */
-    private const val OFF_MAP_ENTRY_ALT = 2300
+    internal const val OFF_MAP_ENTRY_ALT = 2300
 
     /** The flight bits a new flight keeps from its template (the rest — dead, engaged, moving … — start clear). */
     private const val TEMPLATE_FLAGS = 0x2 or 0x10 or 0x80
@@ -222,8 +231,19 @@ object UnitLife {
                 c.pilots = GroundOps.newPilots(this, u.owner, c.id.num)
                 java.util.Arrays.fill(c.schedule, 0)
                 c.aaKills = 0; c.agKills = 0; c.asKills = 0; c.anKills = 0; c.missionsFlown = 0; c.missionScore = 0; c.totalLosses = 0; c.pilotLosses = 0
+                // cloned to a place: at the airbase or carrier there (a squadron stands nowhere else)
+                val b = at?.let { (x, y) -> baseAt(doc, u.owner, x, y) ?: UnitEdit.refuse("a squadron is based at an airbase or a carrier of its side: there is none at that place") }
+                when (b) {
+                    is CmdObjective -> { c.airbaseId = b.id; GroundOps.objCell(b).let { c.x = it.first; c.y = it.second }; if (GroundOps.offMap(doc, u) || doc.unit(u.airbaseId) is CmdTaskForce) c.unitFlags = c.unitFlags and GroundOps.U_NO_PLANNING.inv() }
+                    is CmdTaskForce -> { c.airbaseId = b.id; c.x = b.x; c.y = b.y; c.unitFlags = c.unitFlags or GroundOps.U_NO_PLANNING }
+                    else -> Unit
+                }
                 insertUnit(this, c, u)
-                GroundOps.syncInfo(this, c, baseName = doc.squadInfo(u)?.airbaseName?.text, icon = doc.squadInfo(u)?.airbaseIcon)
+                GroundOps.syncInfo(
+                    this, c,
+                    baseName = when (b) { is CmdObjective -> GroundOps.objName(doc, b); is CmdTaskForce -> UnitClasses.of(doc).leadVcd(b.type)?.name ?: "carrier"; else -> doc.squadInfo(u)?.airbaseName?.text },
+                    icon = when (b) { is CmdObjective -> UnitClasses.of(doc).ocdOf(b)?.icon ?: 0; is CmdTaskForce -> 0; else -> doc.squadInfo(u)?.airbaseIcon },
+                )
             }
             is CmdBattalion -> {
                 val c = u.copy() as CmdBattalion

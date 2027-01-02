@@ -270,7 +270,8 @@ fun AircraftDetail(nav: NavHostController, key: String, onBack: (() -> Unit)?) {
     val weapons by produceState<Map<String, Weapon>?>(null) { value = Repo.weaponMap() }
     val ency by produceState<EncyEntry?>(null, ac) { value = ac?.tacref?.let { Repo.encyMap()[it] } }
     val names by produceState<Map<String, String>>(emptyMap(), com.bmscompanion.app.ui.screens.mission.ImportedTheaters.version) { value = Repo.theaterNames() }
-    val a = ac
+    // another aircraft asked for: never the last one's page under the new one's name
+    val a = ac?.takeIf { it.key == key }
     val wmap = weapons
     Column(Modifier.fillMaxSize()) {
         BmsTopBar(a?.name ?: "Aircraft", a?.let { "${it.familyTitle} · ${it.role}" }, onBack = onBack, actions = { FavoriteButton("ac:$key") })

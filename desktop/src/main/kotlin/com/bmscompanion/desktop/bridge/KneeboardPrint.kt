@@ -380,6 +380,29 @@ object KneeboardPrint {
     private val sinceLock = Any()
 
     /**
+     * When the printed flight was printed first (this run of the program): a PRINT again of the same flight does not
+     * make its own pages an earlier mission's. Its own lock: the object's is held by a print for seconds.
+     */
+    private fun firstPrint(brief: com.bmscompanion.app.data.mission.LedgerMission?, printedAt: Long): Long = synchronized(sinceLock) {
+        if (printedAt <= 0) { printedFlight = null; printedFirst = 0L; 0L }
+        else {
+            val prev = printedFlight
+            if (prev == null || brief == null || !prev.sameFlight(brief) || printedFirst <= 0 || printedAt < printedFirst) printedFirst = printedAt
+            printedFlight = brief
+            printedFirst
+        }
+    }
+
+    /** For the checks: the next PRINT is the flight's first. */
+    internal fun forgetPrints() = synchronized(sinceLock) { printedFlight = null; printedFirst = 0L }
+
+    /** [firstPrint] of the briefing printed now; asked at every PRINT, so no PRINT between is missed. */
+    fun printedFirst(): Long = runCatching {
+        val at = Bridge.printedAt()
+        firstPrint(if (at > 0) com.bmscompanion.app.data.mission.LedgerMission.ofBriefing(Bridge.currentBriefing(), at, Bridge.install.theater) else null, at)
+    }.getOrDefault(0L)
+
+    /**
      * When the mission now planned began, on this PC's clock (the page files' times are): what the Kneeboards page's
      * In the cockpit view marks a page by — written at or after it, this mission's; before it, an earlier mission's.
      * BMS briefing mode: the first PRINT of the flight printed now (the briefing pages are made at that PRINT, Upd Kneeboard's after it).
@@ -392,16 +415,7 @@ object KneeboardPrint {
         val brief = if (printedAt > 0) runCatching {
             com.bmscompanion.app.data.mission.LedgerMission.ofBriefing(Bridge.currentBriefing(), printedAt, theater)
         }.getOrNull() else null
-        // (its own lock: the object's is held by a print for seconds, and the state must not wait for it)
-        val firstPrint = synchronized(sinceLock) {
-            if (printedAt <= 0) { printedFlight = null; printedFirst = 0L; 0L }
-            else {
-                val prev = printedFlight
-                if (prev == null || brief == null || !prev.sameFlight(brief) || printedFirst <= 0 || printedAt < printedFirst) printedFirst = printedAt
-                printedFlight = brief
-                printedFirst
-            }
-        }
+        val firstPrint = firstPrint(brief, printedAt)
         if (MissionSource.mode() != com.bmscompanion.app.data.mission.MissionMode.WDP) {
             return if (firstPrint > 0) Since(firstPrint, KbPrintState.SINCE_PRINTED, brief?.label) else null
         }
@@ -568,7 +582,8 @@ object KneeboardPrint {
             val bytes = file.readBytes()
             val info = Dds.header(bytes)
             info.unwritable?.let { return KbFileResult(name, KbFileResult.REFUSED, "$name was left as it is: $it.") }
-            val before = owners(file, info, at.shippedPage(n))
+            // (a twin is another size than BMS's shipped copy, as slotOf says: not held against it)
+            val before = owners(file, info, at.shippedPage(n)?.takeIf { file == at.page(n) || it.length() == file.length() })
             val halves = Array(2) { s -> pics[s]?.let { raster(it, info.width / 2, info.height) } }
             val after = Owners(
                 left = if (halves[0] != null) KbOwner.COMPANION else before.left,
@@ -725,12 +740,15 @@ object KneeboardPrint {
     // ================================================================ pictures
 
     /** Up to [THUMB_BYTES] of pictures, by file path, size, time, half and width: a file is decoded again only when it changes. */
-    private const val THUMB_BYTES = 24L shl 20
+    private const val THUMB_BYTES = 12L shl 20
     private var thumbBytes = 0L
     private val thumbs = object : LinkedHashMap<String, ByteArray>(64, 0.75f, true) {
     }
     /** Two files decoded at a time: a page of html_brief's is 16 MB, and a page of thumbnails asks for 32 halves at once. */
     private val decodeGate = java.util.concurrent.Semaphore(2)
+
+    /** Forgets the pictures (drawn again from the page files when asked for). */
+    fun forgetPictures() = synchronized(thumbs) { thumbs.clear(); thumbBytes = 0L }
 
     private fun keepThumb(key: String, jpeg: ByteArray) = synchronized(thumbs) {
         thumbs.put(key, jpeg)?.let { thumbBytes -= it.size }

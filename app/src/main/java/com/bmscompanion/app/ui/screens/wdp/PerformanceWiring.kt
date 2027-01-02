@@ -289,6 +289,8 @@ class PerformanceWiring(
 
     override fun onMission(mission: WdpMission) {
         try {
+            // what was set for another flight is not this one's (the other devices take the inputs per flight)
+            if (this.mission?.let { it.key != mission.key && it.key.isNotEmpty() } == true) inputs.clear()
             this.mission = mission
             val b = mission.briefing
             // which mission or flight (a save's flight is told by its save as well as its callsign), which printing of
@@ -300,6 +302,7 @@ class PerformanceWiring(
             if (key != appliedKey) {
                 appliedKey = key
                 appliedSeat = null
+                cftPicked.clear()
                 // a new mission starts on its own seat (the lead for a printed briefing), not on the one the Loadout
                 // window last showed for another flight
                 seat = mission.seat.coerceIn(0, 3)
@@ -375,6 +378,7 @@ class PerformanceWiring(
     private fun pickType(value: String) {
         val p = plan
         if (value == p.cboType.text) return
+        cftPicked.clear()
         val other = otherItem()
         if (other != null && value == other) {
             p.missionIsF16 = false
@@ -442,6 +446,9 @@ class PerformanceWiring(
         return l
     }
 
+    /** The conformal tanks the pilot fitted or took off in the Loadout window, by seat (0-3), for the mission and type on the page. */
+    private val cftPicked = HashMap<Int, Boolean>()
+
     /** The seat the Performance page last took from the mission (a save's flight picked with a seat), or null. */
     private var appliedSeat: Int? = null
 
@@ -467,14 +474,19 @@ class PerformanceWiring(
         // the save says whether the jet carries its conformal tanks: its own flag, else its fuel (theirs is loaded with the rest)
         val cftBefore = plan.cftDrag
         seatCft(seat)?.let { plan.cftCarried(it) }
+        // … and the Loadout window's own choice for that seat over it
+        val fitted = cftPicked[seat.coerceIn(0, 3)] ?: plan.cftOn
+        val fittedDrag = if (fitted) plan.cftData?.drag ?: 0 else 0
         if (l == null) {
             // no hardpoints known for the jet: its stores stay as they are, its fuel is still the save's
-            if (fuel != null) plan.applyLoadout(plan.intLoadout, plan.intDrag - cftBefore + plan.cftDrag, fuel, plan.intExtFuel) else plan.setFuel()
+            if (fuel != null) plan.applyLoadout(plan.intLoadout, plan.intDrag - cftBefore + fittedDrag, fuel, plan.intExtFuel) else plan.setFuel()
+            plan.setCft(fitted)
             return
         }
-        l.airframeDrag = plan.cftDrag
+        l.airframeDrag = fittedDrag
         val t = l.totals(seat.coerceIn(0, 3))
         plan.applyLoadout(t.loadWeight, t.totalDrag, fuel ?: plan.intIntFuel, t.extFuel)
+        plan.setCft(fitted)
     }
 
     /**
@@ -690,13 +702,14 @@ class PerformanceWiring(
             l, plan.cboType.text, plan.intEmpty, plan.intIntFuel, plan.intMax, seat, missionOpen, f16, pic,
             cft = cft, cftStart = plan.cftOn,
             // a save's seat carries its tanks when its starting fuel holds theirs (BMS loads them with the rest)
-            seatCft = { s -> seatCft(s) },
+            seatCft = { s -> cftPicked[s] ?: seatCft(s) },
             // the preview's 3-D view (the Hangar's): the app's aircraft for the type, in the page's theater
             aircraftKey = (aircraftFor(plan.cboType.text) ?: aircraftForItem(plan.cboType.text))?.key,
             theaterId = theater?.id,
             source = storesFrom,
-        ) { newSeat, cftOn ->
+        ) { newSeat, cftOn, picked ->
             seat = newSeat
+            cftPicked.putAll(picked)
             // the seat's own fuel from the save, as WDP's window takes fuel_initial[PilotSeat]; what the save says of
             // the seat's conformal tanks first, then the window's CFT switch over it (1.4.0: the switch fits or takes
             // them off, their fuel, weight and drag with them)

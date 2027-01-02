@@ -252,9 +252,10 @@ fun MissionWeatherPane(env: MissionEnv) {
     val frameId = w?.frames?.getOrNull(frame)?.id
     // the map shown here is the one Upd Kneeboard's Weather map prints (MissionWxShare)
     androidx.compose.runtime.SideEffect { MissionWxShare.shownFrame = frameId }
-    LaunchedEffect(frameId, w) {
+    LaunchedEffect(frameId, w, refresh, online) {
         val id = frameId ?: return@LaunchedEffect
-        if (maps[id] != null) return@LaunchedEffect
+        if (maps[id] != null || !online) return@LaunchedEffect
+        mapErrors.remove(id) // (read again: one that failed is asked for afresh)
         val r = MissionLink.missionWeatherMap(id)
         val m = r.value
         if (m != null && m.whole) maps[id] = m else mapErrors[id] = r.error ?: "The map came back incomplete."
@@ -263,6 +264,7 @@ fun MissionWeatherPane(env: MissionEnv) {
             if (maps[next] == null) MissionLink.missionWeatherMap(next).value?.takeIf { it.whole }?.let { maps[next] = it }
         }
     }
+    LaunchedEffect(w?.theater) { w?.theater?.takeIf { it.isNotBlank() }?.let { WxProfile.theater(it) } }
     val theater by produceState<Theater?>(env.theater, w?.appTheater, w?.theater, env.theater) {
         val all = Repo.index().theaters
         value = w?.appTheater?.let { id -> all.firstOrNull { it.id == id } }
@@ -951,7 +953,8 @@ private fun TimeLine(w: MissionWeather, frame: Int, onFrame: (Int) -> Unit) {
             Spacer(Modifier.width(8.dp))
             StepButton("▶", frame < frames.size - 1) { onFrame(frame + 1) }
         }
-        fun pick(x: Float, width: Float) {
+        // (the gestures live as long as the frames do: what they call follows the frame shown now)
+        val pick by androidx.compose.runtime.rememberUpdatedState<(Float, Float) -> Unit> { x, width ->
             val minute = lo + ((x / width).coerceIn(0f, 1f) * (hi - lo)).toLong()
             onFrame(inForce(minutes, minute))
         }

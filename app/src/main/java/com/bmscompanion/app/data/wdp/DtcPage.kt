@@ -1280,7 +1280,7 @@ class DtcPage(val m: DtcModel = DtcModel()) {
      * nothing gave fifteen edits; and it leaves a cleared steerpoint its old name, so a cleared Recon target was
      * saved as "EW Site …" at 0,0 where BMS's own empty slot says "Not set". The page tests (no hook) keep WDP's.
      */
-    private fun tidyCleared(label: String, first: Int) {
+    internal fun tidyCleared(label: String, first: Int) {
         when (label) {
             "PPT" -> {
                 for (p in m.ppt) if (p.falconX == 0f && p.falconY == 0f && (p.name ?: "") == "" && p.code == "0") p.code = ""

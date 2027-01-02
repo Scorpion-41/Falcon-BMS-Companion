@@ -61,7 +61,7 @@ object MapTiles {
     /** the deepest level drawn (Korea: 2,097,152 px across, 0.49 m a pixel — the Hires photoreal's own resolution) */
     const val MAX_Z = 12
     val STYLES = listOf("relief", "satellite", "dark", "chart", "topo")
-    private const val CACHE_BYTES = 64L * 1024 * 1024
+    private const val CACHE_BYTES = 32L * 1024 * 1024
 
     /** Each map id's terrain folder under the BMS folder (the extractor's `MAP_SOURCES`). */
     val SOURCES = linkedMapOf(
@@ -132,6 +132,13 @@ object MapTiles {
     fun forget() {
         synchronized(cache) { cache.clear(); cached = 0L }
         terrains.clear()
+        dxts.clear()
+    }
+
+    /** Forgets the drawn tiles alone: what was read and measured of the terrain stays. */
+    fun forgetTiles() {
+        synchronized(cache) { cache.clear(); cached = 0L }
+        synchronized(fillMaps) { fillMaps.clear(); fillBytes = 0L }
     }
 
     /** How many tiles are held, and one put in by hand (`--installstest`, which checks [forget] at a switch). */
@@ -709,8 +716,8 @@ object MapTiles {
 
     // ================================================================ satellite (BMS's photoreal textures)
 
-    /** A DDS file's top: size, levels and where its pixels start (DXT1 or DXT5, with or without a DX10 header). */
-    private class Dxt(val width: Int, val height: Int, val levels: Int, val blockBytes: Int, val data: Long) {
+    /** A DDS file's top: size, levels and where its pixels start (DXT1 or DXT5, with or without a DX10 header, or BC7). */
+    private class Dxt(val width: Int, val height: Int, val levels: Int, val blockBytes: Int, val data: Long, val bc7: Boolean = false, val stamp: Long = 0) {
         fun levelW(l: Int) = max(1, width shr l)
         fun levelH(l: Int) = max(1, height shr l)
         fun offset(l: Int): Long {
@@ -720,9 +727,12 @@ object MapTiles {
         }
     }
 
-    private val dxts = ConcurrentHashMap<String, Dxt>()
+    /** A texture's header, with the file's size and time: a theater's update replaces textures while the program runs. */
+    private val dxts = ConcurrentHashMap<String, Pair<Long, Dxt>>()
 
-    private fun dxt(f: File, ch: FileChannel): Dxt? = dxts[f.path] ?: run {
+    private fun dxt(f: File, ch: FileChannel): Dxt? {
+        val stamp = f.lastModified() * 31 + ch.size()
+        dxts[f.path]?.let { (at, d) -> if (at == stamp) return d }
         val head = ByteBuffer.allocate(148).order(ByteOrder.LITTLE_ENDIAN)
         ch.read(head, 0)
         if (head.position() < 128 || head.getInt(0) != 0x20534444) return null
@@ -732,15 +742,28 @@ object MapTiles {
         val (bytes, data) = when (four) {
             "DXT1" -> 8 to 128L
             "DXT5", "DXT4", "DXT3", "DXT2" -> 16 to 128L
-            "DX10" -> when (head.getInt(128)) { 70, 71, 72 -> 8 to 148L; 76, 77, 78, 73, 74, 75 -> 16 to 148L; else -> return null }
+            "DX10" -> when (head.getInt(128)) { 70, 71, 72 -> 8 to 148L; 76, 77, 78, 73, 74, 75, 97, 98, 99 -> 16 to 148L; else -> return null }
             else -> return null
         }
-        Dxt(w, h, mips, bytes, data).also { dxts[f.path] = it }
+        return Dxt(w, h, mips, bytes, data, bc7 = four == "DX10" && head.getInt(128) in 97..99, stamp = stamp).also { dxts[f.path] = stamp to it }
     }
 
     private val EXPAND5 = IntArray(32) { (it shl 3) or (it shr 2) }
     private val EXPAND6 = IntArray(64) { (it shl 2) or (it shr 4) }
     private fun rgb565(c: Int) = intArrayOf(EXPAND5[(c shr 11) and 31], EXPAND6[(c shr 5) and 63], EXPAND5[c and 31])
+
+    /** The sixteen pixels of the block that starts at [o] of [buf] into [px], row by row (ARGB, alpha 0xFF; [pal] is scratch). */
+    private fun block(buf: ByteBuffer, o: Int, d: Dxt, pal: IntArray, px: IntArray) {
+        if (d.bc7) {
+            com.bmscompanion.desktop.bridge.hangar.Bc7.decode(buf.array(), o, px)
+            for (k in 0 until 16) px[k] = px[k] or (0xFF shl 24)
+            return
+        }
+        val at = o + d.blockBytes - 8 // DXT5's colours follow its alpha
+        palette(buf, at, d.blockBytes == 16, pal)
+        val idx = buf.getInt(at + 4)
+        for (k in 0 until 16) px[k] = pal[(idx ushr (2 * k)) and 3]
+    }
 
     /** The four colours of the colour block at [o] of [buf] into [pal] (ARGB, alpha 0xFF). */
     private fun palette(buf: ByteBuffer, o: Int, fourColour: Boolean, pal: IntArray) {
@@ -819,7 +842,9 @@ object MapTiles {
      * the texture covers a side.
      */
     private fun fillMap(f: File, ch: FileChannel, d: Dxt, cellMetres: Double): FillMap? {
-        synchronized(fillMaps) { fillMaps[f.path] }?.let { return it }
+        if (d.bc7) return null // a fill is told from a DXT block's two colours ([fillLike])
+        val key = f.path + "|" + d.stamp
+        synchronized(fillMaps) { fillMaps[key] }?.let { return it }
         val level = min(1, d.levels - 1)
         val bw = max(1, (d.levelW(level) + 3) / 4); val bh = max(1, (d.levelH(level) + 3) / 4)
         val minBlocks = (FILL_MIN_METRES / (cellMetres / bw)).let { (it * it).roundToInt() }
@@ -841,7 +866,7 @@ object MapTiles {
         dropSmall(bits, bw, bh, minBlocks)
         val map = FillMap(bw, bh, level, bits)
         synchronized(fillMaps) {
-            fillMaps.put(f.path, map)?.let { fillBytes -= it.bw.toLong() * it.bh / 8 }
+            fillMaps.put(key, map)?.let { fillBytes -= it.bw.toLong() * it.bh / 8 }
             fillBytes += bw.toLong() * bh / 8
             val it = fillMaps.entries.iterator()
             while (fillBytes > FILL_CACHE_BYTES && it.hasNext()) { val e = it.next(); fillBytes -= e.value.bw.toLong() * e.value.bh / 8; it.remove() }
@@ -898,21 +923,17 @@ object MapTiles {
             while (buf.hasRemaining()) { val k = ch.read(buf, pos); if (k <= 0) break; pos += k }
         }
         buf.clear()
-        val pal = IntArray(4)
-        val four = d.blockBytes == 16
-        val colourAt = if (four) 8 else 0
+        val pal = IntArray(4); val px = IntArray(16)
         for (by in by0..by1) for (bx in bx0..bx1) {
             val qx = bx - ax0; val qy = by - ay0
-            val o = (qy * nb + qx) * d.blockBytes + colourAt
-            palette(buf, o, four, pal)
-            val idx = buf.getInt(o + 4)
+            block(buf, (qy * nb + qx) * d.blockBytes, d, pal, px)
             for (j in 0 until 4) {
                 val y = by * 4 + j - y0
                 if (y < 0 || y >= h) continue
                 for (i in 0 until 4) {
                     val x = bx * 4 + i - x0
                     if (x < 0 || x >= w) continue
-                    var p = pal[(idx ushr (2 * (j * 4 + i))) and 3]
+                    var p = px[j * 4 + i]
                     if (fill != null) {
                         val m = fill.at(level, (bx * 4 + i).toDouble(), (by * 4 + j).toDouble())
                         p = (p and 0x00FFFFFF) or (((1 - m) * 255).roundToInt().coerceIn(0, 255) shl 24)
@@ -981,9 +1002,7 @@ object MapTiles {
         val bx0 = bxs.first(); val nb = bxs.last() - bx0 + 1
         val buf = ByteBuffer.allocate(nb * d.blockBytes).order(ByteOrder.LITTLE_ENDIAN)
         val base = d.offset(level)
-        val pal = IntArray(4)
-        val four = d.blockBytes == 16
-        val colourAt = if (four) 8 else 0
+        val pal = IntArray(4); val px = IntArray(16)
         val means = IntArray(nb)
         var lastRow = -1
         for ((yi, y) in ys.withIndex()) {
@@ -999,22 +1018,18 @@ object MapTiles {
                 val q = bx - bx0
                 if (box >= 4) {
                     if (means[q] == 0) {
-                        val o = q * d.blockBytes + colourAt
-                        palette(buf, o, four, pal)
-                        val idx = buf.getInt(o + 4)
+                        block(buf, q * d.blockBytes, d, pal, px)
                         var r = 0; var g = 0; var b = 0
-                        for (k in 0 until 16) { val p = pal[(idx ushr (2 * k)) and 3]; r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF }
+                        for (k in 0 until 16) { val p = px[k]; r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF }
                         means[q] = rgbInt(r / 16, g / 16, b / 16)
                     }
                     out[yi * xs.size + xi] = means[q]
                 } else {
-                    val o = q * d.blockBytes + colourAt
-                    palette(buf, o, four, pal)
-                    val idx = buf.getInt(o + 4)
+                    block(buf, q * d.blockBytes, d, pal, px)
                     val i0 = (xs[xi] and 3) / box * box; val j0 = (y and 3) / box * box
                     var r = 0; var g = 0; var b = 0
                     for (j in j0 until j0 + box) for (i in i0 until i0 + box) {
-                        val p = pal[(idx ushr (2 * (j * 4 + i))) and 3]; r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF
+                        val p = px[j * 4 + i]; r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF
                     }
                     val n = box * box
                     out[yi * xs.size + xi] = rgbInt(r / n, g / n, b / n)
@@ -1142,7 +1157,7 @@ object MapTiles {
                     intArrayOf(lo, (235.0 / max(40, hi - lo) * 1000).roundToInt()) + detailGain(t, px, gw, gh)
                 }
             }
-        } catch (_: Exception) { null } ?: intArrayOf(0, 1000)
+        } catch (_: Exception) { return intArrayOf(0, 1000) } ?: intArrayOf(0, 1000) // a failed read is tried again
         t.levels = lv
         return lv
     }
@@ -1203,12 +1218,13 @@ object MapTiles {
     /**
      * The maps whose 4K and 16K fills show the GlobalColorMap under them ([PhotoLayer.fillThrough]). Every theater's
      * cells fill their sea with flat navy (4.38.1's 4K cells: Korea 4 % of their blocks, Israel 9, the Falklands 15),
-     * but only the Falklands' GlobalColorMap — the bundled levels — shows that sea in another colour: a light blue 42 a
-     * channel from the fills on average, where Korea's is a navy 15 from them, and showing it through Korea's fills only
-     * spotted its sea. The other three theaters' GlobalColorMaps are BC7, which the PC does not read, so there is
-     * nothing under their fills to show.
+     * but only the Falklands' and Balkans' GlobalColorMaps — the bundled levels — show that sea in another colour: the
+     * Falklands' a light blue 42 a channel from the fills on average, Balkans' a bright one (its fills stood as dark
+     * squares beside it where a cell is missing), where Korea's is a navy 15 from them, and showing it through Korea's fills only
+     * spotted its sea. Balkans', Hellas's and Israel's are BC7, read since 1.5.2: until then their deeper levels were
+     * drawn without the auto levels, 1.3 to 1.8 times darker than the bundled ones.
      */
-    private val FILL_THROUGH = setOf("falklands")
+    private val FILL_THROUGH = setOf("falklands", "balkans")
     private fun fillsThrough(t: Terrain) = t.fillThrough ?: (t.id in FILL_THROUGH || runCatching { extraSources()[t.id]?.fillThrough == true }.getOrDefault(false))
 
     private fun photoLayers(t: Terrain): List<PhotoLayer> {

@@ -100,6 +100,8 @@ object MissionEpoch {
         n++
         runCatching { WdpMapView.resetForMission() }
         runCatching { WdpSession.resetAttack() }
+        runCatching { FuelPrefs.newMission() }
+        runCatching { com.bmscompanion.app.ui.screens.editor.WxProfile.clear() }
     }
 
     // ---- the maps' framing: a map flies to the new mission's route once after a reset
@@ -141,6 +143,8 @@ fun MissionEpochWatcher() {
     LaunchedEffect(info?.mission?.mode, info?.mission?.populated?.at, mission?.briefingModified, mission?.mode, planner) {
         MissionEpoch.observe(info, mission)
     }
+    // the take-off fuel is the jet's on the ground before it flew: told from every reading, whichever page is open
+    LaunchedEffect(Unit) { MissionLink.live.collect { FuelPrefs.seen(it) } }
     // another Falcon BMS install chosen on the PC (1.4.1): the Planner and the mission's view start afresh
     BmsInstallWatcher()
 }

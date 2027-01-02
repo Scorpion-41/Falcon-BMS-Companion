@@ -55,6 +55,8 @@ object ImportJob {
     @Volatile private var progress: ImportProgress? = null
     @Volatile private var cancelAsked = false
     @Volatile private var thread: Thread? = null
+    /** An import is running. */
+    val busy: Boolean get() = thread?.isAlive == true
 
     // ------------------------------------------------------------------ routes
 

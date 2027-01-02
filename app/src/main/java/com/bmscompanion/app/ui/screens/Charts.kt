@@ -356,7 +356,7 @@ fun ZoomableBitmap(b: Bitmap, modifier: Modifier, background: Color = Color.Whit
                         }
                     }
                 }
-                .pointerInput(b) {
+                .pointerInput(b, w, h) {
                     detectTapGestures(onDoubleTap = { p -> zoomAbout(p, if (zoom.targetValue > 1.5f) 1f else 3f, smooth = true) })
                 },
         ) {
@@ -377,7 +377,7 @@ fun ZoomableBitmap(b: Bitmap, modifier: Modifier, background: Color = Color.Whit
             ZoomKey(Icons.Default.FitScreen, "Fit the page", enabled = zoomedIn) { zoomAbout(centre, 1f, smooth = true) }
         }
         // a kneeboard says nothing it does not have to
-        if (!Hud.onPaper) Text("Swipe to turn the page · double-tap to zoom", Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Hud.veil(Hud.Bg, 0.92f), RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp, color = Hud.TextDim)
+        if (!Hud.onPaper) Text(if (onSwipe != null) "Swipe to turn the page · double-tap to zoom" else "Double-tap to zoom", Modifier.align(Alignment.BottomCenter).padding(12.dp).background(Hud.veil(Hud.Bg, 0.92f), RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 11.sp, color = Hud.TextDim)
     }
 }
 

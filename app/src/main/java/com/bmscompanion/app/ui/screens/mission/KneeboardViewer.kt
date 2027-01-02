@@ -197,6 +197,7 @@ fun PollCockpitKneeboards() {
         CockpitKneeboards.refresh(force = true)
         while (true) {
             delay(CockpitKneeboards.POLL_MS)
+            com.bmscompanion.app.data.AppVisible.await()
             CockpitKneeboards.refresh()
         }
     }
@@ -444,18 +445,9 @@ internal fun CockpitProblem(reason: String, onSetup: (() -> Unit)?) {
     }
 }
 
-/** **In the cockpit**: the theater's pages in BMS's order, two halves each, BMS's own pages folded away. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Whose cockpit: the F-16's pages or the F-15C's (right leg only), the same choice as Upd Kneeboard's (1.4.2). */
 @Composable
-private fun CockpitPages(nav: NavHostController, wdp: Boolean, onSetup: (() -> Unit)? = null) {
-    val s = CockpitKneeboards.state
-    cockpitProblem()?.let { CockpitProblem(it, onSetup); return }
-    if (s == null) { Box(Modifier.fillMaxWidth().height(120.dp)) { LoadingBox() }; return }
-    val all = KbCockpit.pages(s)
-    val shown = CockpitKneeboards.shownPages(s)
-    val originals = all.filter { KbCockpit.allOriginal(it) }
-    // whose cockpit: the F-16's pages or the F-15C's (right leg only), the same choice as Upd Kneeboard's (1.4.2)
-    val acNow = s.aircraft
+private fun AircraftSwitch(acNow: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
         for (ac in com.bmscompanion.app.data.mission.KbAircraft.ALL) {
             val on = ac == acNow
@@ -471,6 +463,21 @@ private fun CockpitPages(nav: NavHostController, wdp: Boolean, onSetup: (() -> U
             )
         }
     }
+}
+
+/** **In the cockpit**: the theater's pages in BMS's order, two halves each, BMS's own pages folded away. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CockpitPages(nav: NavHostController, wdp: Boolean, onSetup: (() -> Unit)? = null) {
+    val s = CockpitKneeboards.state
+    // (above a problem too: one aircraft's pages missing must not keep the pilot from the other's)
+    if (MissionLink.state.collectAsState().value is LinkState.Online) AircraftSwitch(s?.aircraft ?: com.bmscompanion.app.ui.screens.wdp.KneeboardPrintSession.aircraft)
+    cockpitProblem()?.let { CockpitProblem(it, onSetup); return }
+    if (s == null) { Box(Modifier.fillMaxWidth().height(120.dp)) { LoadingBox() }; return }
+    val all = KbCockpit.pages(s)
+    val shown = CockpitKneeboards.shownPages(s)
+    val originals = all.filter { KbCockpit.allOriginal(it) }
+    val acNow = s.aircraft
     Text(
         "What Falcon BMS shows on the " + (if (com.bmscompanion.app.data.mission.KbAircraft.rightOnly(acNow)) "F-15C's kneeboard (right leg only)" else "kneeboard") +
             " in the cockpit" + (s.theater?.let { " (${it.trim()})" } ?: "") +
@@ -655,11 +662,21 @@ fun CockpitKneeboardViewer(nav: NavHostController, start: Int) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (slot == null) LoadingBox()
             else {
-                val path = KbCockpit.picturePath(slot, side, 1024, s?.aircraft ?: com.bmscompanion.app.data.mission.KbAircraft.F16)
-                var bmp by remember(n, side) { mutableStateOf<android.graphics.Bitmap?>(null) }
-                LaunchedEffect(path) { MissionLink.fetchBytes(path, timeoutMs = 30_000)?.let { Repo.decodeBitmap(it) }?.let { bmp = it } }
+                val ac = s?.aircraft ?: com.bmscompanion.app.data.mission.KbAircraft.F16
+                val path = KbCockpit.picturePath(slot, side, 1024, ac)
+                var bmp by remember(n, side, ac) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                var failed by remember(path) { mutableStateOf(false) }
+                var again by remember { mutableIntStateOf(0) }
+                LaunchedEffect(path, again) {
+                    failed = false
+                    val got = MissionLink.fetchBytes(path, timeoutMs = 30_000)?.let { Repo.decodeBitmap(it) }
+                    if (got != null) bmp = got else failed = true
+                }
                 val b = bmp
-                if (b == null) LoadingBox() else ZoomableBitmap(b, Modifier.fillMaxSize(), background = remember(b) { paperOf(b) }, onSwipe = { step(it) })
+                if (b == null && failed) Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("This page's picture did not come from the PC.", color = Hud.Text, fontSize = 14.sp)
+                    com.bmscompanion.app.ui.components.KeyOutlinedButton(onClick = { again++ }) { Text("TRY AGAIN") }
+                } else if (b == null) LoadingBox() else ZoomableBitmap(b, Modifier.fillMaxSize(), background = remember(b) { paperOf(b) }, onSwipe = { step(it) })
             }
         }
         // the halves in cockpit order: 1L 1R 2L …, this mission's in green, an earlier mission's in amber

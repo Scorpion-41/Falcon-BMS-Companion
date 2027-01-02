@@ -100,6 +100,8 @@ internal object KneeboardWeather {
             if (q != readFor) { maps.clear(); mapErrors.clear(); readFor = q }
             val r = MissionLink.missionWeather(q)
             val w = r.value
+            // another save, clock or set of maps behind the same question ("the printed briefing"): what was read is not its
+            if (w != weather) { maps.clear(); mapErrors.clear() }
             weather = w
             why = if (w == null) r.error ?: "The PC did not answer." else null
             val f = frameOf(w) ?: return
@@ -122,7 +124,7 @@ private const val WX_MIN_SPAN_NM = 140.0
 
 @Composable
 internal fun WeatherMapPage(scope: KbPageScope) {
-    val d = remember(KneeboardBriefingSource.mission) { planData() }
+    val d = rememberPlan()
     val theater = d.mission.theater
     val style = MapLook.style
     LaunchedEffect(theater, style) { KneeboardExtraPages.mapExtras(theater, style) }

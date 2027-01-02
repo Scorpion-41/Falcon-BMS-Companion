@@ -83,6 +83,8 @@ fun main() {
     }
     // the Hangar's 3-D view: its triangles in one Skia call
     Platform.drawMesh = SkiaMesh::draw
+    Platform.releaseMesh = SkiaMesh::release
+    com.bmscompanion.app.data.MemoryCare.onTrim("labels") { com.bmscompanion.app.ui.components.TextSprites.clear() }
     Platform.imageFromArgb = SkiaMesh::imageFromArgb
     // a phone or a tablet: its main pointer is a finger (a laptop with a touch screen has a fine one, a mouse or a pad)
     Platform.touchFirst = touchFirst()
@@ -154,7 +156,12 @@ fun main() {
             if (!hookTabShown()) return@LaunchedEffect
             var seen = tabShownCount()
             while (true) {
-                kotlinx.coroutines.delay(500)
+                kotlinx.coroutines.delay(300)
+                // nobody sees a tab in the background (never a board's page: OpenKneeboard draws it off screen)
+                if (!asked) {
+                    val seenNow = !tabHidden()
+                    if (seenNow != com.bmscompanion.app.data.AppVisible.on) com.bmscompanion.app.data.AppVisible.set(seenNow)
+                }
                 val n = tabShownCount()
                 if (n != seen) { seen = n; com.bmscompanion.app.data.mission.MissionSync.activated() }
             }

@@ -97,6 +97,8 @@ object PlannerMissionState {
             this.source = SAVE
             changes++
         }
+        // (-1: BMS's files have not been read yet, so what is printed now is told by the first reading, printedSince)
+        openedOver = if (MissionLink.bmsFiles.value == null) -1L else PlannerLeftovers.printedNow()
         // what Settings → Auto load last mission on startup opens again
         PlannerSettings.rememberLast(ref, this.seat)
         // taken from the PC (PlannerShared, 1.4.2): the device that planned it already had the PC clean what it cleans,
@@ -145,6 +147,24 @@ object PlannerMissionState {
         val read = runCatching { MissionLink.campaignFlight(r) }.getOrNull()?.value ?: return false
         plan(s.theater ?: r.theater, r, read, s.seat, s.file, s.precision, adopted = true)
         return true
+    }
+
+    /** The time of BMS's printed briefing when the flight was opened here: a later one is a PRINT since then. */
+    private var openedOver = 0L
+
+    /**
+     * BMS printed **another flight's** briefing since this save's flight was opened: that flight's callsign, else null.
+     * The Planner keeps the flight it has until another is opened, so its kneeboard pages would be the earlier mission's.
+     */
+    fun printedSince(data: MissionData?): String? {
+        if (flight == null || !fromSave) return null
+        if (data == null) return null
+        if (openedOver < 0) openedOver = data.briefingModified ?: 0L
+        val at = data.briefingModified ?: return null
+        if (at <= openedOver) return null
+        val printed = PlannerLeftovers.printedFlight(data) ?: return null
+        val open = PlannerLeftovers.openFlight() ?: return null
+        return printed.callsign.takeIf { !open.sameFlight(printed) }
     }
 
     /** **Back to BMS briefing**: the Planner plans the printed briefing and the cartridge again. */

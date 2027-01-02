@@ -19,6 +19,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import com.bmscompanion.desktop.ui.command.CMD_BAR
+import com.bmscompanion.desktop.ui.command.uniqueKeys
 import com.bmscompanion.desktop.ui.command.CmdHBar
 import com.bmscompanion.desktop.ui.command.CmdVBar
 import com.bmscompanion.desktop.ui.command.shiftWheel
@@ -304,6 +305,7 @@ object AtoTable : CmdTable {
             }
             out
         }
+        val keys = remember(rows) { uniqueKeys(rows.map { it.key }) } // (a broken file can list a flight twice)
         val widths = listOf(200.dp, 130.dp, 150.dp, 70.dp, 70.dp, 70.dp, 220.dp)
         val list = rememberLazyListState()
         val hscroll = rememberScrollState()
@@ -328,7 +330,7 @@ object AtoTable : CmdTable {
             Rule(0.5f)
             Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize().padding(end = CMD_BAR), state = list) {
-                itemsIndexed(rows, key = { _, it -> it.key }) { row, r ->
+                itemsIndexed(rows, key = { i, _ -> keys[i] }) { row, r ->
                     val on = r.ref == sel
                     @Composable
                     fun cell(i: Int, c: String) {

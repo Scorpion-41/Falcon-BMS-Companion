@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.5.2 (BMS 4.38.2) — January 2027
+
+Lighter app, uses less memory, processor time and video memory, and a review of the whole program removed many small faults.
+
+- **Memory goes back when it is not needed.** On the PC this happens when the window is minimized or in the tray, when you enter 3D and when you leave the Hangar. The Hangar's video memory is given back too: 165 MB in use after it, where 1.5.1 kept 476 MB.
+- **No work for a page nobody sees.** A minimized window, a tablet in the background and a hidden browser tab stop asking the PC for data. Pages that show nothing live no longer read the jet four times a second, which also lightens the VR boards.
+- **Close when I enter 3D** (Setup → Preferences → Start-up and closing, off by default): for flying with the printed kneeboards alone. The program stays open while a tablet, phone, browser or VR board is connected.
+- **Android:** less memory on every page and in the background. Home's animation rests after a minute without a touch.
+
+### Memory before and after
+
+| Memory in use | 1.5.1 | 1.5.2 |
+|---|---|---|
+| PC: Dashboard | 382 MB | 293 MB |
+| PC: Map | 408 MB | 364 MB |
+| PC: Hangar | 834 MB | 574 MB |
+| PC: Home, after the Hangar | 663 MB | 194 MB |
+| PC: minimized | 664 MB | 108 MB |
+| PC: in the tray | 626 MB | 148 MB |
+| Android: Map | 442 MB | 369 MB |
+| Android: Home, after the Hangar | 432 MB | 222 MB |
+| Android: in the background | 388 MB | 251 MB |
+
+
+### Fixed
+
+- **Kneeboards:** with the Planner already used once, Upd Kneeboard on the Kneeboards page could print the cards, maps, notes or target pictures of the previous mission. The printer now also says when BMS has printed another flight than the one open in the Planner. Reported by **GP1508**.
+- **Kneeboards:** changing a setting on the PC could be taken for a new PRINT and write the briefing pages over yours.
+- **DTC and DataCard:** the Pop-up, HADB and TOSS buttons of the NAV OFFSETS tab could clear the saved attack. Edits made while a save was under way, airfields, runways and tankers chosen on the DataCard, and conformal tanks chosen for one seat are now kept.
+- **Tankers:** the channel to set is right for a TACAN given in the briefing, and the DataCard finds the tankers on station after the first campaign day.
+- **Mission map:** the route, threats and tanker tracks no longer disappear when a newer save than the one you fly lies in the campaign folder.
+- **Maps:** the satellite map of Balkans, Hellas and Israel no longer turns darker when you zoom in.
+- **Fuel plan:** on the ramp it takes the jet's own fuel, and never an earlier flight's.
+- **Command:** a waypoint's time can no longer be moved past a locked one, undo and redo keep later edits, and opening another file or closing the program asks first when edits are not saved.
+- **Airfields:** the runways of Sabiha Gokcen (Hellas), Korce and Novo Mesto (Balkans, EF2000) have their right length and heading.
+- **Reference and Files:** the search finds frequencies and warning lights, an aircraft opens with its own theater's figures, and pages, pictures and charts that did not load can be asked for again.
+- **Updates:** a download goes on when you leave the About page.
+
 ## 1.5.1 (BMS 4.38.2) — December 2026
 
 ## Note: 

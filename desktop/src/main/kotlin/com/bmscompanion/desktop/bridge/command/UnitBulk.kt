@@ -58,7 +58,7 @@ object UnitBulk {
                 cls.storesTemplate(toType)?.let { GroundOps.fillStores(u, it) }
                 val fl = doc.flights.filter { it.squadronId == u.id }
                 if (fl.isNotEmpty() && ft == null) UnitEdit.refuse("no flight class flies ${cls.leadVcd(toType)?.name ?: "the new aircraft"}, so the squadrons' flights could not follow")
-                fl.forEach { f -> touch(f); f.type = ft!!; f.entityType = ft; f.roster = AirOps.flightRoster(cls, ft, f.aircraft.coerceAtLeast(1)); f.loadouts.clear(); f.loadouts += cls.bareLoadout(ft) }
+                fl.forEach { f -> touch(f); AirOps.refit(cls, f, ft!!) }
                 GroundOps.syncInfo(this, u)
             }
         }

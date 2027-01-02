@@ -172,8 +172,8 @@ internal object WdpMapTest {
             val pr = MapProjection(500f - (site.site.at.east / theater.sizeFt * 60000).toFloat(), 500f - ((1 - site.site.at.north / theater.sizeFt) * 60000).toFloat(), 60000f, theater.sizeFt, 60000f / 1000f)
             val tap = pr.toScreen(site.site.at.north, site.site.at.east) + Offset(6f, -4f)
             val picked = pickAt(d, pr, tap, 45f, MapLayersNow.ALL.copy(route = false, ppts = false, lines = false, offsets = false, support = false, fields = false))
-            if (n == 0) check("a tap on ${site.site.name} picks it", picked == MapPick.Site(i), "$picked")
-            val card = MapActions(w, d, DtcCoords(mission.coords), ui).card(MapPick.Site(i))
+            if (n == 0) check("a tap on ${site.site.name} picks it", picked == MapPick.Site(site.site.name, site.site.at), "$picked")
+            val card = MapActions(w, d, DtcCoords(mission.coords), ui).card(MapPick.Site(site.site.name, site.site.at))
             appendLine("  card: ${card?.title} [${card?.tag}] " + card?.actions?.joinToString(" | ") { it.label } + " — " + card?.lines?.take(2)?.joinToString(" / "))
             val add = card?.actions?.firstOrNull { it.label.startsWith("Add as PPT") }
             check("${site.site.name}: the card offers Add as PPT", add != null)
@@ -352,9 +352,9 @@ internal object WdpMapTest {
         d = build(w)
         val next = d.known.sites.withIndex().firstOrNull { it.value.inPpt == null && it.value.option != null }?.index
         val shots = listOf(
-            Shot("tablet-map", 1180, 820, 1.5f, hsd = false, sel = next?.let { MapPick.Site(it) }),
+            Shot("tablet-map", 1180, 820, 1.5f, hsd = false, sel = next?.let { n -> d.known.sites[n].site.let { MapPick.Site(it.name, it.at) } }),
             Shot("tablet-hsd", 1180, 820, 1.5f, hsd = true, sel = null),
-            Shot("phone-map", 412, 892, 2.0f, hsd = false, sel = next?.let { MapPick.Site(it) }),
+            Shot("phone-map", 412, 892, 2.0f, hsd = false, sel = next?.let { n -> d.known.sites[n].site.let { MapPick.Site(it.name, it.at) } }),
             Shot("phone-hsd", 412, 892, 2.0f, hsd = true, sel = d.shown.ppts.firstOrNull()?.let { MapPick.Ppt(it.slot) }),
         )
         for (s in shots) {
@@ -389,7 +389,7 @@ internal object WdpMapTest {
                     // a site in the open part of the map: not under the chips, the zoom buttons or the card
                     val target = d.known.sites.withIndex().firstOrNull { (i, v) ->
                         val q = pr.toScreen(v.site.at.north, v.site.at.east)
-                        v.inPpt == null && q.x in 60f..(wPx - 160f) && q.y in 220f..(hPx - 700f) && pickAt(d, pr, q, 90f, MapLayersNow.now()) == MapPick.Site(i)
+                        v.inPpt == null && q.x in 60f..(wPx - 160f) && q.y in 220f..(hPx - 700f) && pickAt(d, pr, q, 90f, MapLayersNow.now()) == MapPick.Site(d.known.sites[i].site.name, d.known.sites[i].site.at)
                     }?.index
                     check("a site alone in the open part of the phone's map, for the tap", target != null)
                     if (target == null) continue
@@ -403,7 +403,7 @@ internal object WdpMapTest {
                     ms += 60
                     scene.sendPointerEvent(PointerEventType.Release, p, timeMillis = ms, buttons = PointerButtons(), button = PointerButton.Primary)
                     repeat(40) { scene.render(t); t += 50_000_000; Thread.sleep(25) }
-                    check("a real tap on the phone's map selects ${d.known.sites[next].site.name}", WdpMapView.sel == MapPick.Site(next), "${WdpMapView.sel} at ${p.x.toInt()},${p.y.toInt()}")
+                    check("a real tap on the phone's map selects ${d.known.sites[next].site.name}", WdpMapView.sel == d.known.sites[next].site.let { MapPick.Site(it.name, it.at) }, "${WdpMapView.sel} at ${p.x.toInt()},${p.y.toInt()}")
                 }
             } catch (e: Throwable) {
                 check("drawing ${s.name}", false, "${e::class.simpleName}: ${e.message}")

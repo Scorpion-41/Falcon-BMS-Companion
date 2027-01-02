@@ -109,7 +109,13 @@ object OpenFiles {
         // the files another device opened or closed (MissionSync)
         com.bmscompanion.app.data.mission.PrefWatch.on(KEY) {
             val now = kept()
-            if (now != paths.toList()) { paths.clear(); paths.addAll(now) }
+            if (now != paths.toList()) {
+                // the file on show stays on show, wherever it stands in the list now
+                val shown = current
+                paths.clear(); paths.addAll(now)
+                val at = now.indexOfFirst { it.equals(shown, ignoreCase = true) }
+                if (at >= 0) selected = at
+            }
             if (selected > paths.lastIndex) selected = paths.lastIndex.coerceAtLeast(0)
         }
     }
@@ -262,7 +268,16 @@ internal fun resolveOnPc(page: String, href: String): String? {
     return parts.joinToString("\\")
 }
 
-private fun decodeUrl(s: String): String = Regex("%([0-9a-fA-F]{2})").replace(s) { it.groupValues[1].toInt(16).toChar().toString() }
+/** Percent-encoding undone: runs of bytes as UTF-8, as pages are written today, else byte by byte (an old page's). */
+internal fun decodeUrl(s: String): String = Regex("(?:%[0-9a-fA-F]{2})+").replace(s) { m ->
+    val bytes = ByteArray(m.value.length / 3) { i -> m.value.substring(i * 3 + 1, i * 3 + 3).toInt(16).toByte() }
+    runCatching { bytes.decodeToString(0, bytes.size, throwOnInvalidSequence = true) }
+        .getOrElse { bytes.map { (it.toInt() and 0xFF).toChar() }.joinToString("") }
+}
+
+/** [path] as a `file:` address: a blank or a `#` in it would end the address there (or make it none at all). */
+internal fun fileUrl(path: String): String =
+    "file:///" + path.replace('\\', '/').split('/').joinToString("/") { part -> if (part.endsWith(':')) part else com.bmscompanion.app.ui.screens.editor.urlEnc(part) }
 
 @Composable
 private fun FileView(path: String, onOpen: (String) -> Unit) {
@@ -284,7 +299,7 @@ private fun FileView(path: String, onOpen: (String) -> Unit) {
                 )
             }
             if (v?.kind == "html" && PcFiles.native?.available == true) {
-                SmallButton("Open in browser", null, primary = false) { Platform.openUrl?.invoke("file:///" + path.replace('\\', '/')) }
+                SmallButton("Open in browser", null, primary = false) { Platform.openUrl?.invoke(fileUrl(path)) }
                 Spacer(Modifier.width(6.dp))
             }
             SmallButton("Reload", null, primary = false) { reload++ }
@@ -296,9 +311,9 @@ private fun FileView(path: String, onOpen: (String) -> Unit) {
             v == null -> PaneEmpty("Could not open the file", a.error ?: if (a.status == 404) PcAnswer.OLD_PC else "The PC did not send it.")
             else -> when (v.kind) {
                 "text" -> TextFile(v)
-                "html" -> HtmlFile(v, onOpen)
-                "image" -> PictureFile(path)
-                "pdf" -> PdfFile(path, v.pages)
+                "html" -> HtmlFile(v, reload, onOpen)
+                "image" -> PictureFile(path, reload)
+                "pdf" -> PdfFile(path, v.pages, reload)
                 else -> PaneEmpty("Not a file this tab opens", v.name)
             }
         }
@@ -385,7 +400,7 @@ private fun TextFile(v: PcFileView) {
 // ---------------------------------------------------------------- HTML
 
 @Composable
-private fun HtmlFile(v: PcFileView, onOpen: (String) -> Unit) {
+private fun HtmlFile(v: PcFileView, reload: Int, onOpen: (String) -> Unit) {
     val open by rememberUpdatedState(onOpen)
     val linkInk = Hud.Cyan
     val codeInk = Hud.Amber
@@ -427,7 +442,7 @@ private fun HtmlFile(v: PcFileView, onOpen: (String) -> Unit) {
                 ) {
                     b.cells.forEach { c -> Text(c, Modifier.weight(1f), color = Hud.Text, fontSize = 13.sp, fontWeight = if (b.header) FontWeight.SemiBold else null) }
                 }
-                is FilesHtml.Image -> HtmlPicture(v.path, b)
+                is FilesHtml.Image -> HtmlPicture(v.path, b, reload)
                 FilesHtml.Rule -> Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Hud.Outline))
             }
         }
@@ -437,10 +452,10 @@ private fun HtmlFile(v: PcFileView, onOpen: (String) -> Unit) {
 
 @OptIn(ExperimentalEncodingApi::class)
 @Composable
-private fun HtmlPicture(page: String, img: FilesHtml.Image) {
+private fun HtmlPicture(page: String, img: FilesHtml.Image, reload: Int) {
     var bmp by remember(img.src) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(img.src) { mutableStateOf(false) }
-    LaunchedEffect(img.src) {
+    LaunchedEffect(img.src, reload) {
         val bytes: ByteArray? = try {
             if (img.src.startsWith("data:image", ignoreCase = true) && ";base64," in img.src) Base64.decode(img.src.substringAfter(";base64,"))
             else resolveOnPc(page, img.src)?.takeIf { PcFileView.kindOf(it) == "image" }?.let { p ->
@@ -465,10 +480,12 @@ private fun HtmlPicture(page: String, img: FilesHtml.Image) {
 
 @OptIn(ExperimentalEncodingApi::class)
 @Composable
-private fun PictureFile(path: String) {
+private fun PictureFile(path: String, reload: Int) {
     var bmp by remember(path) { mutableStateOf<Bitmap?>(null) }
     var why by remember(path) { mutableStateOf<String?>(null) }
-    LaunchedEffect(path) {
+    // (drawn again at every Reload: the picture may have been written again since)
+    LaunchedEffect(path, reload) {
+        why = null
         val a = try { MissionLink.filesPicture(path, 3000) } catch (e: CancellationException) { throw e } catch (e: Exception) { PcAnswer(error = e.message) }
         bmp = a.value?.data?.let { d -> runCatching { Repo.decodeBitmap(Base64.decode(d)) }.getOrNull() }
         if (bmp == null) why = a.error ?: "The picture could not be shown."
@@ -484,13 +501,14 @@ private fun PictureFile(path: String) {
 /** A PDF's pages, drawn on the PC one at a time; kept while the file is open. */
 @OptIn(ExperimentalEncodingApi::class)
 @Composable
-private fun PdfFile(path: String, pages: Int) {
+private fun PdfFile(path: String, pages: Int, reload: Int) {
     val key = "files_pdf_page@$path"
     var page by remember(path) { mutableIntStateOf(Repo.getInt(key, 0).coerceIn(0, (pages - 1).coerceAtLeast(0))) }
-    val drawn = remember(path) { mutableStateMapOf<Int, Bitmap>() }
+    if (page > pages - 1 && pages > 0) page = pages - 1 // read again, the file has fewer pages
+    val drawn = remember(path, reload) { mutableStateMapOf<Int, Bitmap>() }
     var why by remember(path) { mutableStateOf<String?>(null) }
     fun go(p: Int) { page = p.coerceIn(0, (pages - 1).coerceAtLeast(0)); Repo.putInt(key, page) }
-    LaunchedEffect(path, page) {
+    LaunchedEffect(path, page, reload) {
         why = null
         if (drawn[page] != null) return@LaunchedEffect
         val a = try { MissionLink.filesPdfPage(path, page, 1800) } catch (e: CancellationException) { throw e } catch (e: Exception) { PcAnswer(error = e.message) }

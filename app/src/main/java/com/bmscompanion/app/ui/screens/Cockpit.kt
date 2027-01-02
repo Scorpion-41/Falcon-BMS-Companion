@@ -210,6 +210,7 @@ fun ChecklistScreen(nav: NavHostController, id: String) {
     fun go(target: String) { trail = emptyList(); selected = target }
     fun openRef(target: String) { selected?.let { trail = trail + it }; selected = target }
     fun back() { if (trail.isNotEmpty()) { selected = trail.last(); trail = trail.dropLast(1) } else selected = null }
+    androidx.activity.compose.BackHandler(enabled = trail.isNotEmpty() || !wide && selected != null) { back() }
     if (!wide && selected != null) {
         c?.sections?.firstOrNull { it.id == selected }?.let { s ->
             ChecklistSectionView(c, s.id, onBack = { back() }, highlight = q, prev = neighbour(s.id, -1), next = neighbour(s.id, 1), onGo = { go(it) }, onOpenRef = { openRef(it) })

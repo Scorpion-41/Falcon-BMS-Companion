@@ -87,6 +87,9 @@ object PcInstaller : Installer {
     override suspend fun install(name: String, progress: (String) -> Unit): String? = withContext(Dispatchers.IO) {
         val f = file(name)
         check(f.isFile) { "The downloaded file is missing." }
+        com.bmscompanion.desktop.ui.command.CommandSession.doc?.takeIf { it.editing?.unsaved == true }?.let {
+            throw IOException("Nothing was installed: ${it.file.name} has edits in the Command section that are not saved, and the update closes the program. Save them or reload the file, then install again.")
+        }
         try {
             PcUpdate.start(f, name.substringBefore('-'), progress)
         } catch (e: Exception) {

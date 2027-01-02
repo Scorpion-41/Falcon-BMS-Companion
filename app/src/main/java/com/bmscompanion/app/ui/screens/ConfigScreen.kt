@@ -224,7 +224,7 @@ fun ConfigScreen(nav: NavHostController) {
         busy = true
         scope.launch {
             val r = MissionLink.cfgSet(kind, p, key, value)
-            if (r != null) file = r else note = "The PC did not answer; nothing was changed."
+            if (r != null) file = r else note = NO_ANSWER
             busy = false
         }
     }
@@ -268,13 +268,24 @@ fun ConfigScreen(nav: NavHostController) {
                 onBackUp = backUp,
                 onSelect = {
                     busy = true
-                    scope.launch { MissionLink.cfgSelect(kind, profile)?.let { state = it }; busy = false; note = "Profile $profile is the one Falcon BMS now reads." }
+                    scope.launch { 
+                        val p = profile
+                        val r = MissionLink.cfgSelect(kind, p)
+                        if (r != null) state = r
+                        note = when {
+                            r == null -> NO_ANSWER
+                            r.error != null || r.of(kind).selected != p -> null // the page shows the PC's own reason
+                            else -> "Profile $p is the one Falcon BMS now reads."
+                        }
+                        busy = false
+                    }
                 },
                 onCopyFrom = { from ->
                     busy = true
                     scope.launch {
                         val r = MissionLink.cfgCopy(kind, from, profile)
-                        if (r != null) { file = r; state = MissionLink.cfgState(); note = "Profile $profile now holds profile $from's settings." }
+                        if (r != null) { file = r; MissionLink.cfgState()?.let { state = it } }
+                        note = when { r == null -> NO_ANSWER; r.error != null -> null; else -> "Profile $profile now holds profile $from's settings." }
                         busy = false
                     }
                 },
@@ -282,7 +293,8 @@ fun ConfigScreen(nav: NavHostController) {
                     busy = true
                     scope.launch {
                         val r = MissionLink.cfgRestore(kind, profile)
-                        if (r != null) { file = r; note = "Profile $profile is back to the file that was there before any of this." }
+                        if (r != null) file = r
+                        note = when { r == null -> NO_ANSWER; r.error != null -> null; else -> "Profile $profile is back to the file that was there before any of this." }
                         busy = false
                     }
                 },
@@ -290,6 +302,8 @@ fun ConfigScreen(nav: NavHostController) {
         }
     }
 }
+
+private const val NO_ANSWER = "The PC did not answer; nothing was changed."
 
 /** The page before the copy is taken: one button, and the reason it is the only thing here. */
 @Composable

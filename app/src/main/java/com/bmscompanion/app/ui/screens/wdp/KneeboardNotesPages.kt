@@ -41,10 +41,10 @@ object KneeboardNotes {
 
     class Editing(val board: Int, val n: Int, val side: Char)
 
-    /** Before a print: every change kept on the PC, and the boards read (once) when this device has none yet. */
+    /** Before a print: every change kept on the PC, and the boards read again (another device's notes, another mission's). */
     suspend fun preload() {
         Noteboards.flush()
-        if (Noteboards.doc == null) Noteboards.load()
+        Noteboards.load()
     }
 }
 

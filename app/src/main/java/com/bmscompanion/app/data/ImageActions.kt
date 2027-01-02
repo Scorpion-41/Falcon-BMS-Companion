@@ -81,6 +81,9 @@ object Platform {
         vertexCount: Int, texture: androidx.compose.ui.graphics.ImageBitmap?,
     ) -> Unit)? = null
 
+    /** Lets go of the textures [drawMesh] kept for its next frame (the Hangar was left); drawn again, they are taken again. */
+    var releaseMesh: (() -> Unit)? = null
+
     /**
      * A picture from [argb] pixels (ARGB, not premultiplied, row by row), [width] x [height]: the Hangar's still
      * (`HangarStill`). Skia's raster image on the PC and in the browser, an ARGB_8888 bitmap on Android. Null where

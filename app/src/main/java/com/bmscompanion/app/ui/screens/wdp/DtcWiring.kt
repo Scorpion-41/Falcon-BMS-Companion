@@ -281,9 +281,9 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
         loading = true
         if (!quiet) status = "Loading the cartridge from the PC…"
         version++
-        // a pilot named is that pilot's own cartridge; otherwise the file MAIN opened, when it opened one
-        if (callsign != null) cartridgeFile = null
-        val file = cartridgeFile
+        // a pilot named is that pilot's own cartridge; otherwise the file MAIN opened, when it opened one (which stays the
+        // page's, and the one it saves to, until another has really been read)
+        val file = if (callsign != null) null else cartridgeFile
         val st = try { if (file != null) fileState(file) else source.load(callsign) } catch (e: Throwable) { null }
         if (harmCodes == null) harmCodes = runCatching { source.harmCodes() }.getOrNull()
         loading = false
@@ -306,6 +306,7 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
             version++
             return status!!
         }
+        if (callsign != null) cartridgeFile = null
         open(st)
         status = null
         // the PPT types after the page is open, so the page is whole even while the theater's table is still read
@@ -322,7 +323,9 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
         val text = st.text ?: return
         state = st
         loadedText = text
+        val before = page
         page = freshPage(text, st)
+        keepAttacks(before, page)
         baseline = freshPage(text, st)
         baseSaved = null
         // the page's six Clear All buttons ask before wiping points that have a position (A14); the untouched twin is
@@ -334,6 +337,15 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
         pptEdit.clear()
         pilotText = st.callsign.orEmpty()
         recogniseLines()
+    }
+
+    /** The three attack pages' offsets are the Planner's, not the cartridge's: a page read again keeps them. */
+    private fun keepAttacks(from: DtcPage, to: DtcPage) {
+        fun lines(o: DtcNavOffsets) = listOf(o.vip, o.vipPup, o.vrp, o.vrpPup, o.oa1_1, o.oa2_1, o.oa1_2, o.oa2_2)
+        for ((a, b) in listOf(from.m.popUpNav to to.m.popUpNav, from.m.hadbNav to to.m.hadbNav, from.m.tossNav to to.m.tossNav)) {
+            b.modesel = a.modesel
+            for ((x, y) in lines(a).zip(lines(b))) { y.stpt = x.stpt; y.bearing = x.bearing; y.range = x.range; y.elv = x.elv }
+        }
     }
 
     private fun freshPage(text: String, st: CartridgeState): DtcPage = DtcPage().also { p ->
@@ -514,8 +526,22 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
         } catch (e: Throwable) { null }
         if (back == null) { status = "The PC could not be reached, so nothing was saved."; version++; return status!! }
         if (back.error != null) { status = back.error; version++; return back.error }
-        // the file as it is now becomes the page's: what was saved is no longer an edit
-        if (back.text != null) open(back)
+        // the file as it is now becomes the page's: what was saved is no longer an edit. What the pilot changed while
+        // the save was on its way was not in it: it stays on the page, still to be saved
+        if (back.text != null) {
+            val sent = loadedText?.let { DtcEdits.apply(it, edits) }
+            val now = cartridgeText()
+            val since = if (sent == null || now == null || sent == now) emptyList() else DtcEdits.between(sent, now)
+            val typing = HashMap(pending)
+            val typingPpt = HashMap(pptEdit)
+            open(back)
+            pending.putAll(typing); pptEdit.putAll(typingPpt)
+            if (since.isNotEmpty()) {
+                val before = page
+                page = freshPage(DtcEdits.apply(back.text, since), back).also { it.confirmClear = before.confirmClear; keepAttacks(before, it) }
+                recogniseLines()
+            }
+        }
         page.c("lblCampSaved").visible = true
         justSaved = true
         savedOk = true
@@ -581,7 +607,6 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
             (state?.callsign ?: pilotText).takeIf { it.isNotBlank() },
         ) ?: return null
         val msg = if (inConfig(f)) {
-            cartridgeFile = null
             reloadNow(f.baseName)
         } else {
             // read first: a file that cannot be read leaves the page, and the file it saves to, as they were
@@ -737,6 +762,9 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
      */
     var onSaved: ((text: String) -> Unit)? = null
 
+    /** Told the cartridge's text when it was read again after the question over unsaved changes: the DataCard takes its boxes from it. */
+    var onReread: ((text: String) -> Unit)? = null
+
     /**
      * The Planner's **Save to DTC** (the toolbar, R3-PLAN A2): the DataCard's entries ([card], when it has any) go
      * into this page's boxes first, then the cartridge is saved (asking first only when the save would zero placed
@@ -822,8 +850,10 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
      * plan from these whatever the Precision answer (`WdpMission.placed`, "IP STPT at the VRP"). Read in composition,
      * it follows the page.
      */
-    internal fun placedThisSession(): Map<Int, com.bmscompanion.app.data.mission.DtcPoint> {
+    internal fun placedThisSession(key: String? = null): Map<Int, com.bmscompanion.app.data.mission.DtcPoint> {
         @Suppress("UNUSED_VARIABLE") val v = version
+        // [key]: the mission they are wanted for. Until the page has been handed it, what it holds is the last one's
+        if (key != null && mission.key != key) return emptyMap()
         val b = baseline ?: return emptyMap()
         if (loadedText == null) return emptyMap()
         for (n in 1..24) {
@@ -1068,9 +1098,21 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
             }
             else -> {
                 val own = buttons[name]
-                if (own != null) own() else pageClick(name)
+                if (own != null) own() else if (name !in ATTACK_BUTTONS || !takeAttack(ATTACK_BUTTONS.getValue(name))) pageClick(name)
             }
         }
+    }
+
+    /**
+     * The NAV OFFSETS tab's Pop-Up, HADB and TOSS buttons: that page's attack as it is now, by the path its own Save to DTC
+     * takes ([stageNavOffsets]). The page's own table was empty until an attack page had saved, and after every save and
+     * re-read, so a press set all eight offsets to 0. False when the Planner has no attack page to ask (WDP's way then).
+     */
+    private fun takeAttack(profile: String): Boolean {
+        val (offsets, sel) = runCatching { WdpCartridge.attackOffsets?.invoke(profile) }.getOrNull() ?: return false
+        if (stageNavOffsets(profile, offsets, sel) != null) return false
+        AttackFocus.pageOf(profile)?.let { AttackFocus.apply(it) }
+        return true
     }
 
     /** A control WDP's page code handles itself: check boxes, radio buttons, the clear buttons, the reference knob. */
@@ -1182,8 +1224,8 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
             return null
         }
         return try {
-            val keep = page.confirmClear
-            page = freshPage(text, st).also { it.confirmClear = keep }
+            val before = page
+            page = freshPage(text, st).also { it.confirmClear = before.confirmClear; keepAttacks(before, it) }
             pending.clear()
             pptEdit.clear()
             recogniseLines()
@@ -2064,20 +2106,30 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
     private suspend fun reloadFromCard(): String {
         asking = false
         // the file read again is the attack from now on: no attack page's is current, nothing placed this session is kept
-        if (!hasEdits()) { AttackFocus.clear(); sessionSlots.clear(); return reloadNow(null) }
+        val card = runCatching { WdpCartridge.cardWaiting?.invoke() }.getOrNull() ?: 0
+        if (!hasEdits() && card == 0) { AttackFocus.clear(); sessionSlots.clear(); return reloadNow(null) }
         asking = true
         WdpDialogs.message(
             "Re-read DTC from BMS",
-            "The DTC page has changes that are not saved to ${state?.file ?: "the cartridge"} yet. Reading the file " +
+            (if (card == 0) "The DTC page has" else if (hasEdits()) "The DTC page and the DataCard have" else "The DataCard has") +
+                " changes that are not saved to ${state?.file ?: "the cartridge"} yet. Reading the file " +
                 "again drops them. Save them first, or read the file anyway?",
             listOf("Save first", "Read anyway", "Cancel"),
         ) { answer ->
             when (answer) {
-                "Save first" -> launch { val msg = saveNow(); if (!asking) WdpCartridge.answer("Save to DTC", msg) }
-                "Read anyway" -> launch { AttackFocus.clear(); sessionSlots.clear(); WdpCartridge.answer("Re-read DTC from BMS", reloadNow(state?.callsign)) }
+                "Save first" -> saveToDtc(runCatching { WdpCartridge.cardEntries?.invoke() }.getOrNull())
+                "Read anyway" -> launch {
+                    AttackFocus.clear(); sessionSlots.clear()
+                    val before = state
+                    val said = reloadNow(if (cartridgeFile != null) null else state?.callsign)
+                    // the card's boxes from the file as read, as when nothing had to be asked; a file that could not be
+                    // read leaves the card as it was, like this page
+                    if (state !== before && state?.available == true) loadedText?.let { t -> runCatching { onReread?.invoke(t) } }
+                    WdpCartridge.answer("Re-read DTC from BMS", said)
+                }
             }
         }
-        return "The DTC page has changes that are not saved yet, so nothing was read: answer its question to save them first or read the file anyway."
+        return "There are changes that are not saved yet, so nothing was read: answer its question to save them first or read the file anyway."
     }
 
     /**
@@ -2217,6 +2269,8 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
                 val same = abs(wy - p.x) < 1.0 && abs(wx - p.y) < 1.0
                 DtcFromMission.writeStpt(s, if (same) DtcFromMission.Pt(wy.toDouble(), wx.toDouble()) else DtcFromMission.Pt(p.x, p.y), p.altFt, p.action, null)
             }
+            // an emptied slot as BMS writes one: no name left behind at 0,0
+            page.tidyCleared("STPT", 1)
             relabel()
         }
         if (lost.isEmpty()) { rebuild(); return }
@@ -2781,6 +2835,8 @@ class DtcWiring(private val source: DtcSource = LinkDtcSource) : WdpWiring {
     }
 
     companion object {
+        /** the NAV OFFSETS tab's profile buttons, and the profile each takes */
+        val ATTACK_BUTTONS = mapOf("btnPopUp" to "PopUp", "btnHADB" to "HADB", "btnTOSS" to "TOSS")
         const val NM_TO_FT = 6076.1157
         /** the title of the question when another flight comes with changes not saved (askAnotherFlight) */
         const val ANOTHER_FLIGHT = "Another flight"

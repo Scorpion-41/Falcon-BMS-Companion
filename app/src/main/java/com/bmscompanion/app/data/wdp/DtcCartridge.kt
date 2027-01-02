@@ -780,9 +780,9 @@ object DtcLoad {
     fun comm(text: String, m: DtcModel) {
         val c = m.comm
         var t = rd(text, "COMMS", "Comm1")
-        c.comm1 = if (vb.isNumeric(t)) { if ((vb.toDouble(t) > 0.0) and (vb.toDouble(t) < 20.0)) vb.toInteger(t) else 1 } else 1
+        c.comm1 = if (vb.isNumeric(t)) { if ((vb.toDouble(t) > 0.0) and (vb.toDouble(t) <= 20.0)) vb.toInteger(t) else 1 } else 1
         t = rd(text, "COMMS", "Comm2")
-        c.comm2 = if (vb.isNumeric(t)) { if ((vb.toDouble(t) > 0.0) and (vb.toDouble(t) < 20.0)) vb.toInteger(t) else 1 } else 1
+        c.comm2 = if (vb.isNumeric(t)) { if ((vb.toDouble(t) > 0.0) and (vb.toDouble(t) <= 20.0)) vb.toInteger(t) else 1 } else 1
         c.comm1Comment = rd(text, "COMMS", "Comm1_Comment")
         c.comm2Comment = rd(text, "COMMS", "Comm2_Comment")
         t = rd(text, "COMMS", "TACAN Channel")

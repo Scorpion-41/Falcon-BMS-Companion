@@ -50,6 +50,9 @@ class ScreenshotStore {
         return MediaInfo(available = true, count = count, latest = latest)
     }
 
+    /** Forgets the pictures kept (made again when asked for). */
+    fun forget() = synchronized(cache) { cache.clear() }
+
     /** JPEG no larger than [maxSide] pixels on its longer side (cached per file and size). */
     fun scaled(file: File, maxSide: Int): ByteArray? {
         val key = "${file.path}|${file.lastModified()}|$maxSide"

@@ -119,7 +119,7 @@ internal fun OpenPanel(modifier: Modifier, inline: Boolean) {
     var showShipped by remember { mutableStateOf(true) }
     var kind by remember { mutableStateOf(OpenKind.entries.firstOrNull { it.key == Repo.getString("cmd_open_kind") } ?: OpenKind.ALL) }
     val list = theaters
-    fun open(f: File) { scope.launch { openFile(f) } }
+    fun open(f: File) = askOpen(f)
     Column(modifier) {
         Strip {
             if (inline) Text("Command — open a file to edit", color = Hud.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

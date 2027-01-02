@@ -120,12 +120,14 @@ internal class PerfLoadoutWindow(
     private val theaterId: String? = null,
     /** where the stores and their figures come from ("From your BMS"), said over the list; empty for none */
     private val source: String = "",
-    /** OK: the seat shown, and whether the tanks are fitted */
-    private val onOk: (Int, Boolean) -> Unit,
+    /** OK: the seat shown, whether its tanks are fitted, and the tanks chosen here seat by seat (only the seats chosen for) */
+    private val onOk: (Int, Boolean, Map<Int, Boolean>) -> Unit,
 ) : WdpWiring, WdpControlContent {
     /** the conformal tanks fitted (the CFT switch), with their fuel, weight and drag in the totals */
     var cftOn by mutableStateOf(cft != null && cftStart)
         private set
+    /** the tanks fitted or taken off here, by seat: they are that aircraft's, as its stores are */
+    private val cftSeat = HashMap<Int, Boolean>()
     /** the jet's empty weight and internal fuel without the tanks */
     private val bareEmpty = empty - if (cft != null && cftStart) cft.empty else 0
     private val bareFuel = intFuel - if (cft != null && cftStart) cft.fuel else 0
@@ -265,7 +267,7 @@ internal class PerfLoadoutWindow(
     override fun onClick(name: String) = guard {
         when {
             // the picker over the window goes first, so WDP's question is asked over the window itself
-            name == "btnOK" -> { closePicker(); if (missionLoaded) askMission() else { close(); onOk(seat, cftOn) } }
+            name == "btnOK" -> { closePicker(); if (missionLoaded) askMission() else { close(); onOk(seat, cftOn, cftSeat.toMap()) } }
             name == "btnCancel" -> { l.restore(before); l.airframeDrag = startDrag; close() }
             name == "btnClear" -> {
                 l.clear()
@@ -276,7 +278,7 @@ internal class PerfLoadoutWindow(
                 if (i < l.aircraftCount && i != seat) {
                     seat = i
                     // the seat's own tanks where the save says (a flight may mix jets with and without them)
-                    if (cft != null) seatCft(i)?.let { fitCft(it) }
+                    if (cft != null) (cftSeat[i] ?: seatCft(i))?.let { fitCft(it) }
                     say("${SEAT_NAMES[i]}'s stores. What you change here is for this aircraft only; \"Copy to flight\" gives them to all.", HINT)
                 }
             }
@@ -293,7 +295,7 @@ internal class PerfLoadoutWindow(
      */
     private fun askMission() {
         WdpDialogs.message("Question", MISSION_QUESTION, listOf("Yes", "No", "Cancel")) { answer ->
-            if (answer == "Yes") { close(); onOk(seat, cftOn) }
+            if (answer == "Yes") { close(); onOk(seat, cftOn, cftSeat.toMap()) }
         }
     }
 
@@ -487,6 +489,7 @@ internal class PerfLoadoutWindow(
     fun toggleCft() = guard {
         val c = cft ?: return@guard
         fitCft(!cftOn)
+        cftSeat[seat] = cftOn
         say(
             if (cftOn) "Conformal tanks fitted: ${num(c.fuel)} lb more fuel, ${num(c.empty)} lb more weight, drag +${c.drag}."
             else "Conformal tanks off: no fuel, weight or drag of theirs.",
@@ -508,6 +511,7 @@ internal class PerfLoadoutWindow(
 
     fun copyToFlight() = guard {
         l.copyToFlight(seat)
+        if (cft != null) for (i in 0 until l.aircraftCount) cftSeat[i] = cftOn
         say("${SEAT_NAMES[seat]}'s stores are on all ${l.aircraftCount} aircraft of the flight now.", DONE)
     }
 

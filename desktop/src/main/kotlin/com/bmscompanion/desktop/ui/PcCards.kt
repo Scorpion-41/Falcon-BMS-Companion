@@ -692,7 +692,9 @@ fun BmsSettingsCard() {
         if (exporter != s.KneeboardExporterDir.orEmpty()) {
             SmallButton("Save HTML Briefing folder", null, primary = true) { Bridge.update { it.copy(KneeboardExporterDir = exporter.trim().ifEmpty { null }) } }
         }
-        val kb = if (Bridge.running) Bridge.info().kneeboard else null
+        KeepLinkPolling() // on the server page nothing else keeps the link reading
+        val kbInfo by MissionLink.info.collectAsState() // the link's own reading: asking the disk at every drawing was work for nothing
+        val kb = if (Bridge.running) kbInfo?.kneeboard else null
         // An empty box does not mean nothing was found: BMS ships the tool, and it is used from where BMS put it
         // until somebody says otherwise. Say which folder that is, or the box looks broken.
         if (exporter.isBlank()) kb?.path?.let { Text("Found in your BMS install: $it", color = Hud.TextFaint, fontSize = 12.sp) }
@@ -787,6 +789,12 @@ fun StartupCard() {
             PcConfig.startMinimized,
         ) { PcConfig.setStartMinimized(it) }
         problem?.let { Text(it, fontSize = 12.sp, color = Hud.Red) }
+        Toggle(
+            "Close when I enter 3D",
+            if (PcConfig.readsBms) "For flying with the printed kneeboards alone: the program closes ten seconds after you enter the cockpit and frees its memory. It stays open while a tablet, phone, browser or VR board is connected, or the Planner has changes not saved."
+            else "Only on the PC that runs Falcon BMS.",
+            PcConfig.closeIn3D && PcConfig.readsBms, enabled = PcConfig.readsBms,
+        ) { PcConfig.closeWhenIn3D(it) }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -799,6 +807,10 @@ fun StartupCard() {
     }
 }
 
+/** The edits of the Command section an exit now would lose, in a line; null for none. */
+fun editsLost(): String? = com.bmscompanion.desktop.ui.command.CommandSession.doc?.takeIf { it.editing?.unsaved == true }
+    ?.let { "${it.file.name} has edits in the Command section that are not saved: they are lost." }
+
 /** What an exit now would cost, in a line to ask with; null when nobody would notice. */
 suspend fun exitCosts(): String? = withContext(Dispatchers.IO) {
     val devices = PcServer.recentDevices().size
@@ -807,7 +819,10 @@ suspend fun exitCosts(): String? = withContext(Dispatchers.IO) {
         if (devices == 1) "1 device is connected" else if (devices > 1) "$devices devices are connected" else null,
         if (bms) "Falcon BMS is running" else null,
     )
-    if (now.isEmpty()) null else now.joinToString(" and ") + ". Tablets, browsers and VR boards lose this PC until BMS Companion is started again."
+    listOfNotNull(
+        editsLost(),
+        if (now.isEmpty()) null else now.joinToString(" and ") + ". Tablets, browsers and VR boards lose this PC until BMS Companion is started again.",
+    ).joinToString("\n\n").ifEmpty { null }
 }
 
 @Composable
@@ -945,7 +960,7 @@ fun UpdateCard(onOpenAbout: (() -> Unit)? = null) {
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!busy && !(byHand != null && state.latestDownloaded))
-                SmallButton(if (byHand == null) "Download and install" else "Download", null, primary = true) { scope.launch { Updates.update(latest) } }
+                SmallButton(if (byHand == null) "Download and install" else "Download", null, primary = true) { Updates.startUpdate(latest) }
             if (!busy && state.latestDownloaded && (byHand != null || progress?.stage == Progress.Stage.FAILED))
                 SmallButton("Open folder", null, primary = byHand != null) { Updates.showFile(latest) }
             if (onOpenAbout != null) SmallButton("What's new", null, primary = false, onClick = onOpenAbout)

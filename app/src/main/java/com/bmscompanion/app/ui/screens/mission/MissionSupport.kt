@@ -68,7 +68,10 @@ data class SupportAsset(
     val tacan: String?,
     /** true when [tacan] is BMS's default allocation (first tanker 92Y, then 126Y, 125Y…) rather than read from the briefing */
     val tacanDefault: Boolean,
-    /** the channel receivers set to tie on (63 apart) */
+    /**
+     * the channel receivers set to tie on (63 apart) where [tacan] is the tanker's own (BMS's default 92Y); null where
+     * the briefing prints it: "(TCN: 058Y)" is the receiver's side already, set as it stands
+     */
     val tieOn: String?,
     val uhf: String?,
     val uhfCh: Int?,
@@ -127,8 +130,8 @@ fun DrawScope.drawSupportSymbol(role: String, p: Offset, col: Color, hdg: Double
 }
 
 private val TANKER_TYPES = Regex("KC-?\\d|KDC|MRTT|IL-?78|HY-?6|A310|A330|K-?35|Voyager|Tanker", RegexOption.IGNORE_CASE)
-private val AWACS_TYPES = Regex("E-?3\\b|E-?3[A-Z]|E-?2|E-?7|A-?50|KJ-?\\d|EMB-?145|Erieye|Hawkeye|Wedgetail|Sentry|AWACS|AEW", RegexOption.IGNORE_CASE)
-private val JSTARS_TYPES = Regex("E-?8|JSTAR", RegexOption.IGNORE_CASE)
+private val AWACS_TYPES = Regex("\\bE-?3[A-Z]?\\b|\\bE-?2[A-Z]?\\b|\\bE-?7[A-Z]?\\b|\\bA-?50|\\bKJ-?\\d|EMB-?145|Erieye|Hawkeye|Wedgetail|Sentry|AWACS|AEW", RegexOption.IGNORE_CASE)
+private val JSTARS_TYPES = Regex("\\bE-?8|JSTAR", RegexOption.IGNORE_CASE)
 
 private fun norm(s: String?) = s.orEmpty().lowercase().filter { it.isLetterOrDigit() }
 
@@ -237,7 +240,7 @@ fun supportAssets(
         val (uhfCh, moved) = channel(comm?.uhfCh, comm?.uhf ?: radioEntry?.uhf1)
         SupportAsset(
             role = r.role, callsign = r.callsign, aircraft = r.aircraft ?: liveContact?.name,
-            tacan = tacan, tacanDefault = isDefault, tieOn = if (r.role == "Tanker") tacan?.let(::tieOn) else null,
+            tacan = tacan, tacanDefault = isDefault, tieOn = if (isDefault) tacan?.let(::tieOn) else null,
             uhf = comm?.uhf ?: radioEntry?.uhf1, uhfCh = uhfCh, vhf = comm?.vhf ?: radioEntry?.vhf,
             notes = r.notes, live = liveContact,
             loc = liveContact?.let { c -> bull?.let { bra(it.first, it.second, c.x, c.y) } },
@@ -345,11 +348,13 @@ fun rememberSupportAssets(env: MissionEnv): List<SupportAsset> {
     }
     val mission by MissionLink.mission.collectAsState()
     val ctcs = contacts?.contacts.orEmpty()
-    return remember(merged, live?.voice, ctcs, radio, geo, env.set, mission?.tracks) {
+    // before 3D the save's own bullseye stands in, as on the map
+    val bull = bullseye(live, ctcs) ?: merged.saveBullseye?.takeIf { !merged.inJet }
+    // how a bearing from it is worded now (magnetic or true, the variation once it is known): the LOC columns follow
+    val worded = bull?.let { bra(it.first, it.second, it.first + 600_000.0, it.second) }
+    return remember(merged, live?.voice, ctcs, radio, geo, env.set, mission?.tracks, bull, worded) {
         val tracks = plannedTracks(mission?.tracks.orEmpty(), merged)
         val uhf = merged.presets.filter { it.band == "UHF" }.map { Preset(it.ch, it.freq, it.comment) }
-        // before 3D the save's own bullseye stands in, as on the map
-        val bull = bullseye(live, ctcs) ?: merged.saveBullseye?.takeIf { !merged.inJet }
         supportAssets(
             merged.briefing, live, ctcs, radio, bull, uhf,
             stations = plannedStations(merged, env.set, geo, tracks), refuel = refuelStation(merged),

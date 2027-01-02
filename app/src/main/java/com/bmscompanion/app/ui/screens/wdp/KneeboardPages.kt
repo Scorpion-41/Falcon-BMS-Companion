@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -170,7 +172,15 @@ object KneeboardPages {
 
     internal fun composed(layer: GraphicsLayer, key: String?) { if (key == null) drawn.remove(layer) else drawn[layer] = key }
 
-    fun drawnKey(kind: String, n: Int, side: Char) = "$n$side:$kind"
+    /**
+     * Counts the pages prepared for a capture ([fresh]). A page host is made anew for each, so a half that was already in
+     * the preview is laid out from the mission and the cartridge as they are now, never kept from what it showed.
+     */
+    var run by mutableIntStateOf(0)
+        private set
+    fun fresh() { run++ }
+
+    fun drawnKey(kind: String, n: Int, side: Char) = "$n$side:$kind:$run"
 
     /**
      * Waits (a few seconds at most) until the page host has composed page [n] [side] of [kind]: a heavy page can take
@@ -239,7 +249,7 @@ fun KneeboardPageHost(kind: KbPageKind, n: Int, side: Char, modifier: Modifier =
     if (layer != null) androidx.compose.runtime.DisposableEffect(layer) { onDispose { KneeboardPages.composed(layer, null) } }
     // a new host for every page: the same host handed the next half of the same card (2L, then 2R) kept composing the
     // one before inside its BoxWithConstraints, and the Print window then sent the left half twice
-    androidx.compose.runtime.key(kind.id, n, side) {
+    androidx.compose.runtime.key(kind.id, n, side, if (layer != null) KneeboardPages.run else 0) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val w = KneeboardPages.PAGE_W
         val h = KneeboardPages.PAGE_H

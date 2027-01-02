@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -56,6 +57,7 @@ import com.bmscompanion.app.ui.components.isWide
 import com.bmscompanion.app.ui.theme.Hud
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
@@ -271,8 +273,14 @@ internal class WxGenState(initial: WxGenParams = WxGenParams(), val key: String?
         airport = null
     }
 
+    /** the settings as last kept (or as opened): only a change of the pilot's is written */
+    private var kept by mutableStateOf(initial)
+    val changed: Boolean get() = origin == WxOrigin.Own && params != kept
+    fun keep() { if (changed) save() }
+
     /** Kept for this theater a moment after the last change. Nothing is kept for a state that has no theater. */
     fun save() {
+        kept = params
         val k = key ?: return
         Repo.putString(keyFor(k), Repo.json.encodeToString(WxGenParams.serializer(), params))
     }
@@ -361,10 +369,16 @@ internal fun WeatherGenBody(
     }
     // kept in the prefs a moment after the last change, not on every one; only once the pilot has changed something,
     // so opening a theater and leaving it keeps nothing
-    LaunchedEffect(st, params) {
-        delay(800)
-        if (st.origin == WxOrigin.Own) st.save()
+    // (a moment after the first change of a run, then again while they go on, so Animate is kept too; and at once when
+    // the page is left or the theater changes inside that moment)
+    LaunchedEffect(st) {
+        while (true) {
+            androidx.compose.runtime.snapshotFlow { st.changed }.first { it }
+            delay(800)
+            st.keep()
+        }
     }
+    DisposableEffect(st) { onDispose { st.keep() } }
     // WeatherGen's Animate: a step forward every so often, until stopped
     LaunchedEffect(st, st.animating) {
         while (st.animating) {

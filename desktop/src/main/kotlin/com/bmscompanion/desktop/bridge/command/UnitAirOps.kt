@@ -4,6 +4,7 @@ import com.bmscompanion.desktop.bridge.CampaignArchive
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -146,23 +147,57 @@ object AirOps {
      * one each leg keeps its own speed (so the times move with it). Station times (a hold's departure) are kept.
      * BMS's routes end with untimed points (an alternate landing at 00:00): the route is timed up to the first of
      * them, which is left untimed. A leg with no speed of its own is flown at [cruise] knots.
+     *
+     * [strict] (a route whose times ran forward before the edit, [runsForward]): an edit the locks leave no time for is
+     * refused with the waypoint that stands in the way; up to 1.5.1 the times between ran past the lock, backwards.
+     * Otherwise such a stretch keeps the times it has.
+     *
+     * [speeds]: each leg's speed **before** the edit ([legSpeeds]), which is what "keeps its own speed" means; read
+     * after it (up to 1.5.1) the legs beside the changed waypoint took the speed the new time gave them, so a route
+     * without locks never moved along.
      */
-    fun retime(all: MutableList<CmdWaypoint>, changed: Int, cruise: Double) {
-        val n = (1 until all.size).firstOrNull { all[it].arrive == 0L } ?: all.size
-        if (changed >= n) return
-        val ws = all.subList(0, n)
+    fun retime(all: MutableList<CmdWaypoint>, changed: Int, cruise: Double, strict: Boolean = false, speeds: DoubleArray = legSpeeds(all)) {
+        val ws = all.subList(0, timed(all))
         if (ws.size < 2 || changed !in ws.indices) return
-        val speeds = DoubleArray(ws.size) { legKts(ws, it) ?: 0.0 }
         val anchors = ws.indices.filter { it == changed || timeLocked(ws[it]) }
         val prev = anchors.lastOrNull { it < changed }
         val next = anchors.firstOrNull { it > changed }
         // before: between prev and changed, or backwards from changed keeping speeds
-        if (prev != null) solveSegment(ws, prev, changed, speeds) else walkBack(ws, changed, speeds, cruise)
-        if (next != null) solveSegment(ws, changed, next, speeds) else walkForward(ws, changed, speeds, cruise)
+        if (strict && prev != null && ws[changed].arrive < ws[prev].depart)
+            UnitEdit.refuse("waypoint ${prev + 1} is locked and leaves at ${clock(ws[prev].depart)}: waypoint ${changed + 1} cannot be there at ${clock(ws[changed].arrive)}. Choose a later time, or unlock waypoint ${prev + 1}")
+        if (strict && next != null && ws[next].arrive < ws[changed].depart)
+            UnitEdit.refuse("waypoint ${next + 1} is locked at ${clock(ws[next].arrive)}: waypoint ${changed + 1} cannot leave at ${clock(ws[changed].depart)}. Choose an earlier time, or unlock waypoint ${next + 1}")
+        if (prev != null) solveSegment(ws, prev, changed, speeds, strict) else walkBack(ws, changed, speeds, cruise, strict)
+        if (next != null) solveSegment(ws, changed, next, speeds, strict) else walkForward(ws, changed, speeds, cruise)
+    }
+
+    /** How many waypoints of the route are timed: those before the first at 00:00 (an alternate landing). */
+    private fun timed(all: List<CmdWaypoint>): Int = (1 until all.size).firstOrNull { all[it].arrive == 0L } ?: all.size
+
+    /** The speed of the leg into each waypoint (0: none of its own). */
+    fun legSpeeds(ws: List<CmdWaypoint>) = DoubleArray(ws.size) { legKts(ws, it) ?: 0.0 }
+
+    /**
+     * Times the route again after waypoint [i] moved or came in new, its own time not locked: everything before it
+     * stays, the legs from it on keep their [speeds]; with a locked waypoint ahead the legs up to that one share the
+     * time there is.
+     */
+    private fun reflow(all: MutableList<CmdWaypoint>, i: Int, cruise: Double, strict: Boolean, speeds: DoubleArray) {
+        val ws = all.subList(0, timed(all))
+        if (ws.size < 2 || i !in ws.indices) return
+        val next = (i + 1 until ws.size).firstOrNull { timeLocked(ws[it]) }
+        val from = (i - 1).coerceAtLeast(0)
+        if (next != null) solveSegment(ws, from, next, speeds, strict) else walkForward(ws, from, speeds, cruise)
+    }
+
+    /** Whether the timed part of a route runs forward: no arrival before the departure from the waypoint before it. */
+    fun runsForward(ws: List<CmdWaypoint>): Boolean {
+        for (i in 1 until ws.size) { if (ws[i].arrive == 0L) break; if (ws[i].arrive < ws[i - 1].depart) return false }
+        return true
     }
 
     /** Waypoint times [a] (departure) and [b] (arrival) are fixed: the legs between share the time at one speed. */
-    private fun solveSegment(ws: MutableList<CmdWaypoint>, a: Int, b: Int, speeds: DoubleArray) {
+    private fun solveSegment(ws: MutableList<CmdWaypoint>, a: Int, b: Int, speeds: DoubleArray, strict: Boolean) {
         if (b <= a + 1) return
         var lockedMs = 0.0
         var freeNm = 0.0
@@ -173,7 +208,12 @@ object AirOps {
             if (i < b) station += (ws[i].depart - ws[i].arrive).coerceAtLeast(0)
         }
         val window = (ws[b].arrive - ws[a].depart - station - lockedMs)
-        val v = if (freeNm > 0 && window > 0) freeNm * HOUR_MS / window else 0.0
+        // (a millisecond of rounding in the locked speeds is no lack of time)
+        if (window < -1.0 || (window <= 0 && freeNm > 0)) {
+            if (strict) UnitEdit.refuse("there is no time left between waypoint ${a + 1} (leaves ${clock(ws[a].depart)}) and waypoint ${b + 1} (${clock(ws[b].arrive)}) for the stations and the locked speeds between them")
+            return
+        }
+        val v = if (freeNm > 0) freeNm * HOUR_MS / window else 0.0
         var t = ws[a].depart.toDouble()
         for (i in a + 1 until b) {
             val nm = legNm(ws, i)
@@ -191,11 +231,12 @@ object AirOps {
         }
     }
 
-    private fun walkBack(ws: MutableList<CmdWaypoint>, from: Int, speeds: DoubleArray, cruise: Double) {
+    private fun walkBack(ws: MutableList<CmdWaypoint>, from: Int, speeds: DoubleArray, cruise: Double, strict: Boolean) {
         for (i in from - 1 downTo 0) {
             val kts = speeds[i + 1].takeIf { it > MIN_KTS } ?: cruise
             val station = (ws[i].depart - ws[i].arrive).coerceAtLeast(0)
             val dep = ws[i + 1].arrive - (legNm(ws, i + 1) * HOUR_MS / kts).roundToLong()
+            if (strict && (dep - station < 0 || (i > 0 && dep - station == 0L))) UnitEdit.refuse("waypoint ${i + 1} would have to be flown before the campaign begins")
             setArrive(ws[i], (dep - station).coerceAtLeast(0))
         }
     }
@@ -261,7 +302,11 @@ object AirOps {
         val cls = UnitClasses.of(doc)
         for (k in 0 until 4) {
             if (k < n) {
-                if (f.planeStats[k] == 0) f.planeStats[k] = SEAT_AVAILABLE
+                if (f.planeStats[k] == 0) {
+                    f.planeStats[k] = SEAT_AVAILABLE
+                    // a new aircraft takes off with the lead's fuel, else its class's (0 would put it up empty)
+                    f.fuelInitial[k] = f.fuelInitial[0].takeIf { it > 0 } ?: fullFuel(cls, f.type)
+                }
                 if (f.pilots[k] == NO_PILOT && sq != null) {
                     val taken = f.pilots.filter { it != NO_PILOT }.toSet()
                     freePilot(sq, k, taken)?.let { p -> f.pilots[k] = p; sq.pilots[p].status = PILOT_IN_USE }
@@ -279,6 +324,18 @@ object AirOps {
             while (f.loadouts.size > n) f.loadouts.removeAt(f.loadouts.size - 1)
         }
         FlightState.pilotsChanged(doc, f)
+    }
+
+    /** Internal fuel of the aircraft flight class [type] flies (lb), what BMS writes at take-off. */
+    fun fullFuel(cls: UnitClasses, type: Int): Int = cls.leadVcd(type)?.int("FuelWeight") ?: 0
+
+    /** The flight [f], remembered by the caller, flies aircraft class [ft] from now on: roster, a bare loadout, its fuel. */
+    internal fun refit(cls: UnitClasses, f: CmdFlight, ft: Int) {
+        f.type = ft; f.entityType = ft
+        f.roster = flightRoster(cls, ft, f.aircraft.coerceAtLeast(1))
+        f.loadouts.clear(); f.loadouts += cls.bareLoadout(ft)
+        val fuel = fullFuel(cls, ft)
+        if (fuel > 0) for (k in 0 until 4) if (f.planeStats[k] != 0) f.fuelInitial[k] = fuel
     }
 
     /** Another flight of the squadron still flies squadron pilot [p]. */
@@ -317,16 +374,16 @@ object AirOps {
             f.pilots[k] = NO_PILOT
         }
         for (k in 0 until 4) if (f.planeStats[k] != 0) freePilot(sq, k, f.pilots.toSet())?.let { p -> f.pilots[k] = p; sq.pilots[p].status = PILOT_IN_USE }
-        if (ft != f.type) {
-            f.type = ft; f.entityType = ft
-            f.roster = flightRoster(cls, ft, f.aircraft.coerceAtLeast(1))
-            f.loadouts.clear(); f.loadouts += cls.bareLoadout(ft)
-        }
+        if (ft != f.type) refit(cls, f, ft)
         f.squadronId = sq.id
         for (k in 0 until 4) f.texSet[k] = sq.texSet
-        val oldBase = old?.airbaseId
-        f.waypoints.firstOrNull()?.let { w -> w.gridX = sq.x; w.gridY = sq.y; w.setTarget(sq.airbaseId, 255) }
-        f.waypoints.drop(1).filter { it.action == ACTION_LAND && (oldBase == null || it.targetId == oldBase) }.forEach { w -> w.gridX = sq.x; w.gridY = sq.y; w.setTarget(sq.airbaseId, 255) }
+        // (an off-map squadron's flights leave from and land at the squadron itself)
+        val oldBases = old?.let { setOf(it.airbaseId, it.id) }
+        val away = GroundOps.offMap(doc, sq)
+        val wasAway = old?.let { GroundOps.offMap(doc, it) } ?: away
+        val base = sq.airbaseId.takeIf { !it.isNone } ?: sq.id
+        f.waypoints.firstOrNull()?.let { w -> w.gridX = sq.x; w.gridY = sq.y; w.setTarget(base, 255); if (away != wasAway) w.gridZ = if (away) UnitLife.OFF_MAP_ENTRY_ALT else 0 }
+        f.waypoints.drop(1).filter { it.action == ACTION_LAND && (oldBases == null || it.targetId in oldBases) }.forEach { w -> w.gridX = sq.x; w.gridY = sq.y; w.setTarget(base, 255); if (away != wasAway) w.gridZ = if (away) UnitLife.OFF_MAP_ENTRY_ALT else 0 }
         if ((f.waypoints.firstOrNull()?.depart ?: 0) >= (doc.cmp?.currentTime ?: 0)) { f.x = sq.x; f.y = sq.y }
         FlightState.pilotsChanged(doc, f)
     }
@@ -402,8 +459,10 @@ object AirOps {
             val w = u.waypoints.getOrNull(i) ?: UnitEdit.refuse("waypoint ${i + 1} is not there")
             touch(u)
             val off = u.waypoints[0].depart
+            val forward = runsForward(u.waypoints)
+            val speeds = legSpeeds(u.waypoints)
             w.set()
-            if (retimeAfter) retime(u.waypoints, i, cruiseKts(doc, u))
+            if (retimeAfter) retime(u.waypoints, i, cruiseKts(doc, u), forward, speeds)
             if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
         }
 
@@ -416,14 +475,17 @@ object AirOps {
         val w = u.waypoints.getOrNull(i) ?: UnitEdit.refuse("waypoint ${i + 1} is not there")
         touch(u)
         val off = u.waypoints[0].depart
+        val forward = runsForward(u.waypoints)
+        val speeds = legSpeeds(u.waypoints)
         val delta = w.arrive + ms.coerceAtLeast(0) - w.depart
         w.depart = w.arrive + ms.coerceAtLeast(0)
         if (ms > 0) w.haves = w.haves or CmdWaypoint.HAS_DEPART
-        for (k in i + 1 until u.waypoints.size) {
-            val x = u.waypoints[k]
-            if (timeLocked(x)) { retime(u.waypoints, k, cruiseKts(doc, u)); break }
-            setArrive(x, x.arrive + delta)
-        }
+        val ws = u.waypoints.subList(0, timed(u.waypoints)) // (an alternate at 00:00 stays untimed)
+        val lock = (i + 1 until ws.size).firstOrNull { timeLocked(ws[it]) }
+        if (lock != null) {
+            if (forward && ws[lock].arrive < w.depart) UnitEdit.refuse("waypoint ${lock + 1} is locked at ${clock(ws[lock].arrive)}: waypoint ${i + 1} cannot stay until ${clock(w.depart)}. Choose a shorter station time, or unlock waypoint ${lock + 1}")
+            solveSegment(ws, i, lock, speeds, forward)
+        } else for (k in i + 1 until ws.size) setArrive(ws[k], ws[k].arrive + delta)
         if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
     }
 
@@ -435,8 +497,17 @@ object AirOps {
         touch(u)
         val ws = u.waypoints
         val off = ws[0].depart
-        setArrive(ws[i], ws[i - 1].depart + ceil(legNm(ws, i) * HOUR_MS / kts).toLong())
-        retime(ws, i, cruiseKts(doc, u))
+        if (i >= timed(ws)) UnitEdit.refuse("waypoint ${i + 1} has no time (an alternate)")
+        val forward = runsForward(ws)
+        val speeds = legSpeeds(ws)
+        val at = ws[i - 1].depart + ceil(legNm(ws, i) * HOUR_MS / kts).toLong()
+        val on = ws.subList(0, timed(ws))
+        val lock = (i + 1 until on.size).firstOrNull { timeLocked(on[it]) }
+        setArrive(ws[i], at)
+        if (lock != null) {
+            if (forward && on[lock].arrive < ws[i].depart) UnitEdit.refuse("waypoint ${lock + 1} is locked at ${clock(on[lock].arrive)}: at ${kts.roundToInt()} knots waypoint ${i + 1} is left at ${clock(ws[i].depart)}. Choose a higher speed, or unlock waypoint ${lock + 1}")
+            solveSegment(on, i, lock, speeds, forward)
+        } else walkForward(on, i, speeds, cruiseKts(doc, u))
         if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
     }
 
@@ -452,14 +523,13 @@ object AirOps {
         val w = u.waypoints.getOrNull(i) ?: UnitEdit.refuse("waypoint ${i + 1} is not there")
         touch(u)
         val off = u.waypoints[0].depart
+        val forward = runsForward(u.waypoints)
+        val speeds = legSpeeds(u.waypoints)
         w.gridX = gx; w.gridY = gy
         if (retimeRoute && u.waypoints.size > 1) {
             // the legs around keep their speeds, unless locked times hold them
-            val ws = u.waypoints
-            val cruise = cruiseKts(doc, u)
-            val before = DoubleArray(ws.size) { legKts(ws, it) ?: 0.0 }
-            if (i > 0 && !timeLocked(w)) setArrive(w, ws[i - 1].depart + (legNm(ws, i) * HOUR_MS / (before[i].takeIf { it > MIN_KTS } ?: cruise)).roundToLong())
-            retime(ws, i, cruise)
+            if (i == 0 || !timeLocked(w)) reflow(u.waypoints, i, cruiseKts(doc, u), forward, speeds)
+            else retime(u.waypoints, i, cruiseKts(doc, u), forward, speeds)
         }
         if (u is CmdFlight) FlightState.routeChanged(doc, u, off)
         if (i == 0 && u is CmdFlight && u.waypoints[0].depart >= (doc.cmp?.currentTime ?: 0)) { u.x = gx; u.y = gy }
@@ -482,12 +552,16 @@ object AirOps {
         nw.gridX = gx; nw.gridY = gy
         nw.flags = nw.flags and TIME_LOCK.inv()
         val idx = (after + 1).coerceIn(0, ws.size)
+        val forward = runsForward(ws)
+        val before = legSpeeds(ws)
+        val untimed = after > 0 && after >= timed(ws)
         ws.add(idx, nw)
         if (a != null) {
             val kts = (b?.let { legKts(listOf(a, it), 1) } ?: 0.0).takeIf { it > MIN_KTS } ?: cruiseKts(doc, u)
-            nw.arrive = a.depart + (legNm(ws, idx) * HOUR_MS / kts).roundToLong()
+            nw.arrive = if (untimed) 0 else a.depart + (legNm(ws, idx) * HOUR_MS / kts).roundToLong()
             nw.departTime = nw.arrive
-            retime(ws, idx, cruiseKts(doc, u))
+            // the legs in and out of it at the speed the leg between had, the rest at their own
+            if (!untimed) reflow(ws, idx, cruiseKts(doc, u), forward, DoubleArray(ws.size) { k -> if (k < idx) before[k] else if (k <= idx + 1) kts else before[k - 1] })
         }
         if (u.currentWp > idx) u.currentWp++
     }
@@ -575,9 +649,16 @@ object AirOps {
     private fun same(a: Loadout, b: Loadout) = a.weapons.contentEquals(b.weapons) && a.counts.contentEquals(b.counts)
 
     /** Only the fixed stores (the gun) left, one shared loadout. */
-    fun clearLoadout(doc: CommandSave, f: CmdFlight): CommandEdit = UnitEdit.mutate("Clear the loadout of ${doc.callsign(f)}", doc) {
+    fun clearLoadout(doc: CommandSave, f: CmdFlight, seats: Set<Int>? = null): CommandEdit = UnitEdit.mutate("Clear the loadout of ${doc.callsign(f)}", doc) {
         touch(f)
-        f.loadouts.clear(); f.loadouts += UnitClasses.of(doc).bareLoadout(f.type)
+        val n = f.aircraft.coerceIn(1, 4)
+        if (seats == null || f.loadouts.isEmpty() || seats.containsAll((0 until n).toList())) {
+            f.loadouts.clear(); f.loadouts += UnitClasses.of(doc).bareLoadout(f.type)
+        } else {
+            while (f.loadouts.size < n) f.loadouts += f.loadouts.last().copy()
+            seats.filter { it < f.loadouts.size }.forEach { f.loadouts[it] = UnitClasses.of(doc).bareLoadout(f.type) }
+            if (f.loadouts.all { same(it, f.loadouts[0]) }) { val one = f.loadouts[0]; f.loadouts.clear(); f.loadouts += one }
+        }
     }
 
     /** Copies seat [from]'s loadout to every aircraft (one shared loadout). */

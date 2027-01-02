@@ -339,7 +339,7 @@ object TargetPictures {
         Thread({
             for (k in keys) for (v in TargetRender.View.entries) {
                 if (warmed != id) return@Thread
-                picture(s.theater, k, v, TargetRender.Look.PLAIN, DEFAULT_WIDTH)
+                picture(s.theater, k, v, TargetRender.Look.INTEL, DEFAULT_WIDTH)
             }
         }, "target-pictures").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }

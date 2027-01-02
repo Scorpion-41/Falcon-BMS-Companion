@@ -99,6 +99,9 @@ internal object WxProfile {
     fun undo() { if (line.isNotEmpty()) line.removeAt(line.size - 1) }
     /** The line finished: shown when it has two points, else back to the route. */
     fun done() { drawing = false; if (line.size < 2) { line.clear(); useLine = false } }
+    private var theaterId = ""
+    /** The line is in one theater's feet: gone when the page shows another. */
+    fun theater(id: String) { if (theaterId.isNotEmpty() && theaterId != id) clear(); theaterId = id }
     fun clear() { line.clear(); drawing = false; useLine = false; cursor(null, null) }
     fun route() { if (drawing) done(); useLine = false; cursor(null, null) }
     /** The line chip: the line drawn before, else a new one. */
@@ -114,7 +117,7 @@ internal object WxProfile {
 }
 
 /** A point the path runs through: a steerpoint ("3"), a place ("TGT") or a corner of the pilot's line ("B"). */
-internal class WxProfilePoint(val label: String, val x: Double, val y: Double, val altFt: Double? = null, val target: Boolean = false)
+internal data class WxProfilePoint(val label: String, val x: Double, val y: Double, val altFt: Double? = null, val target: Boolean = false)
 
 /** A path sampled evenly: [samples] positions (theater ft) at [sampleNm] along it; [pointNm] each point's distance. */
 internal class WxProfilePath(
@@ -380,7 +383,7 @@ internal fun WxProfileStrip(
     val useLine = WxProfile.useLine && WxProfile.line.size >= 2
     val linePts = WxProfile.line.toList()
     val points = if (useLine) linePts.mapIndexed { j, (x, y) -> WxProfilePoint(letter(j), x, y) } else routePts
-    val path = remember(points.map { it.x to it.y }, useLine) { profilePath(points) }
+    val path = remember(points, useLine) { profilePath(points) }
     val cells = remember(path, m, sizeFt) { if (path != null && m != null && sizeFt != null) profileCells(path, m, sizeFt) else null }
     // the ground under the samples, asked of the PC once per path (nothing drawn while it is not known)
     var ground by remember(path) { mutableStateOf<List<Int?>?>(null) }

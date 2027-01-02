@@ -275,8 +275,9 @@ object MissionSource {
      */
     internal fun discardIfNotIn(baseDir: String?) {
         val save = snapshot()?.savePath ?: return
-        val base = baseDir?.trimEnd('\\', '/')?.lowercase()
-        if (base != null && save.lowercase().startsWith("$base\\")) return
+        // no folder at all is a drive not there yet, not another install
+        val base = baseDir?.trimEnd('\\', '/')?.lowercase() ?: return
+        if (save.lowercase().startsWith("$base\\")) return
         if (discardSnapshot()) BridgeLog.info("Planner mode's snapshot was of another Falcon BMS install, and was put aside")
     }
 

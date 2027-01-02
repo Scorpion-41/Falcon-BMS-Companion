@@ -42,9 +42,15 @@ object PlannerLeftovers {
         if (PlannerMissionState.fromSave && f != null) {
             return LedgerMission.ofFlight(PlannerMissionState.theater, PlannerMissionState.ref?.file, f, PlannerMissionState.seat, openedAt)
         }
-        val d = MissionLink.bmsFiles.value
-        return LedgerMission.ofBriefing(d?.briefing, d?.briefingModified ?: 0L, MissionLink.info.value?.bms?.theater)
+        return printedFlight(MissionLink.bmsFiles.value)
     }
+
+    /** The flight of BMS's printed briefing in [d]. */
+    fun printedFlight(d: com.bmscompanion.app.data.mission.MissionData?): LedgerMission? =
+        LedgerMission.ofBriefing(d?.briefing, d?.briefingModified ?: 0L, MissionLink.info.value?.bms?.theater)
+
+    /** When BMS's briefing was last printed, as this device knows it (0 = none). */
+    fun printedNow(): Long = MissionLink.bmsFiles.value?.briefingModified ?: 0L
 
     /**
      * The save's flight the Planner has open on this device, or null (no save open): what a switch of mode sends as

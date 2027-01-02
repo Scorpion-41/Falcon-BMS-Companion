@@ -22,6 +22,7 @@ class CoreEditing(private val d: CmdDocument) : CmdEditing {
     private var startMode = false
 
     override val editCount: Int get() = core.edits.count
+    override val unsaved: Boolean get() = core.edits.dirty
     override val canUndo: Boolean get() = core.edits.canUndo
     override val canRedo: Boolean get() = core.edits.canRedo
     override val undoName: String? get() = core.edits.undoLabel

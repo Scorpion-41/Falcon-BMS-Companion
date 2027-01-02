@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -208,8 +209,16 @@ object KneeboardExtraPages {
         }
     }
 
+    /** Counts what [preload] has brought in: a page made from it is made again. */
+    var loaded by mutableIntStateOf(0)
+        private set
+
     /** Loads what the page [kind] draws and waits for it; nothing for a kind that is not drawn here. */
-    suspend fun preload(kind: String) {
+    suspend fun preload(kind: String) { try { load(kind) } finally { loaded++ } }
+
+    private suspend fun load(kind: String) {
+        // a field the PC could not send the last time is asked for again
+        when (kind) { KbKind.DEPARTURE -> 0; KbKind.ARRIVAL -> 1; KbKind.ALTERNATE -> 2; else -> null }?.let { i -> fieldKey(i)?.let { noField.remove(it.first) } }
         val m = mission()
         when (kind) {
             KbKind.BRIEFING -> { form(KneeboardPages.CARD_FORM); designerPicture("${KneeboardPages.CARD_FORM}.pnlBrief.BackgroundImage") }
@@ -259,7 +268,7 @@ object KneeboardExtraPages {
         val set = theater?.pptSet ?: return emptyList()
         ppt[set]?.let { return it }
         val rows = try { Repo.pptTable(set) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
-        ppt[set] = rows
+        if (rows.isNotEmpty()) ppt[set] = rows // a read that failed is tried again
         return rows
     }
 
@@ -415,12 +424,23 @@ internal class KbPlanData(
     val empty: Boolean get() = route.isEmpty() && stptTargets.isEmpty() && open.isEmpty() && weapons.isEmpty() && ppts.isEmpty() && lines.isEmpty()
 }
 
+/** The cartridge as the DTC page holds it, edits and all ([DtcWiring.session]: made again only after a change). */
+private fun editedCartridge(): String? = try { WdpSession.dtc.session()?.second } catch (e: Exception) { null }
+
+/** [planData], made again when the mission, the cartridge or what the pages load for them changes. */
+@Composable
+internal fun rememberPlan(): KbPlanData {
+    val mission = KneeboardExtraPages.mission()
+    val text = if (KneeboardBriefingSource.active) null else editedCartridge()
+    return remember(mission, text, KneeboardExtraPages.loaded) { planData() }
+}
+
 /** The plan now: the Planner's mission with the cartridge as the DTC page holds it. */
 internal fun planData(): KbPlanData {
     val m0 = KneeboardExtraPages.mission()
     val coords = m0.coords
     // (BMS briefing mode: the cartridge as BMS has it, never the Planner's DTC page)
-    val text = if (KneeboardBriefingSource.active) null else try { WdpSession.dtc.cartridgeText() } catch (e: Exception) { null }
+    val text = if (KneeboardBriefingSource.active) null else editedCartridge()
     val types = m0.theater?.pptSet?.let { KneeboardExtraPages.ppt[it] }.orEmpty()
     val fromPage = text?.let { dtcOfText(it, coords, types) }
     val dtc = fromPage ?: m0.dtc
@@ -696,7 +716,7 @@ private fun srcWord(s: StptSource?): String = when (s) { StptSource.DTC -> "DTC"
  */
 @Composable
 private fun TargetListLeft(scope: KbPageScope) {
-    val d = remember { planData() }
+    val d = rememberPlan()
     val flight = d.mission.briefing?.overview?.flight ?: d.mission.flight?.row?.callsign
     Sheet(scope, "STEERPOINTS", listOfNotNull(flight, d.mission.briefing?.overview?.mission, d.mission.sourceLine.ifEmpty { null }).joinToString(" · ")) {
         if (d.route.isEmpty() && d.stptTargets.isEmpty() && d.open.isEmpty()) {
@@ -772,7 +792,7 @@ private fun TargetListLeft(scope: KbPageScope) {
  */
 @Composable
 private fun TargetListRight(scope: KbPageScope) {
-    val d = remember { planData() }
+    val d = rememberPlan()
     Sheet(scope, "THREATS, LINES, WEAPON TARGETS", "From ${d.cartridgeFrom}") {
         if (d.ppts.isEmpty() && d.lines.isEmpty() && d.weapons.isEmpty()) {
             Note("The cartridge has no pre-planned threats, lines or weapon target points. Add them on the Planner's DTC page (or in BMS's DTC) and print again.")
@@ -845,7 +865,7 @@ private fun TargetListRight(scope: KbPageScope) {
 @Composable
 private fun SchedulePage(scope: KbPageScope) {
     // the save that holds the printed briefing's flight was looked for by [KneeboardExtraPages.preload] before the capture
-    val s = remember { KneeboardExtraPages.schedule() }
+    val s = remember(KneeboardExtraPages.mission(), KneeboardExtraPages.loaded) { KneeboardExtraPages.schedule() }
     val flight = KneeboardExtraPages.mission().let { m -> m.briefing?.overview?.flight ?: m.flight?.row?.callsign }
     Sheet(scope, "AIRPORT SCHEDULE", listOfNotNull(s?.field?.takeIf { it.isNotBlank() }?.let { "Departures from $it" }, flight).joinToString(" · ")) {
         if (s == null) {
@@ -1035,7 +1055,7 @@ private fun mapFrame(theater: Theater, top: Double, minE: Double, k: Double, w: 
 @Composable
 private fun RouteMapPage(scope: KbPageScope, dark: Boolean) {
     // (drawn again when BMS briefing mode's mission arrives, KneeboardBriefingSource)
-    val d = remember(KneeboardBriefingSource.mission) { planData() }
+    val d = rememberPlan()
     val look = RouteLook.now(dark)
     val theater = d.mission.theater
     LaunchedEffect(theater, look.style) { KneeboardExtraPages.mapExtras(theater, look.style) }

@@ -51,7 +51,7 @@ internal object WdpFiles {
 
     /** WDP's `CheckForDir` / `Directory.CreateDirectory`: makes [path] on the PC. The PC's sentence when it could not. */
     suspend fun folder(path: String): String? =
-        runCatching { MissionLink.filesMkdir(path) }.getOrElse { return it.message ?: "The PC could not be reached." }.error
+        runCatching { MissionLink.filesMkdir(path) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; return it.message ?: "The PC could not be reached." }.error
 
     /**
      * WDP's Settings → Datacard directory, **Browse** (its `FolderBrowserDialog`): a folder window on the BMS PC, opened

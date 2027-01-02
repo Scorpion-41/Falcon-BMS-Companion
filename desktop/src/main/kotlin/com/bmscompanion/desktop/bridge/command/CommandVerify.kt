@@ -45,6 +45,7 @@ import com.bmscompanion.desktop.bridge.CampaignArchive
 import com.bmscompanion.desktop.bridge.Theaters
 import com.bmscompanion.desktop.ui.command.CmdDocument
 import com.bmscompanion.desktop.ui.command.CmdKind
+import com.bmscompanion.desktop.ui.command.CmdLayers
 import com.bmscompanion.desktop.ui.command.CmdPage
 import com.bmscompanion.desktop.ui.command.CmdRef
 import com.bmscompanion.desktop.ui.command.CmdTool
@@ -576,10 +577,18 @@ object CommandVerify {
             check(stage.texts().any { it.contains("nm") }, "the ruler reads out: ${stage.texts().filter { it.contains("nm") }.take(2)}")
             stage.png(File(out, "ui-ruler.png"))
             stage.click("Select")
+            // an objective nothing stands on: a flight parked on a field is drawn over it and takes the click
+            fun bare(id: String): Boolean {
+                val w = CommandSession.doc!!.world
+                val o = w.objective(id) ?: return false
+                // (the map cannot centre what stands at the theater's edge, a carrier off the coast)
+                if (o.north !in 300_000.0..3_060_000.0 || o.east !in 300_000.0..3_060_000.0) return false
+                return w.units.none { it.kind != CmdKind.SQUADRON && kotlin.math.hypot(it.north - o.north, it.east - o.east) < 30_000.0 }
+            }
             // the Owner and Clone tools act on a click (the map's tap must see the tool chosen now)
             run {
                 val cc = CommandSession.doc!!.core
-                val o2 = cc.objectives.first { ObjectiveOps.typeOf(cc, it) == 1 && cc.ownerNow(it) != 3 }
+                val o2 = cc.objectives.first { ObjectiveOps.typeOf(cc, it) == 1 && cc.ownerNow(it) != 3 && bare(it.id.toString()) }
                 CommandSession.page = CmdPage.MAP; stage.settle(6, 20)
                 CommandSession.selection.clear(); stage.settle(4, 20)
                 CommandSession.tool = CmdTool.OWNER; CommandSession.ownerTeam = 3
@@ -615,17 +624,20 @@ object CommandVerify {
                 check(hit != null, "Find lists \"$hit\"")
                 if (hit != null) { stage.click(hit); check(CommandSession.selection.primary != null, "a Find result selects ${CommandSession.selection.primary}") }
                 stage.png(File(out, "ui-find.png"))
-                val o3 = cc.objectives.first { ObjectiveOps.typeOf(cc, it) == 1 && cc.ownerNow(it) != 2 && cc.delta(it.id) == null }
+                val o3 = cc.objectives.first { ObjectiveOps.typeOf(cc, it) == 1 && cc.ownerNow(it) != 2 && cc.delta(it.id) == null && bare(it.id.toString()) }
                 CommandSession.selection.clear()
                 CommandSession.flyTo(CmdRef(CmdKind.OBJECTIVE, o3.id.toString())); stage.settle(40, 30)
-                stage.rightTap(Offset(755f, 546f))
+                // (the field itself is pressed: the squadrons fanned round it off the map for these steps)
+                CmdLayers.update { it.copy(squadrons = false) }; stage.settle(10, 20)
+                fun at3() = CommandSession.screenHook?.invoke(CmdRef(CmdKind.OBJECTIVE, o3.id.toString())) ?: Offset(755f, 546f)
+                stage.rightTap(at3())
                 check(stage.textNode("Inspect") != null && stage.textNode("Ruler from here") != null, "the context menu opens")
                 stage.png(File(out, "ui-menu.png"))
                 val rok = "   ${CommandSession.doc!!.world.team(2)?.name}"
                 stage.click(rok.trim())
                 check(cc.ownerNow(o3) == 2, "the menu's Set owner gave ${ObjectiveOps.displayName(cc, o3)} to team 2 (${CommandSession.status})")
                 // the objective's other lines: buildings, the airport schedule, delete greyed with the way to the start
-                stage.rightTap(Offset(755f, 546f))
+                stage.rightTap(at3())
                 check(stage.textNode("View buildings…") != null && stage.textNode("Airport schedule…") != null && stage.textNode("Delete objective…") != null &&
                     stage.textNode("Open its start to add or delete objectives") != null, "the objective's menu: buildings, schedule, delete and the way to its start")
                 stage.png(File(out, "ui-menu-objective.png"))
@@ -633,6 +645,7 @@ object CommandVerify {
                 check(stage.texts().any { it.startsWith("Airport schedule · ") }, "the airport schedule opens")
                 stage.png(File(out, "ui-schedule.png"))
                 stage.click("Close")
+                CmdLayers.update { it.copy(squadrons = true) }
                 // the Units table: names with the aircraft, a row's menu
                 CommandSession.page = CmdPage.UNITS; CommandSession.selection.clear(); stage.settle(10, 20)
                 val fl = cc.flights.first { cc.aircraft(it) != null }

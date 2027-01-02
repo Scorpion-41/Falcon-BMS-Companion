@@ -1,9 +1,12 @@
 package com.bmscompanion.app.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.layout.boundsInWindow
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bmscompanion.app.ui.theme.Hud
 import com.bmscompanion.app.ui.theme.Mono
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -128,23 +132,33 @@ data class WorldNode(val id: String, val label: String, val lat: Double, val lon
  * the grid, the links, the nodes, the names, the scanlines — is painted once per size into one image and copied; a frame draws only the scan band, the pulses and the focus ring over them, at the screen's own rate (a
  * stepped rate stuttered on a 120 Hz tablet), and it stops while the banner is off the screen
  * (scrolled away), while the window is not the one in use (another app in front, a phone's screen off) and with
- * [animate] false (Perf.easy): then it is one still picture.
+ * [animate] false (Perf.easy): then it is one still picture. And it comes to rest by itself when nobody has touched the
+ * page for [REST_MS] ([touched], counted by Home): at 120 frames a second it was half a processor core of a tablet left
+ * lying on Home. It rests where the scan band is off the screen, and the next touch or mouse move starts it again.
  */
 @Composable
-fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier = Modifier, animate: Boolean = true) {
+fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier = Modifier, animate: Boolean = true, touched: IntState = mutableIntStateOf(0)) {
     val phase = remember { mutableFloatStateOf(0.36f) }
     var onScreen by remember { mutableStateOf(true) }
     val focused = LocalWindowInfo.current.isWindowFocused
     val running = animate && onScreen && focused
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
-        // carry on from where it stopped: the time base is shifted so the phase does not jump
-        val from = phase.floatValue
-        val t0 = withFrameMillis { it } - (from * CYCLE_MS).toLong()
-        // every frame of the screen: a stepped rate (20 a second, tried first) made the band and the pulses jump a few
-        // pixels a step and read as a stutter on a 120 Hz tablet; a frame costs only one image copy and the moving marks
         while (true) {
-            withFrameMillis { t -> phase.floatValue = ((t - t0) % CYCLE_MS).toFloat() / CYCLE_MS }
+            // carry on from where it stopped: the time base is shifted so the phase does not jump
+            val from = phase.floatValue
+            val begun = withFrameMillis { it }
+            val t0 = begun - (from * CYCLE_MS).toLong()
+            var seen = touched.intValue
+            var since = begun
+            var now = begun
+            // every frame of the screen: a stepped rate (20 a second, tried first) made the band and the pulses jump a few
+            // pixels a step and read as a stutter on a 120 Hz tablet; a frame costs only one image copy and the moving marks
+            while (now - since < REST_MS || phase.floatValue !in 0.86f..0.96f) {
+                withFrameMillis { t -> now = t; phase.floatValue = ((t - t0) % CYCLE_MS).toFloat() / CYCLE_MS }
+                if (touched.intValue != seen) { seen = touched.intValue; since = now }
+            }
+            snapshotFlow { touched.intValue }.first { it != seen }
         }
     }
     val measurer = rememberTextMeasurer()
@@ -285,6 +299,9 @@ fun WorldNetBackdrop(nodes: List<WorldNode>, focus: String?, modifier: Modifier 
 
 /** The length of one sweep. */
 private const val CYCLE_MS = 9000L
+
+/** How long it runs after the last touch or mouse move. */
+private const val REST_MS = 60_000L
 
 /** A box for the canvas modifier (Canvas itself wants a size modifier; the banner gives one). */
 @Composable

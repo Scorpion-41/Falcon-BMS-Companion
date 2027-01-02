@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -156,6 +157,7 @@ fun main(args: Array<String>) {
     // the Hangar's 3-D view: its triangles in one Skia call
     com.bmscompanion.app.data.Platform.drawMesh = SkiaMesh::draw
     com.bmscompanion.app.data.Platform.imageFromArgb = SkiaMesh::imageFromArgb
+    PcCare.install()
     // the Planner's Open and Save: Windows' own file dialog while this window reads Falcon BMS on this PC
     com.bmscompanion.app.data.PcFiles.native = PcFileDialogs
     // an installer left behind by an update that has already happened is a few hundred megabytes of nothing
@@ -177,14 +179,22 @@ fun main(args: Array<String>) {
 
         PcInstaller.exit = ::exitApplication
 
+        // the tray's Exit, and the window's × where it ends the program: at once, unless edits would be lost
+        fun exitOrAsk() {
+            val lost = com.bmscompanion.desktop.ui.editsLost()
+            if (lost == null) exitApplication()
+            else { ExitAsked.value = lost; windowOpen = true; ShowRequests.value++ }
+        }
+
         fun closeWindow() {
             if (PcConfig.closeToTray) {
+                ExitAsked.value = null // a question left open is answered: not now
                 windowOpen = false
                 if (!trayNoticeShown) {
                     trayNoticeShown = true
                     tray.sendNotification(Notification("BMS Companion is still running", "It keeps serving your devices. Use the tray icon to open it or exit.", Notification.Type.Info))
                 }
-            } else exitApplication()
+            } else exitOrAsk()
         }
 
         Tray(
@@ -200,19 +210,25 @@ fun main(args: Array<String>) {
                 Separator()
                 CheckboxItem("Browser access", checked = PcConfig.webEnabled, onCheckedChange = { PcConfig.setWeb(it) })
                 Separator()
-                Item("Exit", onClick = ::exitApplication)
+                Item("Exit", onClick = ::exitOrAsk)
             },
         )
 
         // kept outside the window so leaving or entering full screen (which recreates the window) keeps the app's place
         val nav = rememberNavController()
         val owner = remember { WindowOwner() }
+        // a developer's measuring tour (BMSC_TOUR); nothing in a pilot's copy
+        if (Tour.on) LaunchedEffect(Unit) { Tour.run(nav, window = { windowOpen = it }, exit = ::exitApplication) }
+        PcCare.Watch(windowOpen, exit = ::exitApplication)
         if (windowOpen) MainWindow(startRoute, nav, owner, showRequest, onClose = ::closeWindow)
     }
 }
 
 /** Incremented to bring the window to the front (second start, tray icon). */
 private val ShowRequests = MutableStateFlow(0)
+
+/** What an exit asked for now would cost: the window asks with it ([ExitDialog]); null while nothing is asked. */
+private val ExitAsked = MutableStateFlow<String?>(null)
 
 /**
  * A picture the app drew, as PNG bytes, through Skia (Platform.encodePng: the Planner's Upd Kneeboard draws each
@@ -255,7 +271,9 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
         placement = if (Repo.getInt("pc_win_max", 0) == 1) WindowPlacement.Maximized else WindowPlacement.Floating,
         isMinimized = startMinimized,
         position = Repo.getInt("pc_win_x", Int.MIN_VALUE).let { x ->
-            if (x == Int.MIN_VALUE) WindowPosition(Alignment.Center) else WindowPosition(x.dp, Repo.getInt("pc_win_y", 0).dp)
+            val y = Repo.getInt("pc_win_y", 0)
+            // (a window last closed on a screen that is no longer there opens in the middle of the one that is)
+            if (x == Int.MIN_VALUE || !onAScreen(x, y, Repo.getInt("pc_win_w", 1360))) WindowPosition(Alignment.Center) else WindowPosition(x.dp, y.dp)
         },
         size = DpSize(Repo.getInt("pc_win_w", 1360).dp, Repo.getInt("pc_win_h", 880).dp),
     )
@@ -338,6 +356,8 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
                     kotlinx.coroutines.delay(5_000)
                 }
             }
+            DisposableEffect(Unit) { onDispose { PcCare.minimized = false } }
+            LaunchedEffect(state) { snapshotFlow { state.isMinimized }.collect { PcCare.minimized = it } }
             LaunchedEffect(showRequest) {
                 if (showRequest == 0) return@LaunchedEffect
                 if (state.isMinimized) state.isMinimized = false
@@ -360,12 +380,12 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
                 }
             }
             var pendingRoute by remember { mutableStateOf<String?>(null) }
-            var exitCosts by remember { mutableStateOf<String?>(null) }
+            val exitAsked by ExitAsked.collectAsState()
             val scope = rememberCoroutineScope()
             val actions = remember(fullscreen) {
                 PcActions(
                     switchToServer = { PcConfig.switchTo(PcMode.SERVER) }, toggleFullscreen = ::toggleFullscreen, isFullscreen = { fullscreen },
-                    exit = { scope.launch { exitCosts().let { if (it == null) exitApplication() else exitCosts = it } } },
+                    exit = { scope.launch { exitCosts().let { if (it == null) exitApplication() else ExitAsked.value = it } } },
                 )
             }
             CompositionLocalProvider(
@@ -387,7 +407,7 @@ private fun ApplicationScope.MainWindow(startRoute: String?, nav: NavHostControl
                         )
                         PcMode.APP -> AppMode(startRoute, nav, pendingRoute) { pendingRoute = null }
                     }
-                    exitCosts?.let { ExitDialog(it, onExit = ::exitApplication, onCancel = { exitCosts = null }) }
+                    exitAsked?.let { ExitDialog(it, onExit = ::exitApplication, onCancel = { ExitAsked.value = null }) }
                 }
             }
         }
@@ -599,3 +619,9 @@ private fun loadHudFonts() {
     com.bmscompanion.app.ui.theme.HudFonts.title = family("BarlowSemiCondensed-SemiBold" to w.SemiBold)
     com.bmscompanion.app.ui.theme.HudFonts.legend = family("BarlowCondensed-Medium" to w.Medium, "BarlowCondensed-SemiBold" to w.SemiBold)
 }
+
+/** Whether the title bar of a window at [x], [y] (Java's points), [w] wide, can be reached on one of the screens there are. */
+private fun onAScreen(x: Int, y: Int, w: Int): Boolean = runCatching {
+    val bar = java.awt.Rectangle(x + 8, y + 8, (w - 16).coerceAtLeast(40), 24)
+    java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.any { d -> d.defaultConfiguration.bounds.intersection(bar).let { it.width >= 80 && it.height >= 8 } }
+}.getOrDefault(true)

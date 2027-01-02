@@ -1,5 +1,6 @@
 package com.bmscompanion.desktop.bridge.hangar
 
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import com.bmscompanion.desktop.bridge.CampaignArchive
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
@@ -30,7 +31,7 @@ import kotlin.math.min
 object HangarAtlas {
     const val PAD = 4
     private const val WHITE = 16
-    private const val CACHE_BYTES = 96L shl 20
+    private const val CACHE_BYTES = 24L shl 20
 
     /** A placed cell: [x], [y] its corner, [w] x [h] its size with the padding. */
     class Cell(val file: File?, val x: Int, val y: Int, val w: Int, val h: Int, val ao: File? = null) {
@@ -102,6 +103,34 @@ object HangarAtlas {
             x += it.w; shelf = max(shelf, it.h); usedW = max(usedW, x)
         }
         return pow2(usedW) to pow2(y + shelf)
+    }
+
+    /** Lets the encoded pictures go; the layouts stay (a few kilobytes), so an atlas asked for later is built again. */
+    fun forget() = synchronized(encoded) { encoded.clear(); encodedBytes = 0L }
+
+    /**
+     * The atlas [key] as a picture for this program's own window: its pixels handed over as they are, where a device gets
+     * them encoded and decodes them again (on the PC that was a second's work and three copies of 64 MB). Null: unknown key.
+     */
+    fun picture(key: String): androidx.compose.ui.graphics.ImageBitmap? {
+        val layout = synchronized(layouts) { layouts[key] } ?: return null
+        return synchronized(buildLock) {
+            val px = runCatching { build(layout).first }.getOrNull() ?: return@synchronized null
+            var opaque = true
+            for (i in 3 until px.size step 4) if (px[i].toInt() and 0xFF < 250) { opaque = false; break }
+            // Compose draws premultiplied pixels; an atlas whose alpha is all but full is opaque, as it is encoded
+            for (o in px.indices step 4) {
+                val a = px[o + 3].toInt() and 0xFF
+                if (opaque) px[o + 3] = -1
+                else if (a < 255) for (c in o..o + 2) px[c] = (((px[c].toInt() and 0xFF) * a + 127) / 255).toByte()
+            }
+            runCatching {
+                val bmp = Bitmap()
+                bmp.installPixels(ImageInfo(layout.width, layout.height, ColorType.RGBA_8888, if (opaque) ColorAlphaType.OPAQUE else ColorAlphaType.PREMUL), px, layout.width * 4)
+                bmp.setImmutable()
+                bmp.asComposeImageBitmap()
+            }.getOrNull()
+        }
     }
 
     /** What [image] answers: the encoded picture and its type, or why there is none. */

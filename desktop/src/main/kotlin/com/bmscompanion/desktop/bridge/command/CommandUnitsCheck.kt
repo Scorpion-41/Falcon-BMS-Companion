@@ -95,13 +95,77 @@ object CommandUnitsCheck {
         }
         val fw = doc.flights.firstOrNull { f -> f.waypoints.size >= 5 && f.waypoints.any { AirOps.timeLocked(it) } } ?: doc.flights.first { it.waypoints.size >= 4 }
         val locked = fw.waypoints.mapIndexedNotNull { i, w -> if (AirOps.timeLocked(w) && i != 2) i to w.arrive else null }
-        check("waypoint 3 of ${doc.callsign(fw)} 10 min later, route retimed (${locked.size} locked)", { AirOps.setArrival(doc, fw, 2, fw.waypoints[2].arrive + 600_000, true) }) {
+        // (later by 10 minutes, or half of what the next locked waypoint leaves)
+        val lockAfter = fw.waypoints.indices.firstOrNull { it > 2 && AirOps.timeLocked(fw.waypoints[it]) }
+        val later = minOf(600_000L, lockAfter?.let { (fw.waypoints[it].arrive - fw.waypoints[2].depart) / 2 / 1000 * 1000 } ?: 600_000L).coerceAtLeast(0)
+        if (lockAfter != null) refused("waypoint 3 past the locked waypoint ${lockAfter + 1}") { AirOps.setArrival(doc, fw, 2, fw.waypoints[lockAfter].arrive + 60_000, true) }
+        check("waypoint 3 of ${doc.callsign(fw)} ${later / 1000} s later, route retimed (${locked.size} locked)", { AirOps.setArrival(doc, fw, 2, fw.waypoints[2].arrive + later, true) }) {
             val moved = locked.filter { (i, t) -> fw.waypoints[i].arrive != t }
             when {
                 moved.isNotEmpty() -> "locked waypoints moved: ${moved.map { it.first + 1 }}"
                 (1 until fw.waypoints.size).any { fw.waypoints[it].arrive in 1 until fw.waypoints[it - 1].depart && fw.waypoints[it - 1].depart > 0 } -> "the times run backwards"
                 else -> null
             }
+        }
+        // an added flight, then two edits of it: undone to the start and redone, the later ones must find the same flight
+        run {
+            val before = parts(doc)
+            val had = doc.flights.toSet()
+            val whys = ArrayList<String>()
+            doc.edits.run(UnitLife.addFlight(doc, sq, 2, 0, now + AirOps.HOUR_MS))?.let { whys += it }
+            val nf = doc.flights.firstOrNull { it !in had }
+            if (nf == null) whys += "no new flight" else {
+                doc.edits.run(AirOps.setAircraft(doc, nf, 4))?.let { whys += it }
+                if (nf.fuelInitial.take(4).any { it <= 0 }) whys += "a new aircraft has no fuel"
+                doc.edits.run(AirOps.setMission(doc, nf, 3))?.let { whys += it }
+            }
+            val after = parts(doc)
+            repeat(3) { doc.edits.undo() }
+            same(before, parts(doc))?.let { whys += "undo: $it" }
+            repeat(3) { doc.edits.redo() }
+            same(after, parts(doc))?.let { whys += "redo: $it" }
+            repeat(3) { doc.edits.undo() }
+            appendLine((if (whys.isEmpty()) "PASS" else "FAIL") + ": a flight added, then changed twice: undone and redone as a whole${whys.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: ""}")
+        }
+        // every flight's route: a time, a place, a speed, a station and a new waypoint; the times never run backwards
+        run {
+            var made = 0; var no = 0
+            val bad = ArrayList<String>()
+            fun cells(f: CmdFlight) = f.waypoints.map { Triple(it.arrive, it.gridX, it.gridY) }
+            for (f in doc.flights.filter { it.waypoints.size >= 4 && AirOps.runsForward(it.waypoints) }) {
+                val ws = f.waypoints
+                val n = (1 until ws.size).firstOrNull { ws[it].arrive == 0L } ?: ws.size
+                for (i in listOf(1, 2, n / 2, n - 1).distinct().filter { it in 1 until n }) {
+                    val w = ws[i]
+                    val kts = (AirOps.legKts(ws, i) ?: 350.0).coerceIn(60.0, 1500.0)
+                    val edits = listOf<Pair<String, () -> CommandEdit>>(
+                        "time" to { AirOps.setArrival(doc, f, i, w.arrive + 120_000, true) }, "place" to { AirOps.moveWaypoint(doc, f, i, w.gridX + 4, w.gridY + 3, true) },
+                        "speed" to { AirOps.setLegSpeed(doc, f, i, kts * 1.1) }, "station" to { AirOps.setStation(doc, f, i, 300_000) }, "new" to { AirOps.insertWaypoint(doc, f, i) },
+                    )
+                    for ((what, e) in edits) {
+                        val was = cells(f)
+                        val locks = ws.withIndex().filter { AirOps.timeLocked(it.value) && it.index != i }.map { it.value to it.value.arrive }
+                        val tail = ws.drop(n).map { it to it.arrive }
+                        val speeds = AirOps.legSpeeds(ws)
+                        if (doc.edits.run(e()) != null) { no++; if (cells(f) != was) bad += "$what ${i + 1} of ${doc.callsign(f)}: refused, yet changed"; continue }
+                        made++
+                        val free = locks.isEmpty() && what != "new"
+                        val now2 = AirOps.legSpeeds(ws)
+                        val why = when {
+                            !AirOps.runsForward(ws) -> "backwards"
+                            locks.any { (x, t) -> x.arrive != t } -> "a locked time moved"
+                            tail.any { (x, t) -> x.arrive != t } -> "an untimed waypoint got a time"
+                            what == "speed" && kotlin.math.abs(now2[i] - kts * 1.1) > kts * 0.01 -> "flown at ${now2[i]}, not ${kts * 1.1}"
+                            free && (1 until n).any { k -> (what != "speed" || k != i) && ws[k].arrive > 0 && speeds[k] > 60 && kotlin.math.abs(now2[k] - speeds[k]) > speeds[k] * 0.02 } -> "a free leg's speed changed"
+                            else -> null
+                        }
+                        if (why != null) bad += "$what ${i + 1} of ${doc.callsign(f)}: $why"
+                        doc.edits.undo()
+                        if (cells(f) != was) bad += "$what ${i + 1} of ${doc.callsign(f)}: not undone"
+                    }
+                }
+            }
+            appendLine((if (bad.isEmpty() && made > 0) "PASS" else "FAIL") + ": $made route edits on every flight keep the locks and run forward, $no refused${if (bad.isNotEmpty()) " (${bad.size} bad: ${bad.take(6)})" else ""}")
         }
         check("shift ${doc.callsign(fw)} by +30 min", { AirOps.shiftTimes(doc, listOf(fw), 1_800_000, "Shift") })
         val ld = doc.flights.firstOrNull { f -> UnitClasses.of(doc).hardpoints(f.type).any { it.loadable } }
@@ -335,7 +399,7 @@ object CommandUnitsCheck {
         }
         // all at once, saved as a copy and read from disk
         val target = File(doc.file.absoluteFile.parentFile, "RT units.cam")
-        listOf(UnitLife.addFlight(doc, sq, 4, 0, now + 2 * AirOps.HOUR_MS), UnitLife.clone(doc, fl), AirOps.setArrival(doc, fw, 2, fw.waypoints[2].arrive + 300_000, true), UnitBulk.resetSpotted(doc))
+        listOf(UnitLife.addFlight(doc, sq, 4, 0, now + 2 * AirOps.HOUR_MS), UnitLife.clone(doc, fl), AirOps.setArrival(doc, fw, 2, fw.waypoints[2].arrive + later / 2, true), UnitBulk.resetSpotted(doc))
             .forEach { e -> doc.edits.run(e)?.let { appendLine("FAIL: $it") } }
         val r = CommandWriter.saveAs(doc, target, replace = true)
         if (!r.ok) appendLine("FAIL: save as ${target.name}: ${r.message}")

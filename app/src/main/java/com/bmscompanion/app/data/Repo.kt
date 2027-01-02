@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.serializer
 import java.util.concurrent.ConcurrentHashMap
 
@@ -29,6 +30,25 @@ object Repo {
     val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true; explicitNulls = false }
     private val cache = ConcurrentHashMap<String, Deferred<Any?>>()
 
+    /** when each of [cache]'s entries was last asked for, for [sweep] */
+    private val used = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Forgets the data nobody asked for in the last [idleMs] (the aircraft list, the encyclopedia, the fields' ground
+     * charts …): it is read again, in a fraction of a second, when a page wants it. A page on screen keeps what it holds.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun sweep(idleMs: Long = 180_000L) {
+        val now = System.currentTimeMillis()
+        for (k in cache.keys.toList()) {
+            if (k in SMALL || k.startsWith("mergedIndex")) continue
+            if (cache[k]?.isCompleted == true && now - (used[k] ?: 0L) >= idleMs) { cache.remove(k); used.remove(k) }
+        }
+    }
+
+    /** kept whatever happens: a few kilobytes every page reads */
+    private val SMALL = setOf("data/index.json", "photoCredits")
+
     fun init(context: Context) {
         app = context.applicationContext
         ImportedCopy.init(java.io.File(app.filesDir, "imported"))
@@ -36,24 +56,26 @@ object Repo {
         _favorites.value = prefs.getStringSet("favorites", emptySet())!!.toSet()
         selectedTheater.value = prefs.getString("theater", "korea-kto") ?: "korea-kto"
         followBms.value = getInt("theater_follow", 1) != 0
-        // warm up the most used datasets in background
+        MemoryCare.onTrim("data") { sweep(0L) }
+        MemoryCare.onTrim("pictures") { trimBitmaps() }
         scope.async {
             // Airfield/map pickers only offer main theaters; migrate an old add-on selection to its main theater.
             val idx = index()
             val cur = idx.theaters.firstOrNull { it.id == selectedTheater.value }
             if (cur != null && !cur.listed) cur.mainTheater?.let { m -> kotlinx.coroutines.withContext(Dispatchers.Main) { migratePin(m) } }
-            aircraft(); weapons()
         }
     }
 
     private inline fun <reified T> load(path: String): Deferred<T?> {
+        used[path] = System.currentTimeMillis()
         @Suppress("UNCHECKED_CAST")
         return cache.getOrPut(path) {
             scope.async {
                 runCatching {
                     openAsset(path).use { stream ->
-                        val text = stream.readBytes().decodeToString()
-                        json.decodeFromString(serializer<T>(), text)
+                        // read as it is decoded: a 7 MB file is never in memory whole, twice over
+                        @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+                        json.decodeFromStream(serializer<T>(), stream.buffered())
                     }
                 }.onFailure { android.util.Log.e("Repo", "load $path", it) }.getOrNull()
             }
@@ -69,13 +91,13 @@ object Repo {
     // BMS's empty slots ("*free", "--Free Slot--") never reach a list: `Placeholders` in Models.kt
     // the imported theaters' rows are laid over the bundled ones (ImportedData)
     suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList") {
-        Placeholders.aircraft(ImportedData.mergeAircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty(), ImportedCopy.catalog("aircraft", Aircraft.serializer(), bundledTheaterIds())))
+        Compact.aircraft(Placeholders.aircraft(ImportedData.mergeAircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty(), ImportedCopy.catalog("aircraft", Aircraft.serializer(), bundledTheaterIds())))).also { cache.remove("data/aircraft.json") }
     }
     suspend fun weapons(): List<Weapon> = mapCache("weaponList") {
-        Placeholders.weapons(ImportedData.mergeWeapons(load<List<Weapon>>("data/weapons.json").await().orEmpty(), ImportedCopy.catalog("weapons", Weapon.serializer(), bundledTheaterIds())))
+        Compact.weapons(Placeholders.weapons(ImportedData.mergeWeapons(load<List<Weapon>>("data/weapons.json").await().orEmpty(), ImportedCopy.catalog("weapons", Weapon.serializer(), bundledTheaterIds())))).also { cache.remove("data/weapons.json") }
     }
     suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList") {
-        Placeholders.named(ImportedData.mergeEncyclopedia(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty(), ImportedCopy.catalog("encyclopedia", EncyEntry.serializer(), bundledTheaterIds()))) { it.name }
+        Compact.encyclopedia(Placeholders.named(ImportedData.mergeEncyclopedia(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty(), ImportedCopy.catalog("encyclopedia", EncyEntry.serializer(), bundledTheaterIds()))) { it.name }).also { cache.remove("data/encyclopedia.json") }
     }
 
     /**
@@ -145,8 +167,10 @@ object Repo {
     suspend fun mainTheaters(): List<Theater> = index().theaters.filter { it.listed }
 
     @Suppress("UNCHECKED_CAST")
-    private suspend fun <T> mapCache(key: String, build: suspend () -> T): T =
-        (cache.getOrPut(key) { scope.async { build() } } as Deferred<T>).await()
+    private suspend fun <T> mapCache(key: String, build: suspend () -> T): T {
+        used[key] = System.currentTimeMillis()
+        return (cache.getOrPut(key) { scope.async { build() } } as Deferred<T>).await()
+    }
 
     /** Theater display name lookup (synchronous after index loaded). */
     suspend fun theaterNames(): Map<String, String> = index().theaters.associate { it.id to it.name }
@@ -171,6 +195,7 @@ object Repo {
      * which are Falcas’s own formats and parsed by the ported code rather than by the JSON serializer.
      */
     suspend fun text(path: String): String? {
+        used["text:$path"] = System.currentTimeMillis()
         @Suppress("UNCHECKED_CAST")
         val d = cache.getOrPut("text:$path") {
             scope.async { runCatching { openAsset(path).use { it.readBytes().decodeToString() } }.getOrNull() }

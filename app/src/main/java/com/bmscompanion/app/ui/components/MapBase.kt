@@ -65,7 +65,9 @@ import com.bmscompanion.app.data.GeoLine
 import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.ui.theme.Hud
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -349,6 +351,8 @@ class MapBaseState(val mapId: String?) {
     /** when each tile failed: a bundled one stays failed, a PC one is tried again after [MapDeep.RETRY_MS] */
     internal val failed = HashMap<String, Long>()
     var lastOverview: ImageBitmap? = null
+    /** a frame was drawn, or a tile came: the loader looks at [wanted] again (it used to look twelve times a second) */
+    internal val drawn = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     internal fun blocked(key: String, now: Long): Boolean = failed[key]?.let { !MapDeep.isDeep(key) || now - it < MapDeep.RETRY_MS } ?: false
 }
 
@@ -374,11 +378,23 @@ fun rememberMapBase(imagePath: String?): MapBaseState {
                     val img = if (MapDeep.isDeep(key)) MapDeep.load(key) else Repo.bitmap(key, sample = tileSample)?.asImageBitmap()
                     state.loading -= key
                     if (img == null) state.failed[key] = System.currentTimeMillis() else { state.failed -= key; state.images[key] = img }
+                    state.drawn.trySend(Unit)
                 }
             }
             // keep memory bounded: drop tiles the last frame didn't need (a full view needs about a dozen)
             if (state.images.size > MAX_TILES) state.images.keys.filter { it !in state.wanted && it.count { ch -> ch == 0x2F.toChar() } > 2 }.take(state.images.size - MAX_TILES / 2).forEach { state.images.remove(it) }
-            delay(if (next.isEmpty()) 80 else 16)
+            // nothing to do until the next frame is drawn or a tile comes; a tile that failed is looked at again on a slow beat
+            val waiting = state.wanted.any { it !in state.images }
+            withTimeoutOrNull(if (waiting) 1_000L else 30_000L) { state.drawn.receive() }
+            delay(16)
+        }
+    }
+    // a map nobody has seen for half a minute hands its tiles back; the theater's overview stays, so it is never blank
+    LaunchedEffect(state) {
+        com.bmscompanion.app.data.AppVisible.flow.collectLatest { seen ->
+            if (seen) return@collectLatest
+            delay(30_000)
+            state.images.keys.filter { it.count { ch -> ch == '/' } > 2 }.forEach { state.images.remove(it) }
         }
     }
     return state
@@ -391,6 +407,7 @@ fun rememberMapBase(imagePath: String?): MapBaseState {
  * wants BMS's own light 2D look whatever the pilot has chosen for the mission map, and must not change it for them.
  */
 fun DrawScope.drawMapBase(pr: MapProjection, base: MapBaseState, fallbackImage: ImageBitmap?, styleOverride: String? = null) {
+    base.drawn.trySend(Unit) // the loader runs after this frame, when it has said what it wants
     val id = base.mapId
     val asked = styleOverride?.takeIf { s -> MapLook.styles.any { it.first == s } || BmsChart.isChart(s) } ?: MapLook.style
     // BMS's own chart where the PC has it for this map, else the bundled Chart in its place

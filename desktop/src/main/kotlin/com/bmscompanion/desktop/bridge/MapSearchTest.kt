@@ -2,6 +2,7 @@
 
 package com.bmscompanion.desktop.bridge
 
+import androidx.compose.ui.graphics.toArgb
 import com.bmscompanion.app.ui.theme.hudGround
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -117,13 +118,15 @@ object MapSearchTest {
             appendLine("     picture $name.png")
             return px
         }
-        /** magenta pixels (the search marker, Hud.Magenta #E07BFF) within [r] px of ([cx], [cy]) */
+        /** magenta pixels (the search marker, `Hud.Magenta` as the map's inks have it) within [r] px of ([cx], [cy]) */
         fun marker(px: IntArray, cx: Int, cy: Int, r: Int = 60): Int {
+            val ink = com.bmscompanion.app.ui.theme.Hud.Magenta.toArgb()
+            fun near(a: Int, b: Int) = kotlin.math.abs(a - b) <= 24
             var n = 0
             for (y in (cy - r).coerceAtLeast(0) until (cy + r).coerceAtMost(h)) for (x in (cx - r).coerceAtLeast(0) until (cx + r).coerceAtMost(w)) {
                 val v = px[y * w + x]
                 val rr = (v shr 16) and 0xFF; val gg = (v shr 8) and 0xFF; val bb = v and 0xFF
-                if (rr > 190 && gg in 90..170 && bb > 220) n++
+                if (near(rr, (ink shr 16) and 0xFF) && near(gg, (ink shr 8) and 0xFF) && near(bb, ink and 0xFF)) n++
             }
             return n
         }

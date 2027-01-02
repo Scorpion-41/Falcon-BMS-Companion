@@ -561,6 +561,8 @@ fun AirfieldChart(
             }
         }
 
+        // the chart as it is turned now: the tap below is not begun again for a turn, and placed it on the old one
+        val viewNow by rememberUpdatedState<() -> ChartView> { view() }
         val gestures = if (!interactive || follow != null) Modifier else Modifier
             .pointerInput(field.id, w, h, fw, fh, fTop) {
                 // two fingers also turn the chart about the point between them; panZoomLock keeps a pinch or a drag
@@ -589,7 +591,7 @@ fun AirfieldChart(
                     onDoubleTap = { p -> glide.by(ZoomMath.DOUBLE_TAP, p) },
                     onTap = { p ->
                         val r = activeRoute ?: return@detectTapGestures
-                        val v = view()
+                        val v = viewNow()
                         val (e, n) = v.worldOf(p.x, p.y)
                         var best: AfSpot? = null
                         var away = Double.MAX_VALUE

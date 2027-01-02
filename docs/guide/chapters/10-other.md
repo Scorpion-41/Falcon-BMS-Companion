@@ -96,7 +96,7 @@ On Android the APK is installed. The browser version is updated with the PC.
 
 ### Start-up and closing
 
-The [[START-UP AND CLOSING]] card (server page, and Setup → [[PREFERENCES]] on the PC) has Keep running in the tray when the window is closed, [[Start with Windows]] and [[Start minimized]], the last two off by default, and [[EXIT]]. Start with Windows registers the program for your Windows user; Task Manager → Startup apps can turn it off too, and the switch shows that. A shortcut set to run minimized also opens the window minimized on the taskbar.
+The [[START-UP AND CLOSING]] card (server page, and Setup → [[PREFERENCES]] on the PC) has Keep running in the tray when the window is closed, [[Start with Windows]], [[Start minimized]] and [[Close when I enter 3D]], these three off by default, and [[EXIT]]. Start with Windows registers the program for your Windows user; Task Manager → Startup apps can turn it off too, and the switch shows that. A shortcut set to run minimized also opens the window minimized on the taskbar. Close when I enter 3D is for flying with the printed kneeboards alone: the program ends ten seconds after you enter the cockpit. It stays open while a tablet, phone, browser or VR board is connected, or while the Planner has changes that are not saved.
 
 ### Graphics {#graphics}
 

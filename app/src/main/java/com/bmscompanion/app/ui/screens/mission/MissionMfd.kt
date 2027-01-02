@@ -882,6 +882,7 @@ fun MfdCardBody(
     val bindings by androidx.compose.runtime.produceState<com.bmscompanion.app.data.mission.MfdBindings?>(null, linked) {
         if (!linked) { value = null; return@produceState }
         while (true) {
+            com.bmscompanion.app.data.AppVisible.await()
             MissionLink.mfdBindings()?.let { value = it }
             delay(20_000)
         }

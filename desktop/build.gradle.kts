@@ -112,9 +112,13 @@ compose.desktop {
         // Keep the memory footprint small: a bounded heap, and G1 set to hand free memory back to Windows.
         // (Map tiles and charts are Skia images in native memory, bounded by the caches in overrides/data/Repo.kt.)
         jvmArgs(
-            "-Xmx512m",
+            // a small start: without it Java sets aside a sixty-fourth of the PC's memory (280 MB and more) at once
+            "-Xms48m", "-Xmx512m",
             "-XX:MaxMetaspaceSize=192m",
             "-XX:+UseG1GC",
+            // the collector's own threads and tables: two are plenty for a heap this size, and a guest beside Falcon BMS
+            // should not wake every core (22 MB less of native memory on a 24-thread processor)
+            "-XX:ParallelGCThreads=2", "-XX:ConcGCThreads=1", "-XX:G1ConcRefinementThreads=1",
             "-XX:MinHeapFreeRatio=10",
             "-XX:MaxHeapFreeRatio=25",
             "-XX:G1PeriodicGCInterval=15000",

@@ -172,7 +172,7 @@ class BriefSheets internal constructor(
             val support = b.support.map { s ->
                 Support(
                     spaced(s.callsign), s.role.orEmpty(), s.aircraft.orEmpty().replace(Regex("^\\d+\\s+"), ""), station(s.notes.orEmpty()),
-                    assets.firstOrNull { same(it.callsign, s.callsign) }?.tacan.orEmpty(),
+                    assets.firstOrNull { same(it.callsign, s.callsign) }?.let { it.tieOn ?: it.tacan }.orEmpty(),
                 )
             }
             return BriefSheets(

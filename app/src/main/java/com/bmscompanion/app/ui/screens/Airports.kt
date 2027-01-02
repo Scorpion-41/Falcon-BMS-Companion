@@ -278,7 +278,7 @@ internal fun AirfieldsPage(nav: NavHostController) {
                         } ?: EmptyState("Select an airfield")
                     }
                 }
-                1 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 900.dp)) { NavaidList(s) } }
+                1 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 900.dp)) { NavaidList(s) { nav.go(Routes.airport(th.id, it)) } } }
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.widthIn(max = 900.dp)) { RadioList(th) } }
             }
         }
@@ -290,7 +290,7 @@ internal fun AirfieldsPage(nav: NavHostController) {
         val (th, s) = data ?: run { LoadingBox(); return@Column }
         when (tab) {
             0 -> AirportList(s.airports, selected, open)
-            1 -> NavaidList(s)
+            1 -> NavaidList(s, open)
             else -> RadioList(th)
         }
     }
@@ -592,7 +592,7 @@ private fun AirportMap(th: Theater, set: AirportSet, directOpen: Boolean = false
 }
 
 @Composable
-private fun NavaidList(set: AirportSet) {
+private fun NavaidList(set: AirportSet, onField: (Int) -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
     val nav = remember(set, q) { set.navaids.filter { q.isBlank() || it.name.norm().contains(q.norm()) || it.tacan?.label?.norm() == q.norm() }.sortedBy { it.name } }
     val tacanFields = remember(set, q) { set.airports.filter { it.tacan != null && (q.isBlank() || it.name.norm().contains(q.norm()) || it.tacan.label.norm() == q.norm()) }.sortedBy { it.tacan!!.channel } }
@@ -602,12 +602,12 @@ private fun NavaidList(set: AirportSet) {
         item { com.bmscompanion.app.ui.components.GroupHeader("VOR / TACAN stations", nav.size) }
         items(nav.size) { i ->
             val n = nav[i]
-            Box(Modifier.rowBand(i)) { ListRow(n.name, n.objective?.takeIf { it != n.name }, trailing = { n.tacan?.let { Tag(it.label, Hud.Green, filled = true) } }, onClick = {}) }
+            Box(Modifier.rowBand(i)) { ListRow(n.name, n.objective?.takeIf { it != n.name }, trailing = { n.tacan?.let { Tag(it.label, Hud.Green, filled = true) } }, onClick = null) }
         }
         item { com.bmscompanion.app.ui.components.GroupHeader("Airfield TACANs (by channel)", tacanFields.size) }
         items(tacanFields.size) { i ->
             val a = tacanFields[i]
-            Box(Modifier.rowBand(i)) { ListRow(a.name, listOfNotNull(a.icao, a.tacan?.station, a.tacan?.rangeNm?.let { "$it nm" }).joinToString(" · "), trailing = { Tag(a.tacan!!.label, Hud.Green, filled = true) }, onClick = {}) }
+            Box(Modifier.rowBand(i)) { ListRow(a.name, listOfNotNull(a.icao, a.tacan?.station, a.tacan?.rangeNm?.let { "$it nm" }).joinToString(" · "), trailing = { Tag(a.tacan!!.label, Hud.Green, filled = true) }, onClick = { onField(a.id) }) }
         }
     }
     }

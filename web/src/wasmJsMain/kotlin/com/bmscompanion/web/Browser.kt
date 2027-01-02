@@ -224,6 +224,10 @@ external fun storageSet(key: String, value: String?)
 @JsFun("(p) => { try { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(p)) out.push(k.substring(p.length)); } return out.join('\\n'); } catch (e) { return ''; } }")
 external fun storageKeys(prefix: String): String
 
+/** The tab is in the background or the window minimized. */
+@JsFun("() => { try { return document.visibilityState === 'hidden'; } catch (e) { return false; } }")
+external fun tabHidden(): Boolean
+
 /** Counts the times the tab was shown again (the page hidden, then visible): MissionSync takes where the pilot was then. */
 @JsFun("() => { try { if (window.__bmscShownHooked) return true; window.__bmscShownHooked = true; window.__bmscShown = 0; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') window.__bmscShown++; }); window.addEventListener('focus', () => { window.__bmscShown++; }); return true; } catch (e) { return false; } }")
 external fun hookTabShown(): Boolean

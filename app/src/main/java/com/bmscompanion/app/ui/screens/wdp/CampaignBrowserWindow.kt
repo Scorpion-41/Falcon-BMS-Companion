@@ -211,7 +211,11 @@ object CampaignBrowser {
         val all = showStock
         val n = ++asked
         loading = true
-        val a = runCatching { MissionLink.campaignFiles(all) }.getOrElse { com.bmscompanion.app.data.mission.PcAnswer.unreachable(it.message ?: "error") }
+        val a = runCatching { MissionLink.campaignFiles(all) }.getOrElse {
+            // the window was closed or asked again: no error of the PC's
+            if (it is kotlinx.coroutines.CancellationException) { if (n == asked) loading = false; throw it }
+            com.bmscompanion.app.data.mission.PcAnswer.unreachable(it.message ?: "error")
+        }
         if (n != asked) return
         loading = false
         val v = a.value

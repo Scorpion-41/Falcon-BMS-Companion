@@ -393,7 +393,15 @@ class HadbWiring(
      * in — its first strike steerpoint, 1 when it has none.
      */
     fun resetForMission() {
-        plan = newPlan(null)
+        val old = plan.main
+        val p = newPlan(null)
+        // the theater's projection is not the attack's: kept, or every latitude and longitude would be another theater's
+        p.main.let { m ->
+            m.originLat = old.originLat; m.originLong = old.originLong; m.campW = old.campW; m.campH = old.campH
+            m.enableNewTerrain = old.enableNewTerrain; m.tm = old.tm
+        }
+        runCatching { p.setCoordData() }
+        plan = p
         savedIni = null
         defaultFor = null
         tableKey = null

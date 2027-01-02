@@ -206,7 +206,7 @@ Rules:
 
 ### 4.2 Type
 
-The fonts are already in the repo, under the SIL Open Font Licence: `bms2d/src/main/resources/fonts/` holds Barlow, Barlow Semi Condensed and Barlow Condensed with `OFL-Barlow.txt`.
+The fonts are already in the repo, under the SIL Open Font Licence: `app/src/main/assets/fonts/` holds Barlow, Barlow Semi Condensed and Barlow Condensed with `OFL-Barlow.txt`.
 
 | Role | Face | Weights | Where |
 |---|---|---|---|
@@ -403,7 +403,7 @@ A path without spaces also avoids the gradlew-from-bash problem.
    Every style of the screen typography must set `fontFamily` (text, title or legend), or `Text` without a style falls back to Roboto.
 8. Add `shapes = Shapes(extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(3.dp), medium = RoundedCornerShape(4.dp), large = RoundedCornerShape(4.dp), extraLarge = RoundedCornerShape(6.dp))` to `MaterialTheme(...)` when not on a board. This squares menus, dialogs, chips and text fields.
 
-**Font files.** Copy from `bms2d/src/main/resources/fonts/` to `app/src/main/assets/fonts/`: `Barlow-Regular`, `Barlow-Medium`, `Barlow-SemiBold`, `BarlowSemiCondensed-SemiBold`, `BarlowCondensed-Medium`, `BarlowCondensed-SemiBold` (all `.ttf`) and `OFL-Barlow.txt`.
+**Font files.** In `app/src/main/assets/fonts/`: `Barlow-Regular`, `Barlow-Medium`, `Barlow-SemiBold`, `BarlowSemiCondensed-SemiBold`, `BarlowCondensed-Medium`, `BarlowCondensed-SemiBold` (all `.ttf`) and `OFL-Barlow.txt`.
 That folder is Android's assets, is on the desktop classpath (`resources.srcDir("../app/src/main/assets")`), and should be served to the browser at `/assets/fonts/…`. Confirm the browser path first; if it is not served, copy the files to `web/src/wasmJsMain/resources/fonts/` and fetch `/fonts/…`.
 
 **Entry points**

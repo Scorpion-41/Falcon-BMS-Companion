@@ -186,7 +186,7 @@ object FlightInspector : CmdInspector {
         val cls = UnitClasses.of(doc)
         val hps = remember(f.type) { cls.hardpoints(f.type) }
         val n = f.aircraft.coerceIn(1, 4)
-        var seats by remember(f.id) { mutableStateOf((0 until n).toSet()) }
+        var seats by remember(f.id, n) { mutableStateOf((0 until n).toSet()) }
         val shown = seats.minOrNull() ?: 0
         val l: Loadout? = AirOps.loadoutOf(f, shown)
         val none = AirOps.outOfStock(doc, f)
@@ -214,7 +214,7 @@ object FlightInspector : CmdInspector {
             Hint("Empty ${wt.empty} + fuel ${wt.internalFuel} + tanks ${wt.externalFuel} + stores ${wt.stores} = ${wt.gross} lb" + (if (wt.max > 0) " of ${wt.max}" else "") + " · drag ${wt.drag}")
             if (wt.over) Hint("Heavier than the aircraft's maximum.")
             Buttons {
-                SmallButton("Clear", tip = "Only the aircraft's own gun") { ctx.apply(AirOps.clearLoadout(doc, f)) }
+                SmallButton("Clear", tip = if (seats.size < n) "Aircraft ${shown + 1}: only its own gun" else "Every aircraft: only its own gun") { ctx.apply(AirOps.clearLoadout(doc, f, seats)) }
                 SmallButton("Same for all", enabled = f.loadouts.size > 1, tip = "Aircraft ${shown + 1}'s loadout for every aircraft") { ctx.apply(AirOps.loadoutToAll(doc, f, shown)) }
                 HangarButton(ctx, f, sq, shown)
             }

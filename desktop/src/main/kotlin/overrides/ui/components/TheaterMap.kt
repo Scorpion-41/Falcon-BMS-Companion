@@ -203,7 +203,7 @@ fun TheaterMap(
             Modifier.fillMaxSize()
                 // the wheel, a touchpad, a browser's pinch on a pad: measured and glided (ZoomMath)
                 .wheelZoom(glide)
-                .pointerInput(sizeFt, w, h, coverBox, maxScale) {
+                .pointerInput(state, sizeFt, w, h, coverBox, maxScale) {
                     // a pinch or a drag follows the fingers exactly, and takes over from a glide in flight
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         glide.stop()
@@ -211,7 +211,7 @@ fun TheaterMap(
                         zoomAt(centroid, ZoomMath.pinch(zoom), pan)
                     }
                 }
-                .pointerInput(sizeFt, w, h) {
+                .pointerInput(state, sizeFt, w, h) {
                     detectTapGestures(
                         // (not on a kneeboard: OpenKneeboard's cursor double-clicks by accident, and it only zooms in)
                         onDoubleTap = if (com.bmscompanion.app.ui.Kneeboard.on) null else { p -> glide.by(ZoomMath.DOUBLE_TAP, p) },
@@ -225,7 +225,7 @@ fun TheaterMap(
             com.bmscompanion.app.ui.theme.onGlass {
             drawMapBase(pr, base, legacy?.asImageBitmap(), style)
             diagrams?.let { drawAirfieldDiagrams(pr, it, landmarkText, style?.takeIf { s -> MapLook.styles.any { m -> m.first == s } } ?: MapLook.style) }
-            geo?.let { drawLandmarks(pr, it, landmarkText, mission) }
+            geo?.let { drawLandmarks(pr, it, landmarkText, mission, styleOverride = style?.takeIf { s -> MapLook.styles.any { m -> m.first == s } }) }
             overlay(pr)
             }
         }

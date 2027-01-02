@@ -126,6 +126,8 @@ internal object SwitchResetTest {
             // ---- 2. BMS prints flight B
             val printed = maxOf(System.currentTimeMillis(), pop?.value?.populated?.at ?: 0L) + 5_000
             brief.setLastModified(printed)
+            // (B's first PRINT: the copy's briefing was B's all along, and a PRINT again keeps the flight's own pages)
+            KneeboardPrint.forgetPrints()
             ok(mission().mode == MissionMode.WDP, "BMS prints flight B (briefing.txt at ${Leftovers.date(printed)}), after all of that")
 
             // ---- 3. switch to BMS briefing mode
@@ -172,7 +174,8 @@ internal object SwitchResetTest {
             val undone = text()
             val back = DtcEdits.between(afterText, undone)
             ok(undo.ok && undo.value?.reset?.undone != 0L && undo.value?.reset?.undo == false && back.map { it.key }.toSet() == allKeys &&
-                (planA + forB).all { e -> Leftovers.keys(undone)[e.section.uppercase() + "\u0000" + e.key.uppercase()]?.let { Leftovers.same(it, e.value!!) } == true },
+                (planA + forB).all { e -> val id = e.section.uppercase() + "\u0000" + e.key.uppercase() // as it stood before the switch: the save gave it its ground elevation
+                    Leftovers.keys(undone)[id]?.let { u -> Leftovers.keys(beforeText)[id]?.let { Leftovers.same(u, it) } } == true },
                 "Undo writes the ${back.size} keys back exactly: \"${undo.value?.reset?.undoMessage}\"")
             ok(state(req("GET", "/api/cartridge")).ledger?.writes.orEmpty().count { it.mission?.callsign == a.callsign } == aKeys.size && mission().leftovers == null,
                 "…the ledger holds them for A again, and nothing is drawn as a leftover")

@@ -198,7 +198,9 @@ private fun FlightTable(title: String, rows: List<FlightRow>) {
 fun RwrScope(l: Live, modifier: Modifier) {
     val tm = rememberTextMeasurer()
     var flash by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { while (true) { delay(250); flash = !flash } }
+    // the scope is redrawn twice a second only while something on it flashes: a new emitter or a launch
+    val flashes = l.rwr.any { it.new || it.launch }
+    LaunchedEffect(flashes) { flash = false; while (flashes) { delay(250); com.bmscompanion.app.data.AppVisible.await(); flash = !flash } }
     val green = Color(0xFF6CFF8E)
     Canvas(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF020805))) {
         val c = center

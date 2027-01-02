@@ -105,6 +105,8 @@ fun <T> CmdGrid(
         val cmp = Comparator<T> { a, b -> compareValues(k(a) as Comparable<Any>?, k(b) as Comparable<Any>?) }
         if (asc) rows.sortedWith(cmp) else rows.sortedWith(cmp.reversed())
     }
+    // (a file can hold the same id twice — Checks says so —, and a list must not be given the same key twice)
+    val keys = remember(sorted) { uniqueKeys(sorted.map { key(it) }) }
     val hscroll = rememberScrollState()
     val list = rememberLazyListState()
     LaunchedEffect(scrollTo, sorted) {
@@ -125,7 +127,7 @@ fun <T> CmdGrid(
         Rule(0.5f)
         Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().padding(end = CMD_BAR), state = list) {
-            itemsIndexed(sorted, key = { _, r -> key(r) }) { i, r ->
+            itemsIndexed(sorted, key = { i, _ -> keys[i] }) { i, r ->
                 val on = selected(r)
                 val ink = rowInk?.invoke(r)
                 val k = key(r)
@@ -224,4 +226,10 @@ private fun <T> Cell(c: GridCol<T>, r: T, rowInk: Color?) {
         color = c.ink?.invoke(r) ?: rowInk ?: Hud.Text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         fontFamily = if (c.numeric) FontFamily.Monospace else null, textAlign = if (c.numeric) TextAlign.End else TextAlign.Start,
     )
+}
+
+/** [keys] with a repeated one told apart by its turn: a lazy list stops the program on two equal keys. */
+internal fun uniqueKeys(keys: List<Any>): List<Any> {
+    val seen = HashMap<Any, Int>()
+    return keys.map { k -> val n = (seen[k] ?: 0) + 1; seen[k] = n; if (n == 1) k else "$k#$n" }
 }

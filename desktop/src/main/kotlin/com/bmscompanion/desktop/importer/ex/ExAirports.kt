@@ -355,6 +355,25 @@ object ExAirports {
     /** A field's runway geometry (`runwayGeometry`): headers, features, rectangles and what each rectangle measures. */
     class Geometry(val headers: List<Header>, val feats: List<Feat>, val rects: List<List<ExEN>>, val strips: List<Strip>)
 
+    /** `endPairs(c)`: a runway rectangle's corners with one end's pair first and the other end's after it (Sabiha Gokcen's start along the side). */
+    fun <T> endPairs(c: List<T>, e: (T) -> Double, n: (T) -> Double): List<T> {
+        val across = Js.hypot(e(c[1]) - e(c[0]), n(c[1]) - n(c[0]))
+        val along = Js.hypot((e(c[2]) + e(c[3]) - e(c[0]) - e(c[1])) / 2, (n(c[2]) + n(c[3]) - n(c[0]) - n(c[1])) / 2)
+        return if (across > along && across > 2000) listOf(c[1], c[2], c[3], c[0]) else c
+    }
+
+    /** `courseFor(h, des, geo, axisTrue)`: the true course of an end whose header states 0 and means nothing by it (Korce, Novo Mesto); null where the header's stands. */
+    private fun courseFor(h: Header, des: String, geo: Geometry, axisTrue: Double?): Double? {
+        if (h.hdg != 0.0 || geo.feats.isEmpty() || geo.strips.size != 1) return null
+        val num = Js.parseInt(des) * 10
+        fun off(a: Double) = Math.abs(((a - num) % 360 + 540) % 360 - 180)
+        val axis = geo.strips[0].axis
+        val back = norm360(axis + 180)
+        val best = if (off(axis) <= off(back)) axis else back
+        if (off(0.0) < 30) return null
+        return if (off(best) < 30) best else if (axisTrue != null && off(axisTrue) < 30) norm360(axisTrue) else null
+    }
+
     /** `runwayGeometry(th, db, ocdIdx)`; null without the field's OCD folder. */
     fun runwayGeometry(th: ExTheater, db: ExDb, ocdIdx: Double): Geometry? {
         val bms = th.bms
@@ -382,7 +401,7 @@ object ExAirports {
         val rectHeaders = phd.records.filter { it.n("Type") == 8.0 }.map { h ->
             h.n("RunwayNumber") to pd.slice(h.n("FirstPtIdx"), h.n("FirstPtIdx") + h.n("PointCount"))
                 .filter { it.n("Type") == 8.0 }.take(4).map { ExEN(it.n("OffsetX"), it.n("OffsetY")) }
-        }.filter { it.second.size == 4 }
+        }.filter { it.second.size == 4 }.map { (no, c) -> no to endPairs(c, { it.e }, { it.n }) }
         val rects = rectHeaders.map { it.second }
         // and what each measures, exactly as airfields.mjs's buildRunways measures it for the ground charts (the middle of
         // one end's pair of corners to the middle of the other's; the width across the first pair) — the figure BMS's own
@@ -508,7 +527,7 @@ object ExAirports {
         return null
     }
 
-    private class End(val h: Header, var des: String, val hdgTrue: Double, val ils: String?, val pattern: ExPattern?)
+    private class End(val h: Header, var des: String, val hdgTrue: Double, val ils: String?, val pattern: ExPattern?, val byStrip: Boolean)
     private class OcdType(val type: Double, val name: String?, val runways: Double)
 
     private val ICAO_IN = Regex("\\(([A-Z0-9]{4})\\)")
@@ -598,12 +617,14 @@ object ExAirports {
                         val atcRwy = atcRunwayFor(atc, h)
                         val des = designatorFor(h, geo) ?: atcRwy?.qfu?.takeIf { it.isNotEmpty() }
                             ?: Js.pad(Js.str(Js.round(h.hdg / 10).let { if (Js.truthy(it)) it else 36.0 }), 2)
+                        val course = courseFor(h, des, geo, atcRwy?.axisTrue)
                         End(
-                            h, des, Js.round(h.hdg * 10) / 10,
+                            h, des, Js.round((course ?: h.hdg) * 10) / 10,
                             if (st != null && ilsSlot.containsKey(h.order)) st.ils[ilsSlot.getValue(h.order)]?.takeIf { it.isNotEmpty() } else null,
                             atcRwy?.let { a ->
                                 ExPattern(a.overheadSide, a.hasBase == true, a.hasLongFinal == true, a.loiter, a.points.toMap())
                             },
+                            byStrip = course != null,
                         )
                     }
                     // add L/R suffix for parallel runways without named thresholds
@@ -625,7 +646,7 @@ object ExAirports {
                         for (a in list) {
                             if (a in used) continue
                             used += a
-                            val b = list.firstOrNull { x -> x !in used && Math.abs(((x.hdgTrue - a.hdgTrue + 360) % 360) - 180) < 10 && Math.abs(x.h.lateral + a.h.lateral) < 200 }
+                            val b = list.firstOrNull { x -> x !in used && Math.abs(((x.hdgTrue - a.hdgTrue + 360) % 360) - 180) < 10 && (Math.abs(x.h.lateral + a.h.lateral) < 200 || x.byStrip && a.byStrip) }
                             if (b != null) used += b
                             pairs += if (b != null) mutableListOf(a, b) else mutableListOf(a)
                         }

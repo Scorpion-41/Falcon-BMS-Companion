@@ -99,17 +99,18 @@ internal object ClearLinesTest {
             val printed = LedgerMission.ofBriefing(m0.briefing, m0.briefingModified, theater) ?: run { ok(false, "the printed briefing names its flight"); return }
             // the printed flight as Open mission… plans it: in the save that holds it
             val b = printed.copy(save = "Auto Save.cam", opened = System.currentTimeMillis())
-            val files = ModeSwitchReset.openFiles(b)
-            val load = files?.singleOrNull()
-            ok(load != null && load.isFile && load.parentFile?.let { camp != null && Theaters.canonical(it) == Theaters.canonical(camp) } == true,
-                "1. ${b.label} opened: its campaign save's mission file, the one BMS's LOAD reads (${load?.name ?: files})")
+            val files = ModeSwitchReset.openFiles(b).orEmpty()
+            // the opened save's own, and since 1.5.1 that of the newest other campaign save holding the same flight
+            val load = files.firstOrNull { it.name.equals("Auto Save.ini", true) }
+            ok(load != null && files.size in 1..2 && files.all { f -> f.isFile && f.parentFile?.let { camp != null && Theaters.canonical(it) == Theaters.canonical(camp) } == true },
+                "1. ${b.label} opened: its campaign save's mission file, the one BMS's LOAD reads (${files.map { it.name }})")
             val teSave = camp?.listFiles()?.filter { it.isFile && (it.name.endsWith(".tac", true) || it.name.endsWith(".trn", true)) && CampaignStarts.byName(it.name) == null }
-                ?.firstOrNull { s -> File(s.parentFile, s.nameWithoutExtension + ".ini").let { it.isFile && (load == null || !it.name.equals(load.name, true)) } }
+                ?.firstOrNull { s -> File(s.parentFile, s.nameWithoutExtension + ".ini").let { it.isFile && files.none { f -> it.name.equals(f.name, true) } } }
             val teIni = teSave?.let { File(it.parentFile, it.nameWithoutExtension + ".ini") }
             ok(teSave != null && ModeSwitchReset.openFiles(b.copy(save = teSave.name)) == null,
                 "…a TE's flight (${teSave?.name}): nothing at all, not even the cartridge (BMS loads a TE's own lines when its map is built)")
             if (load == null || brief == null || teIni == null) return
-            keep(load); keep(teIni)
+            files.forEach { keep(it) }; keep(teIni)
 
             // ---- 2. Open mission… of B
             val line3B = (12..14).map { i -> CartridgeEdit("STPT", "lineSTPT_$i", pt(1_200_000.0 + i * 5_000, 1_650_000.0 + i * 4_000)) }

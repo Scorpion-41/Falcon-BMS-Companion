@@ -142,12 +142,13 @@ object MissionLink {
         val h = host ?: return
         val local = _mode.value == LinkMode.LOCAL
         _state.value = LinkState.Connecting
-        var tick = 0L
         var failures = 0
         var missionVersion = ""
         var bmsVersion = ""
         while (scope.isActive) {
-            val info = runCatching { get<BridgeInfo>("/api/info") }
+            // nobody can see the app: nothing is asked for until somebody can
+            com.bmscompanion.app.data.AppVisible.await()
+            val info = runCatching { if (local && Bridge.running) Bridge.info() else get<BridgeInfo>("/api/info") }
             // a poll that was stopped (the page closed) is no lost link: its cancellation must not become the state's reason
             currentCoroutineContext().ensureActive()
             if (info.isFailure) {
@@ -182,15 +183,13 @@ object MissionLink {
             } else if (files != bmsVersion || _bmsFiles.value == null) {
                 runCatching { get<MissionData>("/api/mission?source=bms") }.onSuccess { _bmsFiles.value = it; bmsVersion = files }
             }
-            // ~4 Hz live data, 1 Hz contacts (2 Hz on the AWACS page), info every ~2 s (the info call above doubles
-            // as the heartbeat). Perf.easy quarters the live rate for a machine whose graphics cannot keep up.
-            repeat(com.bmscompanion.app.data.Perf.livePerRound) {
-                runCatching { get<Live>("/api/live") }.onSuccess { _live.value = it }
-                // one contact reading to every four live ones at full rate, every other one when the machine is being spared
-                if (tick % (if (fastUsers > 0) 2L else if (com.bmscompanion.app.data.Perf.easy) 2L else 4L) == 0L) runCatching { get<Contacts>("/api/contacts") }.onSuccess { _contacts.value = HostileContacts.filter(it, HostileContacts.on(_info.value)) }
-                tick++
-                delay(com.bmscompanion.app.data.Perf.liveMs)
-            }
+            // about two seconds of live data and contacts, as often as the page shown needs them (LivePace); the info call
+            // above doubles as the heartbeat
+            LivePace.round(
+                fast = { fastUsers > 0 },
+                live = { runCatching { if (local && Bridge.running) Bridge.liveNow() else get<Live>("/api/live") }.onSuccess { _live.value = it } },
+                contacts = { runCatching { if (local && Bridge.running) Bridge.contactsNow() else get<Contacts>("/api/contacts") }.onSuccess { _contacts.value = HostileContacts.filter(it, HostileContacts.on(_info.value)) } },
+            )
         }
     }
 
@@ -232,7 +231,10 @@ object MissionLink {
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream ?: throw IOException("HTTP $code")
             // Reading to the end and closing (without disconnect) lets HttpURLConnection reuse the keep-alive socket.
-            return stream.use { it.readBytes().decodeToString() }
+            val text = stream.use { it.readBytes().decodeToString() }
+            // a refusal is no answer: read as one it gave an empty mission or a PC without Falcon BMS (409 says why in its own shape)
+            if (code !in 200..299 && code != 409) throw IOException(Regex("\"error\"\\s*:\\s*\"([^\"]*)").find(text)?.groupValues?.get(1) ?: "HTTP $code")
+            return text
         } catch (e: IOException) {
             c.disconnect()
             throw e

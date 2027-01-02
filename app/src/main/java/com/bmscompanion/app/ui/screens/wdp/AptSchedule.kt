@@ -255,13 +255,13 @@ private val SCHEDULE_WIDTHS = listOf(96f, 156f, 108f, 60f, 60f)
  * printed briefing does not carry: the DataCard's **Current Time** (the save's clock) and the **Airport Schedule**
  * (the save's flights from the field). The PC marks the saves that hold the briefed flight (`CampFile.briefed`: its
  * callsign, package and flight number agree); the newest one is taken. Looked up once per printed briefing ([key]) and
- * kept; a PC that could not be reached is asked again the next time. Everything here runs on the main thread.
+ * kept; with no such save yet, or a PC that could not be reached, it is asked again the next time. Everything here runs on the main thread.
  */
 internal object BriefedSave {
     class Found(val theater: String, val file: String, val clock: Long?)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val found = HashMap<String, Found?>()
+    private val found = HashMap<String, Found>()
     private val asking = HashMap<String, Deferred<Found?>>()
     private val flights = HashMap<String, CampFlight>()
 
@@ -272,7 +272,7 @@ internal object BriefedSave {
     fun known(key: String): Found? = found[key]
 
     suspend fun find(key: String): Found? {
-        if (found.containsKey(key)) return found[key]
+        found[key]?.let { return it }
         val d = asking.getOrPut(key) { scope.async { look(key) } }
         return try { d.await() } finally { asking.remove(key) }
     }
@@ -284,7 +284,7 @@ internal object BriefedSave {
             .flatMap { t -> t.files.filter { it.briefed && !it.start }.map { t to it } }
             .maxByOrNull { it.second.sortTime }
         val f = hit?.let { (t, file) -> Found(t.name, file.name, file.clock) }
-        found[key] = f
+        if (f != null) found[key] = f // none yet: the pilot may save the campaign after the PRINT, so it is asked again
         return f
     }
 

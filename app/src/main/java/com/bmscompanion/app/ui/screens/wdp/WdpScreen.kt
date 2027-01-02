@@ -324,11 +324,13 @@ object WdpSession {
      * edits only then, and never makes the pages just to find out.
      */
     internal var started = false
+    /** How many Planners are on screen now (one, or two for a moment while the window is made again): 0 = not shown. */
+    internal var onScreen = 0
 
     // What the pages were last given. Coming back to the tab hands them the same mission again, which is not handed
     // on at all: preparing costs a read of the airports and the cartridge. (A cartridge saved on the same briefing is
     // handed on, and the card keeps what the pilot typed on it: only a new briefing is a new card.)
-    internal var appliedMission: WdpMission? = null
+    internal var appliedMission: WdpMission? by mutableStateOf(null)
     /** What the attack pages were last given: [appliedMission] with the steerpoints placed this session ([WdpMission.placed]). */
     internal var appliedAttackMission: WdpMission? = null
     internal var appliedCoords: com.bmscompanion.app.data.wdp.PopupCoords.CoordData? = null
@@ -448,7 +450,9 @@ fun WdpPane(env: MissionEnv? = null, modifier: Modifier = Modifier, onOpenTab: (
     // picked elsewhere in the app might not be the mission's, and a coordinate from the wrong projection is worse
     // than none.
     val info by MissionLink.info.collectAsState()
-    val live by MissionLink.live.collectAsState()
+    // the theater's name alone: the readings themselves come several times a second, and nothing else here uses them
+    val liveState = MissionLink.live.collectAsState()
+    val liveTheater by remember { androidx.compose.runtime.derivedStateOf { liveState.value?.theater } }
     val link by MissionLink.state.collectAsState()
     if (link is LinkState.Online) WdpSession.everLinked = true
     // Only the PC window reads Falcon BMS in-process. The browser version opened on the PC itself (http://127.0.0.1:47474,
@@ -468,7 +472,7 @@ fun WdpPane(env: MissionEnv? = null, modifier: Modifier = Modifier, onOpenTab: (
     LaunchedEffect(gate) { if (gate != null) WdpFocus.on = false }
     Box(modifier.fillMaxSize()) {
         if (gate == null) {
-            WdpPlanner(missionData, saveTheater ?: info?.bms?.theater ?: live?.theater, Modifier.fillMaxSize())
+            WdpPlanner(missionData, saveTheater ?: info?.bms?.theater ?: liveTheater, Modifier.fillMaxSize())
         } else {
             val reason = (link as? LinkState.Offline)?.reason
             PlannerNotLinked(gate, MissionLink.host, reason, onSetup)
@@ -960,6 +964,8 @@ internal fun missionShowsInk(info: com.bmscompanion.app.data.mission.MissionSour
 @OptIn(ExperimentalFoundationApi::class)
 internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifier: Modifier = Modifier) {
     WdpSession.started = true
+    // while it is on screen the pages get each new mission here; otherwise Upd Kneeboard sees to it (KneeboardPlannerPrep)
+    androidx.compose.runtime.DisposableEffect(Unit) { WdpSession.onScreen++; onDispose { WdpSession.onScreen-- } }
     // Settings → Auto load last mission on startup, once per run of the app
     PlannerStartup()
     // The pages run in the order of WDP's own tab strip, and open on the DataCard as it does.
@@ -979,7 +985,7 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
     remember { WdpHandOff.join(dataCard, performance) }
     // whichever button saved the cartridge, the card measures its entries against the file as saved
     // (and the Steps mark Save to DTC done for the flight open now)
-    remember { dtc.onSaved = { text -> dataCard.takeCartridge(text); PlannerSteps.saved() } }
+    remember { dtc.onSaved = { text -> dataCard.takeCartridge(text); PlannerSteps.saved() }; dtc.onReread = { text -> dataCard.takeCartridge(text, reread = true) } }
     val wiring: WdpWiring? = when (current) {
         WdpPage.TOSS -> toss
         WdpPage.POPUP -> popup
@@ -1005,7 +1011,7 @@ internal fun WdpPlanner(missionData: MissionData?, theaterName: String?, modifie
     val mission = remember(missionData, theater, flight, ref, seat, precision) { plannerMission(missionData, theater, flight) }
     // the attack pages' mission: the same, with the steerpoints the pilot placed on the DTC page in this session over
     // the route whatever the Precision answer (WdpMission.placed; "IP STPT at the VRP")
-    val placed = dtc.placedThisSession()
+    val placed = dtc.placedThisSession(mission.key)
     val attackMission = remember(mission, placed) { mission.withPlaced(placed) }
     // SetCoordData, as fclsMain runs it for every page when a theater loads: Pop-up and HADB take it on their own;
     // TOSS and the DataCard read it from the mission. An unknown theater leaves the pages as they were.

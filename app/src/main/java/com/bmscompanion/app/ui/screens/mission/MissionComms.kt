@@ -54,7 +54,9 @@ import com.bmscompanion.app.ui.theme.LocalExtra
 @Composable
 fun MissionCommsPane(env: MissionEnv) {
     val merged = rememberMerged()
-    val live by MissionLink.live.collectAsState()
+    val liveState = MissionLink.live.collectAsState()
+    val uhfFreq by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { liveState.value?.uhfFreq ?: 0 } }
+    val uhfPreset by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { liveState.value?.uhfPreset ?: 0 } }
     val b = merged.briefing
     val dtc = merged.dtc
     if (b == null && merged.presets.isEmpty() && !dtc.hasData() && merged.plan == null) {
@@ -63,12 +65,12 @@ fun MissionCommsPane(env: MissionEnv) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
         Masonry(minColumn = 440.dp, maxColumns = 2) {
-            if (b != null && b.comms.isNotEmpty()) LadderCard(b.comms, live?.uhfFreq ?: 0, merged.presets)
+            if (b != null && b.comms.isNotEmpty()) LadderCard(b.comms, uhfFreq, merged.presets)
             else if (b != null && merged.fromSave) SectionCard("Comm ladder", accent = Hud.TextDim) {
                 Text(fillHint("This briefing was built from your save, which holds no comm ladder. Press PRINT in BMS for the ladder.", "Your save holds no comm ladder: the presets below are your cartridge's."), fontSize = 13.sp, color = Hud.TextDim)
             }
             SupportCard(rememberSupportAssets(env))
-            if (merged.presets.isNotEmpty() || radioSettings(merged).isNotEmpty()) PresetCard(merged, live?.uhfPreset ?: 0)
+            if (merged.presets.isNotEmpty() || radioSettings(merged).isNotEmpty()) PresetCard(merged, uhfPreset)
             IffCard(merged)
             b?.sections?.firstOrNull { it.title == "Iff" }?.let { RawCard("IFF plan", it, initiallyOpen = dtc?.iff.isNullOrEmpty()) }
             b?.sections?.firstOrNull { it.title == "Link 16" }?.let { RawCard("Link 16", it) }

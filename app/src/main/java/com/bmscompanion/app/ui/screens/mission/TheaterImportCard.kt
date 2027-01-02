@@ -71,6 +71,8 @@ fun TheaterImportCard() {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<TheaterImportState?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    // why the last press came to nothing: kept until the next one (the reading every 20 s clears only its own)
+    var refused by remember { mutableStateOf<String?>(null) }
     var said by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<ImportCandidate?>(null) }
 
@@ -80,8 +82,8 @@ fun TheaterImportCard() {
     }
     fun act(body: suspend () -> String?) {
         scope.launch {
-            val e = body()
-            error = e
+            refused = null; said = null
+            refused = body()
             read()
         }
     }
@@ -89,6 +91,7 @@ fun TheaterImportCard() {
     LaunchedEffect(linked, info?.bms?.baseDir) {
         if (!linked) return@LaunchedEffect
         while (true) {
+            com.bmscompanion.app.data.AppVisible.await()
             read()
             delay(if (state?.job?.running == true) 1_500 else 20_000)
         }
@@ -129,7 +132,7 @@ fun TheaterImportCard() {
                 }
             }
         }
-        error?.takeIf { state != null }?.let { Text(it, color = Hud.Red, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp)) }
+        (refused ?: error?.takeIf { state != null })?.let { Text(it, color = Hud.Red, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp)) }
             ?: said?.let { Text(it, color = Hud.Green, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 6.dp)) }
     }
 

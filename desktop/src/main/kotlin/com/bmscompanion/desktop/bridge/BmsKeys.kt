@@ -346,6 +346,7 @@ object BmsKeys {
             while (System.currentTimeMillis() < until) {
                 Thread.sleep(ROCKER_STEP_MS)
                 synchronized(holdLock) { if (held?.id != id) return@Thread }
+                if (!bmsInFront()) break // the pilot went to another window: its keys are not ours to press
                 sendKeys(b, press = true, letGo = true)
             }
             synchronized(holdLock) { if (held?.id == id) held = null }

@@ -117,6 +117,8 @@ class DataCardWiring : WdpWiring, WdpControlContent {
         PlannerSettings.chooseDataCards = { WdpFiles.chooseDataCards() }
         // a DTC tab's Save DTC writes the card's entries too, as the toolbar's Save to DTC does
         WdpCartridge.cardEntries = { entriesToHand() }
+        WdpCartridge.cardWaiting = { unsavedEntries }
+        WdpCartridge.attackOffsets = { profile -> cardOffsets(profile) }
     }
 
     /**
@@ -201,6 +203,39 @@ class DataCardWiring : WdpWiring, WdpControlContent {
     private var depRwyChosen = false
     /** the departure runway the pilot picked (the field's id, the runway), kept through the refills of the same briefing */
     private var depRwyPick: Pair<Int, String>? = null
+
+    /**
+     * What the pilot picked on the card other than by typing: an airfield, a runway, a tanker, the pilots' names, the
+     * seat. The card is filled again whenever the cartridge is saved or the same flight is printed again, and these
+     * are put back then ([applyPicks]); another briefing is a new card.
+     */
+    private class Picks {
+        val field = arrayOfNulls<Airport>(3)
+        val runway = arrayOfNulls<String>(3)
+        /** tanker row 1 and 2: the callsign picked, "" for No Tanker, null while WDP's own choice stands */
+        val tanker = arrayOfNulls<String>(3)
+        var names: List<String>? = null
+        var seat: Int? = null
+        val route = HashMap<Int, Int>()
+    }
+    private var picks = Picks()
+
+    private fun applyPicks() {
+        val p = plan
+        val k = picks
+        for (i in 0..2) k.field[i]?.let { a -> runCatching { airportPicked(i, a) } }
+        for (i in 0..2) k.runway[i]?.let { r -> runCatching { runwayPicked(i, r) } }
+        for (i in 1..2) k.tanker[i]?.let { name ->
+            val items = if (i == 1) p.cboTanker1 else p.cboTanker2
+            val item = if (name.isEmpty()) "No Tanker" else name
+            if (items.isNotEmpty() && item in items) runCatching { p.pickTanker(i, item) }
+        }
+        k.names?.let { n -> for (i in 0..3) p.strNames[i + 1] = n.getOrNull(i) ?: ""; runCatching { p.fillDataCard() } }
+        k.seat?.takeIf { it != cardSeat && p.seatEnabled[it] }?.let { s ->
+            runCatching { p.selectPilotSeat(s); cardSeat = s; ordnance() }
+        }
+        for ((n, v) in k.route) runCatching { p.routeStpt(n, v) }
+    }
     /** Mission / Theater as a WDP file gave it, written back into the next Backup DataCard (the app has no number of its own for it) */
     private var bdcTheater: String? = null
     /**
@@ -514,14 +549,19 @@ class DataCardWiring : WdpWiring, WdpControlContent {
             saveWx = null; saveWxName = null; saveWxWhy = null
             // and the departure runway is the wind's again
             depRwyPick = null
+            picks = Picks()
             // and the Briefing page's lines are the new card's
             proseMarks.clear(); proseCaret = null
         }
+        // a seat chosen since (Pick a flight, another device) is the seat, not the one pressed on the card before it
+        if (mission.seat != lastMission?.seat) picks.seat = null
         lastMission = mission
         this.mission = cardMission(mission)
         lookUpBriefedSave(mission)
         typed.clear()
         try { load(this.mission) } catch (e: Exception) { /* a briefing the card cannot read leaves the card as it was */ }
+        // the fields, runways, tankers and names the pilot picked for this same flight
+        try { applyPicks() } catch (e: Exception) { /* a pick this fill no longer offers */ }
         // what the cartridge and the weather add, each on its own: one failing leaves the other
         try { fromCartridge(sources.cartridge) } catch (e: Exception) { /* a cartridge the card cannot read leaves its boxes */ }
         // a save's flight: its own weather file is read again (quietly, [saveWeather]); until it is in, the card shows
@@ -931,6 +971,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
     /** A runway end picked from an airport's runway list (`SetDepApt` and its kin): the runway and its ILS. */
     private fun runwayPicked(i: Int, designator: String) {
         val end = ends[i].firstOrNull { it.designator == designator } ?: return
+        picks.runway[i] = end.designator
         plan.tblApt[i].rwy = end.designator
         plan.tblApt[i].ils = end.ils?.toFloatOrNull() ?: 0f
         if (i == 0) { plan.depRwyIndex = plan.depRunways.indexOf(end.designator); depRwyChosen = true; depRwyPick = apt[0]?.id?.let { it to end.designator } }
@@ -944,6 +985,8 @@ class DataCardWiring : WdpWiring, WdpControlContent {
     private fun airportPicked(i: Int, a: Airport?) {
         if (a == null) return
         val t = plan.tblApt[i]
+        if (picks.field[i]?.id != a.id) picks.runway[i] = null
+        picks.field[i] = a
         apt[i] = a
         ends[i] = a.runways.flatMap { it.ends }
         t.name = a.name
@@ -1572,6 +1615,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
                         if (name !in list) list.add(name)
                     }
                     p.pickTanker(k, name)
+                    picks.tanker[k] = name
                     tankerList = 0
                     version++
                     "$callsign is the DataCard's Tanker $k."
@@ -1663,7 +1707,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
                 t2 = onStation.maxOf { it.departMs }.mod(DAY) + DAY
                 if (t2 < t1) t2 += DAY
             }
-            val tcn = a.tacan?.let { it + if (a.tacanDefault) "*" else "" }
+            val tcn = (a.tieOn ?: a.tacan)?.let { it + if (a.tacanDefault) "*" else "" } // (as the receiver dials it, as WDP's card)
             // the row reads "callsign - type"; a support flight a save names has no type there, and its role reads
             // better than a dangling dash ("Texaco4 - Tanker", not "Texaco4 - ")
             val type = a.aircraft?.replace(Regex("^\\d+\\s+"), "")?.takeIf { it.isNotBlank() } ?: a.role.takeIf { it.isNotBlank() }
@@ -1716,17 +1760,21 @@ class DataCardWiring : WdpWiring, WdpControlContent {
         val arrIdx = (route.indexOfFirst { it.action == 7 }).let { if (it < 0) route.size - 1 else it }.coerceAtLeast(0)
         val depart = route.firstOrNull()?.depart ?: 0L
         val arrive = route.getOrNull(arrIdx)?.arrive ?: 0L
-        // the save's own clock, a day on as the route is laid ([saveWaypoint]): WDP compares the save's times as they
-        // are, so on a campaign's third day a first-day tanker is not taken for one on station
-        val clock = mission.flight?.clock?.let { it + DAY }
+        // the route is laid from the briefing's times of day, its take-off a day on ([ownRoute]), and the save's times are
+        // the campaign's: the days before the flight's are taken off them, so a first-day tanker is a day early on the
+        // second, not on station, and the flight's own day's are (up to 1.5.1 none was from the second day on)
+        val off = mission.flight?.route?.firstOrNull { it.departMs > 0 || it.arriveMs > 0 }
+            ?.let { w -> (if (w.departMs > 0) w.departMs else w.arriveMs).let { it - it.mod(DAY) } } ?: 0L
+        val clock = mission.flight?.clock?.let { it + DAY - off }
         for (s in side) {
             val pts = s.track
             val i = s.leg.takeIf { it in pts.indices } ?: pts.indexOfFirst { it.station }.takeIf { it >= 0 } ?: continue
             val a = pts[i]
             val b = pts.getOrNull(i + 1) ?: a
             // the window on the route's clock: the save's own times, a day on as the route's are ([saveWaypoint])
-            val t1 = a.arriveMs + DAY
-            val t2 = b.departMs + DAY
+            fun on(ms: Long) = (ms + DAY - off).let { if (it < 0) it.mod(DAY) else it } // (two days early reads as the day before)
+            val t1 = on(a.arriveMs)
+            val t2 = on(b.departMs)
             val mid = (a.x + b.x) / 2 to (a.y + b.y) / 2
             val t = DataCardPlan.Track(s.callsign, s.aircraft ?: s.role, s.tacan, bull?.let { locOf(it, mid) } ?: "", t1, t2, tcnFinal = false)
             when (s.role) {
@@ -2617,7 +2665,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
                 val k = name.removePrefix("numRouteStpt").toIntOrNull() ?: return
                 val v = value.trim().toIntOrNull() ?: return
                 // a spinner being turned is a spinner on show
-                if (k in 1..9) { routeSpinner = k; p.routeStpt(k, v.coerceIn(0, 24)) }
+                if (k in 1..9) { routeSpinner = k; p.routeStpt(k, v.coerceIn(0, 24)); picks.route[k] = v.coerceIn(0, 24) }
             }
             // the lists WDP opens over the card: a pick is the item picked, as SelectedItem
             name in MODE_LISTS -> {
@@ -2742,6 +2790,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
                 // CreateFlightplan fills the target boxes again with this seat's designated targets (file version 104
                 // on), for our own flight: the app has another flight's strike steerpoints only as its briefing times
                 cardSeat = i
+                picks.seat = i
                 ordnance()
                 if (mission.flight != null && p.selFltInPack == ownPackage) {
                     targets(mission)
@@ -2805,6 +2854,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
                     return
                 }
                 p.btnTanker(k)
+                picks.tanker[k] = p.tblTankerTrack?.getOrNull(if (k == 1) p.firstTanker else p.secondTanker)?.name.orEmpty()
                 tankerList = 0
             }
             // txtDMPI_Pri/Sec_MouseDoubleClick: WDP's Target Selection window, every objective of the save; a tap here
@@ -2812,7 +2862,13 @@ class DataCardWiring : WdpWiring, WdpControlContent {
             name.startsWith("txtFormation") -> {
                 // txtFormationN_Click: WDP's formation window, its answer back into the row (and "set all")
                 val k = name.removePrefix("txtFormation").toIntOrNull() ?: return
-                FormationWindow(p.text(name)) { f, all -> p.formationChosen(k, f, all); version++ }.open()
+                FormationWindow(p.text(name)) { f, all ->
+                    p.formationChosen(k, f, all)
+                    typed += "txtFormation$k"
+                    if (all) for (n in 1..24) if (p.text("txtFormation$n") != "") typed += "txtFormation$n"
+                    version++
+                    onPilotChange?.let { runCatching { it() } }
+                }.open()
             }
             // the airports' rows: another airfield (fclsSelAPT), the runway list, the chart window
             name == "lblDepName" || name == "lblArrName" || name == "lblAltnName" -> {
@@ -3047,11 +3103,14 @@ class DataCardWiring : WdpWiring, WdpControlContent {
      * from now on, so what was saved is no longer waiting and the count falls to 0; the boxes show the file's values
      * (a laser code the DTC page kept to 1111-2888 shows as kept).
      */
-    fun takeCartridge(text: String) {
+    fun takeCartridge(text: String, reread: Boolean = false) {
+        // another file, or the same one read again: a profile chosen for the one before waits no longer
+        if (reread) profileChosen = null
         try {
             val model = com.bmscompanion.app.data.wdp.DtcModel().also { com.bmscompanion.app.data.wdp.DtcLoad.loadCallsign(text, it) }
             sources = DataCardSources(
                 sources.theater, sources.airports, sources.charts, model, sources.panels, sources.radio, sources.geo, text,
+                grounds = sources.grounds, weapons = sources.weapons,
             )
             typed.removeAll(CARTRIDGE_BOXES)
             fromCartridge(model)
@@ -3116,7 +3175,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
                 WdpDialogs.message("Get DTC File", "It did not work: " + (e.message ?: e::class.simpleName) + ".")
                 null
             } ?: return@launch
-            takeCartridge(text)
+            takeCartridge(text, reread = true)
         }
     }
 
@@ -3129,17 +3188,20 @@ class DataCardWiring : WdpWiring, WdpControlContent {
         val hook = WdpCartridge.reload ?: return noCartridge("Re-read DTC from BMS")
         scope.launch {
             val said = try { hook() } catch (e: Exception) { "It did not work: " + (e.message ?: e::class.simpleName) + "." }
+            // "" = the DTC page asked first (changes not saved): nothing was read, so the card keeps its boxes too; its
+            // answer brings them (DtcWiring.onReread)
+            if (said.isEmpty()) return@launch
             val text = readCartridge()
             if (text != null) try {
                 val model = com.bmscompanion.app.data.wdp.DtcModel().also { com.bmscompanion.app.data.wdp.DtcLoad.loadCallsign(text, it) }
                 sources = DataCardSources(
                     sources.theater, sources.airports, sources.charts, model, sources.panels, sources.radio, sources.geo, text,
+                grounds = sources.grounds, weapons = sources.weapons,
                 )
                 typed.removeAll(CARTRIDGE_BOXES)
                 fromCartridge(model)
             } catch (e: Exception) { /* a cartridge the card cannot read leaves its boxes */ }
-            // "" = the DTC page asked a question instead (edits not saved): its answer is the question
-            if (said.isNotEmpty()) WdpCartridge.answer("Re-read DTC from BMS", said)
+            WdpCartridge.answer("Re-read DTC from BMS", said)
             version++
         }
     }
@@ -3252,6 +3314,7 @@ class DataCardWiring : WdpWiring, WdpControlContent {
         val roster = mission.briefing?.roster.orEmpty().flatMap { it.pilots }.filter { !it.equals("Unassigned", true) }
         NamesWindow(roster, (1..4).map { p.strNames[it] ?: "" }) { picked ->
             for (i in 0..3) p.strNames[i + 1] = picked.getOrNull(i) ?: ""
+            picks.names = picked
             p.fillDataCard()
             version++
         }.open()

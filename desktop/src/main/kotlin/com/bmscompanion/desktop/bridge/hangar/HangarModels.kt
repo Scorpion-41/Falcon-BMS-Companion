@@ -242,9 +242,12 @@ object HangarModels {
     }
 
     /** Parsed models, kept while their unpacked size stays under [MODEL_CACHE] bytes. */
-    private const val MODEL_CACHE = 64L shl 20
+    private const val MODEL_CACHE = 24L shl 20
     private val models = LinkedHashMap<String, BmlModel>(16, 0.75f, true)
     private var modelBytes = 0L
+
+    /** Lets the parsed models go. */
+    fun forget() = synchronized(models) { models.clear(); modelBytes = 0L }
 
     /** Why the last [model] answered null. */
     @Volatile var lastError: String? = null

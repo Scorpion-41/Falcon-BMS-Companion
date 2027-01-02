@@ -346,10 +346,12 @@ fun SearchScreen(nav: NavHostController, initial: String) {
     var hits by remember { mutableStateOf<List<Hit>?>(emptyList()) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    var whole by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(q) {
         if (q.trim().length < 2) { hits = emptyList(); return@LaunchedEffect }
         delay(220)
         hits = null
+        whole = emptySet()
         hits = withContext(Dispatchers.Default) { searchAll(q.trim()) }
     }
     Column(Modifier.fillMaxSize()) {
@@ -365,7 +367,9 @@ fun SearchScreen(nav: NavHostController, initial: String) {
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                 h.groupBy { it.group }.forEach { (g, list) ->
                     item(key = "g$g") { GroupHeader(g, list.size) }
-                    items(list.take(40)) { hit -> ListRow(hit.title, hit.subtitle, onClick = { SearchRecent.add(q); hit.route?.let { nav.go(it) } }) }
+                    val shown = if (g in whole) list else list.take(GROUP_MAX)
+                    items(shown) { hit -> ListRow(hit.title, hit.subtitle, onClick = hit.route?.let { r -> { SearchRecent.add(q); nav.go(r) } }) }
+                    if (shown.size < list.size) item(key = "more$g") { ListRow("Show all ${list.size}", "${list.size - shown.size} more", onClick = { whole = whole + g }) }
                 }
             }
         }
@@ -426,8 +430,15 @@ private fun OptionKeys(words: List<String>, onPick: (String) -> Unit) {
     }
 }
 
+/** how many hits of a group the search shows before "Show all" */
+private const val GROUP_MAX = 40
+
 private suspend fun searchAll(q: String): List<Hit> {
     val nq = q.norm()
+    if (nq.isEmpty()) return emptyList() // only signs typed: every name "starts with" nothing
+    // a frequency as far as it is typed: 251.1 finds 251.100
+    val digits = nq.length >= 3 && nq.all { it in '0'..'9' }
+    fun freq(f: String?): Int { val n = f?.norm() ?: return 0; return when { n == nq -> 90; digits && n.startsWith(nq) -> 70; else -> 0 } }
     fun score(name: String): Int { val n = name.norm(); return when { n == nq -> 100; n.startsWith(nq) -> 80; n.contains(nq) -> 50; else -> 0 } }
     val out = ArrayList<Hit>()
     // the easter egg: the galley microwave, for the long flights
@@ -445,8 +456,8 @@ private suspend fun searchAll(q: String): List<Hit> {
         val set = Repo.airportSet(t.airportSet)
         set.airports.forEach { a ->
             val s = maxOf(score(a.name), if (a.icao?.norm() == nq) 100 else 0, if (a.tacan?.label?.norm() == nq) 90 else 0,
-                if (a.runways.any { r -> r.ends.any { it.ils?.norm() == nq } }) 90 else 0,
-                if (listOfNotNull(a.freqs?.towerUhf, a.freqs?.towerVhf, a.freqs?.approachUhf, a.freqs?.groundUhf, a.freqs?.atisVhf).any { it.norm() == nq }) 90 else 0)
+                a.runways.maxOfOrNull { r -> r.ends.maxOfOrNull { freq(it.ils) } ?: 0 } ?: 0,
+                listOf(a.freqs?.towerUhf, a.freqs?.towerVhf, a.freqs?.approachUhf, a.freqs?.groundUhf, a.freqs?.atisVhf).maxOf { freq(it) })
             if (s > 0) out += Hit("Airfields", a.name + (a.icao?.let { " ($it)" } ?: ""), "${t.name} · " + listOfNotNull(a.tacan?.label, a.freqs?.towerUhf?.let { "TWR $it" }).joinToString(" · "), Routes.airport(t.id, a.id), s)
         }
         set.navaids.forEach { n -> if (score(n.name) > 0 || n.tacan?.label?.norm() == nq) out += Hit("Navaids", n.name, "${t.name} · ${n.tacan?.label ?: ""}", null, 40) }
@@ -462,7 +473,7 @@ private suspend fun searchAll(q: String): List<Hit> {
     }
     Repo.checklists().forEach { cl -> cl.sections.forEach { s ->
         val sc = score(s.title)
-        val inItems = sc == 0 && s.items.any { (it.text ?: "").norm().contains(nq) }
+        val inItems = sc == 0 && s.items.any { i -> listOf(i.text, i.title, i.action).any { it != null && it.norm().contains(nq) } }
         if (sc > 0 || inItems) out += Hit("Checklists", s.title, "${cl.title} · ${s.group}", Routes.checklist(cl.id + "|" + s.group), if (sc > 0) sc else 30)
     } }
     return out.sortedWith(compareByDescending<Hit> { groupOrder(it.group) }.thenByDescending { it.score }.thenBy { it.title })

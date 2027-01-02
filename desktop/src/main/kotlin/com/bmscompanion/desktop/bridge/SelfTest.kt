@@ -132,6 +132,7 @@ object SelfTest {
         // no check stops on the Planner's one-time question about an opened mission's leftovers: Clear them, as before
         // 1.4.1 (a check of the question sets its own answer; PlannerLeftovers.testAnswer)
         com.bmscompanion.app.ui.screens.wdp.PlannerLeftovers.testAnswer = com.bmscompanion.app.data.mission.PlannerPcSettings.CLEAN
+        com.bmscompanion.app.data.mission.LivePace.always() // a check's page is drawn without the section around it
         // nor does one take the planning another run left in its scratch APPDATA (PlannerSync, 1.4.2; --plannerstatetest turns it on)
         com.bmscompanion.app.data.mission.PlannerSync.enabled = false
         // nor the Mission section's values (MissionSync, 1.4.2; --syncstatetest drives its own clients)

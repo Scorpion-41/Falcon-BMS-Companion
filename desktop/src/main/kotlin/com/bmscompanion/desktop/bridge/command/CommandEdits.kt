@@ -107,7 +107,7 @@ object Edits {
             if (at < 0) throw IllegalStateException("it is no longer there")
             list.removeAt(at)
         }
-        override fun undo(doc: CommandSave) { if (at >= 0) list.add(at.coerceAtMost(list.size), item) }
+        override fun undo(doc: CommandSave) { if (at >= 0) list.add(at.coerceAtMost(list.size), item); at = -1 }
     }
 
     /** Moves the item at [from] to [to] within [list]. */
@@ -170,13 +170,33 @@ object Edits {
         return withDelta(doc, o, label) { d -> set(label, "obd", { d.owner }, { d.owner = it }, team) }
     }
 
-    /** A change to objective [o]'s delta in a save: [change] gets the delta (new or existing). */
+    /**
+     * A change to objective [o]'s delta in a save: [change] gets the delta (new or existing). Which it is is asked when
+     * the edit runs, so two changes to one objective in a group share the delta the first of them adds (up to 1.5.1
+     * "Set both" added two, and BMS read only one of them).
+     */
     fun withDelta(doc: CommandSave, o: CmdObjective, label: String, change: (CmdDelta) -> CommandEdit): CommandEdit {
         val obd = doc.obd ?: return failing(label, "obd", "${doc.file.name} has no objective delta part")
-        val existing = obd.delta(o.id)
-        if (existing != null) return change(existing)
-        val d = CmdDelta.of(o)
-        return group(label, listOf(insert(label, "obd", obd.deltas, d), change(d)))
+        return object : CommandEdit {
+            override val label = label
+            override val parts = setOf("obd")
+            /** the delta this edit added: a redo puts the same one back, the later edits hold it */
+            private var made: CmdDelta? = null
+            private var added = false
+            private var edit: CommandEdit? = null
+            override fun apply(doc: CommandSave) {
+                val there = obd.delta(o.id)
+                val d = there ?: made ?: CmdDelta.of(o).also { made = it }
+                added = there == null
+                if (added) obd.deltas.add(d)
+                edit = change(d).also { it.apply(doc) }
+            }
+            override fun undo(doc: CommandSave) {
+                edit?.undo(doc); edit = null
+                if (added) { val i = obd.deltas.indexOfLast { it === made }; if (i >= 0) obd.deltas.removeAt(i) }
+                added = false
+            }
+        }
     }
 
     /** An edit that always fails with [why] (for a request that cannot be made). */

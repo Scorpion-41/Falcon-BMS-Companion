@@ -7,6 +7,8 @@ import com.bmscompanion.app.data.Repo
 import com.bmscompanion.app.data.mission.MissionLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The Planner's pages filled for Upd Kneeboard when the window is opened outside the Planner in **Planner mode** (1.4.1:
@@ -16,28 +18,30 @@ import kotlinx.coroutines.delay
  * Planner fills them — from Falcon BMS's own files
  * (`MissionLink.bmsFiles`: the printed briefing, the cartridge, BMS's route; [plannerMission]), in the theater BMS is
  * set to, with the save's flight Open mission… picked in Planner mode — and the Planner, shown later, finds them filled
- * for the same mission and leaves them as they are. **Never in BMS briefing mode**: the window offers no page of the
+ * for the same mission and leaves them as they are. **Also after the Planner was shown**, whenever it is not on screen
+ * ([WdpSession.onScreen]): up to 1.5.1 it then did nothing, so a second mission's pages, printed from the Kneeboards
+ * page without opening the Planner again, were the first mission's (GP1508's report). **Never in BMS briefing mode**: the window offers no page of the
  * Planner's there, and the pages it offers read the Mission section's own data ([KneeboardBriefingSource]).
  *
- * Read only: nothing is written anywhere (the cartridge is read through the PC, as the Planner reads it). Pages the
- * Planner itself filled in this run (Planner mode, also after a switch to BMS briefing mode) are what print, with whatever the
- * pilot typed on them, and nothing here touches them; only pages filled here are filled again for a new briefing.
+ * Read only: nothing is written anywhere (the cartridge is read through the PC, as the Planner reads it). The pages are
+ * given a mission only when it is another than they hold, exactly as the Planner gives it to them when it is shown: for
+ * the same flight what the pilot typed on them stays. While the Planner is on screen it does this itself.
  */
 internal object KneeboardPlannerPrep {
     /** Filling the pages now (the window says so). */
     var preparing by mutableStateOf(false)
         private set
 
-    /** The mission filled here last: a mission the Planner itself applied is never replaced from here. */
-    private var prepared: WdpMission? = null
+    /** One filling at a time: the window asks as its data changes, and Print asks again before it draws. */
+    private val one = Mutex()
 
-    suspend fun ensure() {
+    suspend fun ensure() = one.withLock { fill() }
+
+    private suspend fun fill() {
         val wdp = KneeboardPrintSession.wdpMode()
         // BMS briefing mode (1.4.1): no page of the Planner's is offered there, so nothing of it is filled
-        if (!wdp || WdpSession.started) return
-        // pages the Planner filled in this run (Planner mode, before a switch) are the pilot's work: printed as left
-        val cur = WdpSession.appliedMission
-        if (cur != null && cur !== prepared) return
+        // (the Planner on screen gives its pages each new mission itself)
+        if (!wdp || WdpSession.onScreen > 0) return
         try {
             // BMS's own files, which the link fetches by itself (a few seconds at most)
             var data = MissionLink.bmsFiles.value
@@ -51,7 +55,12 @@ internal object KneeboardPlannerPrep {
             else plannerTheater(Repo.index().theaters, name)
             val flight = if (wdp) PlannerMissionState.flight.takeIf { PlannerMissionState.fromSave } else null
             val mission = plannerMission(data, theater, flight)
-            if (mission == WdpSession.appliedMission) return
+            val printed = data?.briefingModified ?: 0L
+            if (mission == WdpSession.appliedMission) {
+                // the same flight printed again in BMS: the card joins the new briefing, as on the Planner's page
+                WdpSession.dataCard.briefingPrinted(printed)
+                return
+            }
             preparing = true
             WdpSession.theaterName = name
             WdpSession.theater = theater
@@ -70,7 +79,7 @@ internal object KneeboardPlannerPrep {
                     WdpSession.appliedCoords = c
                 }
             }
-            val attackMission = mission.withPlaced(dtc.placedThisSession())
+            val attackMission = mission.withPlaced(dtc.placedThisSession(mission.key))
             toss.onMission(attackMission)
             popup.onMission(attackMission)
             hadb.onMission(attackMission)
@@ -80,7 +89,7 @@ internal object KneeboardPlannerPrep {
             performance.prepare(mission)
             WdpHandOff.cardToPerformance(dataCard, performance, mission.briefing)
             WdpSession.appliedMission = mission
-            prepared = mission
+            dataCard.briefingPrinted(printed)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

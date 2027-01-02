@@ -186,6 +186,7 @@ fun WdpMapPage(mission: WdpMission, modifier: Modifier = Modifier) {
     val dtc = WdpSession.dtc
     val th = mission.theater
     val served by MissionLink.bmsFiles.collectAsState()
+    com.bmscompanion.app.data.mission.LiveWanted(com.bmscompanion.app.data.mission.LiveNeed.FULL) // the traffic and the jet, as on the Mission map
     val contacts by MissionLink.contacts.collectAsState()
     // the feed's air defences decide the facts (a site of a briefed system), not every move of every aircraft
     val samKey = contacts?.contacts.orEmpty().filter { it.kind == "sam" && it.hostile }.joinToString(",") { it.id }
@@ -195,7 +196,7 @@ fun WdpMapPage(mission: WdpMission, modifier: Modifier = Modifier) {
         // the Planner hands the DTC page this mission a moment before the page is drawn: wait for it, so the facts are
         // this mission's and not the last one's
         var waited = 0
-        while (WdpSession.appliedMission !== mission && waited < 40) { delay(100); waited++ }
+        while (WdpSession.appliedMission != mission && waited < 40) { delay(100); waited++ }
         runCatching { dtc.prepareFacts() }
         val f = runCatching { WdpMapView.facts(dtc) }.getOrNull()
         value = f?.let { it to mapBullseye(mission) }
@@ -213,7 +214,7 @@ fun WdpMapPage(mission: WdpMission, modifier: Modifier = Modifier) {
     val facts0 = gathered?.first
     val typesOff = WdpMapPrefs.typesOff(th?.id ?: "")
     val liveShips = contacts?.contacts.orEmpty().filter { it.hostile && it.kind == "ship" }.map { DtcFromMission.Place(it.name ?: "Ship", Pt(it.x, it.y), 0.0, DtcMissionFacts.SHIPS) }
-    val extras = remember(loaded, magVar, set, reference, picture, mission, liveShips.size) {
+    val extras = remember(loaded, magVar, set, reference, picture, mission, liveShips.map { s -> Triple(s.name, (s.at.north / 3000).toInt(), (s.at.east / 3000).toInt()) }) {
         mapExtras(dtc, mission, loaded, magVar, set, reference, liveShips)
     }
     // only the mission's threats unless the options ask for every known one: the sites the printed briefing names when
@@ -612,7 +613,8 @@ internal sealed interface MapPick {
     data object Bullseye : MapPick
     data class Track(val callsign: String) : MapPick
     data class Station(val callsign: String) : MapPick
-    data class Site(val index: Int) : MapPick
+    /** a known air-defence site, by what it is and where: the list is made again as the mission and the feed change */
+    data class Site(val name: String, val at: Pt) : MapPick
     data class Field(val id: Int) : MapPick
     /** the attack an attack page has worked out and not saved to the DTC */
     data object Attack : MapPick
@@ -886,7 +888,7 @@ internal class MapActions(
         }
         is MapPick.Track -> trackCard(p.callsign)
         is MapPick.Station -> stationCard(p.callsign)
-        is MapPick.Site -> siteCard(p.index)
+        is MapPick.Site -> siteCard(p)
         is MapPick.Field -> fieldCard(p.id)
         MapPick.Attack -> d.attack?.let { a ->
             val page = WdpPage.entries.firstOrNull { it.label == a.page }
@@ -940,7 +942,7 @@ internal class MapActions(
                 groundText(x.groundTheater, pp.at).takeIf { it != "—" }?.let { "Ground $it" },
             )
         }.orEmpty()
-        is MapPick.Site -> d.known.sites.getOrNull(p.index)?.let { s ->
+        is MapPick.Site -> d.known.site(p)?.let { s ->
             val u = x.siteUnit[s.site.at]
             if (u != null) unitFacts(u) else listOfNotNull(s.site.name, s.ringFt?.let { "Ring ${PlannerMap.miles(it)}" }, "From ${s.site.source}", positionText(coords, s.site.at))
         }.orEmpty()
@@ -1245,8 +1247,8 @@ internal class MapActions(
 
     // ---------------------------------------------------------------- what the mission knows
 
-    private fun siteCard(i: Int): MapCard? {
-        val s = d.known.sites.getOrNull(i) ?: return null
+    private fun siteCard(p: MapPick.Site): MapCard? {
+        val s = d.known.site(p) ?: return null
         val u = x.siteUnit[s.site.at]
         val lines = ArrayList<String>()
         if (u != null) lines += unitFacts(u).drop(1).dropLast(1)
@@ -1623,7 +1625,7 @@ internal fun pickAt(d: WdpMapData, pr: MapProjection, tap: Offset, hitPx: Float,
         val a = pr.toScreen(st.a.north, st.a.east); val b = pr.toScreen(st.b.north, st.b.east)
         c += MapPick.SideStation(st.support.callsign) to PlannerMap.segmentDistance(tap.x, tap.y, a.x, a.y, b.x, b.y) + 12f
     }
-    if (layers.known(layers.threats)) d.known.sites.forEachIndexed { i, s -> if (s.inPpt == null || !layers.ppts) c += MapPick.Site(i) to dist(s.site.at) + 4f }
+    if (layers.known(layers.threats)) d.known.sites.forEach { s -> if (s.inPpt == null || !layers.ppts) c += MapPick.Site(s.site.name, s.site.at) to dist(s.site.at) + 4f }
     if (layers.known(layers.fields)) for (f in d.fields) c += MapPick.Field(f.airport.id) to dist(f.at) + 8f
     if (layers.offsets && d.attack != null && !layers.hsd) for (q in d.attack.cues) c += MapPick.Attack to dist(Pt(q.north, q.east)) + 6f
     // WDP's MAP tab's layers
@@ -1657,7 +1659,7 @@ internal fun pickPos(d: WdpMapData, p: MapPick): Pt? = when (p) {
     MapPick.Bullseye -> d.bull
     is MapPick.Track -> d.known.tracks.firstOrNull { it.support.callsign == p.callsign }?.let { t -> t.legs.takeIf { it.size >= 2 }?.let { mid(it) } ?: mid(t.points) }
     is MapPick.Station -> d.known.stations.firstOrNull { it.support.callsign == p.callsign }?.at
-    is MapPick.Site -> d.known.sites.getOrNull(p.index)?.site?.at
+    is MapPick.Site -> d.known.site(p)?.site?.at
     is MapPick.Field -> (d.fields.firstOrNull { it.airport.id == p.id }?.airport ?: d.x.airports.firstOrNull { it.id == p.id })?.let { Pt(it.x, it.y) }
     MapPick.Attack -> d.attack?.target?.let { Pt(it.north, it.east) }
     is MapPick.Point -> p.at
@@ -1755,7 +1757,8 @@ private fun MapArea(image: String?, sizeFt: Double, d: WdpMapData, actions: MapA
             }
         },
     ) {
-        val key = d.facts.route.joinToString { "${it.n}" } + d.shown.stpts.size
+        // framed once per mission (its flight plan may come a moment after it), never again for an edit
+        val key = (WdpSession.appliedMission?.key ?: "") + "|" + d.facts.route.map { it.n }.hashCode() + "|" + d.shown.stpts.isNotEmpty()
         val st = WdpMapView.map
         // the map covers its box (a phone is tall, a tablet wide: fitting a square left bands of nothing), so the
         // flight plan is fitted into the box's shorter side
@@ -2566,12 +2569,12 @@ private fun PanelContent(d: WdpMapData, actions: MapActions, touch: Boolean) {
     d.known.stations.filter { it.inPpt == null && d.known.tracks.none { t -> t.support.callsign == it.support.callsign && t.inLine == null } }.forEach { s ->
         Row2(s.support.role, "${s.support.callsign} station", supportInk(s.support.role)) { pick(MapPick.Station(s.support.callsign)) }
     }
-    val sites = d.known.sites.withIndex().filter { it.value.inPpt == null }.sortedBy { it.value.edgeFt ?: Double.MAX_VALUE }
-    sites.take(12).forEach { (i, s) ->
+    val sites = d.known.sites.filter { it.inPpt == null }.sortedBy { it.edgeFt ?: Double.MAX_VALUE }
+    sites.take(12).forEach { s ->
         Row2(
             "Threat", s.site.name + (s.ringFt?.let { " · ${PlannerMap.miles(it)}" } ?: "") + (if (s.crossesRoute) " · crosses your route" else s.edgeFt?.let { " · ${PlannerMap.miles(it)} off" }.orEmpty()),
-            SamRed, onLong = longBank(MapPick.Site(i)),
-        ) { pick(MapPick.Site(i)) }
+            SamRed, onLong = longBank(MapPick.Site(s.site.name, s.site.at)),
+        ) { pick(MapPick.Site(s.site.name, s.site.at)) }
     }
     if (sites.size > 12) Text("and ${sites.size - 12} more on the map", color = Hud.TextFaint, fontSize = 12.sp)
     d.fields.forEach { f -> Row2("Field", "${f.airport.name} (${f.role})", Hud.Green, onLong = longBank(MapPick.Field(f.airport.id))) { pick(MapPick.Field(f.airport.id)) } }
@@ -2607,3 +2610,7 @@ private fun Row2(key: String, value: String, ink: Color? = null, onLong: (() -> 
         Text(value, color = Hud.Text, fontSize = if (touch) 14.sp else 12.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** The known site a pick names, or null when it is no longer known. */
+internal fun PlannerMap.Known.site(p: MapPick.Site): PlannerMap.Site? =
+    sites.firstOrNull { it.site.at == p.at && it.site.name == p.name }

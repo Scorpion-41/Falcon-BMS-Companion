@@ -256,7 +256,10 @@ object FlightPicker {
         }
         error = null
         loading = true
-        val a = runCatching { MissionLink.campaignAto(r.theater, r.file) }.getOrElse { PcAnswer.unreachable(it.message ?: "error") }
+        val a = runCatching { MissionLink.campaignAto(r.theater, r.file) }.getOrElse {
+            if (it is kotlinx.coroutines.CancellationException) { if (n == asked) loading = false; throw it } // the window closed: nothing went wrong
+            PcAnswer.unreachable(it.message ?: "error")
+        }
         if (n != asked) return
         loading = false
         val v = a.value
@@ -278,7 +281,10 @@ object FlightPicker {
     suspend fun loadFlight(id: String) {
         val r = ref ?: return
         if (flights[id]?.value != null) return
-        val a = runCatching { MissionLink.campaignFlight(r.theater, r.file, id) }.getOrElse { PcAnswer.unreachable(it.message ?: "error") }
+        val a = runCatching { MissionLink.campaignFlight(r.theater, r.file, id) }.getOrElse {
+            if (it is kotlinx.coroutines.CancellationException) throw it // another flight was pressed first: this one is read when it is asked for again
+            PcAnswer.unreachable(it.message ?: "error")
+        }
         if (ref == r) flights[id] = a
     }
 
@@ -286,7 +292,11 @@ object FlightPicker {
         if (selected != row.id) seat = 0
         selected = row.id
         planError = null
+        retry(row.id)
     }
+
+    /** A flight the PC could not send is asked for again ([SelectedFlight] reads the flight picked while it has no answer). */
+    fun retry(id: String) { if (flights[id]?.let { it.value == null } == true) flights.remove(id) }
 
     fun row(id: String?): CampFlightRow? = ato?.packages?.firstNotNullOfOrNull { p -> p.flights.firstOrNull { it.id == id } }
     fun packageOf(id: String?): CampPackage? = ato?.packages?.firstOrNull { p -> p.flights.any { it.id == id } }
@@ -578,7 +588,7 @@ private fun SelectedFlight(a: CampAto, ref: CampRef, modifier: Modifier, fill: B
     val scope = rememberCoroutineScope()
     val row = p.row(p.selected)
     val pkg = p.packageOf(p.selected)
-    LaunchedEffect(p.selected) { p.selected?.let { p.loadFlight(it) } }
+    LaunchedEffect(p.selected, p.selected?.let { p.flights[it] == null }) { p.selected?.let { if (p.flights[it] == null) p.loadFlight(it) } }
     val answer = p.selected?.let { p.flights[it] }
     val flight = answer?.value
     val data by MissionLink.bmsFiles.collectAsState()
@@ -619,7 +629,10 @@ private fun SelectedFlight(a: CampAto, ref: CampRef, modifier: Modifier, fill: B
             }
             when {
                 answer == null -> Text("Reading ${row.callsign}'s route…", color = Hud.TextDim, fontSize = 12.sp)
-                flight == null -> Text(answer.error ?: "The flight could not be read.", color = Hud.Red, fontSize = 12.sp, lineHeight = 15.sp)
+                flight == null -> {
+                    Text(answer.error ?: "The flight could not be read.", color = Hud.Red, fontSize = 12.sp, lineHeight = 15.sp)
+                    PlannerButton("Read it again", probe = "FlightPicker/Retry", small = true) { p.retry(row.id) }
+                }
                 else -> {
                     val m = mission
                     // what each answer to the Precision STPT question will give, before the press that asks it

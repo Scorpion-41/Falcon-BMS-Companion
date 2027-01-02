@@ -265,6 +265,7 @@ class WeatherStore(
      * and reading forty megabytes to fill in numbers nobody is looking at would make the page slow to open on a
      * install with a dozen add-on theaters.
      */
+    @Synchronized
     fun state(error: String? = null, detail: String? = null, withMap: Boolean = false): WeatherState = attempt({ WeatherState(error = it) }) {
         val places = places()
         val current = currentTheaterId(places)
@@ -571,6 +572,7 @@ class WeatherStore(
      * theater without the four ready-made maps (Hellas, Hellas WCP, LHTO) there is nothing to copy: this makes the
      * folder and its README, which is what switches the theater on.
      */
+    @Synchronized
     fun backUp(theaterId: String?): WeatherState = attempt({ state(it) }) {
         val campaign = dirFor(theaterId) ?: return@attempt state("No such theater on this PC.")
         backupFolder(campaign)?.let { return@attempt state(it) }
@@ -594,6 +596,7 @@ class WeatherStore(
      * the rule that nothing in there is ever overwritten still holds. A map the record says this program wrote
      * ([writtenByUs]) is left alone — Restore is the answer for that one — and so is one that matches its copy.
      */
+    @Synchronized
     fun refreshBackup(theaterId: String?, modelId: String?): WeatherState = attempt({ state(it) }) {
         val campaign = dirFor(theaterId) ?: return@attempt state("No such theater on this PC.")
         if (modelId != null && modelId.isNotEmpty() && Model.of(modelId) == null) return@attempt state("No such weather map.")
@@ -651,6 +654,7 @@ class WeatherStore(
      * The bytes start as the **original** file every time, not as whatever is there now, so setting a value twice
      * gives the same file as setting it once and nothing this program does not understand ever drifts.
      */
+    @Synchronized
     fun set(theaterId: String?, modelId: String?, wx: Wx): WeatherState = attempt({ state(it) }) {
         val campaign = dirFor(theaterId) ?: return@attempt state("No such theater on this PC.")
         val model = Model.of(modelId) ?: return@attempt state("No such weather model.")
@@ -672,6 +676,7 @@ class WeatherStore(
      * Same rule as [set] — the bytes start as the untouched original, so whatever this program is not asked to change
      * is still BMS's own however many times the map has been painted.
      */
+    @Synchronized
     fun setMap(theaterId: String?, modelId: String?, grid: WxMap): WeatherState = attempt({ state(it) }) {
         val campaign = dirFor(theaterId) ?: return@attempt state("No such theater on this PC.")
         val model = Model.of(modelId) ?: return@attempt state("No such weather model.")
@@ -727,17 +732,19 @@ class WeatherStore(
     }
 
     /** Puts one model — or, with no model, all four — back exactly as Falcon BMS shipped them. */
+    @Synchronized
     fun restore(theaterId: String?, modelId: String?): WeatherState = attempt({ state(it) }) {
         val campaign = dirFor(theaterId) ?: return@attempt state("No such theater on this PC.")
         val models = Model.of(modelId)?.let { listOf(it) } ?: Model.entries.toList()
         var failed: String? = null
+        val back = ArrayList<String>()
         for (m in models) {
             val orig = original(campaign, m)
             if (!orig.isFile) continue
             val e = attempt<String?>({ it }) { writeSafely(live(campaign, m), orig.readBytes()); null }
-            if (e != null && failed == null) failed = e
+            if (e == null) back += m.file else if (failed == null) failed = e
         }
-        record(campaign, "restored " + models.joinToString(", ") { it.file })
+        if (back.isNotEmpty()) record(campaign, "restored " + back.joinToString(", "))
         state(failed, theaterId, withMap = true)
     }
 
@@ -750,6 +757,7 @@ class WeatherStore(
      * when the pilot picks it under Map Model and saves the weather in BMS, and a mission that saved it keeps its own
      * copy (`<save>.fmap`): writing this map again does not change that mission.
      */
+    @Synchronized
     fun writeGenerated(theaterId: String?, name: String?, params: WxGenParams): WeatherState = attempt({ state(it) }) {
         val campaign = dirFor(theaterId) ?: return@attempt state("No such theater on this PC.")
         val n = cleanName(name) ?: return@attempt state(NAME_RULE)
@@ -778,6 +786,7 @@ class WeatherStore(
      * than [MIN_STEP] minutes after the one before, which a step off the hour can make one of ours. The folder is the
      * theater's, not a mission's: a series reaches every mission there flown with MAPS AUTO UPDATE on.
      */
+    @Synchronized
     fun writeSeries(
         theaterId: String?,
         name: String?,
@@ -825,6 +834,7 @@ class WeatherStore(
      * Undoes every update map this program wrote: BMS's own go back from the backup, the ones that had no original are
      * deleted. The backup copies themselves stay, as every original does.
      */
+    @Synchronized
     fun restoreSeries(theaterId: String?): WeatherState = attempt({ state(it) }) {
         val campaign = dirFor(theaterId) ?: return@attempt state("No such theater on this PC.")
         val man = manifest(campaign)
@@ -840,6 +850,7 @@ class WeatherStore(
     }
 
     /** Deletes a generated map this program added (or, with no [name], every one of them). */
+    @Synchronized
     fun removeGenerated(theaterId: String?, name: String?): WeatherState = attempt({ state(it) }) {
         val campaign = dirFor(theaterId) ?: return@attempt state("No such theater on this PC.")
         val man = manifest(campaign)

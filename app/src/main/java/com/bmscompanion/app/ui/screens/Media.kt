@@ -161,6 +161,7 @@ fun MediaScreen(nav: NavHostController) {
     }
     val list = MediaCache.list
     val shots = list?.shots.orEmpty()
+    androidx.activity.compose.BackHandler(enabled = selecting) { selecting = false; selected = emptySet() }
     LaunchedEffect(shots) { selected = selected.filter { n -> shots.any { it.name == n } }.toSet() }
 
     Column(Modifier.fillMaxSize().hudGround()) {
@@ -328,15 +329,24 @@ fun MediaViewerScreen(nav: NavHostController, startName: String) {
     val index = shots.indexOfFirst { it.name == name }
     val shot = shots.getOrNull(index)
     val max = if (isMedium()) 2560 else 1600
-    val bmp by produceState<Bitmap?>(null, name) {
-        value = null
+    var failed by remember { mutableStateOf(false) }
+    var again by remember { mutableStateOf(0) }
+    val bmp by produceState<Bitmap?>(null, name, again) {
+        value = null; failed = false
         value = MissionLink.fetchBytes(MissionLink.mediaPath("view", name, max))?.let { Repo.decodeBitmap(it) }
+        failed = value == null
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val b = bmp
         if (b != null) ZoomableBitmap(b, Modifier.fillMaxSize(), background = Color.Black)
-        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Hud.Amber, strokeWidth = 2.dp) }
+        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (failed) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // on the viewer's black in every look
+                Text("The BMS PC did not send this picture.", color = Color(0xFFD6DCE2))
+                TextButton({ again++ }) { Text("Try again", color = Color(0xFFE8B04A)) }
+            } else CircularProgressIndicator(color = Hud.Amber, strokeWidth = 2.dp)
+        }
 
         Row(
             Modifier.fillMaxWidth().background(Hud.veil(Hud.Bg, 0.82f)).padding(horizontal = 4.dp, vertical = 4.dp),

@@ -33,6 +33,7 @@ import com.bmscompanion.app.ui.screens.airportKind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -111,6 +112,8 @@ class DiagramSet internal constructor(val mapId: String) {
     internal val wanted = LinkedHashSet<String>()
     internal val loading = HashSet<String>()
     internal val failed = HashSet<String>()
+    /** a frame named the fields it shows, or a chart came: the loader looks again */
+    internal val drawn = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
 }
 
 @Composable
@@ -130,11 +133,13 @@ fun rememberAirfieldDiagrams(imagePath: String?): DiagramSet? {
                     val d = af?.takeIf { it.ship == null }?.let { runCatching { Diagram.of(it) }.getOrNull() }
                     set.loading -= file
                     if (d == null) set.failed += file else set.shapes[file] = d
+                    set.drawn.trySend(Unit)
                 }
             }
             // keep what was drawn lately; a theater's worth of charts is a few megabytes of paths at most
             if (set.shapes.size > 48) set.shapes.keys.filter { it !in set.wanted }.take(set.shapes.size - 32).forEach { set.shapes.remove(it) }
-            delay(if (next.isEmpty()) 120 else 30)
+            withTimeoutOrNull(if (set.loading.isNotEmpty()) 1_000L else 30_000L) { set.drawn.receive() }
+            delay(30)
         }
     }
     return set
@@ -307,6 +312,7 @@ fun DrawScope.drawAirfieldDiagrams(pr: MapProjection, set: DiagramSet, tm: TextM
     if (!set.asked) set.asked = true
     val fields = set.fields ?: return
     set.wanted.clear()
+    set.drawn.trySend(Unit)
     val k = (pr.side / pr.sizeFt).toFloat() // px a foot
     val photo = style == "satellite"
     val ink = if (MapLook.isLight(style)) LIGHT else if (photo) PHOTO else DARK

@@ -14,6 +14,14 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 object SkiaMesh {
     private class Held(val bitmap: ImageBitmap, val image: org.jetbrains.skia.Image, val shader: org.jetbrains.skia.Shader)
     private val held = ArrayList<Held>(2)
+
+    /** `Platform.releaseMesh`: the textures and the graphics card's copies of them let go. Called when no view draws them. */
+    fun release() {
+        paint.shader = null
+        for (h in held) runCatching { h.shader.close(); h.image.close() }
+        held.clear()
+    }
+
     // white: MODULATE multiplies the vertex colours with the shader, and with no shader (no atlas yet) with the
     // paint's own colour, which is opaque black by default
     private val paint = org.jetbrains.skia.Paint().apply { color = 0xFFFFFFFF.toInt() }
@@ -25,7 +33,8 @@ object SkiaMesh {
             org.jetbrains.skia.FilterTileMode.CLAMP, org.jetbrains.skia.FilterTileMode.CLAMP,
             org.jetbrains.skia.SamplingMode.LINEAR, null,
         )
-        if (held.size >= 2) held.removeAt(0).let { runCatching { it.shader.close(); it.image.close() } }
+        // the texture before this one: not drawn any more once this one is
+        while (held.size >= 1) held.removeAt(0).let { runCatching { if (paint.shader === it.shader) paint.shader = null; it.shader.close(); it.image.close() } }
         held += Held(t, img, sh)
         return sh
     }

@@ -71,6 +71,8 @@ class CmdSelection {
  */
 interface CmdEditing {
     val editCount: Int
+    /** the file in memory differs from the one on disk (an edit, or an undo of one already written) */
+    val unsaved: Boolean get() = editCount > 0
     val canUndo: Boolean
     val canRedo: Boolean
     /** what an undo would take back ("Owner of Osan AB"), for the button's tip; null when nothing */
@@ -244,6 +246,10 @@ object CommandSession {
     internal var screenHook: ((CmdRef) -> androidx.compose.ui.geometry.Offset?)? = null
     /** opening a file: its name */
     var opening by mutableStateOf<String?>(null)
+    /** a file asked for while the open one has edits not saved: the section asks before it takes that file's place */
+    internal var openAsked by mutableStateOf<File?>(null)
+    /** where a file is opened: the Open window may close, or the page change, while a large one is read */
+    internal val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
     /** a check's BMS folder (read only); the program reads the install it found */
     @Volatile var rootOverride: File? = null
 

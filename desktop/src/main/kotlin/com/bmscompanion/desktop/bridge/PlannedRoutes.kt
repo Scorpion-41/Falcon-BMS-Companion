@@ -81,7 +81,8 @@ object PlannedRoutes {
      */
     data class Source(val file: File, val theaterDir: File, val theater: Theaters.Theater? = null)
 
-    private var cacheKey: String? = null
+    /** the last few answers by save and route (two saves may be asked in turn, [believed]) */
+    private val recent = LinkedHashMap<String, List<PlannedRoute>>()
     private var cached: List<PlannedRoute> = emptyList()
     private val flightTypesByTable = HashMap<String, Set<Int>>()
     private val namesByDir = HashMap<String, Map<Int, String>>()
@@ -123,16 +124,38 @@ object PlannedRoutes {
      * safe across a change of campaign or theater: the file has to contain your flight for its other flights to be
      * believed. Pass nothing before a flight plan is known and nothing is returned.
      */
+    fun current(install: BmsInstall, theater: String?, ownRoute: List<Pair<Double, Double>>): List<PlannedRoute> = believed(install, theater, ownRoute).first
+
+    /**
+     * [current] with the save the routes were read from. [flown] is the save that holds the printed flight
+     * ([MissionDtcFile]), asked first: a newer save beside it (an edited copy, a TE) is not the mission.
+     */
     @Synchronized
-    fun current(install: BmsInstall, theater: String?, ownRoute: List<Pair<Double, Double>>): List<PlannedRoute> {
-        if (ownRoute.size < ENOUGH_MATCHES) return emptyList()
-        val source = sourceFor(install, theater) ?: return emptyList()
+    fun believed(install: BmsInstall, theater: String?, ownRoute: List<Pair<Double, Double>>, flown: File? = null): Pair<List<PlannedRoute>, Source?> {
+        if (ownRoute.size < ENOUGH_MATCHES) return emptyList<PlannedRoute>() to null
+        if (flown != null) flownSource(install, theater, flown)?.let { s -> routesOf(s, install, ownRoute).takeIf { it.isNotEmpty() }?.let { return it to s } }
+        val source = sourceFor(install, theater) ?: return emptyList<PlannedRoute>() to null
+        if (flown != null && source.file == flown) return emptyList<PlannedRoute>() to source
+        return routesOf(source, install, ownRoute) to source
+    }
+
+    /** The save of the mission being flown: the one that holds the printed flight ([MissionDtcFile]), else [sourceFor]'s. */
+    fun missionSource(install: BmsInstall, theater: String?): Source? =
+        (if (install === Bridge.install) runCatching { MissionDtcFile.verdict().save }.getOrNull() else null)?.let { flownSource(install, theater, it) }
+            ?: sourceFor(install, theater)
+
+    private fun flownSource(install: BmsInstall, theater: String?, file: File): Source? {
+        val set = Theaters.at(install.baseDir?.let(::File) ?: return null)
+        return sourceOf(set, set.current(theater) ?: return null, file)
+    }
+
+    private fun routesOf(source: Source, install: BmsInstall, ownRoute: List<Pair<Double, Double>>): List<PlannedRoute> {
         val file = source.file
         // a file BMS is still writing is left alone until it has settled
         if (System.currentTimeMillis() - file.lastModified() < SETTLE_MS) return cached
         // the points, not only how many: another route of the same length is another question (P3)
         val key = "${file.path}|${file.lastModified()}|${ownRoute.size}|${ownRoute.hashCode()}"
-        if (cacheKey == key) return cached
+        recent[key]?.let { return it }
         val read = runCatching { read(source, install) }
             .onFailure { BridgeLog.warn("Planned routes could not be read from ${file.name}: ${it.message}") }
             .getOrDefault(emptyList())
@@ -140,7 +163,8 @@ object PlannedRoutes {
         if (read.isNotEmpty() && cached.isEmpty()) {
             BridgeLog.info("${file.name} holds ${read.size} flights but not yours — not the mission being flown")
         }
-        cacheKey = key
+        recent[key] = cached
+        while (recent.size > 4) recent.remove(recent.keys.first())
         return cached
     }
 

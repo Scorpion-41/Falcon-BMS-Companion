@@ -34,7 +34,10 @@ object RadioFeed {
             val had = log
             // the last call is asked for again: lines BMS printed under it at the same moment (an AWACS picture's
             // groups) may have been joined to it on the PC after this device fetched it
-            val r = MissionLink.radio(if (had.session.isNotEmpty()) (had.last - 1).coerceAtLeast(0) else 0L) ?: return
+            val since = if (had.session.isNotEmpty()) (had.last - 1).coerceAtLeast(0) else 0L
+            var r = MissionLink.radio(since) ?: return
+            // another session (a new log, or every call filed again for a new mission): all of it, not the last call alone
+            if (r.session != had.session && since > 0) r = MissionLink.radio(0L) ?: return
             log = if (r.session != had.session) r.copy(messages = r.messages.takeLast(CAP))
             else {
                 val from = r.messages.minOfOrNull { it.seq } ?: Long.MAX_VALUE
@@ -54,6 +57,7 @@ fun RadioPolling(on: Boolean = true, periodMs: Long = 1000) {
     LaunchedEffect(on) {
         if (!on) return@LaunchedEffect
         while (true) {
+            com.bmscompanion.app.data.AppVisible.await()
             RadioFeed.refresh()
             delay(periodMs)
         }

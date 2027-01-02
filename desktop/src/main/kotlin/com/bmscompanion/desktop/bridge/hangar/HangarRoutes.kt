@@ -21,7 +21,16 @@ object HangarRoutes {
     /** One scene at a time: a model and its stores in memory, bounded. */
     private val sceneLock = Any()
 
+    @Volatile private var asked = 0L
+    private const val IDLE_MS = 90_000L
+
+    /** A minute and a half after the last device asked, the models and atlases are let go (looked at once a second). */
+    fun idle() { val at = asked; if (at != 0L && System.currentTimeMillis() - at > IDLE_MS) forget() }
+
+    fun forget() { asked = 0L; HangarAtlas.forget(); HangarModels.forget() }
+
     fun handle(req: ApiRequest): ApiResponse = try {
+        asked = System.currentTimeMillis()
         val q = req.query
         when (req.path.trimEnd('/')) {
             "/api/hangar/info" -> {

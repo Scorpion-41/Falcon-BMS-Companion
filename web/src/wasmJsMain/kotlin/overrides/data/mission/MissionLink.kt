@@ -95,11 +95,12 @@ object MissionLink {
     private suspend fun pollLoop() {
         val h = host ?: "PC"
         if (_info.value == null) _state.value = LinkState.Connecting
-        var tick = 0L
         var failures = 0
         var missionVersion = ""
         var bmsVersion = ""
         while (scope.isActive) {
+            // nobody can see the app: nothing is asked for until somebody can
+            com.bmscompanion.app.data.AppVisible.await()
             val info = runCatching { get<BridgeInfo>("/api/info") }
             // a poll that was stopped (the page closed) is no lost link: its cancellation must not become the state's reason
             currentCoroutineContext().ensureActive()
@@ -130,13 +131,13 @@ object MissionLink {
             } else if (files != bmsVersion || _bmsFiles.value == null) {
                 runCatching { get<MissionData>("/api/mission?source=bms") }.onSuccess { _bmsFiles.value = it; bmsVersion = files }
             }
-            // ~4 Hz live data, 1 Hz contacts (2 Hz on the AWACS page), info every ~2 s (the info call above doubles as the heartbeat)
-            repeat(8) {
-                runCatching { get<Live>("/api/live") }.onSuccess { _live.value = it }
-                if (tick % (if (fastUsers > 0) 2 else 4) == 0L) runCatching { get<Contacts>("/api/contacts") }.onSuccess { _contacts.value = HostileContacts.filter(it, HostileContacts.on(_info.value)) }
-                tick++
-                delay(250)
-            }
+            // about two seconds of live data and contacts, as often as the page shown needs them (LivePace); the info call
+            // above doubles as the heartbeat
+            LivePace.round(
+                fast = { fastUsers > 0 },
+                live = { runCatching { get<Live>("/api/live") }.onSuccess { _live.value = it } },
+                contacts = { runCatching { get<Contacts>("/api/contacts") }.onSuccess { _contacts.value = HostileContacts.filter(it, HostileContacts.on(_info.value)) } },
+            )
         }
     }
 

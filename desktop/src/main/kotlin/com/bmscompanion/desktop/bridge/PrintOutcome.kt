@@ -39,6 +39,7 @@ import com.bmscompanion.app.ui.screens.wdp.PlannerWindows
 import com.bmscompanion.app.ui.screens.wdp.WdpProbe
 import com.bmscompanion.app.ui.screens.wdp.WdpSession
 import com.bmscompanion.app.ui.theme.Hud
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -88,6 +89,92 @@ import javax.imageio.ImageIO
 object PrintOutcome {
     private const val SCENE_W = 1280
     private const val SCENE_H = 800
+
+    /**
+     * `--planneroutcome second <outDir> <a copy of a BMS folder>`: a second mission in one run of the app, printed from
+     * the Kneeboards page without the Planner being opened again (GP1508's report on 1.5.1: the first mission's card came
+     * out again). Planner mode; the copy's briefing printed once, then again as another flight's; then a save's flight
+     * open while BMS prints another (the window must say so).
+     */
+    fun second(outDir: File, more: List<String>): String {
+        val out = StringBuilder()
+        fun line(s: String) { out.appendLine(s) }
+        fun check(ok: Boolean, what: String, detail: String = "") = line((if (ok) "PASS " else "FAIL ") + what + if (detail.isNotEmpty()) " ($detail)" else "")
+        val root = more.getOrNull(0)?.let(::File)?.takeIf { it.isDirectory } ?: return "FAIL: --planneroutcome second <outDir> <copy>\n"
+        DevGuard.why(root)?.let { return "FAIL: $it\n" }
+        val briefing = File(root, "User/Briefings/briefing.txt")
+        val first = briefing.readText(Charsets.ISO_8859_1)
+        val oldEncode = Platform.encodePng
+        Platform.encodePng = { com.bmscompanion.desktop.skiaPng(it) }
+        WdpProbe.on = true
+        KneeboardPrintSession.forget()
+        val s = KneeboardPrintSession
+        val planner = com.bmscompanion.app.ui.screens.wdp.PlannerMissionState
+        PlannerWindows.show(PlannerWindow.PRINT)
+        val stage = Stage(SCENE_W, SCENE_H)
+        fun flightNow() = MissionLink.bmsFiles.value?.briefing?.overview?.flight?.trim()
+        fun applied() = WdpSession.appliedMission?.briefing?.overview?.flight?.trim()
+        fun print(): Map<String, String> {
+            stage.onUi { s.results = emptyList() }
+            check(stage.click("Print/Print"), "Print is pressed")
+            stage.until(120_000) { !s.busy && s.progress == null && s.results.isNotEmpty() }
+            s.results.forEach { line("  ${it.file}: ${it.status}${it.reason?.let { r -> " — $r" } ?: ""}") }
+            return s.results.associate { it.file to it.status }
+        }
+        /** BMS's PRINT of the same briefing under another callsign. */
+        fun printAs(name: String): String {
+            val own = flightNow().orEmpty().takeWhile { it.isLetter() }
+            val text = briefing.readText(Charsets.ISO_8859_1).replace(own, name)
+            Thread.sleep(1100)
+            briefing.writeText(text, Charsets.ISO_8859_1)
+            stage.until(30_000) { flightNow()?.startsWith(name) == true }
+            return flightNow().orEmpty()
+        }
+        try {
+            Bridge.update { it.copy(BmsDirOverride = root.path, PagesOnPrint = true, MissionSource = MissionMode.WDP) }
+            Bridge.startForCheck()
+            MissionLink.useThisPc()
+            MissionLink.acquire()
+            check(stage.until(30_000) { MissionLink.state.value is LinkState.Online && s.state != null && !s.loading && flightNow() != null }, "linked, Planner mode, the pages read", "${s.state?.mode}")
+            val one = flightNow()
+            check(stage.until(60_000) { applied() == one }, "the Planner's pages hold the first mission", "${applied()}")
+            val card = KneeboardPrint.pageName(2)
+            val r1 = print()
+            check(r1[card] in listOf(KbFileResult.WRITTEN, KbFileResult.UNCHANGED), "mission 1's DataCard is on its page", "${r1[card]}")
+            val again = print()
+            check(again[card] == KbFileResult.UNCHANGED, "printed again, nothing of it changes")
+            // the Planner has been on screen in this run, and is not now: where 1.5.1 stopped filling its pages
+            WdpSession.started = true
+            val two = printAs("Panther")
+            check(two != one && two.startsWith("Panther"), "BMS prints another flight", "$one, then $two")
+            val r2 = print()
+            check(applied() == two, "the pages hold the second mission when they are printed", "${applied()}")
+            check(r2[card] == KbFileResult.WRITTEN, "mission 2's DataCard is written")
+            KneeboardPrint.halfImage(KneeboardPrint.place(root, Bridge.install.theater).page(2)!!.readBytes(), 0, 512)?.let { ImageIO.write(it, "png", File(outDir, "second-card-left.png")) }
+            check(!WdpProbe.rects.containsKey("planner/Print/OtherFlight"), "planning from BMS's briefing: no line about another flight")
+            // a save's flight open, then BMS prints another
+            val theater = Bridge.install.theater.orEmpty()
+            val file = kotlinx.coroutines.runBlocking { MissionLink.campaignFiles() }.value?.theaters.orEmpty().flatMap { t -> t.files.map { t.name to it } }.firstOrNull { !it.second.start }
+            val ato = file?.let { (t, f) -> kotlinx.coroutines.runBlocking { MissionLink.campaignAto(t, f.name) }.value }
+            val row = ato?.packages.orEmpty().flatMap { it.flights }.firstOrNull { it.callsign.isNotBlank() && it.aircraft.startsWith("F-16") }
+            val ref = if (file != null && row != null) com.bmscompanion.app.data.mission.CampRef(file.first, file.second.name, row.id) else null
+            val flight = ref?.let { kotlinx.coroutines.runBlocking { MissionLink.campaignFlight(it) }.value }
+            if (ref == null || flight == null) line("FAIL no flight of a save could be opened ($theater, ${file?.second?.name})") else {
+                stage.onUi { planner.plan(ref.theater, ref, flight, 0, file?.second, false) }
+                stage.until(5_000) { false }
+                check(!WdpProbe.rects.containsKey("planner/Print/OtherFlight"), "a save's flight just opened: no line about another flight", flight.row.callsign)
+                printAs("Mustang")
+                check(stage.until(10_000) { WdpProbe.rects.containsKey("planner/Print/OtherFlight") }, "BMS prints another flight after it: the window says whose pages these are", "${planner.printedSince(MissionLink.bmsFiles.value)}")
+                stage.shot(File(outDir, "second-other-flight.png"))
+            }
+        } finally {
+            stage.close()
+            briefing.writeText(first, Charsets.ISO_8859_1)
+            Platform.encodePng = oldEncode
+            WdpSession.started = false
+        }
+        return out.toString()
+    }
 
     /** The Mission set's halves on [pages], pair by pair (Briefing + Weather, DataCard, Coordination Card). */
     private fun missionPlan(pages: List<Int>): Map<String, String> =
@@ -619,7 +706,7 @@ object PrintOutcome {
                 val briefingSet = KneeboardPrintSession.plan.toMap()
                 check(!claims1 || (briefingSet["1L"] == null && briefingSet["1R"] == null), "BMS briefing mode the Mission set leaves page 1 to the briefing", "$briefingSet")
                 Bridge.update { it.copy(MissionSource = MissionMode.WDP) }
-                stage.onUi { kotlinx.coroutines.runBlocking { KneeboardPrintSession.load() } }
+                stage.load { KneeboardPrintSession.load() }
                 stage.frames(10)
                 val wdpSet = KneeboardPrintSession.missionPages()
                 check(KneeboardPrintSession.state?.mode == MissionMode.WDP, "the PC says it is in Planner mode with the pages", "${KneeboardPrintSession.state?.mode}")
@@ -632,7 +719,7 @@ object PrintOutcome {
                 stage.frames(20, 30)
                 stage.shot(File(pics, "window-wdp-mode.png"))
                 // the window's first opening in Planner mode: the Mission set on page 1
-                stage.onUi { KneeboardPrintSession.planned = false; KneeboardPrintSession.plan.clear(); kotlinx.coroutines.runBlocking { KneeboardPrintSession.load() } }
+                stage.load { KneeboardPrintSession.planned = false; KneeboardPrintSession.plan.clear(); KneeboardPrintSession.load() }
                 check(KneeboardPrintSession.plan.toMap() == missionPlan(listOf(1, 2, 3)) && KneeboardPrintSession.relaid == null,
                     "opened first in Planner mode, the window is on the Mission set: Briefing + Weather on page 1, DataCard on 2, Coordination on 3", "${KneeboardPrintSession.plan}")
                 // print in Planner mode: page 1 is written
@@ -651,7 +738,7 @@ object PrintOutcome {
                 stage.onUi { KneeboardPrintSession.set(5, 'L', KbKind.BLANK) }
                 val handPlan = KneeboardPrintSession.plan.toMap()
                 Bridge.update { it.copy(MissionSource = MissionMode.BRIEFING) }
-                stage.onUi { kotlinx.coroutines.runBlocking { KneeboardPrintSession.load() } }
+                stage.load { KneeboardPrintSession.load() }
                 val s9 = KneeboardPrintSession
                 check(s9.plan.toMap() == briefingSet && (!claims1 || (s9.kind(1, 'L') == KbKind.LEAVE && s9.kind(1, 'R') == KbKind.LEAVE)) &&
                     (1..16).none { n -> listOf('L', 'R').any { side -> !s9.offered(s9.kind(n, side)) } } && s9.jobs().none { it.first == 1 && claims1 },
@@ -659,18 +746,18 @@ object PrintOutcome {
                 stage.frames(20, 30)
                 stage.shot(File(pics, "window-briefing-after-planner.png"))
                 Bridge.update { it.copy(MissionSource = MissionMode.WDP) }
-                stage.onUi { kotlinx.coroutines.runBlocking { s9.load() } }
+                stage.load { s9.load() }
                 check(s9.plan.toMap() == handPlan && s9.madeIn == MissionMode.WDP && s9.relaid == null,
                     "switched back to Planner mode: the WDP-mode plan changed by hand comes back as it was", "${s9.plan}")
                 Bridge.update { it.copy(MissionSource = MissionMode.BRIEFING) }
-                stage.onUi { kotlinx.coroutines.runBlocking { s9.load() } }
+                stage.load { s9.load() }
                 // a plan kept by a build before 1.3.9 (no layout): its untouched Mission set (the two cards on 2 and 3) is
                 // laid again in the three-pair layout; one the pilot changed by hand is kept as it is
                 val oldCards = """{"2L":"${KbKind.DATACARD_LEFT}","2R":"${KbKind.DATACARD_RIGHT}","3L":"${KbKind.COORDINATION_LEFT}","3R":"${KbKind.COORDINATION_RIGHT}"}"""
-                stage.onUi {
+                stage.load {
                     com.bmscompanion.app.data.Repo.putString(KneeboardPrintSession.SAVED_KEY, """{"plan":$oldCards,"planned":true,"laidFor":"${MissionMode.BRIEFING}","madeIn":"${MissionMode.BRIEFING}"}""")
                     KneeboardPrintSession.reloadSaved()
-                    kotlinx.coroutines.runBlocking { KneeboardPrintSession.load() }
+                    KneeboardPrintSession.load()
                 }
                 val relaidOld = KneeboardPrintSession.plan.toMap()
                 // (1.4.1: in BMS briefing mode an untouched default is laid again as BMS briefing mode's default, the Noteboard first)
@@ -678,16 +765,16 @@ object PrintOutcome {
                     KneeboardPrintSession.relaid?.contains("Noteboard") == true,
                     "an untouched Mission set an earlier build kept (DataCard 2, Coordination 3) is laid again as BMS briefing mode's default (the Noteboard first), and the window says so",
                     "$relaidOld; ${KneeboardPrintSession.relaid}")
-                stage.onUi {
+                stage.load {
                     com.bmscompanion.app.data.Repo.putString(KneeboardPrintSession.SAVED_KEY, """{"plan":$oldCards,"planned":true,"madeIn":"${MissionMode.BRIEFING}"}""")
                     KneeboardPrintSession.reloadSaved()
-                    kotlinx.coroutines.runBlocking { KneeboardPrintSession.load() }
+                    KneeboardPrintSession.load()
                 }
                 check(KneeboardPrintSession.plan.toMap().size == 4 && KneeboardPrintSession.plan["2L"] == KbKind.DATACARD_LEFT && KneeboardPrintSession.plan["3R"] == KbKind.COORDINATION_RIGHT,
                     "an earlier build's plan changed by hand is kept as it is", "${KneeboardPrintSession.plan}")
                 check(KneeboardPrintSession.jobs().isEmpty(), "and in BMS briefing mode its Planner pages are not printed (left as they are)", "${KneeboardPrintSession.jobs()}")
                 stage.onUi { KneeboardPrintSession.missionSet() }
-                stage.onUi { kotlinx.coroutines.runBlocking { KneeboardPrintSession.load() } }
+                stage.load { KneeboardPrintSession.load() }
                 line("")
 
                 // the narrow layout, for the picture
@@ -853,7 +940,7 @@ object PrintOutcome {
                     stage.onUi { s.cancelPicture() }
                 } else if (k.id == KbKind.TARGET_PICTURES) {
                     press("Print/Kind/${k.id}", "sets the half to target pictures and opens the picker", {}, inMenu = true) {
-                        s.kind(b, 'L') == k.id && KneeboardTargets.picking?.n == b
+                        KneeboardTargets.picking?.let { it.n == b && it.side == 'L' } == true
                     }
                     stage.onUi { KneeboardTargets.picking = null }
                 } else {
@@ -963,7 +1050,10 @@ object PrintOutcome {
 
     /** SHA-256 of every file under [root], by its path relative to it. */
     private fun shaTree(root: File): Map<String, String> =
-        root.walkTopDown().filter { it.isFile }.associate { it.relativeTo(root).invariantSeparatorsPath to sha(it.readBytes()) }
+        root.walkTopDown().filter { it.isFile }.associate { f ->
+            // (terrain of a gigabyte or two, nothing the window writes: its size and time say enough)
+            f.relativeTo(root).invariantSeparatorsPath to if (f.length() > 64L shl 20) "${f.length()} ${f.lastModified()}" else sha(f.readBytes())
+        }
 
     /** A scene of its own, whose composition, frames and coroutines all run on one thread, as a window's do. */
     private open class Scene(val w: Int, val h: Int) : AutoCloseable {
@@ -986,6 +1076,12 @@ object PrintOutcome {
 
         fun frames(n: Int, sleepMs: Long = 15) = repeat(n) { frame().close(); Thread.sleep(sleepMs) }
 
+        /** [block] on the UI thread as the window runs it: a load waits for one under way, which needs the thread free. */
+        fun load(block: suspend () -> Unit) {
+            val job = kotlinx.coroutines.CoroutineScope(ui).launch { block() }
+            check(until(120_000) { job.isCompleted }) { "a load did not end in two minutes" }
+        }
+
         fun until(timeoutMs: Long, cond: () -> Boolean): Boolean {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < timeoutMs) {
@@ -1005,7 +1101,8 @@ object PrintOutcome {
 
         override fun close() {
             runCatching { onUi { scene.close() } }
-            exec.shutdown()
+            // a read the scene cancelled still has to end on this thread (its "loading" taken off), as on the app's own
+            exec.schedule({ exec.shutdown() }, 60, java.util.concurrent.TimeUnit.SECONDS)
         }
     }
 

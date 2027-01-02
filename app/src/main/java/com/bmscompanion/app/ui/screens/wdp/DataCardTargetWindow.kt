@@ -145,11 +145,18 @@ internal class DataCardTargetWindow(
         features = null
         feature = -1
         tapped = null
+        error = null
         scope.launch {
             val a = runCatching { MissionLink.campaignFeatures(ref.theater, ref.file, o.id) }.getOrNull()
             if (featuresOf != o.id) return@launch
-            features = a?.value?.features.orEmpty()
-            if (a?.value == null) error = a?.error ?: "the PC could not be reached"
+            if (a?.value == null) {
+                // not kept as an objective without buildings: picking it again asks again
+                error = a?.error ?: "the PC could not be reached"
+                featuresOf = null
+                refill(); version++
+                return@launch
+            }
+            features = a.value.features
             feature = pre?.takeIf { p -> features.orEmpty().any { it.n == p } } ?: -1
             // a building worth nothing is listed once Show all is ticked, as WDP's grid does for its target
             if (feature >= 0 && features.orEmpty().first { it.n == feature }.value <= 0) v["chbShowAll"] = "checked"
@@ -225,7 +232,7 @@ internal class DataCardTargetWindow(
         val cn = if (ns.isEmpty()) 0.0 else (ns.max() + ns.min()) / 2
         val ce = if (es.isEmpty()) 0.0 else (es.max() + es.min()) / 2
         Canvas(
-            Modifier.fillMaxSize().clipToBounds().pointerInput(sel?.id, span) {
+            Modifier.fillMaxSize().clipToBounds().pointerInput(sel?.id, span, cn, ce) {
                 detectTapGestures { p ->
                     if (span <= 0.0) return@detectTapGestures
                     val k = span / size.width

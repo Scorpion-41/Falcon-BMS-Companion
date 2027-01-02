@@ -379,8 +379,9 @@ object ExAirfields {
         fun rnd(p: Pt) = En(Js.round(p.e), Js.round(p.n))
         return headers.filter { it.type == RUNWAY_HEADER }.mapNotNull { h ->
             val sl = slice(points, h.first, h.first + h.count)
-            val corners = sl.filter { it.type == T_RUNWAY_EDGE }.take(4)
-            if (corners.size < 4) return@mapNotNull null
+            val edge = sl.filter { it.type == T_RUNWAY_EDGE }.take(4)
+            if (edge.size < 4) return@mapNotNull null
+            val corners = ExAirports.endPairs(edge, { it.e }, { it.n })
             val ae = (corners[0].e + corners[1].e) / 2; val an = (corners[0].n + corners[1].n) / 2
             val be = (corners[2].e + corners[3].e) / 2; val bn = (corners[2].n + corners[3].n) / 2
             val ab = bearing(ae, an, be, bn); val ba = bearing(be, bn, ae, an)

@@ -87,9 +87,7 @@ object FileViewRoutes {
                 val bytes = try { readPart(o.real, from, minOf(size, max).toInt()) } catch (e: Throwable) {
                     return error("${o.asked.path} could not be read: ${e.message ?: e::class.java.simpleName}", 409)
                 }
-                var text = PcText.decode(bytes)
-                // a cut in the middle of a line: start at the next whole one
-                if (from > 0) text = text.substringAfter('\n', text)
+                val text = PcText.decode(if (size > max) whole(o.real, bytes, from) else bytes)
                 val cut = size > max
                 encode(PcFileView.serializer(), base.copy(
                     text = text, truncated = cut, offset = from,
@@ -140,6 +138,26 @@ object FileViewRoutes {
         val out = ByteArray(minOf(length.toLong(), maxOf(0L, raf.length() - from)).toInt())
         raf.readFully(out)
         out
+    }
+
+    /**
+     * Part of a file without the character cut at either end, which would have the whole part read as 8-bit text. A tail
+     * starts at its next whole line (and keeps the file's UTF-16 mark); a head ends before a UTF-8 character cut short.
+     */
+    private fun whole(f: File, b: ByteArray, from: Long): ByteArray {
+        if (from > 0) {
+            val mark = quiet { readPart(f, 0, 2) }
+            val wide = mark != null && mark.size == 2 && ((mark[0] == 0xFF.toByte() && mark[1] == 0xFE.toByte()) || (mark[0] == 0xFE.toByte() && mark[1] == 0xFF.toByte()))
+            if (wide) return mark!! + b.copyOfRange((from % 2).toInt(), b.size)
+            val nl = b.indexOf('\n'.code.toByte())
+            return if (nl < 0) b else b.copyOfRange(nl + 1, b.size)
+        }
+        var i = b.size - 1
+        while (i >= 0 && b.size - i <= 3 && (b[i].toInt() and 0xC0) == 0x80) i--
+        if (i < 0) return b
+        val lead = b[i].toInt() and 0xFF
+        val need = when { lead >= 0xF0 -> 4; lead >= 0xE0 -> 3; lead >= 0xC0 -> 2; else -> 1 }
+        return if (i + need > b.size) b.copyOf(i) else b
     }
 
     private fun typeWords(f: File): String = f.name.substringAfterLast('.', "").lowercase().let { if (it.isEmpty()) "a file with no type" else ".$it files" }

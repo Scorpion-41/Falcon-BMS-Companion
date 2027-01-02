@@ -2,9 +2,16 @@ package com.bmscompanion.app.data.update
 
 import com.bmscompanion.app.AppVersion
 import com.bmscompanion.app.data.Platform
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -187,6 +194,7 @@ object Updates {
             com.bmscompanion.app.data.Repo.json.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Release.serializer()), json)
         }
         noteDownloaded()
+        result.exceptionOrNull()?.let { if (cancelled(it)) { _state.value = _state.value.copy(checking = false); throw it } }
         _state.value = result.fold(
             onSuccess = { list ->
                 val newer = list
@@ -195,9 +203,28 @@ object Updates {
                     .sortedWith { a, b -> compareVersions(b.version, a.version) }
                 _state.value.copy(checking = false, checkedAt = now, error = null, newer = newer)
             },
-            onFailure = { _state.value.copy(checking = false, checkedAt = now, error = reason(it)) },
+            // (not "checked": the next page that asks tries again)
+            onFailure = { _state.value.copy(checking = false, error = reason(it)) },
         )
     }
+
+    /** Stopped by whoever asked, not failed (a time limit that ran out is a failure). */
+    private fun cancelled(e: Throwable) = e is CancellationException && e !is TimeoutCancellationException
+
+    /**
+     * Where a download or an install runs: for as long as the program does, not for as long as its page is open. Started in
+     * the page's own scope, a download ended the moment the pilot looked at anything else.
+     */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var work: Job? = null
+    private fun start(block: suspend () -> Unit) {
+        if (work?.isActive == true) return
+        work = scope.launch { block() }
+    }
+
+    fun startDownload(release: Release) = start { download(release) }
+    fun startInstall(release: Release) = start { install(release) }
+    fun startUpdate(release: Release) = start { update(release) }
 
     /** The asset this platform should download from a release, if the release has one. */
     fun assetFor(release: Release): ReleaseAsset? {
@@ -329,7 +356,10 @@ object Updates {
                 }
             }
             file
-        }.onFailure { progress(Progress(Progress.Stage.FAILED, text = reason(it))) }.getOrNull()
+        }.onFailure {
+            if (cancelled(it)) { progress(null); throw it }
+            progress(Progress(Progress.Stage.FAILED, text = reason(it)))
+        }.getOrNull()
     }
 
     /**

@@ -94,11 +94,17 @@ private fun WeatherMakePane(env: MissionEnv) {
     LaunchedEffect(online, refresh, theaterId) {
         if (!online) return@LaunchedEffect
         // not the maps themselves: the generator never reads BMS's own grids, only whether they are BMS's own
-        val s = MissionLink.weatherState(theaterId)
-        state = s
+        var s = MissionLink.weatherState(theaterId)
         asked = true
+        // no answer (the PC busy, the link only just up, or an older program there): what was shown stays, and it is asked again
+        while (s == null) {
+            kotlinx.coroutines.delay(5_000)
+            com.bmscompanion.app.data.AppVisible.await()
+            s = MissionLink.weatherState(theaterId)
+        }
+        state = s
         // a theater listed only to say why it cannot be written is never the one a page opens on
-        if (theaterId == null) theaterId = s?.current ?: s?.theaters?.let { all -> all.firstOrNull { it.blocked == null } ?: all.firstOrNull() }?.id
+        if (theaterId == null) theaterId = s.current ?: s.theaters.let { all -> all.firstOrNull { it.blocked == null } ?: all.firstOrNull() }?.id
     }
 
     val s = state?.takeIf { online }
@@ -144,8 +150,8 @@ private fun WeatherMakePane(env: MissionEnv) {
     val noSave = when {
         !online -> null
         !asked -> "Reading the PC…"
-        s == null -> "The PC did not report any weather maps. Update BMS Companion on the PC that runs Falcon BMS. " +
-            "The preview works without it."
+        s == null -> "The PC has not sent its weather maps yet; asking again. If it stays so, update BMS Companion on the PC " +
+            "that runs Falcon BMS. The preview works without it."
         !s.available || theater == null -> (s.error ?: "No theater in this Falcon BMS install keeps weather maps of its own.") +
             " The preview works without it."
         else -> null

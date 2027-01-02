@@ -122,9 +122,20 @@ class ExportedKneeboard {
         return bytes
     }
 
-    private fun pdfPages(file: File): Int = runCatching {
-        Loader.loadPDF(file).use { it.numberOfPages }
-    }.getOrDefault(0)
+    /** Forgets the pages drawn (drawn again when asked for). */
+    fun forget() = synchronized(cache) { cache.clear() }
+
+    /** How many pages each PDF had, by path, size and time: `/api/info` asks every two seconds, on every device. */
+    private val counts = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    private fun pdfPages(file: File): Int {
+        val key = "${file.path}|${file.length()}|${file.lastModified()}"
+        counts[key]?.let { return it }
+        val n = runCatching { Loader.loadPDF(file).use { it.numberOfPages } }.getOrNull() ?: return 0
+        if (counts.size > 64) counts.clear()
+        counts[key] = n
+        return n
+    }
 
     private fun renderPdf(file: File, index: Int, maxWidth: Int): BufferedImage? = Loader.loadPDF(file).use { doc ->
         if (index !in 0 until doc.numberOfPages) return null
@@ -160,7 +171,9 @@ class ExportedKneeboard {
         val exe = File(root, "html_brief.exe")
         if (!exe.isFile) return "html_brief.exe is not in ${root.path}"
         return runCatching {
-            ProcessBuilder(exe.path).directory(root).start()
+            // its output goes nowhere: nobody reads it here, and a full pipe would stop the tool
+            ProcessBuilder(exe.path).directory(root)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start()
             BridgeLog.info("Kneeboard exporter opened")
             "The HTML Briefing window is opening. Export there, and the new pages appear here."
         }.getOrElse { "Could not start html_brief.exe: ${it.message}" }

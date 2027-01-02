@@ -1,18 +1,26 @@
 package com.bmscompanion.app.data.hangar
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import com.bmscompanion.app.data.MemoryCare
 import com.bmscompanion.app.data.Platform
 import com.bmscompanion.app.data.Repo
+import com.bmscompanion.app.data.mission.LinkState
 import com.bmscompanion.app.data.mission.MissionLink
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -23,6 +31,29 @@ import kotlinx.coroutines.withContext
 object HangarClient {
     /** How a path on the PC is fetched: the link's own ([MissionLink.fetchBytes]); `--hangarrender` puts a made-up PC here. */
     var fetch: suspend (String) -> ByteArray? = { path -> MissionLink.fetchBytes(path, timeoutMs = 60_000) }
+
+    /** The PC's own window takes the atlas straight from the program it is part of; null everywhere else, and then it is fetched. */
+    var localAtlas: ((key: String) -> ImageBitmap?)? = null
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var open = 0
+
+    /** why the memory is handed back after the page ([MemoryCare.after] is told) */
+    const val LEFT = "the Hangar was left"
+
+    internal fun entered() {
+        open++
+        MemoryCare.onTrim(MemoryCare.HANGAR) { Platform.releaseMesh?.invoke() }
+    }
+
+    /** The page is gone: its model and the texture the graphics card holds (two hundred megabytes) go with it. */
+    internal fun left() {
+        open = (open - 1).coerceAtLeast(0)
+        scope.launch {
+            delay(1_500) // the page drawn after it is on screen, and a step back into the Hangar starts nothing
+            if (open == 0) MemoryCare.trim(LEFT, setOf(MemoryCare.HANGAR))
+        }
+    }
 
     /** One station's load as the routes take it: `<n>:<storeKey>:<count>`. */
     data class Load(val n: Int, val key: String, val count: Int)
@@ -93,6 +124,10 @@ class HangarHolder {
     /** the last scene asked for could not be had (the one before it stays on show) */
     var error by mutableStateOf<String?>(null)
         internal set
+    /** the theater and aircraft [info] is for */
+    internal var infoFor: Pair<String, String>? = null
+    internal fun drop() { info = null; scene = null; atlas = null; atlasKey = null }
+
     /** whether the 3-D view can be shown (a scene in hand) */
     val shown: Boolean get() = scene != null && missing == null
 }
@@ -106,7 +141,21 @@ class HangarHolder {
 @Composable
 fun rememberHangar(theater: String, aircraft: String, skin: Int, gear: Boolean, load: String, atlasSize: Int): HangarHolder {
     val h = remember { HangarHolder() }
-    LaunchedEffect(theater, aircraft) {
+    DisposableEffect(Unit) {
+        HangarClient.entered()
+        onDispose { h.drop(); HangarClient.left() }
+    }
+    // the link came (back) while the page is open: what could not be had is asked for again, what is on show stays
+    val link by MissionLink.state.collectAsState()
+    val online = link is LinkState.Online
+    var again by remember { mutableIntStateOf(0) }
+    LaunchedEffect(online) {
+        if (online && !h.asking && !h.loading && (h.missing == HangarMissing.NO_PC || h.missing == HangarMissing.OLD_PC || h.error != null || h.scene != null && h.atlas == null)) again++
+    }
+    var redo by remember { mutableIntStateOf(0) }
+    LaunchedEffect(theater, aircraft, again) {
+        // the aircraft is known: only the drawing that failed is asked for again, with the last one still on show
+        if (h.info != null && h.infoFor == theater to aircraft) { h.error = null; redo++; return@LaunchedEffect }
         h.info = null; h.missing = null; h.why = null; h.scene = null; h.error = null; h.asking = true
         if (aircraft.isEmpty()) { h.asking = false; return@LaunchedEffect }
         val bytes = HangarClient.fetch(HangarClient.infoPath(theater, aircraft))
@@ -114,12 +163,12 @@ fun rememberHangar(theater: String, aircraft: String, skin: Int, gear: Boolean, 
         when {
             info == null -> h.missing = if (HangarClient.fetch("/api/info") != null) HangarMissing.OLD_PC else HangarMissing.NO_PC
             !info.found -> { h.missing = HangarMissing.NO_MODEL; h.why = info.why }
-            else -> h.info = info
+            else -> { h.info = info; h.infoFor = theater to aircraft }
         }
         h.asking = false
     }
     val info = h.info
-    LaunchedEffect(info, skin, gear, load, atlasSize) {
+    LaunchedEffect(info, skin, gear, load, atlasSize, redo) {
         if (info == null || !info.found) return@LaunchedEffect
         // the first scene of an aircraft at once; a change after it once the pilot has stopped changing things
         if (h.scene != null) delay(300)
@@ -131,7 +180,8 @@ fun rememberHangar(theater: String, aircraft: String, skin: Int, gear: Boolean, 
             if (s == null) { h.error = "The BMS PC could not draw this loadout."; return@LaunchedEffect }
             h.error = null
             if (s.atlasKey != h.atlasKey) {
-                val img = HangarClient.fetch(HangarClient.atlasPath(s.atlasKey))?.let { b ->
+                val local = HangarClient.localAtlas?.let { f -> withContext(Dispatchers.Default) { f(s.atlasKey) } }
+                val img = local ?: HangarClient.fetch(HangarClient.atlasPath(s.atlasKey))?.let { b ->
                     withContext(Dispatchers.Default) { Platform.decodeImage?.invoke(b) }
                 }
                 h.atlas = img

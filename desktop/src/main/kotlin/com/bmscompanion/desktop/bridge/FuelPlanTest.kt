@@ -46,6 +46,19 @@ object FuelPlanTest {
             r.notes.forEach { appendLine("     note: $it") }
         }
 
+        // ---------------------------------------------------------------- 0. the take-off fuel from the jet
+        appendLine("0. The take-off fuel, as the jet's readings come in")
+        val p = com.bmscompanion.app.ui.screens.mission.FuelPrefs
+        fun jet(in3d: Boolean, kts: Double, lb: Double): Double? {
+            p.seen(com.bmscompanion.app.data.mission.Live(flying = in3d, gsKts = kts, fuelInternal = lb)); return p.groundFuel
+        }
+        p.newMission()
+        check("BMS's menus: what the last flight left is not taken", jet(false, 0.0, 1800.0) == null)
+        check("on the ramp in 3D: the jet's fuel", jet(true, 0.0, 9000.0) == 9000.0 && jet(true, 15.0, 8700.0) == 8700.0)
+        check("airborne and back on the ground: still the take-off fuel", jet(true, 400.0, 5000.0) == 8700.0 && jet(true, 12.0, 2500.0) == 8700.0)
+        check("refuelled on the ground: the new fuel", jet(true, 0.0, 9500.0) == 9500.0)
+        check("out of 3D: forgotten", jet(false, 0.0, 9500.0) == null)
+
         // ---------------------------------------------------------------- 1. the method's example
         appendLine("1. The method's example: 230 nm egress along the route, 75 nm divert, Secu Carb 1,000")
         val e = sqrt(115.0 * 115.0 - 100.0 * 100.0) // the egress point that makes target → home 230 nm, 200 nm straight

@@ -49,7 +49,8 @@ object MissionSyncStore {
     private var lastError: String? = null
     private var lastAt = 0L
     @Volatile private var writeDue = false
-    private var writer: Thread? = null
+    private var waiting = false
+    private var hooked = false
 
     /** A developer check keeps the store in a scratch folder; null = `%APPDATA%\BMS Companion`. */
     @Volatile internal var folderOverride: File? = null
@@ -156,10 +157,14 @@ object MissionSyncStore {
     /** A write two seconds from now (one for every change made meanwhile), on a thread of its own. */
     private fun scheduleWrite() {
         writeDue = true
-        if (writer?.isAlive == true) return
-        writer = Thread({
+        // (asked inside the lock whether one is waiting: a writer that has just written is still alive for a moment, and
+        // a change made then was never written)
+        if (waiting) return
+        waiting = true
+        if (!hooked) { hooked = true; runCatching { Runtime.getRuntime().addShutdownHook(Thread({ flush() }, "mission-sync-last")) } }
+        Thread({
             try { Thread.sleep(WRITE_DELAY_MS) } catch (_: InterruptedException) {}
-            synchronized(lock) { if (writeDue) { writeDue = false; lastError = persist() } }
+            synchronized(lock) { waiting = false; if (writeDue) { writeDue = false; lastError = persist() } }
         }, "mission-sync-write").apply { isDaemon = true; start() }
     }
 

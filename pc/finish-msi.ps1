@@ -38,8 +38,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Msi,
     [Parameter(Mandatory = $true)][string]$Banner,
     [Parameter(Mandatory = $true)][string]$Dialog,
-    # The program's name: its exe ("<App>.exe") is closed and its old desktop shortcuts cleared. BMS Companion by
-    # default; the BMS 2D Modernization Mod (bms2d) passes its own. Only BMS Companion has runtime files to tidy.
+    # The program's name: its exe ("<App>.exe") is closed and its old desktop shortcuts cleared. Only BMS Companion has
+    # runtime files to tidy.
     [string]$App = 'BMS Companion'
 )
 $ErrorActionPreference = 'Stop'

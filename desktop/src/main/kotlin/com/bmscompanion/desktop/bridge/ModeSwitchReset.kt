@@ -206,6 +206,8 @@ object ModeSwitchReset {
             val times = listOfNotNull(
                 m.printed.takeIf { it > 0 }, m.opened.takeIf { it > 0 },
                 brief?.takeIf { b -> b.printed > 0 && b.sameFlight(m) }?.printed,
+                // printed again since: its pages are the flight's from its first PRINT on
+                brief?.takeIf { b -> b.printed > 0 && b.sameFlight(m) }?.let { KneeboardPrint.printedFirst() }?.takeIf { it > 0 },
             )
             return times.minOrNull() ?: 0L
         }

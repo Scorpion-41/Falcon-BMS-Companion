@@ -1085,7 +1085,7 @@ fun ListRow(
     selected: Boolean = false,
     leading: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val paper = Hud.onPaper
     val bar = Hud.Amber
@@ -1100,7 +1100,7 @@ fun ListRow(
                     else -> Modifier.drawBehind { drawRect(bar, size = size.copy(width = 2.dp.toPx())) }
                 },
             )
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) // null: a row that leads nowhere
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

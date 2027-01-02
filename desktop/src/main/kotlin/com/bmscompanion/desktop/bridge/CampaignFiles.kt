@@ -618,12 +618,29 @@ object CampaignFiles {
      * One store. A gun is listed with no round count (1: the gun itself): the save holds 51 for an F-16's M61 where
      * the briefing prints 510, and why is not established.
      */
+    /** Flight [f]'s ORDNANCE as its save has it, each aircraft's own stores; null when the save carries no loadout for it. */
+    internal fun ordnance(save: CampaignArchive.Save, f: CampaignArchive.Flight): OrdnanceFlight? {
+        val names = save.names ?: return null
+        if (f.loadouts.isEmpty()) return null
+        val cs = names.callsign(f) ?: "Flight ${f.campId}"
+        val seats = f.planeStats.indices.filter { f.planeStats[it] != 0 }.ifEmpty { listOf(0) }
+        return OrdnanceFlight(
+            flight = cs,
+            aircraft = seats.map { seat ->
+                val l = if (f.loadouts.size == 1) f.loadouts[0] else f.loadouts.getOrElse(seat) { f.loadouts[0] }
+                val sum = LinkedHashMap<Int, Int>()
+                l.stores.forEach { (wid, n) -> sum[wid] = (sum[wid] ?: 0) + n }
+                OrdnanceAircraft("$cs${seat + 1}", sum.map { (wid, n) -> store(names, wid, n) })
+            },
+        )
+    }
+
     private fun store(names: CampaignArchive.Names, id: Int, n: Int): Store {
         val name = names.weapon(id) ?: "#$id"
         return Store(if (isGun(name)) 1 else n, name)
     }
 
-    private fun isGun(name: String) = Regex("^\\d+(\\.\\d+)?\\s*mm\\b", RegexOption.IGNORE_CASE).containsMatchIn(name.trim())
+    internal fun isGun(name: String) = Regex("^\\d+(\\.\\d+)?\\s*mm\\b", RegexOption.IGNORE_CASE).containsMatchIn(name.trim())
 
     /** A support flight's route, the leg it holds on marked the way [Bridge.supportTracks] marks it. */
     private fun track(s: CampaignArchive.Flight): List<TrackPoint> {
@@ -757,18 +774,7 @@ object CampaignFiles {
                 target = e.tot.takeIf { it > 0 }?.let { "${hms(it)}z" },
             )
         }
-        val seats = f.planeStats.indices.filter { f.planeStats[it] != 0 }.ifEmpty { listOf(0) }
-        val ordnance = if (f.loadouts.isEmpty()) emptyList() else listOf(
-            OrdnanceFlight(
-                flight = cs,
-                aircraft = seats.map { seat ->
-                    val l = if (f.loadouts.size == 1) f.loadouts[0] else f.loadouts.getOrElse(seat) { f.loadouts[0] }
-                    val sum = LinkedHashMap<Int, Int>()
-                    l.stores.forEach { (wid, n) -> sum[wid] = (sum[wid] ?: 0) + n }
-                    OrdnanceAircraft("$cs${seat + 1}", sum.map { (wid, n) -> store(names, wid, n) })
-                },
-            ),
-        )
+        val ordnance = listOfNotNull(ordnance(save, f))
         return Briefing(
             overview = BriefOverview(
                 flight = cs, mission = names.mission(f.mission), packageId = pkg?.campId?.toString(),
@@ -865,8 +871,11 @@ object CampaignFiles {
 
     // ================================================================ the app's own theaters and airports
 
-    private var appIds: Set<String>? = null
+    @Volatile private var appIds: Set<String>? = null
     private val airportCache = ConcurrentHashMap<String, Map<Int, Airport>>()
+
+    /** A theater was imported, rebuilt or removed: the theaters and their airports are read again. */
+    fun forgetAirports() { appIds = null; airportCache.clear() }
 
     /** The app's theater ids (`data/index.json`), so a theater the app has no maps for gets no id. */
     private fun appTheaters(): Set<String> = appIds ?: attempt(emptySet<String>()) {

@@ -198,10 +198,11 @@ internal fun CommandMap(ctx: CmdContext, mapState: MapState, modifier: Modifier 
     }
 
     var cursor by remember { mutableStateOf<Offset?>(null) }
-    var drag by remember { mutableStateOf<Drag?>(null) }
-    var ruler by remember { mutableStateOf<Pair<Pair<Double, Double>, Pair<Double, Double>>?>(null) }
-    var linkFirst by remember { mutableStateOf<CmdRef?>(null) }
-    var menu by remember { mutableStateOf<MenuAt?>(null) }
+    // (begun on one file, they name its records: another file starts without them)
+    var drag by remember(doc) { mutableStateOf<Drag?>(null) }
+    var ruler by remember(doc) { mutableStateOf<Pair<Pair<Double, Double>, Pair<Double, Double>>?>(null) }
+    var linkFirst by remember(doc) { mutableStateOf<CmdRef?>(null) }
+    var menu by remember(doc) { mutableStateOf<MenuAt?>(null) }
     var shift by remember { mutableStateOf(false) }
 
     DisposableEffect(doc, mapState) {
@@ -320,7 +321,7 @@ internal fun CommandMap(ctx: CmdContext, mapState: MapState, modifier: Modifier 
                     .drawWithContent { shot.record { this@drawWithContent.drawContent() }; drawLayer(shot) }
                     .onGloballyPositioned { frame.origin = it.positionInWindow() }
                     .onPreviewKeyEvent { e -> if (e.key == Key.Escape) { drag = null; ruler = null; linkFirst = null; menu = null }; false }
-                    .pointerInput(tool) {
+                    .pointerInput(tool, doc) {
                         awaitPointerEventScope {
                             // a click of a tool that edits (Clone, Owner, Link ±) acts on its release: the map's own tap
                             // waits out the double-tap time first, so the edit landed one click late

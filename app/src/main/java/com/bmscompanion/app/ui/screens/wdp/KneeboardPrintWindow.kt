@@ -811,6 +811,8 @@ object KneeboardPrintSession {
         results = emptyList()
         val out = ArrayList<KbFileResult>()
         try {
+            // the Planner's pages hold the mission of now before any is drawn (Planner not on screen)
+            if (wdpMode()) { progress = "Reading the mission…"; KneeboardPlannerPrep.ensure() }
             val halves = jobs.sumOf { (_, l, r) -> (if (l != KbKind.LEAVE) 1 else 0) + (if (r != KbKind.LEAVE) 1 else 0) }
             var done = 0
             for ((n, l, r) in jobs) {
@@ -850,6 +852,7 @@ object KneeboardPrintSession {
                     }
                     progress = "Drawing page $n, ${KneeboardPages.knee(side)} ($done of $halves)…"
                     KneeboardPages.preload(kind)
+                    KneeboardPages.fresh()
                     printing = n to side
                     // the composition hears of the page to draw now, not whenever the next global snapshot is sent: a
                     // half set from here was sometimes never composed, and the half before it was captured in its place
@@ -967,7 +970,7 @@ fun ColumnScope.KneeboardPrintWindow(onClose: () -> Unit) {
     // (Planner mode only: in BMS briefing mode the window offers no page of the Planner's and never fills its pages; the
     // pages it offers read the Mission section's own mission and fields, KneeboardBriefingSource)
     val missionNow by MissionLink.mission.collectAsState()
-    LaunchedEffect(linked, modeNow, bms, missionNow?.version) {
+    LaunchedEffect(linked, modeNow, bms, missionNow?.version, PlannerMissionState.changes) {
         if (!linked || s.busy) return@LaunchedEffect
         if (modeNow?.let { MissionMode.of(it) } == MissionMode.WDP) KneeboardPlannerPrep.ensure() else KneeboardBriefingSource.prepare()
     }
@@ -1257,10 +1260,10 @@ private fun HalfCell(slot: KbSlot, side: Char, modifier: Modifier, browse: (Int,
                             onClick = {
                                 open = false
                                 // Picture opens Browse picture… for this half: the picture goes on it with Insert;
-                                // Target pictures puts the mission's next targets on it and opens the picker;
+                                // Target pictures opens the picker on the mission's next targets, and goes on the half with Done;
                                 // a Noteboard opens its editor, the page beside it (1.4.1)
                                 if (k.id == KbKind.PICTURE) browse(slot.n, side)
-                                else if (k.id == KbKind.TARGET_PICTURES) { s.set(slot.n, side, k.id); KneeboardTargets.pick(slot.n, side) }
+                                else if (k.id == KbKind.TARGET_PICTURES) KneeboardTargets.pick(slot.n, side)
                                 else if (k.id in KneeboardNotes.ids) { s.set(slot.n, side, k.id); KneeboardNotes.editing = KneeboardNotes.Editing(KneeboardNotes.boardOf(k.id), slot.n, side) }
                                 else s.set(slot.n, side, k.id)
                             },
@@ -1356,6 +1359,15 @@ private fun Warnings(st: KbPrintState?) {
             "${n} left".takeIf { slot.printLeft && s.kind(n, 'L') != KbKind.LEAVE },
             "${n} right".takeIf { slot.printRight && s.kind(n, 'R') != KbKind.LEAVE },
         )
+    }
+    // the Planner keeps a save's flight until another is opened: said where its pages are about to be printed
+    val files by MissionLink.bmsFiles.collectAsState()
+    val since = if (wdp) PlannerMissionState.printedSince(files) else null
+    if (since != null) {
+        val open = PlannerMissionState.flight?.row?.callsign.orEmpty()
+        Box(Modifier.fillMaxWidth().plannerProbe("Print/OtherFlight")) {
+            OneLine("These pages are for $open. BMS has printed another flight since ($since): open it with Open mission… in the Planner first.", Hud.Amber, "Print/OtherFlight")
+        }
     }
     if (atPrint.isNotEmpty()) {
         OneLine("PRINT in BMS makes page ${atPrint.joinToString(", ")} again and replaces what you print there.", Hud.Amber, "Print/AtPrint")

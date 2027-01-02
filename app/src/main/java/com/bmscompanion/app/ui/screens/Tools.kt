@@ -149,7 +149,7 @@ private fun AirfieldBrg() {
     if (x != null && y != null) {
         val (brg, rng) = bearingRange(x.x, x.y, y.x, y.y)
         Spacer(Modifier.height(8.dp))
-        Result("Bearing (true = mag)", Fmt.hdg(brg))
+        Result("Bearing (true)", Fmt.hdg(brg))
         Result("Distance", "${Fmt.num(rng, 1)} nm")
         Result("Reciprocal", Fmt.hdg(brg + 180))
         Result("ETE @ 360 kt / 480 kt", "${fmtTime(rng / 360)} / ${fmtTime(rng / 480)}")

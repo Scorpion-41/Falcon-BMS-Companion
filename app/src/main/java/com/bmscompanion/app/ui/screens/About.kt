@@ -178,7 +178,7 @@ private fun UpdateCard(open: ((String) -> Unit)?) {
                     SmallButton("Open folder", Icons.Default.FolderOpen, primary = true) { Updates.showFile(latest) }
                 } else if (ready) {
                     SmallButton("Install ${latest.version} now", Icons.Default.SystemUpdate, primary = true) {
-                        scope.launch { Updates.install(latest) }
+                        Updates.startInstall(latest)
                     }
                     if (failed && install.canShowFile) SmallButton("Open folder", Icons.Default.FolderOpen, primary = false) { Updates.showFile(latest) }
                 } else {
@@ -188,7 +188,7 @@ private fun UpdateCard(open: ((String) -> Unit)?) {
                         else -> "Download ${latest.version}"
                     }
                     SmallButton(label, Icons.Default.SystemUpdate, primary = true) {
-                        scope.launch { Updates.download(latest) }
+                        Updates.startDownload(latest)
                     }
                 }
             }

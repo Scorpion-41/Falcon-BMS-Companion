@@ -239,7 +239,7 @@ class PickedFile(val path: String, val mode: FileMode, val filterIndex: Int) {
     /** The file's bytes, or the PC's sentence. */
     @OptIn(ExperimentalEncodingApi::class)
     suspend fun read(): PcAnswer<ByteArray> {
-        val a = runCatching { MissionLink.filesRead(path) }.getOrElse { PcAnswer.unreachable(it.message ?: "error") }
+        val a = runCatching { MissionLink.filesRead(path) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; PcAnswer.unreachable(it.message ?: "error") }
         val v = a.value ?: return PcAnswer(error = a.error ?: "The PC did not send the file.", status = a.status)
         if (a.error != null) return PcAnswer(error = a.error, status = a.status)
         return runCatching { PcAnswer(value = Base64.Default.decode(v.data), status = a.status) }

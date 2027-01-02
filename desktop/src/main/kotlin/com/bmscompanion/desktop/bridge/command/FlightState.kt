@@ -76,6 +76,7 @@ object FlightState {
         if (ws[0].depart >= now) { park(f, now); return }
         val k = next(ws, now)
         val i = k ?: end(ws)
+        if (i <= 0) { park(f, now); return } // (no timed waypoint after the take-off: nowhere else to be)
         val from = ws[(0 until i).last { timed(ws, it) }]
         val to = ws[i]
         f.currentWp = i + 1

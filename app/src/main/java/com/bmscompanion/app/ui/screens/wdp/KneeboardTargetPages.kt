@@ -152,8 +152,8 @@ object KneeboardTargets {
     fun defaultOrder(list: List<Entry>): List<Entry> = list.filter { it.primary } + list.filter { !it.primary }
 
     /** The Target pictures halves of the plan, in page order (1L, 1R, 2L …). */
-    private fun halves(): List<String> = (1..16).flatMap { n -> listOf("${n}L", "${n}R") }
-        .filter { KneeboardPrintSession.plan[it] == KbKind.TARGET_PICTURES }
+    private fun halves(also: String? = null): List<String> = (1..16).flatMap { n -> listOf("${n}L", "${n}R") }
+        .filter { it == also || KneeboardPrintSession.plan[it] == KbKind.TARGET_PICTURES }
 
     /** A choice that still holds: made for the mission now, and naming entries it still has. */
     private fun live(key: String, s: TargetSet?, ids: Set<String>): List<String>? {
@@ -162,11 +162,14 @@ object KneeboardTargets {
         return c.ids.filter { it in ids }.take(PER_PAGE)
     }
 
-    /** The ids on each Target pictures half: its own choice, else the next [PER_PAGE] of [defaultOrder] not on another half. */
-    fun allocation(s: TargetSet? = set): Map<String, List<String>> {
+    /**
+     * The ids on each Target pictures half: its own choice, else the next [PER_PAGE] of [defaultOrder] not on another half.
+     * [also]: a half the picker is open on, counted as one before Done has made it one.
+     */
+    fun allocation(s: TargetSet? = set, also: String? = null): Map<String, List<String>> {
         val list = entries(s)
         val ids = list.map { it.id }.toSet()
-        val hs = halves()
+        val hs = halves(also)
         val chosen = hs.associateWith { live(it, s, ids) }
         val taken = chosen.values.filterNotNull().flatten().toMutableSet()
         val queue = defaultOrder(list).map { it.id }.filter { it !in taken }.toMutableList()
@@ -177,7 +180,7 @@ object KneeboardTargets {
     fun itemsFor(n: Int, side: Char, s: TargetSet? = set): List<Entry> {
         val list = entries(s)
         val key = "$n$side"
-        val ids = allocation(s)[key] ?: defaultOrder(list).take(PER_PAGE).map { it.id }
+        val ids = allocation(s, key)[key] ?: defaultOrder(list).take(PER_PAGE).map { it.id }
         return ids.mapNotNull { id -> list.firstOrNull { it.id == id } }
     }
 
@@ -187,12 +190,12 @@ object KneeboardTargets {
     /** The picker's Done: [ids] on the half; the list's own default for it forgets the choice, so the half follows the mission. */
     fun choose(n: Int, side: Char, ids: List<String>) {
         val key = "$n$side"
+        if (KneeboardPrintSession.kind(n, side) != KbKind.TARGET_PICTURES) KneeboardPrintSession.set(n, side, KbKind.TARGET_PICTURES)
         choices.remove(key)
         val s = set
         val dflt = allocation(s)[key]
         if (s != null && ids != dflt) choices[key] = KbTargetChoice(s.mission, ids.take(PER_PAGE))
-        if (KneeboardPrintSession.kind(n, side) != KbKind.TARGET_PICTURES) KneeboardPrintSession.set(n, side, KbKind.TARGET_PICTURES)
-        else KneeboardPrintSession.keep()
+        KneeboardPrintSession.keep()
     }
 
     /** Opens the picker on a half, with what is on it now. */
@@ -221,14 +224,20 @@ object KneeboardTargets {
         private set
 
     /** Reads the mission's list from the PC ([force]: even when it has it for the Planner's flight). */
-    suspend fun load(force: Boolean = false) {
+    suspend fun load(force: Boolean = false): Boolean {
+        // a read under way may be another flight's: waited for, then this one's made (35 s at most: a read ends within the
+        // request's 30, and one whose page went away with it must not hold a print for good)
+        var waited = 0
+        while (loading && waited < 700) { kotlinx.coroutines.delay(50); waited++ }
         val q = query()
-        if (loading || (!force && set != null && loadedFor == q)) return
+        if (!force && set != null && loadedFor == q) return true
         loading = true
         try {
+            if (loadedFor != q) set = null
             val s = TargetPics.json("/api/targets/mission$q", TargetSet.serializer())
             if (s == null) error = "The BMS PC did not give the mission's targets (an older BMS Companion draws no target pictures)."
             else { set = s; loadedFor = q; error = null }
+            return s != null
         } finally { loading = false }
     }
 
@@ -287,9 +296,9 @@ object KneeboardTargets {
      * the PC. Null when it is ready; else the sentence saying why the half is left as it is.
      */
     suspend fun prepare(n: Int, side: Char): String? {
-        load(force = true)
+        val read = load(force = true)
         val head = "Page $n, ${KneeboardPages.knee(side)}, was left as it is"
-        val s = set ?: return "$head: ${error ?: "the BMS PC did not give the mission's targets."}"
+        val s = set?.takeIf { read } ?: return "$head: ${error ?: "the BMS PC did not give the mission's targets."}"
         val all = entries(s)
         if (all.isEmpty()) return "$head: " + (s.error ?: "the flight names no target that has a model (the picker's Add… puts one on the list).")
         val items = itemsFor(n, side, s)
@@ -443,12 +452,14 @@ internal fun ColumnScope.TargetPicker(p: KneeboardTargets.Picking, modifier: Mod
     val t = KneeboardTargets
     LaunchedEffect(p) {
         t.load(force = true)
+        // a target that is not on the list as it is now (another flight's, one removed since) is no choice
+        if (t.set != null) t.entries().map { it.id }.toSet().let { ids -> p.draft.removeAll { it !in ids } }
         // opened before the list was read: the half's own targets once it is
         if (p.draft.isEmpty()) p.draft.addAll(t.itemsFor(p.n, p.side).map { it.id })
     }
     val s = t.set
     val list = t.entries(s)
-    val alloc = t.allocation(s)
+    val alloc = t.allocation(s, "${p.n}${p.side}")
     val elsewhere = HashMap<String, String>()
     for ((h, ids) in alloc) if (h != "${p.n}${p.side}") for (id in ids) elsewhere.getOrPut(id) { h }
     val max = KneeboardTargets.PER_PAGE
@@ -561,7 +572,7 @@ internal fun ColumnScope.TargetPicker(p: KneeboardTargets.Picking, modifier: Mod
                 // what the half would take with no choice of its own
                 val saved = t.choices.remove("${p.n}${p.side}")
                 // (all of them on the other halves already: the mission's first ones again, not an empty half)
-                val d = t.allocation(s)["${p.n}${p.side}"]?.takeIf { it.isNotEmpty() } ?: t.defaultOrder(list).take(max).map { it.id }
+                val d = t.allocation(s, "${p.n}${p.side}")["${p.n}${p.side}"]?.takeIf { it.isNotEmpty() } ?: t.defaultOrder(list).take(max).map { it.id }
                 saved?.let { t.choices["${p.n}${p.side}"] = it }
                 p.draft.clear(); p.draft.addAll(d)
             }

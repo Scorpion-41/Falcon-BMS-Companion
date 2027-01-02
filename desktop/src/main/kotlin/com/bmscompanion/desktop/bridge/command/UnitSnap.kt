@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
  * references to those objects, still find them. Units are never snapshotted through a list (the unit list is held as
  * its elements only): an edit names every unit it changes.
  */
-internal class Snap private constructor(private val target: Any, private val values: Array<Any?>, private val fields: List<Field>) {
+internal class Snap private constructor(internal val target: Any, private val values: Array<Any?>, private val fields: List<Field>) {
     fun restore() {
         for ((i, f) in fields.withIndex()) {
             val v = values[i]
@@ -82,8 +82,9 @@ internal class Snap private constructor(private val target: Any, private val val
 /**
  * The unit editor's edits: [mutate] runs a change on the save's records and undoes it by putting back, in place,
  * everything it names in [UnitEdit.Scope] beforehand — the units it changes, the unit list when it adds or removes
- * one, the header's squadron rows, the pilots' part. Redo runs the change again on the state it first ran on, so it
- * gives the same result. A change that finds it cannot be done throws [Refused] with the sentence to show.
+ * one, the header's squadron rows, the pilots' part. Redo puts back, in place too, what the change had made: run again
+ * it would make new objects (an added flight, a cloned squadron), and the later edits waiting to be redone hold the
+ * first ones. A change that finds it cannot be done throws [Refused] with the sentence to show.
  */
 object UnitEdit {
     class Refused(why: String) : RuntimeException(why)
@@ -115,6 +116,13 @@ object UnitEdit {
             lists.asReversed().forEach { it.restore() }
             snaps.asReversed().forEach { it.restore() }
         }
+
+        /** Everything this change named as it is now (after it), to be put back in place by a redo. */
+        internal fun now(): () -> Unit {
+            val ls = lists.map { Snap.ofList(it.list) }
+            val ss = snaps.map { Snap.of(it.target) }
+            return { ls.forEach { it.restore() }; ss.forEach { it.restore() } }
+        }
     }
 
     /**
@@ -127,12 +135,27 @@ object UnitEdit {
             override val label = label
             override val parts = have
             private var scope: Scope? = null
+            private var complete = false
+            private var after: (() -> Unit)? = null
             override fun apply(doc: CommandSave) {
+                after?.let { again ->
+                    after = null
+                    try { again() } catch (e: Throwable) { scope?.restore(); throw e }
+                    return
+                }
                 val s = Scope(doc)
                 scope = s
+                complete = false
                 body(s)
+                complete = true
             }
-            override fun undo(doc: CommandSave) { scope?.restore(); scope = null }
+            override fun undo(doc: CommandSave) {
+                val s = scope ?: return
+                if (after != null) return // undone already
+                after = if (complete) s.now() else null
+                s.restore()
+                if (after == null) scope = null
+            }
         }
     }
 }

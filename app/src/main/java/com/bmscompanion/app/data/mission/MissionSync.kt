@@ -464,6 +464,9 @@ object MissionSync {
                 activated()
                 while (online) {
                     delay(POLL_MS)
+                    // an app nobody can see has nothing to take; what it changed itself still goes out
+                    if (!client.hasPending()) com.bmscompanion.app.data.AppVisible.await()
+                    if (!online) break
                     pollOnce()
                 }
             }

@@ -123,7 +123,8 @@ internal object LeftoversTest {
             val undo = req("POST", "/api/mission/source/undo", mapOf("at" to "${r?.at}")).first == 200
             val undone = String(cart.readBytes(), Charsets.ISO_8859_1)
             ok(undo && DtcEdits.between(after, undone).map { it.key }.toSet() == want &&
-                (lineA + pptA.take(1) + vip).all { e -> Leftovers.keys(undone)[e.section.uppercase() + "\u0000" + e.key.uppercase()]?.let { Leftovers.same(it, e.value!!) } == true },
+                (lineA + pptA.take(1) + vip).all { e -> val id = e.section.uppercase() + "\u0000" + e.key.uppercase() // as it stood before the clearing: the save gave it its ground elevation
+                    Leftovers.keys(undone)[id]?.let { u -> Leftovers.keys(before)[id]?.let { Leftovers.same(u, it) } } == true },
                 "Undo writes A's ${want.size} keys back exactly")
 
             // ---- 5. the same flight printed again; B's own key

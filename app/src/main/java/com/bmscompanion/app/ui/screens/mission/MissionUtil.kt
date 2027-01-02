@@ -346,11 +346,32 @@ data class SamSite(
  * drawn, so a site the campaign has not briefed stays off the map however plainly the feed reports it.
  */
 fun briefedSystems(mission: MissionData?, reference: List<com.bmscompanion.app.data.Threat>): Set<String> {
-    val said = mission?.briefing?.threats.orEmpty().flatMap { listOfNotNull(it.title) + it.lines }.joinToString(" ").lowercase()
-    if (said.isBlank()) return emptySet()
-    return reference.filter { t ->
-        (listOf(t.name) + t.aliases).any { it.length >= 3 && said.contains(it.lowercase()) }
-    }.map { it.id }.toSet()
+    return briefedGuides(mission?.briefing, reference).mapTo(HashSet()) { it.id }
+}
+
+/**
+ * The guide's entries of the systems the briefing's Threat Analysis names, in the order BMS printed them: each row's
+ * system ("SA-19 (2K22)", by [threatGuideEntry]), and in any other sentence an entry's name or alias as a word of its own
+ * (never "SA-1" inside "SA-19").
+ */
+fun briefedGuides(briefing: com.bmscompanion.app.data.mission.Briefing?, reference: List<com.bmscompanion.app.data.Threat>): List<com.bmscompanion.app.data.Threat> {
+    val out = ArrayList<com.bmscompanion.app.data.Threat>()
+    for (row in com.bmscompanion.app.data.mission.MissionPicture.briefedThreats(briefing)) threatGuideEntry(row.system, reference)?.let { out += it }
+    val said = briefing?.threats.orEmpty().flatMap { listOfNotNull(it.title) + it.lines }.joinToString("\n").lowercase()
+    fun named(label: String): Boolean {
+        val l = label.trim().lowercase()
+        if (l.length < 3) return false
+        var at = said.indexOf(l)
+        while (at >= 0) {
+            val before = said.getOrNull(at - 1)
+            val after = said.getOrNull(at + l.length)
+            if (before?.isLetterOrDigit() != true && after?.isLetterOrDigit() != true) return true
+            at = said.indexOf(l, at + 1)
+        }
+        return false
+    }
+    if (said.isNotBlank()) for (t in reference) if ((listOf(t.name) + t.aliases).any(::named)) out += t
+    return out.distinctBy { it.id }
 }
 
 fun samSites(contacts: List<com.bmscompanion.app.data.mission.Contact>, reference: List<com.bmscompanion.app.data.Threat>): List<SamSite> {

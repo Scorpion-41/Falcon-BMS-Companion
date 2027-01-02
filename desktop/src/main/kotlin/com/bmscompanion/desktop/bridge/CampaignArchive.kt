@@ -833,7 +833,7 @@ object CampaignArchive {
     }
 
     private val objCache = object : LinkedHashMap<String, ObjWalk?>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ObjWalk?>?) = size > 24
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ObjWalk?>?) = size > 6
     }
 
     /**
@@ -1162,6 +1162,7 @@ object CampaignArchive {
         val key = key(file) + "|" + tag + "|" + fields.sorted().joinToString(",")
         tableCache[key]?.let { return it }
         val out = HashMap<Int, Map<String, String>>()
+        val rows = TableRows()
         try {
             val text = file.readText(Charsets.UTF_8)
             val open = "<$tag Num=\""
@@ -1188,7 +1189,7 @@ object CampaignArchive {
                         }
                         j = text.indexOf('<', gt)
                     }
-                    out[num] = rec
+                    out[num] = rows.row(rec)
                 }
                 i = text.indexOf(open, recEnd)
             }
@@ -1282,7 +1283,14 @@ object CampaignArchive {
     }
 
     private val saveCache = object : LinkedHashMap<String, Save>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Save>?) = size > 48
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Save>?) = size > 8
+    }
+
+    /** Forgets what only saves reading a file again: the class tables' rows, the saves and the starts' objectives. */
+    fun forgetTables() {
+        tableCache.clear()
+        synchronized(saveCache) { saveCache.clear() }
+        synchronized(objCache) { objCache.clear() }
     }
 
     private fun parse(file: File, blob: ByteArray, size: Long, modified: Long, names: Names?, t0: Long): Save {

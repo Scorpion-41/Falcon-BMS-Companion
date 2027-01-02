@@ -164,8 +164,11 @@ object Theaters {
          * objectives (`.obj`) and no flights, so it can never be the mission being flown; it is told by its structure,
          * not by its name. Null when there is none.
          */
-        fun newestSave(t: Theater?, now: Long = System.currentTimeMillis()): File? =
-            saves(t, withTraining = false).firstOrNull { f -> now - f.lastModified() >= SETTLE_MS && !isStart(f) && !laidByUpdate(f) }
+        fun newestSave(t: Theater?, now: Long = System.currentTimeMillis()): File? = flownSaves(t, now).firstOrNull()
+
+        /** The saves [newestSave] picks from, newest first (looked at one by one as they are asked for). */
+        fun flownSaves(t: Theater?, now: Long = System.currentTimeMillis()): Sequence<File> =
+            saves(t, withTraining = false).asSequence().filter { f -> now - f.lastModified() >= SETTLE_MS && !isStart(f) && !laidByUpdate(f) }
 
         /**
          * One of BMS's own missions (`TE_BMS_*`, `TR_BMS_*`, `DF_BMS_*`) as an update laid it down: modified more than

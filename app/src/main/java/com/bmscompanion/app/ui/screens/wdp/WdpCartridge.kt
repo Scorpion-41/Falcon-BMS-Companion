@@ -111,6 +111,16 @@ object WdpCartridge {
      */
     var cardEntries: (() -> CardEntries?)? = null
 
+    /** Set by the DataCard: how many of its entries wait for the cartridge (`DataCardWiring.unsavedEntries`); reading it hands nothing over. */
+    var cardWaiting: (() -> Int)? = null
+
+    /**
+     * Set by the DataCard: the attack of a profile ("PopUp", "HADB", "TOSS") as its page has it now, and its mode, for the
+     * NAV OFFSETS tab's own profile buttons. WDP's three pages write their offsets into the DTC page as they are worked;
+     * here the tab asks for them when its button is pressed.
+     */
+    var attackOffsets: ((profile: String) -> Pair<Map<String, NavOffset>, Int>?)? = null
+
     /** A save's answer in WDP's message box. */
     fun answer(title: String, text: String) = WdpDialogs.message(title, text)
 }

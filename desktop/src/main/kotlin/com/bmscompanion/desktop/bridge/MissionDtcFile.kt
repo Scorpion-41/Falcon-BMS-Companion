@@ -23,7 +23,8 @@ import kotlin.math.hypot
  * the printed flight's own flight plan in the save ([fromSave], [shown]) when the save provably holds that flight —
  * what Planner mode's snapshot places — so both modes show the same steerpoints and tracks before 3D.
  *
- * **Which file.** The save is [Theaters.TheaterSet.newestSave] of the theater BMS is set to (settled, never a start).
+ * **Which file.** The save is [Theaters.TheaterSet.newestSave] of the theater BMS is set to (settled, never a start), or
+ * the newest of the few before it that holds the printed flight when that one does not ([flownSave]).
  * The mission file is named by that save's own campaign header (`SaveFile`, as WDP does: `campaigndir + SaveFile +
  * ".ini"`), not by the `[MISSION] title` inside it — `TE_BMS_03_F-16_DEAD.ini` is titled `TE_BMS_03_F-16_SEAD`.
  *
@@ -120,7 +121,7 @@ object MissionDtcFile {
     /** Forgets the cached verdict (a check that changes the settings between two looks). */
     @Synchronized
     fun forget() {
-        last = null; lastStamp = null; lookedAt = 0L
+        last = null; lastStamp = null; lookedAt = 0L; flown = null
     }
 
     @Synchronized
@@ -144,17 +145,39 @@ object MissionDtcFile {
         return v
     }
 
+    /** The save taken for the printed briefing ([flownSave]), with what it was worked out from. */
+    private var flown: Pair<String, File>? = null
+
+    /** How many of the newest saves are looked through for the printed flight. */
+    private const val FLOWN_LOOK = 8
+
+    /**
+     * The save BMS flies for the printed [briefing]: [newest], unless it does not hold the printed flight and one of the
+     * saves just before it does — a copy edited in the Command section, a TE saved in between or a squadron's save put
+     * into the folder is newer than the campaign being flown, and hid its route, threats and tracks. Only a briefing that
+     * names its flight three ways (callsign, package, flight number) is looked up so.
+     */
+    internal fun flownSave(set: Theaters.TheaterSet, t: Theaters.Theater, names: CampaignArchive.Names, briefing: Briefing?, newest: File): File {
+        val key = briefing?.let { CampaignFiles.briefKey(it.copy(origin = null), 0L) }
+        if (briefing == null || key?.packageId == null || key.flightId == null) return newest
+        return set.flownSaves(t).take(FLOWN_LOOK)
+            .firstOrNull { f -> safe(null) { briefedFlight(CampaignArchive.cached(f, names), briefing) } != null } ?: newest
+    }
+
     /** Works the verdict out again only when a file it depends on has changed. */
     private fun compute(): Verdict {
         val install = Bridge.install
         val set = Theaters.of(install) ?: return Verdict(reason = "No Falcon BMS folder is known on this PC.")
         val t = set.current(install.theater)
             ?: return Verdict(reason = "The theater Falcon BMS is set to (${install.theater ?: "none"}) is not in its theater list.")
-        val file = set.newestSave(t) ?: return Verdict(theater = t.name, reason = "${t.name} has no campaign or TE save yet.")
+        val newest = set.newestSave(t) ?: return Verdict(theater = t.name, reason = "${t.name} has no campaign or TE save yet.")
         val names = CampaignArchive.names(set, t)
+        val briefing = Bridge.currentBriefing()
+        val asked = listOf(CampaignArchive.key(newest), Bridge.briefingModified.toString(), names.key).joinToString("#")
+        val file = flown?.takeIf { it.first == asked && it.second.isFile }?.second
+            ?: flownSave(set, t, names, briefing, newest).also { flown = asked to it }
         val save = CampaignArchive.cached(file, names)
         val ini = iniFor(save)
-        val briefing = Bridge.currentBriefing()
         val stamp = listOf(t.name, CampaignArchive.key(file), ini?.let(CampaignArchive::key) ?: "-", Bridge.briefingModified.toString(), names.key).joinToString("#")
         last?.let { if (stamp == lastStamp) return it }
         lastStamp = stamp

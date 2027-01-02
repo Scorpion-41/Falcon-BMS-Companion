@@ -232,7 +232,12 @@ data class BridgeSettings(
             file.parentFile.mkdirs()
             val tmp = File(file.parentFile, "bridge-settings.json.tmp")
             tmp.writeText(json.encodeToString(serializer(), this))
-            if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+            // over the old one in one step: deleting it first left a moment with no settings at all
+            try {
+                java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
         }.onFailure { BridgeLog.warn("Settings save failed: ${it.message}") }
     }
 }

@@ -66,7 +66,7 @@ The server page is one light page for a PC that serves your devices. The full ap
 | [[IS FALCON BMS ON ANOTHER PC?]] | [[USE THIS PC AS A CLIENT]] turns this PC into a client of another BMS PC. |
 | [[ACTIVITY]] | Devices seen in the last two minutes, and the recent log. |
 | [[GRAPHICS]] | The renderer and [[Go easy on this machine]], for older graphics hardware ({{ref:graphics}}). |
-| [[START-UP AND CLOSING]] | Keep running in the tray when the window closes, Start with Windows, Start minimized, and [[EXIT]] ({{ref:pcprogram}}). |
+| [[START-UP AND CLOSING]] | Keep running in the tray when the window closes, Start with Windows, Start minimized, Close when I enter 3D, and [[EXIT]] ({{ref:pcprogram}}). |
 
 Its last keys are [[HIDE TO TRAY]] (or [[CLOSE]]), which puts the window away, and [[EXIT]], which ends the program. The same settings are in the full app's **Setup** section ({{ref:setup}}).
 

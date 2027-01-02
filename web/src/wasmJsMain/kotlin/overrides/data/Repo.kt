@@ -33,39 +33,62 @@ object Repo {
     val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true; explicitNulls = false }
     private val cache = HashMap<String, Deferred<Any?>>()
 
+    /** when each of [cache]'s entries was last asked for, for [sweep] */
+    private val used = HashMap<String, Long>()
+
+    /**
+     * Forgets the data nobody asked for in the last [idleMs] (the aircraft list, the encyclopedia, the fields' ground
+     * charts …): it is read again, in a fraction of a second, when a page wants it. A page on screen keeps what it holds.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun sweep(idleMs: Long = 180_000L) {
+        val now = com.bmscompanion.web.nowMillis().toLong()
+        for (k in cache.keys.toList()) {
+            if (k in SMALL || k.startsWith("mergedIndex")) continue
+            if (cache[k]?.isCompleted == true && now - (used[k] ?: 0L) >= idleMs) { cache.remove(k); used.remove(k) }
+        }
+    }
+
+    /** kept whatever happens: a few kilobytes every page reads */
+    private val SMALL = setOf("data/index.json", "photoCredits")
+
     fun init() {
         loadPrefs()
         _favorites.value = getStringSet("favorites")
         selectedTheater.value = getString("theater") ?: "korea-kto"
         followBms.value = getInt("theater_follow", 1) != 0
-        // warm up the most used datasets in background
+        MemoryCare.onTrim("data") { sweep(0L) }
+        MemoryCare.onTrim("pictures") { trimBitmaps() }
         scope.async {
             // Airfield/map pickers only offer main theaters; migrate an old add-on selection to its main theater.
             val idx = index()
             val cur = idx.theaters.firstOrNull { it.id == selectedTheater.value }
             if (cur != null && !cur.listed) cur.mainTheater?.let { m -> migratePin(m) }
-            aircraft(); weapons()
         }
     }
 
     private suspend fun open(path: String): String = httpText("/assets/$path", timeoutMs = 120_000)
 
     private inline fun <reified T> load(path: String): Deferred<T?> {
+        used[path] = com.bmscompanion.web.nowMillis().toLong()
         @Suppress("UNCHECKED_CAST")
         return cache.getOrPut(path) {
             scope.async {
                 runCatching {
                     json.decodeFromString(serializer<T>(), open(path))
-                }.onFailure { println("Repo: load $path failed: $it") }.getOrNull()
+                }.onFailure { println("Repo: load $path failed: $it")
+                    // asked again the next time (the link dropped for a moment), unless the PC said there is no such file
+                    if ((it as? com.bmscompanion.web.HttpException)?.status != 404) cache.remove(path)
+                }.getOrNull()
             }
         } as Deferred<T?>
     }
 
     suspend fun index(): DataIndex = load<DataIndex>("data/index.json").await() ?: DataIndex()
     // BMS's empty slots ("*free", "--Free Slot--") never reach a list: `Placeholders` in Models.kt
-    suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList") { Placeholders.aircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty()) }
-    suspend fun weapons(): List<Weapon> = mapCache("weaponList") { Placeholders.weapons(load<List<Weapon>>("data/weapons.json").await().orEmpty()) }
-    suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList") { Placeholders.named(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty()) { it.name } }
+    suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList") { Compact.aircraft(Placeholders.aircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty())).also { cache.remove("data/aircraft.json") } }
+    suspend fun weapons(): List<Weapon> = mapCache("weaponList") { Compact.weapons(Placeholders.weapons(load<List<Weapon>>("data/weapons.json").await().orEmpty())).also { cache.remove("data/weapons.json") } }
+    suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList") { Compact.encyclopedia(Placeholders.named(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty()) { it.name }).also { cache.remove("data/encyclopedia.json") } }
     /** An airport set, its radios, TACAN and ILS laid over with the PC's `Stations+Ils.dat` while the PC answers ([com.bmscompanion.app.data.mission.LiveStations]). */
     suspend fun airportSet(id: String): AirportSet =
         com.bmscompanion.app.data.mission.LiveStations.apply(id, load<AirportSet>("data/airports/$id.json").await() ?: AirportSet())
@@ -110,8 +133,13 @@ object Repo {
     suspend fun mainTheaters(): List<Theater> = index().theaters.filter { it.listed }
 
     @Suppress("UNCHECKED_CAST")
-    private suspend fun <T> mapCache(key: String, build: suspend () -> T): T =
-        (cache.getOrPut(key) { scope.async { build() } } as Deferred<T>).await()
+    private suspend fun <T> mapCache(key: String, build: suspend () -> T): T {
+        used[key] = com.bmscompanion.web.nowMillis().toLong()
+        val made = (cache.getOrPut(key) { scope.async { build() } } as Deferred<T>).await()
+        // nothing came (the PC was away): not kept, or the list would stay empty until the page is loaded again
+        if ((made as? Collection<*>)?.isEmpty() == true || (made as? Map<*, *>)?.isEmpty() == true) cache.remove(key)
+        return made
+    }
 
     /** Theater display name lookup (synchronous after index loaded). */
     suspend fun theaterNames(): Map<String, String> = index().theaters.associate { it.id to it.name }
@@ -131,9 +159,10 @@ object Repo {
      * which are Falcas’s own formats and parsed by the ported code rather than by the JSON serializer.
      */
     suspend fun text(path: String): String? {
+        used["text:$path"] = com.bmscompanion.web.nowMillis().toLong()
         @Suppress("UNCHECKED_CAST")
         val d = cache.getOrPut("text:$path") {
-            scope.async { runCatching { open(path) }.getOrNull() }
+            scope.async { runCatching { open(path) }.onFailure { cache.remove("text:$path") }.getOrNull() }
         } as Deferred<String?>
         return d.await()
     }
@@ -189,8 +218,12 @@ object Repo {
             s.canvas.drawImageRect(full, Rect.makeWH(w.toFloat(), h.toFloat()))
             s.makeImageSnapshot().also { s.close(); full.close() }
         } else full
-        Bitmap(img.toComposeImageBitmap())
+        // the copy is the picture from here on; its source is given back now, not at some later collection
+        Bitmap(img.toComposeImageBitmap().also { img.close() })
     }.getOrNull()
+
+    /** Drops the pictures kept for later (a page on screen keeps its own). */
+    fun trimBitmaps() { bitmaps.clear(); bitmapBytes = 0L }
 
     fun tacrefImagePath(pic: String?) = pic?.let { "img/tacref/${it.lowercase()}.webp" }
 

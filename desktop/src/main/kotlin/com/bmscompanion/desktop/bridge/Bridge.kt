@@ -69,7 +69,7 @@ object Bridge {
                 snapshot().live.navPoints.filter { it.type == "WP" && (it.x != 0.0 || it.y != 0.0) }.map { it.x to it.y }
             }
         if (own.isEmpty()) return emptyList()
-        val routes = PlannedRoutes.current(install, install.theater, own)
+        val (routes, source) = PlannedRoutes.believed(install, install.theater, own, runCatching { MissionDtcFile.verdict().save }.getOrNull())
         if (routes.isEmpty()) return emptyList()
         // the tanker and the AWACS your flight was given, as the sim itself names them; before 3D, the package's own
         // from the save that provably holds the printed flight (MissionGrounds), as the Planner's Map page has them
@@ -78,7 +78,6 @@ object Bridge {
             .ifEmpty { runCatching { MissionGrounds.assigned() }.getOrDefault(emptyList()) }
         // only the flight's own side's tankers and AWACS (1.4.0): the save holds the enemy's too
         val tracks = tracksFrom(routes, own, assigned)
-        val source = runCatching { PlannedRoutes.sourceFor(install, install.theater) }.getOrNull()
         val set = install.baseDir?.let { runCatching { Theaters.at(File(it)) }.getOrNull() }
         return SupportSide.filter(tracks, source?.file, set, source?.theater, own)
     }
@@ -245,7 +244,9 @@ object Bridge {
         val s = _settings.value
         install.refresh(s.BmsDirOverride)
         startTacview(s)
-        synchronized(filesLock) { briefing = null; dtc = null; briefingMtime = 0; dtcMtime = 0; printedPending = false }
+        // the files are read again, but a briefing read already is no new PRINT (it was one up to 1.5.1: any change of
+        // the settings had the briefing pages written over whatever the page held); a PRINT not yet acted on stays one
+        synchronized(filesLock) { if (briefingMtime != 0L) briefingSeen = briefingMtime; briefing = null; dtc = null; briefingMtime = 0; dtcMtime = 0 }
         MissionDtcFile.forget()
         _ticks.value++
     }
@@ -274,6 +275,7 @@ object Bridge {
 
     private fun tick() {
         runCatching {
+            com.bmscompanion.desktop.bridge.hangar.HangarRoutes.idle()
             if (++tickCount % 10 == 0) { install.refresh(_settings.value.BmsDirOverride); startTacview(_settings.value) }
             refreshFiles()
             // the radio subtitles in BMS's debug log, while BMS runs (nothing at all without one: RadioLog)
@@ -284,6 +286,7 @@ object Bridge {
             val printed = synchronized(filesLock) { printedPending.also { printedPending = false } }
             // a PRINT of another flight is a new mission in BMS briefing mode: what the Planner saved into the cartridge
             // for an earlier flight is cleared by itself (ModeSwitchReset.newMission; never the printed flight's)
+            if (printed) KneeboardPrint.printedFirst()
             if (printed && !MissionSource.wdp) ModeSwitchReset.printed()
             val s = _settings.value
             if (printed || tickCount % 5 == 0) MissionNight.look(printed)
@@ -403,6 +406,9 @@ object Bridge {
     private var briefingFile: String? = null
     /** the briefing found where this program first looked: an old one, not a PRINT (kept while it cannot be read) */
     private var briefingOld = false
+
+    /** the file time of the briefing read before the settings changed: read again at that time it is no new PRINT */
+    private var briefingSeen = 0L
     private var dtc: Dtc? = null
     private var dtcMtime = 0L
 
@@ -485,6 +491,30 @@ object Bridge {
         )
     }
 
+    /**
+     * Whose store is whose, where the printed ORDNANCE table does not say: BMS prints one line per store type and leaves
+     * an aircraft's column out (not blank) once it has no more of them, so a wingman with more kinds than the lead had
+     * his last ones read as the lead's. When the aircraft differ, the save's own loadouts of the printed flight are taken
+     * — only if they hold exactly the stores the briefing prints for the flight.
+     */
+    private fun savedLoads(b: com.bmscompanion.app.data.mission.Briefing): com.bmscompanion.app.data.mission.Briefing {
+        val printed = b.ordnance.singleOrNull() ?: return b
+        if (printed.aircraft.size < 2 || printed.aircraft.map { it.stores }.distinct().size < 2) return b
+        return runCatching {
+            val set = Theaters.of(install) ?: return b
+            val t = set.current(install.theater)
+            val save = set.newestSave(t)?.let { newest ->
+                val names = CampaignArchive.names(set, t)
+                CampaignArchive.cached(if (t == null) newest else MissionDtcFile.flownSave(set, t, names, b, newest), names.takeIf { it.error == null })
+            } ?: return b
+            val saved = CampaignFiles.ordnance(save, MissionDtcFile.briefedFlight(save, b) ?: return b) ?: return b
+            // (the gun left out: the save counts 51 rounds where the briefing prints 510)
+            fun all(f: com.bmscompanion.app.data.mission.OrdnanceFlight) = f.aircraft.flatMap { it.stores }.filterNot { CampaignFiles.isGun(it.name) }.groupBy { it.name.trim().lowercase() }.mapValues { (_, s) -> s.sumOf { it.qty } }
+            if (saved.aircraft.size != printed.aircraft.size || all(saved) != all(printed)) return b
+            b.copy(ordnance = listOf(printed.copy(aircraft = printed.aircraft.mapIndexed { i, a -> a.copy(stores = a.stores.filter { CampaignFiles.isGun(it.name) } + saved.aircraft[i].stores.filterNot { CampaignFiles.isGun(it.name) }) })))
+        }.getOrDefault(b)
+    }
+
     /** Reloads briefing.txt and <callsign>.ini when their timestamps change. Returns true when a new briefing was printed. */
     private fun refreshFiles(): Boolean = synchronized(filesLock) {
         var printed = false
@@ -492,14 +522,15 @@ object Bridge {
         val bm = bp?.let(::File)?.takeIf { it.isFile }?.lastModified() ?: 0L
         if (bm != briefingMtime || bp != briefingFile) {
             // a file that appears where there was none is a PRINT; only what lay there at the first look is not
-            if (bp != briefingFile) briefingOld = true
+            if (bp != briefingFile || bm != 0L && bm == briefingSeen) briefingOld = true
+            briefingSeen = 0L
             if (bm == 0L) briefingOld = false
             briefingFile = bp
             briefingMtime = bm
             briefing = null
             if (bm > 0) {
                 runCatching {
-                    briefing = BriefingParser.parse(readShared(File(bp!!)))
+                    briefing = savedLoads(BriefingParser.parse(readShared(File(bp!!))))
                     BridgeLog.info("Briefing loaded (${briefing?.generated})")
                     if (!briefingOld) { printed = true; printedPending = true }
                     briefingOld = false
@@ -588,9 +619,64 @@ object Bridge {
     /** A made-up feed in place of the Tacview client's, for `--hostiletest` only (HostileTest); null in the pilot's program. */
     @Volatile internal var feedForCheck: (() -> com.bmscompanion.app.data.mission.Contacts)? = null
 
+    /** The jet's figures as they are now (the PC's own window takes them as they are; `/api/live` writes them out). */
+    fun liveNow(): Live = snapshot().let { sm -> if (sm.available) sm.live else Live(t = System.currentTimeMillis()) }
+
+    /**
+     * The contacts as they may be shown: a hostile air defence leaves only when it is a site the mission knows
+     * ([KnownSams]): the feed streams them all; and no other hostile contact leaves at all unless the pilot turned them on
+     * (ShowHostiles, [com.bmscompanion.app.data.mission.HostileContacts]).
+     */
+    fun contactsNow(): com.bmscompanion.app.data.mission.Contacts = snapshot().let { sm ->
+        contactsFor(feedForCheck?.invoke() ?: tacview.snapshot(if (sm.flying) sm.live.x else null, if (sm.flying) sm.live.y else null))
+    }
+
+    // the answers every device and board asks for several times a second, written out once for all that ask in the same moment
+    private val liveLock = Any()
+    private var liveFor: BmsSnapshot? = null
+    private var liveAnswer: ApiResponse? = null
+    private fun liveAnswer(): ApiResponse {
+        val sm = snapshot()
+        if (!sm.available) return encode(Live.serializer(), Live(t = System.currentTimeMillis()))
+        synchronized(liveLock) {
+            liveAnswer?.let { if (liveFor === sm) return it }
+            return encode(Live.serializer(), sm.live).also { liveFor = sm; liveAnswer = it }
+        }
+    }
+
+    private val contactsLock = Any()
+    private var contactsAt = 0L
+    private var contactsWith: Any? = null
+    private var contactsAnswer: ApiResponse? = null
+    private fun contactsAnswer(): ApiResponse {
+        val serializer = com.bmscompanion.app.data.mission.Contacts.serializer()
+        if (feedForCheck != null || multiplayerForCheck != null) return encode(serializer, contactsNow())
+        val with = _settings.value.ShowHostiles && !multiplayer()
+        synchronized(contactsLock) {
+            val now = System.currentTimeMillis()
+            contactsAnswer?.let { if (now - contactsAt in 0..200 && contactsWith == with) return it }
+            return encode(serializer, contactsNow()).also { contactsAt = now; contactsWith = with; contactsAnswer = it }
+        }
+    }
+
+    /** What `/api/info` says of the folders on disk: looked at every three seconds at most, whoever asks. */
+    private class OnDisk(val key: List<Any?>, val at: Long, val media: com.bmscompanion.app.data.mission.MediaInfo,
+        val acmi: com.bmscompanion.app.data.mission.AcmiInfo, val kneeboard: com.bmscompanion.app.data.mission.KneeboardInfo)
+    @Volatile private var onDisk: OnDisk? = null
+    private fun onDisk(s: BridgeSettings): OnDisk {
+        val pictures = picturesDir; val recordings = acmiDir
+        val key = listOf(pictures, recordings, s.KneeboardExporterDir, install.baseDir, briefingMtime)
+        onDisk?.let { if (System.currentTimeMillis() - it.at in 0..3_000 && it.key == key) return it }
+        return OnDisk(key, System.currentTimeMillis(), shots.info(pictures), acmi.info(recordings), kneeboard.status(s, install, briefingMtime)).also { onDisk = it }
+    }
+
+    /** The folders are looked at afresh at the next `/api/info` (screenshots or recordings deleted from a device). */
+    internal fun diskChanged() { onDisk = null }
+
     fun info(): BridgeInfo {
         val sm = snapshot()
         val s = _settings.value
+        val disk = onDisk(s)
         return BridgeInfo(
             app = "BMS Companion",
             version = AppInfo.version,
@@ -624,9 +710,9 @@ object Bridge {
                 available = briefing != null, modified = briefingMtime, generated = briefing?.generated, dtcModified = dtcMtime,
                 planModified = MissionSource.stamp, routeModified = MissionDtcFile.modified,
             ),
-            media = shots.info(picturesDir),
-            acmi = acmi.info(acmiDir),
-            kneeboard = kneeboard.status(s, install, briefingMtime).copy(runSuspended = MissionSource.suspended),
+            media = disk.media,
+            acmi = disk.acmi,
+            kneeboard = disk.kneeboard.copy(runSuspended = MissionSource.suspended),
             pages = PagesStatus(
                 configured = install.baseDir != null, autoOnPrint = s.PagesOnPrint, running = PageMaker.running, lastRun = PageMaker.lastRun,
                 suspended = MissionSource.suspended,
@@ -732,17 +818,8 @@ object Bridge {
         }
         return when (req.method to path) {
             "GET" to "/api/info" -> encode(BridgeInfo.serializer(), info())
-            "GET" to "/api/live" ->
-                snapshot().let { sm -> encode(Live.serializer(), if (sm.available) sm.live else Live(t = System.currentTimeMillis())) }
-            "GET" to "/api/contacts" ->
-                snapshot().let { sm ->
-                    // a hostile air defence leaves only when it is a site the mission knows (KnownSams): the feed streams them all;
-                    // and no other hostile contact leaves at all unless the pilot turned them on (ShowHostiles, HostileContacts)
-                    encode(
-                        com.bmscompanion.app.data.mission.Contacts.serializer(),
-                        contactsFor(feedForCheck?.invoke() ?: tacview.snapshot(if (sm.flying) sm.live.x else null, if (sm.flying) sm.live.y else null)),
-                    )
-                }
+            "GET" to "/api/live" -> liveAnswer()
+            "GET" to "/api/contacts" -> contactsAnswer()
             // Hostile contacts from the live feed on or off, from any device's Setup page (off by default; HostileContacts)
             "POST" to "/api/contacts/hostiles" -> {
                 val on = req.query["on"]?.let { it == "1" || it.equals("true", true) }
@@ -877,7 +954,7 @@ object Bridge {
                 }.getOrNull()
                 if (cfg == null) ApiResponse.json("""{"error":"that is not a board configuration"}""", 400)
                 else {
-                    update { it.copy(Boards = cfg) }
+                    update(reapply = false) { it.copy(Boards = cfg) }
                     encode(com.bmscompanion.app.data.mission.BoardConfig.serializer(), cfg)
                 }
             }
@@ -1150,6 +1227,7 @@ object Bridge {
             // pilot asks: the files go to the Recycle Bin, where a flight somebody did want is still recoverable.
             "POST" to "/api/acmi/clear" -> {
                 val (gone, bytes) = acmi.clear(acmiDir)
+                diskChanged()
                 ApiResponse.json("""{"deleted":$gone,"bytes":$bytes}""")
             }
             // ---- Falcon BMS's own config files ----
@@ -1209,7 +1287,7 @@ object Bridge {
                 val names = ArrayList<String>()
                 if (req.body.isNotEmpty()) runCatching { names += json.decodeFromString(ListSerializer(String.serializer()), req.body.toString(Charsets.UTF_8)) }
                 req.query["name"]?.let { names += it }
-                ApiResponse.json("""{"deleted":${shots.delete(picturesDir, names)}}""")
+                ApiResponse.json("""{"deleted":${shots.delete(picturesDir, names).also { diskChanged() }}}""")
             }
             else -> ApiResponse.notFound()
         }

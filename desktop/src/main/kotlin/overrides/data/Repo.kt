@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.serializer
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
@@ -35,18 +36,37 @@ object Repo {
     val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true; explicitNulls = false }
     private val cache = ConcurrentHashMap<String, Deferred<Any?>>()
 
+    /** when each of [cache]'s entries was last asked for, for [sweep] */
+    private val used = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Forgets the data nobody asked for in the last [idleMs] (the aircraft list, the encyclopedia, the fields' ground
+     * charts …): it is read again, in a fraction of a second, when a page wants it. A page on screen keeps what it holds.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun sweep(idleMs: Long = 180_000L) {
+        val now = System.currentTimeMillis()
+        for (k in cache.keys.toList()) {
+            if (k in SMALL || k.startsWith("mergedIndex")) continue
+            if (cache[k]?.isCompleted == true && now - (used[k] ?: 0L) >= idleMs) { cache.remove(k); used.remove(k) }
+        }
+    }
+
+    /** kept whatever happens: a few kilobytes every page reads */
+    private val SMALL = setOf("data/index.json", "photoCredits")
+
     fun init() {
         loadPrefs()
         _favorites.value = getStringSet("favorites")
         selectedTheater.value = getString("theater") ?: "korea-kto"
         followBms.value = getInt("theater_follow", 1) != 0
-        // warm up the most used datasets in background
+        MemoryCare.onTrim("data") { sweep(0L) }
+        MemoryCare.onTrim("pictures") { trimBitmaps() }
         scope.async {
             // Airfield/map pickers only offer main theaters; migrate an old add-on selection to its main theater.
             val idx = index()
             val cur = idx.theaters.firstOrNull { it.id == selectedTheater.value }
             if (cur != null && !cur.listed) cur.mainTheater?.let { m -> withContext(Dispatchers.Main) { migratePin(m) } }
-            aircraft(); weapons()
         }
     }
 
@@ -72,6 +92,7 @@ object Repo {
         val keys = listOf("data/index.json", "data/aircraft.json", "data/weapons.json", "data/encyclopedia.json",
             "aircraftList", "weaponList", "encyList", "weaponMap", "aircraftMap", "encyMap", "mergedIndex")
         keys.forEach { cache.remove(it) }
+        com.bmscompanion.desktop.bridge.CampaignFiles.forgetAirports()
         // every file an import may have given (not on the classpath) is read again: a re-import or Remove changes it
         cache.keys.filter { (it.startsWith("data/") && Repo::class.java.classLoader.getResource(it) == null) || it.contains('@') }.forEach { cache.remove(it) }
         // a file an earlier read found missing (null) is asked for again
@@ -80,11 +101,14 @@ object Repo {
     }
 
     private inline fun <reified T> load(path: String): Deferred<T?> {
+        used[path] = System.currentTimeMillis()
         @Suppress("UNCHECKED_CAST")
         return cache.getOrPut(path) {
             scope.async {
                 runCatching {
-                    open(path).use { stream -> json.decodeFromString(serializer<T>(), stream.readBytes().decodeToString()) }
+                    // read as it is decoded: a 7 MB file is never in memory whole, twice over
+                    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+                    open(path).buffered().use { stream -> json.decodeFromStream(serializer<T>(), stream) }
                 }.onFailure { System.err.println("Repo: load $path failed: $it") }.getOrNull()
             }
         } as Deferred<T?>
@@ -102,13 +126,13 @@ object Repo {
     // the imported theaters' rows are laid over the bundled ones (ImportedData)
     private fun importedCatalog() = runCatching { com.bmscompanion.desktop.importer.ImportedTheaters.catalog() }.getOrNull()
     suspend fun aircraft(): List<Aircraft> = mapCache("aircraftList@" + importedKey()) {
-        Placeholders.aircraft(ImportedData.mergeAircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty(), importedCatalog()?.aircraft.orEmpty()))
+        Compact.aircraft(Placeholders.aircraft(ImportedData.mergeAircraft(load<List<Aircraft>>("data/aircraft.json").await().orEmpty(), importedCatalog()?.aircraft.orEmpty()))).also { cache.remove("data/aircraft.json") }
     }
     suspend fun weapons(): List<Weapon> = mapCache("weaponList@" + importedKey()) {
-        Placeholders.weapons(ImportedData.mergeWeapons(load<List<Weapon>>("data/weapons.json").await().orEmpty(), importedCatalog()?.weapons.orEmpty()))
+        Compact.weapons(Placeholders.weapons(ImportedData.mergeWeapons(load<List<Weapon>>("data/weapons.json").await().orEmpty(), importedCatalog()?.weapons.orEmpty()))).also { cache.remove("data/weapons.json") }
     }
     suspend fun encyclopedia(): List<EncyEntry> = mapCache("encyList@" + importedKey()) {
-        Placeholders.named(ImportedData.mergeEncyclopedia(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty(), importedCatalog()?.encyclopedia.orEmpty())) { it.name }
+        Compact.encyclopedia(Placeholders.named(ImportedData.mergeEncyclopedia(load<List<EncyEntry>>("data/encyclopedia.json").await().orEmpty(), importedCatalog()?.encyclopedia.orEmpty())) { it.name }).also { cache.remove("data/encyclopedia.json") }
     }
     /** An airport set, its radios, TACAN and ILS laid over with the PC's `Stations+Ils.dat` while the PC answers ([com.bmscompanion.app.data.mission.LiveStations]). */
     suspend fun airportSet(id: String): AirportSet =
@@ -172,8 +196,10 @@ object Repo {
     suspend fun mainTheaters(): List<Theater> = index().theaters.filter { it.listed }
 
     @Suppress("UNCHECKED_CAST")
-    private suspend fun <T> mapCache(key: String, build: suspend () -> T): T =
-        (cache.getOrPut(key) { scope.async { build() } } as Deferred<T>).await()
+    private suspend fun <T> mapCache(key: String, build: suspend () -> T): T {
+        used[key] = System.currentTimeMillis()
+        return (cache.getOrPut(key) { scope.async { build() } } as Deferred<T>).await()
+    }
 
     /** Theater display name lookup (synchronous after index loaded). */
     suspend fun theaterNames(): Map<String, String> = index().theaters.associate { it.id to it.name }
@@ -193,6 +219,7 @@ object Repo {
      * which are Falcas’s own formats and parsed by the ported code rather than by the JSON serializer.
      */
     suspend fun text(path: String): String? {
+        used["text:$path"] = System.currentTimeMillis()
         @Suppress("UNCHECKED_CAST")
         val d = cache.getOrPut("text:$path") {
             scope.async { runCatching { open(path).use { it.readBytes().decodeToString() } }.getOrNull() }
@@ -224,7 +251,8 @@ object Repo {
                         s.makeImageSnapshot()
                     }.also { full.close() }
                 } else full
-                Bitmap(img.toComposeImageBitmap())
+                // the copy is the picture from here on; its source is given back now, not at some later collection
+                Bitmap(img.toComposeImageBitmap().also { img.close() })
             }.getOrNull()?.also { b ->
                 synchronized(bitmaps) {
                     bitmaps.put(key, b)?.let { bitmapBytes -= it.byteCount }
@@ -250,9 +278,12 @@ object Repo {
                 val h = (full.height / sample).coerceAtLeast(1)
                 Surface.makeRasterN32Premul(w, h).use { s -> s.canvas.drawImageRect(full, Rect.makeWH(w.toFloat(), h.toFloat())); s.makeImageSnapshot() }.also { full.close() }
             } else full
-            Bitmap(img.toComposeImageBitmap())
+            Bitmap(img.toComposeImageBitmap().also { img.close() })
         }.getOrNull()
     }
+
+    /** Drops the pictures kept for later (a page on screen keeps its own). */
+    fun trimBitmaps() = synchronized(bitmaps) { bitmaps.clear(); bitmapBytes = 0L }
 
     fun tacrefImagePath(pic: String?) = pic?.let { "img/tacref/${it.lowercase()}.webp" }
 

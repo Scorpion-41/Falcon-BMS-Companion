@@ -108,6 +108,9 @@ object ClassTablesMore {
     private val tablesCache = ConcurrentHashMap<String, Tables>()
     private val fileCache = ConcurrentHashMap<String, Map<Int, Rec>>()
 
+    /** Forgets the files read (read again when asked for; an open file keeps the records it holds). */
+    fun forget() { fileCache.clear() }
+
     fun forTheater(set: Theaters.TheaterSet?, theater: Theaters.Theater?): Tables {
         val key = (set?.root?.absolutePath ?: "-") + "|" + (theater?.name ?: "-")
         return tablesCache.getOrPut(key) { Tables(set, theater) }
@@ -118,6 +121,7 @@ object ClassTablesMore {
         val key = CampaignArchive.key(file) + "|" + tag
         fileCache[key]?.let { return it }
         val out = HashMap<Int, Rec>()
+        val rows = com.bmscompanion.desktop.bridge.TableRows()
         try {
             val text = file.readText(Charsets.UTF_8)
             val open = "<$tag Num=\""
@@ -142,7 +146,7 @@ object ClassTablesMore {
                         }
                         j = text.indexOf('<', gt)
                     }
-                    out[num] = Rec(num, f)
+                    out[num] = Rec(num, rows.row(f))
                 }
                 i = text.indexOf(open, end)
             }

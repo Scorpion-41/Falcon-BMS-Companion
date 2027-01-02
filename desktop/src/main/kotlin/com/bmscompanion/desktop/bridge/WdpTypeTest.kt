@@ -665,6 +665,8 @@ internal object WdpTypeTest {
                 val reveals = listOf<String?>(null) + REVEAL[p].orEmpty()
                 for (reveal in reveals) {
                     if (reveal != null) edt { w.onClick(reveal) }
+                    // (without a mission a reveal may answer with a message box, which would take the next press)
+                    edt { WdpDialogs.stack.clear() }
                     d.settle(8, 30)
                     d.settle(2)
                     val where = p.label + (tab?.let { "/" + it.removePrefix("tab") } ?: "")

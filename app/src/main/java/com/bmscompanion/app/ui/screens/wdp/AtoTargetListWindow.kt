@@ -121,7 +121,8 @@ private fun ColumnScope.AtoTargetListBody() {
         if (linked) looked = true
     }
     // read the save again every time the page is shown: BMS writes a save over the same name
-    LaunchedEffect(linked, ref) { val r = ref; if (linked && r != null) s.load(r) }
+    // (and again when the Planner's flight, whose side the list is for, is another)
+    LaunchedEffect(linked, ref, planned, PlannerMissionState.flight) { val r = ref; if (linked && r != null) s.load(r) }
 
     if (!linked) {
         Text(

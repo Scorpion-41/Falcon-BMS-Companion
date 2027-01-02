@@ -23,6 +23,7 @@ fun IcpKeypadListener(onPress: (String) -> Unit): Boolean {
         if (!on) return@LaunchedEffect
         var since = -1L
         while (true) {
+            com.bmscompanion.app.data.AppVisible.await()
             val v = MissionLink.icpKeys(since, watch = true).value
             if (v != null) {
                 if (since >= 0) v.presses.forEach { handler(it.key) }
