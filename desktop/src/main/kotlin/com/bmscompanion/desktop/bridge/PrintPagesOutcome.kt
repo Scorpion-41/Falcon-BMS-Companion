@@ -396,7 +396,7 @@ object PrintPagesOutcome {
                 check(captures.size == ORDER.size && captures.all { it.first == 1024 && it.second == 1536 }, "${ORDER.size} halves drawn at 1024 x 1536", captures.joinToString { "${it.first}x${it.second}" })
                 val shaAfter = shaTree(root)
                 val changed = (shaBefore.keys + shaAfter.keys).filter { shaBefore[it] != shaAfter[it] }.sorted()
-                check(changed.map { it.substringAfterLast('/') }.sorted() == files.sorted(), "only those files changed in the copy, and nothing new appeared", changed.joinToString())
+                check(changed.map { it.substringAfterLast('/') }.sorted() == here.all.flatMap { p -> pages.mapNotNull { n -> p.page(n)?.takeIf { it.isFile }?.name } }.sorted(), "only those files changed in the copy, and nothing new appeared", changed.joinToString())
                 for ((i, pr) in plan.withIndex()) {
                     val (n, side, kind) = pr
                     val f = here.page(n) ?: continue

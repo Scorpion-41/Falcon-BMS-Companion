@@ -483,8 +483,8 @@ and the others still come back. Added in 1.3.8 (additive; older PCs answer 404 a
 
 ### The briefing pages (`/api/pages/…`, 1.5.1)
 Two pages of the cockpit kneeboard the PC draws from the printed briefing and the cartridge, **Package & comms** and
-**Steerpoints & weather** (`PageMaker.kt`, drawn by the shared `BriefSheets`/`BriefDesigns`), and writes into the folder
-the jet's pilot model reads: the F-16's page `page`, left and right knee, and the F-15C's pages `page` and the next
+**Steerpoints & weather** (`PageMaker.kt`, drawn by the shared `BriefSheets`/`BriefDesigns`), and writes into every folder
+the theater's jets read: the F-16's page `page`, left and right knee, and the F-15C's pages `page` and the next
 (its one knee) where the theater has them. In BMS briefing mode only. They are made:
 - at every PRINT while `autoOnPrint` is on, the first PRINT of a new install included;
 - again by themselves when a cartridge saved after the PRINT or the pilot's fuel plan (the shared `fuel_plan` of
@@ -1008,10 +1008,11 @@ share `Auto Save.ini`).
 
 ### Upd Kneeboard (`/api/kbprint`)
 Falcon BMS shows the F-16's 3D-cockpit kneeboard from sixteen texture files, `7982.dds`-`7997.dds`, in the folder the
-jet's pilot model names (since 1.5.1: `Models\4387\Materials.mtl`, the F-15C's `4394`, looked for in the theater
-definition's `3ddatadir`, its `objectdir`, then the base theater's objects; `<3ddatadir>\KoreaObj` when no model can be
-read). It is not always the theater's own: Israel's F-16 and both jets of the Korea 2012 theaters and OFM KTO read
-Korea's pages. The
+jet's pilot model reads. The model is the cockpit's (`cockpitlegsmodel` in its `3dCkpit.dat`): the newer ones (`4387`,
+the F-15C's `4394`) name the files by path in `Materials.mtl`, the older (`2015`, `1913`, `4258`) by number, in
+`<3ddatadir>\KoreaObj`, else the base theater's. Israel, OFM KTO and the Korea 2012 theaters so have two folders, and
+since 1.5.3 every write (a page, the briefing pages, BMS's page put back) goes to each folder a flyable jet of the
+theater reads, each file in its own format; the state is that of the folder most of them read. The
 left half of each file is the left knee's page *n*, the right half the right knee's page *n*. BMS reads them on
 entering the cockpit. The briefing pages made at PRINT, html_brief and WDP write the same files.
 
@@ -1019,6 +1020,8 @@ entering the cockpit. The briefing pages made at PRINT, html_brief and WDP write
   from the file alone). `mode` (1.3.8, additive) is the Mission section's mode on the PC, `ezboards` (BMS briefing mode)
   or `wdp` (Planner mode). A slot's `ezLeft`/`ezRight` mark the halves the briefing pages take at every PRINT (page 1,
   or the page the pilot chose; none in Planner mode or with the PRINT switch off): the window leaves them alone.
+  `folder` names both folders where there are two (1.5.3, "A and B"); a folder that could not be written while another
+  was is said in the answer's `reason`.
   1.5.1, additive: `sharedWith`, the theater whose folder this is when the pilot model names another theater's (printing
   changes that theater's pages too); `noShipped`, why there is no page of BMS's own to put back while `shipped` is
   false.

@@ -81,7 +81,8 @@ object PageMakerTest {
             val f16 = KneeboardPrint.place(root, t.name, KbAircraft.F16)
             if (f16.error != null || f16.page(1)?.isFile != true) { appendLine("--    ${t.name}: its pages are not in the copy"); continue }
             val f15 = KneeboardPrint.place(root, t.name, KbAircraft.F15).takeIf { it.error == null && it.page(1)?.isFile == true }
-            val files = listOfNotNull(f16.page(1), f15?.page(1), f15?.page(2)).distinct()
+            // every folder a jet of the theater reads its pages from
+            val files = (f16.all.map { it.page(1) } + f15?.all.orEmpty().flatMap { listOf(it.page(1), it.page(2)) }).filterNotNull().filter { it.isFile }.distinct()
             val were = files.associateWith { it.readBytes() }
             val head = were.mapValues { it.value.copyOfRange(0, 128) }
             val r = PageMaker.make(root, t.name, data, look)
@@ -96,6 +97,9 @@ object PageMakerTest {
             val one = st.pages.firstOrNull { it.n == 1 }
             check(one?.leftKind == KbKind.PACKAGE && one.rightKind == KbKind.ROUTE_SHEET, "${t.name}: page 1 reads as ours (${one?.leftKind} | ${one?.rightKind})")
             check(st.pages.filter { it.printLeft || it.printRight }.map { it.n } == listOf(1), "${t.name}: page 1 is marked as made at PRINT")
+            check(f16.all.all { p -> p.page(1)?.isFile != true || KneeboardPrint.ownersOf(p, 1)?.leftKind == KbKind.PACKAGE } &&
+                f15?.all.orEmpty().all { p -> p.page(1)?.isFile != true || KneeboardPrint.ownersOf(p, 1)?.rightKind == KbKind.PACKAGE && KneeboardPrint.ownersOf(p, 2)?.rightKind == KbKind.ROUTE_SHEET },
+                "${t.name}: made in all ${files.map { it.parentFile.path }.distinct().size} of its page folders (${files.size} files)")
             for ((f, bytes) in were) f.writeBytes(bytes)
         }
         val at = KneeboardPrint.place(root, "Korea KTO", KbAircraft.F16)
@@ -113,6 +117,7 @@ object PageMakerTest {
             f.setWritable(true)
             f.writeBytes(was)
         }
+        twoFolders(root, data, look, ::check, ::appendLine)
         // moved while another theater is flown: each folder's old page is tidied when pages are next made there
         val places = Theaters.at(root).all.map { KneeboardPrint.place(root, it.name, KbAircraft.F16) }
             .filter { it.error == null && it.page(1)?.isFile == true && it.page(3)?.isFile == true && it.shippedPage(1) != null }.distinctBy { it.dir }
@@ -353,6 +358,48 @@ object PageMakerTest {
             Bridge.update { saved }
             Bridge.stop()
             for ((f, bytes) in touched.asReversed()) if (bytes == null) f.delete() else f.writeBytes(bytes)
+        }
+    }
+
+    /**
+     * A theater whose jets read two page folders (Israel, Korea 2012): both are written and given back, each in its own
+     * format; one that cannot be written is named and tried again; another tool's page in one of them is not written over.
+     */
+    private fun twoFolders(root: File, data: MissionData, look: PageMaker.Look, check: (Boolean, String) -> Unit, say: (String) -> Unit) {
+        val both = Theaters.at(root).all.map { KneeboardPrint.place(root, it.name, KbAircraft.F16) }
+            .filter { p -> p.error == null && p.all.count { it.page(1)?.isFile == true && it.page(3)?.isFile == true } == 2 }.distinctBy { it.dir }
+        if (both.isEmpty()) { say("--    no theater with two page folders in the copy"); return }
+        for (at in both) {
+            val name = at.theater!!.name
+            val files = (at.all + KneeboardPrint.place(root, name, KbAircraft.F15).all).flatMap { p -> (1..4).mapNotNull { n -> p.page(n)?.takeIf { it.isFile } } }.distinct()
+            val were = files.associateWith { it.readBytes() }
+            fun kind(p: KneeboardPrint.Place, n: Int) = KneeboardPrint.ownersOf(p, n)?.leftKind
+            try {
+                Bridge.update(reapply = false) { it.copy(BriefPagesAt = emptyMap()) }
+                PageMaker.make(root, name, data, look)
+                check(PageMaker.ours(root, name, 1), "$name: both folders hold the pages (${at.foldersLabel})")
+                // moved to page 3: made in both, and each folder that has BMS's originals gets page 1 back
+                PageMaker.make(root, name, data, look.copy(page = 3))
+                check(at.all.all { kind(it, 3) == KbKind.PACKAGE } && at.all.all { p -> p.shippedPage(1) == null || p.page(1)!!.readBytes().contentEquals(p.shippedPage(1)!!.readBytes()) },
+                    "$name: moved to page 3 in both, page 1 BMS's own where it ships one (${at.all.map { kind(it, 1) ?: "BMS" }})")
+                val back = KneeboardPrint.putShipped(at, listOf(3)).single()
+                check(at.all.all { p -> (kind(p, 3) == null) == (p.shippedPage(3) != null) } && (back.status == com.bmscompanion.app.data.mission.KbFileResult.WRITTEN) == at.all.any { it.shippedPage(3) != null },
+                    "$name: BMS's page put back where there is one: ${back.status} ${back.reason ?: ""}")
+                // one folder read-only
+                val second = at.all[1].page(3)!!
+                second.setWritable(false)
+                val r = PageMaker.make(root, name, data, look.copy(page = 3))
+                check(r.ok && PageMaker.refused && r.message.contains("read-only") && r.message.contains(at.all[1].folderLabel!!) && kind(at.all[0], 3) == KbKind.PACKAGE,
+                    "$name: one folder read-only, the other still made, and it is said: ${r.message}")
+                second.setWritable(true)
+                check(PageMaker.make(root, name, data, look.copy(page = 3)).let { it.ok && !PageMaker.refused } && PageMaker.ours(root, name, 3), "$name: writable again, both hold them")
+                // another tool's page in one folder
+                at.all[1].page(3)!!.writeBytes(were.getValue(at.all[1].page(3)!!))
+                check(!PageMaker.ours(root, name, 3), "$name: another page in one folder: the pages are not made again over it by themselves")
+            } finally {
+                for ((f, bytes) in were) { f.setWritable(true); f.writeBytes(bytes) }
+                Bridge.update(reapply = false) { it.copy(BriefPagesAt = emptyMap()) }
+            }
         }
     }
 }

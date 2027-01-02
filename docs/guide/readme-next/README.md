@@ -4,10 +4,12 @@ A companion for **Falcon BMS 4.38.2** on **Windows, Android, and iPhone, iPad or
 
 Everything it shows about the game is **generated from your Falcon BMS install's own files**. The install is read only, except where a feature writes on request ([what it writes](#what-it-writes-to-the-bms-folder)).
 
-**[Download the latest release](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/latest)** · **[User guide (PDF)](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/download/1.5.2/BMS-Companion-User-Guide-1.5.2.pdf)** · [Changelog](CHANGELOG.md)
+**[Download the latest release](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/latest)** · **[User guide (PDF)](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/download/1.5.3/BMS-Companion-User-Guide-1.5.3.pdf)** · [Changelog](CHANGELOG.md)
 
-> **User guide:** a complete guide to every section of the app, with pictures and an index: setting up the PC, linking a tablet or phone, planning, briefing and flying a mission, the Planner, Reference, Command and what the app writes into the BMS folder. **[Download BMS-Companion-User-Guide-1.5.2.pdf](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/download/1.5.2/BMS-Companion-User-Guide-1.5.2.pdf)**; it is also on every [release page](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/latest).
+> **User guide:** a complete guide to every section of the app, with pictures and an index: setting up the PC, linking a tablet or phone, planning, briefing and flying a mission, the Planner, Reference, Command and what the app writes into the BMS folder. **[Download BMS-Companion-User-Guide-1.5.3.pdf](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/download/1.5.3/BMS-Companion-User-Guide-1.5.3.pdf)**; it is also on every [release page](https://github.com/Scorpion-41/Falcon-BMS-Companion/releases/latest).
 
+> **New in 1.5.3:** the cockpit kneeboard pages show in every flyable aircraft with a kneeboard, in Israel, OFM KTO and the Korea 2012 theaters too.
+>
 > **New in 1.5.2:** a lighter app. Memory and video memory go back when the window is minimized, in the tray, when you enter 3D and after the Hangar; pages nobody sees no longer ask for data; and the program can close by itself when you enter 3D. A review of the whole program removed many small faults.
 >
 > **New in 1.5.1:** the app makes the cockpit kneeboard's **briefing pages** itself at every PRINT, in five designs, so EZBoards is no longer needed; **Olive, Sand and Light** looks beside the dark one, clearer headings and tables, and a **text size** for the whole app; updates that install where the program is, the portable copy too; clearer **Command** pages for MissionData, team priorities and PAKs; and the current Hellas, Balkans and Falklands theaters. The [changelog](CHANGELOG.md) has the full list and what to read before updating.

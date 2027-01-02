@@ -31,8 +31,8 @@ import javax.swing.SwingUtilities
  * - the F-16's page [Look.page], left and right knee;
  * - the F-15C's pages [Look.page] and the next (its right leg), where the theater has them.
  *
- * The folder is the one the jet's pilot model reads ([Theaters.TheaterSet.kneeboardDir]), so no list of theaters has
- * to be kept up. Nothing but Falcon BMS is needed.
+ * The folders are those the theater's jets read ([Theaters.TheaterSet.kneeboardDirs]), so no list of theaters has to
+ * be kept up. Nothing but Falcon BMS is needed.
  *
  * In Planner mode nothing is made here (`MissionSource.suspended`: the Planner's Upd Kneeboard prints the pages). A
  * cartridge saved after the PRINT, another fuel plan, another design, the other paper or another page number makes them
@@ -72,12 +72,15 @@ object PageMaker {
 
     /**
      * Whether the F-16's page [page] still holds the briefing pages in the cockpit of the theater named [theater]: HTML
-     * Briefing, Upd Kneeboard or another tool may have written it since, and what wrote last stays.
+     * Briefing, Upd Kneeboard or another tool may have written it since, and what wrote last stays. Where the theater's
+     * jets read two folders, both must hold them.
      */
     fun ours(root: File?, theater: String?, page: Int): Boolean = root != null && runCatching {
-        KneeboardPrint.ownersOf(KneeboardPrint.place(root, theater, KbAircraft.F16), page)?.let { o ->
-            o.left == KbOwner.COMPANION && o.leftKind in KbKind.AT_PRINT || o.right == KbOwner.COMPANION && o.rightKind in KbKind.AT_PRINT
-        } == true
+        KneeboardPrint.place(root, theater, KbAircraft.F16).all.mapNotNull { KneeboardPrint.ownersOf(it, page) }.let { all ->
+            all.isNotEmpty() && all.all { o ->
+                o.left == KbOwner.COMPANION && o.leftKind in KbKind.AT_PRINT || o.right == KbOwner.COMPANION && o.rightKind in KbKind.AT_PRINT
+            }
+        }
     }.getOrDefault(false)
 
     /**
@@ -163,24 +166,28 @@ object PageMaker {
             var good = 0
             var bad: String? = null
             var bad15: String? = null
+            var partly: String? = null
             fun put(at: KneeboardPrint.Place, n: Int, left: Int?, right: Int?) {
                 val kinds = listOf(KbKind.PACKAGE, KbKind.ROUTE_SHEET)
-                val r = KneeboardPrint.printPage(at, n, arrayOf(left?.let { pics[it] }, right?.let { pics[it] }), arrayOf(left?.let { kinds[it] }, right?.let { kinds[it] })).result
+                val done = KneeboardPrint.printPage(at, n, arrayOf(left?.let { pics[it] }, right?.let { pics[it] }), arrayOf(left?.let { kinds[it] }, right?.let { kinds[it] }))
+                val r = done.result
+                if (done.partly && at.ac == KbAircraft.F16) { refused = true; partly = r.reason }
                 log += "${KbAircraft.name(at.ac)} page $n (${r.file}): ${r.status}" + (r.reason?.let { " — $it" } ?: "")
                 if (r.status == KbFileResult.REFUSED) { if (at.ac == KbAircraft.F16) { bad = r.reason; refused = true } else bad15 = r.reason } else good++
             }
             log += "${look.design.title}, ${if (look.dark) "dark" else "light"} paper"
             val f16 = KneeboardPrint.place(root, theater, KbAircraft.F16)
-            log += "Folder: ${f16.folderLabel ?: f16.error}"
+            log += "Folder: ${f16.foldersLabel ?: f16.error}"
             if (f16.error != null) bad = f16.error else put(f16, look.page, 0, 1)
             // the F-15C's pages: not every theater has them, which is no failure of a flight in an F-16
             val f15 = KneeboardPrint.place(root, theater, KbAircraft.F15)
-            if (f15.error == null && f15.page(look.f15)?.isFile == true) { put(f15, look.f15, null, 0); put(f15, look.f15 + 1, null, 1) }
-            // this folder's pages from before the pilot moved them; another theater's folder waits for its own next pages
-            val key = keyOf(f16)
-            if (key != null && good > 0) {
+            if (f15.all.any { it.error == null && it.page(look.f15)?.isFile == true }) { put(f15, look.f15, null, 0); put(f15, look.f15 + 1, null, 1) }
+            // these folders' pages from before the pilot moved them; another theater's folder waits for its own next pages
+            val folders = (f16.all + f15.all).filter { it.error == null }.groupBy { keyOf(it) }
+            if (good > 0) for ((key, places) in folders) {
+                if (key == null) continue
                 val had = Bridge.settings.value.BriefPagesAt[key].orEmpty()
-                val stay = had.filter { it != look.page }.filterNot { from -> bad == null && listOf(f16, f15).filter { it.error == null }.map { tidy(it, from, look.page, log) }.all { it } }
+                val stay = had.filter { it != look.page }.filterNot { from -> bad == null && places.map { tidy(it, from, look.page, log) }.all { it } }
                 val now = (stay + look.page).distinct()
                 if (now != had) Bridge.update(reapply = false) { it.copy(BriefPagesAt = it.BriefPagesAt + (key to now)) }
             }
@@ -188,7 +195,7 @@ object PageMaker {
             when {
                 bad != null -> Made(false, bad!!, log)
                 good == 0 -> Made(false, "This theater has no kneeboard pages to write.", log)
-                else -> Made(true, "Kneeboard pages made for ${sheets.callsign}." + (bad15?.let { " The F-15C's were not: $it" } ?: ""), log)
+                else -> Made(true, "Kneeboard pages made for ${sheets.callsign}." + (partly?.let { " $it" } ?: "") + (bad15?.let { " The F-15C's were not: $it" } ?: ""), log)
             }
         } catch (e: Throwable) {
             Made(false, "The pages could not be made: ${e.message ?: e::class.java.simpleName}", listOf(e.toString()))

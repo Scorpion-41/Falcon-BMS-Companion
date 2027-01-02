@@ -31,8 +31,9 @@ import javax.imageio.ImageWriteParam
  * study is R3-KNEEBOARD, the decisions A15-A17 of R3-PLAN).
  *
  * **Which files.** Falcon BMS shows the F-16's pilot-model kneeboard from sixteen textures, `7982.dds`-`7997.dds`, in
- * `KoreaObj` under the `3ddatadir` of the theater BMS is set to ([Theaters]; LHTO and Hellas WCP read Hellas's, EF2000
- * Balkans's, the Korean add-ons KTO's). The left half of each 2048-pixel file is the left knee's page *n*, the right
+ * the `KoreaObj` folder the jet's pilot model reads: in Israel, OFM KTO and the Korea 2012 theaters some jets read the
+ * theater's own folder and others Korea's ([Theaters.TheaterSet.kneeboardDirs]), so a page is written in every folder a
+ * flyable jet of the theater reads ([Place.all], 1.5.3). The left half of each 2048-pixel file is the left knee's page *n*, the right
  * half the right knee's; BMS reads them on entering the cockpit. When `KoreaObj_HiRes` holds a twin, BMS shows the twin
  * (`g_bHiResTextures`, on by default), so the twin is printed too, in its own size. A page file that does not exist is
  * never created (OFM KTO has page 1 only).
@@ -189,7 +190,7 @@ object KneeboardPrint {
         val target = PcFileRoutes.pictureFile(path)
         val file = target.file ?: return PictureFile.Read.Bad("Page $n, $knee, was left as it is: ${target.why ?: "no picture was named."}")
         // the half's size in the largest file written (the page, or its high-resolution twin): 1024 x 2048 on a 2048 page
-        val sizes = listOfNotNull(at.page(n), at.twin(n)).mapNotNull { f ->
+        val sizes = at.all.flatMap { listOfNotNull(it.page(n), it.twin(n)) }.mapNotNull { f ->
             runCatching {
                 val head = ByteArray(Dds.HEADER)
                 RandomAccessFile(f, "r").use { it.readFully(head) }
@@ -218,7 +219,7 @@ object KneeboardPrint {
         else listOf(which.toIntOrNull()?.takeIf { it in 1..PAGES } ?: return error("Which page? n must be 1 to $PAGES, or all.", 400))
         val at = here(acOf(req)) ?: return error(NO_BMS, 409)
         at.error?.let { return error(it, 409) }
-        if (at.shipped == null) return error(noShipped(at), 409)
+        if (at.all.all { it.shipped == null }) return error(noShipped(at), 409)
         val results = putShipped(at, pages)
         results.filter { it.status != KbFileResult.UNCHANGED }.forEach {
             BridgeLog.info("Put BMS's page back: ${it.file} ${it.status}" + (it.reason?.let { r -> " — $r" } ?: ""))
@@ -239,8 +240,8 @@ object KneeboardPrint {
     // ================================================================ where the pages are
 
     /**
-     * The kneeboard page folder of one theater. [dir] is the folder the jet's pilot model reads them from
-     * ([Theaters.TheaterSet.kneeboardDir]; [sharedWith] names the theater whose it is when it is not the theater's own),
+     * The kneeboard page folder of one theater. [dir] is the folder most of its jets read them from, [also] the other
+     * folders jets of the theater read, each a place of its own ([Theaters.TheaterSet.kneeboardDirs]; [sharedWith] names the theater whose it is when it is not the theater's own),
      * [hiRes] its `_HiRes` twin folder when there is one, [shipped] the folder where Falcon BMS ships its own copies of those pages, [error] why there is no
      * folder.
      */
@@ -254,7 +255,10 @@ object KneeboardPrint {
         /** whose pages ([KbAircraft]): the F-16's `7982-7997.dds`, or the F-15C's `1403-1418.dds` (right halves only) */
         val ac: String = KbAircraft.F16,
         val sharedWith: String? = null,
+        val also: List<Place> = emptyList(),
     ) {
+        /** every folder a jet of the theater reads its pages from, each alone */
+        val all: List<Place> get() = if (also.isEmpty()) listOf(this) else listOf(Place(root, theater, dir, hiRes, shipped, error, ac, sharedWith)) + also
         /** page [n]'s file name for this aircraft ("7983.dds", "1404.dds") */
         fun name(n: Int): String = KbAircraft.fileOf(ac, n)
         fun page(n: Int): File? = dir?.let { File(it, name(n)) }
@@ -262,6 +266,8 @@ object KneeboardPrint {
         fun shippedPage(n: Int): File? = shipped?.let { File(it, name(n)) }?.takeIf { it.isFile }
         /** [dir] relative to the BMS folder, never an absolute path */
         val folderLabel: String? get() = dir?.let { relative(root, it) }
+        /** all the folders, as the screens name them */
+        val foldersLabel: String? get() = all.mapNotNull { it.folderLabel }.ifEmpty { null }?.joinToString(" and ")
     }
 
     /**
@@ -276,10 +282,12 @@ object KneeboardPrint {
             else "Theater \"${theaterName.trim()}\" is not in this install's theater list."
             return Place(root, null, null, null, null, why, ac)
         }
-        val dir = set.kneeboardDir(t, ac)
-            ?: return Place(root, t, null, null, null,
-                "${t.name} has no kneeboard folder (${t.threeDDataDir ?: "its 3D data folder"}\\KoreaObj was not found).", ac)
-        return Place(root, t, dir, set.kneeboardHiResDir(t, ac), shippedFolder(set, dir, ac), null, ac, sharedWith(set, t, dir))
+        val dirs = set.kneeboardDirs(t, ac)
+        if (dirs.isEmpty()) return Place(root, t, null, null, null,
+            "${t.name} has no kneeboard folder (${t.threeDDataDir ?: "its 3D data folder"}\\KoreaObj was not found).", ac)
+        fun at(dir: File, also: List<Place> = emptyList()) =
+            Place(root, t, dir, set.hiResOf(dir), shippedFolder(set, dir, ac), null, ac, sharedWith(set, t, dir), also)
+        return at(dirs.first(), dirs.drop(1).map { at(it) })
     }
 
     /** The theater whose pages [dir] are, when they are not [t]'s own: the one defined in the same part of `Data`. */
@@ -357,17 +365,17 @@ object KneeboardPrint {
             since = since?.at ?: 0L,
             sinceFrom = since?.from,
             mission = since?.label,
-            folder = at.folderLabel,
+            folder = at.foldersLabel,
             theater = at.theater?.name,
-            twin = (1..PAGES).any { at.twin(it) != null },
+            twin = (1..PAGES).any { n -> at.all.any { it.twin(n) != null } },
             bmsIn3d = in3d,
             pages = pages,
-            shipped = at.shipped != null && (1..PAGES).any { at.shippedPage(it) != null },
+            shipped = (1..PAGES).any { n -> at.all.any { it.shippedPage(n) != null } },
             error = at.error,
             mode = MissionSource.mode(),
             aircraft = at.ac,
-            sharedWith = at.sharedWith,
-            noShipped = if (at.shipped == null && at.error == null) noShipped(at) else null,
+            sharedWith = at.all.firstNotNullOfOrNull { it.sharedWith },
+            noShipped = if (at.error == null && at.all.all { it.shipped == null }) noShipped(at) else null,
         )
     }
 
@@ -548,15 +556,40 @@ object KneeboardPrint {
 
     // ================================================================ printing
 
-    /** One print: what happened to the file, and how long it took (encoding and writing, the twin included). */
-    class Printed(val result: KbFileResult, val ms: Long, val twin: KbFileResult?)
+    /**
+     * One print: what happened to the file, and how long it took (encoding and writing, the twin included). [partly]: a
+     * folder some of the theater's jets read could not be written, though another was.
+     */
+    class Printed(val result: KbFileResult, val ms: Long, val twin: KbFileResult?, val partly: Boolean = false)
 
     /**
      * Prints page [n]: [pics] holds the left and right half pictures (null: leave that half as it is), [kinds] what each
-     * is ([KbKind]). The page file is written, and its `KoreaObj_HiRes` twin when there is one.
+     * is ([KbKind]). The page file is written in every folder a jet of the theater reads it from ([Place.all]), each in
+     * its own format, and its `KoreaObj_HiRes` twin where there is one.
      */
     @Synchronized
     fun printPage(at: Place, n: Int, pics: Array<BufferedImage?>, kinds: Array<String?>): Printed {
+        val parts = at.all.filter { it.error == null && it.page(n)?.isFile == true }
+        if (parts.size < 2) return printAlone(parts.firstOrNull() ?: at, n, pics, kinds)
+        val done = parts.map { printAlone(it, n, pics, kinds) }
+        return Printed(together(parts, done.map { it.result }), done.sumOf { it.ms }, done.firstNotNullOfOrNull { it.twin },
+            done.any { it.result.status == KbFileResult.REFUSED } && done.any { it.result.status != KbFileResult.REFUSED })
+    }
+
+    /**
+     * One answer for a page written in several folders: refused only when none took it, and a folder that did not is named
+     * with its reason.
+     */
+    private fun together(parts: List<Place>, results: List<KbFileResult>): KbFileResult {
+        val refused = parts.zip(results).filter { it.second.status == KbFileResult.REFUSED }
+        if (refused.size == results.size) return results.first().copy(reason = results.mapNotNull { it.reason }.distinct().joinToString(" "))
+        val status = if (results.any { it.status == KbFileResult.WRITTEN }) KbFileResult.WRITTEN else KbFileResult.UNCHANGED
+        val notes = results.filter { it.status != KbFileResult.REFUSED }.mapNotNull { it.reason }.distinct() +
+            refused.map { (p, r) -> "Some of this theater's jets read it in ${p.folderLabel}, where it was not changed: ${r.reason}" }
+        return KbFileResult(results.first().file, status, notes.joinToString(" ").ifEmpty { null })
+    }
+
+    private fun printAlone(at: Place, n: Int, pics: Array<BufferedImage?>, kinds: Array<String?>): Printed {
         val t0 = System.nanoTime()
         val name = at.name(n)
         val ms = { (System.nanoTime() - t0) / 1_000_000 }
@@ -648,9 +681,14 @@ object KneeboardPrint {
      */
     @Synchronized
     fun putShipped(at: Place, pages: List<Int>): List<KbFileResult> = pages.map { n ->
+        val parts = at.all.filter { it.error == null && it.page(n)?.isFile == true }
+        if (parts.size < 2) putAlone(parts.firstOrNull() ?: at, n) else together(parts, parts.map { putAlone(it, n) })
+    }
+
+    private fun putAlone(at: Place, n: Int): KbFileResult {
         val name = at.name(n)
         val file = at.page(n)
-        try {
+        return try {
             when {
                 at.error != null -> KbFileResult(name, KbFileResult.REFUSED, at.error)
                 file == null || !file.isFile -> KbFileResult(name, KbFileResult.REFUSED,
@@ -688,7 +726,8 @@ object KneeboardPrint {
      * section's mode does to the other mode's pages (`SwitchReset`). When every other half is BMS's already (or is put
      * back too), the whole shipped file is copied back byte for byte ([putShipped]); otherwise only those halves are
      * drawn from BMS's copy into the file, the other half's blocks kept and the file's format unchanged, and the tag
-     * names those halves BMS's. Never creates a page file, never throws; the answer says what happened.
+     * names those halves BMS's. Never creates a page file, never throws; the answer says what happened. One folder's page:
+     * [at] is one of [Place.all], whose owners the caller read.
      */
     @Synchronized
     fun putShippedHalves(at: Place, n: Int, sides: Set<Int>): KbFileResult {
@@ -706,7 +745,7 @@ object KneeboardPrint {
                     val ci = Dds.header(cur)
                     val o = owners(file, ci, src)
                     val others = (0..1).filter { it !in sides }
-                    if (others.all { (if (it == 0) o.left else o.right) == KbOwner.BMS }) return putShipped(at, listOf(n)).first()
+                    if (others.all { (if (it == 0) o.left else o.right) == KbOwner.BMS }) return putAlone(at, n)
                     val good = src.readBytes()
                     val gi = Dds.header(good)
                     ci.unwritable?.let { return KbFileResult(name, KbFileResult.REFUSED, "$name was left as it is: $it.") }

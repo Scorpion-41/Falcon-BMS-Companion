@@ -252,8 +252,9 @@ object ModeSwitchReset {
         val gone = if (to == MissionMode.BRIEFING) setOf(KbOwner.COMPANION) else setOf(KbOwner.HTMLBRIEF)
         val whose = if (to == MissionMode.BRIEFING) "Upd Kneeboard's" else "the BMS briefing's"
         if (base != null) {
-            val place = safe(null) { KneeboardPrint.place(File(base), theater) }
-            if (place != null && place.error == null) {
+            // every folder a jet of the theater reads its pages from (two in Israel, OFM KTO and the Korea 2012 theaters)
+            for (place in safe(null) { KneeboardPrint.place(File(base), theater) }?.all.orEmpty()) {
+                if (place.error != null) continue
                 val noOriginal = ArrayList<Int>()
                 val current = ArrayList<Int>()
                 val written = ArrayList<String>()
@@ -275,7 +276,7 @@ object ModeSwitchReset {
                     when (r.status) {
                         KbFileResult.WRITTEN -> {
                             val h = sides.sorted().joinToString(" and ") { if (it == 0) "left" else "right" }
-                            pages += "page $n, $h"
+                            if ("page $n, $h" !in pages) pages += "page $n, $h"
                             written += "$n ($h)"
                             BridgeLog.info("Mode switch: BMS's own page put back on ${r.file} ($h)" + (r.reason?.let { " — $it" } ?: ""))
                         }

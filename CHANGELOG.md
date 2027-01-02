@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3 (BMS 4.38.2) — January 2027
+
+### Fixed
+
+- **Kneeboards:** in Israel, OFM KTO and the Korea 2012 theaters, printed pages did not show in some aircraft, among them the Israeli F-16s. Aircraft in these theaters read their kneeboard from two different folders and only one was written. The app now finds the folders every flyable aircraft of a theater reads and writes the pages in all of them, for the F-16 and F-15C pages alike. Reported by **GP1508**.
+
 ## 1.5.2 (BMS 4.38.2) — January 2027
 
 Lighter app, uses less memory, processor time and video memory, and a review of the whole program removed many small faults.

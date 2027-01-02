@@ -29,7 +29,7 @@ BMS Companion reads the Falcon BMS install. It writes only where a feature must,
 | Command section | `.cam`, `.tac`, `.trn` saves, the theater's campaign database files and its `.pak` file | Save as a copy by default, Overwrite asks; BMS's files only as a copy (except a start under Edit BMS's campaign start); copied once into `Campaign\BMS Companion Backup\Command` with a README; [[Restore BMS's original]]; every file verified before it replaces the old one |
 | Screenshots, ACMI, debug logs | moves deleted screenshots (Brief → Files → Screenshots), cleared ACMI recordings and, when enabled, old debug logs to the Recycle Bin | recoverable from the Recycle Bin |
 
-The kneeboard pages are in the folder the jet's own model reads: `KoreaObj` in the theater's 3D data, or Korea's for the F-16 in Israel and for both jets in the six Korea 2012 theaters and OFM KTO.
+The kneeboard pages are in the folder the aircraft's own pilot model reads: `KoreaObj` in the theater's 3D data. In Israel, OFM KTO and the six Korea 2012 theaters some aircraft read Korea's folder instead, so both are written.
 
 ## What is never written
 

@@ -90,7 +90,7 @@ UOAF's HTML Briefing tool (a separate download, looked for in `Tools\html_brief_
 
 The Kneeboard printer writes the cockpit kneeboard's page files directly. It is the window the Planner calls [[Upd Kneeboard]]: on the Planner's toolbar in Planner mode, and on Plan → Kneeboards → [[KNEEBOARD PRINTER]] → [[OPEN THE PRINTER]] in either mode, as soon as the device is linked.
 
-The window lists the sixteen page files with who made each one now (BMS, this app, HTML Briefing, WDP or another tool, worked out from the file itself), and lets you choose what goes on each half. A line names the folder the pages are in.
+The window lists the sixteen page files with who made each one now (BMS, this app, HTML Briefing, WDP or another tool, worked out from the file itself), and lets you choose what goes on each half. A line names the folder or folders the pages are in.
 
 ![The Kneeboard printer](images/planner-upd-kneeboard.jpg)
 
@@ -128,7 +128,7 @@ To undo a page, select it and press [[Put BMS's page back]]: BMS's own shipped p
 
 > WRITES: The printer writes the chosen page files (`7982.dds` to `7997.dds` for the F-16, `1403.dds` to `1418.dds` for the F-15C, in the folder the jet's own model reads) directly, with no backup, as WDP does. Each file keeps its own format, a file that does not exist is never created, and [[Put BMS's page back]] restores BMS's original where the theater ships one.
 
-> NOTE: Some theaters have no kneeboard pages of their own. The F-16 in Israel, and both jets in the six Korea 2012 theaters and OFM KTO, read Korea's. A page printed there also shows in Korea, and the printer says which theater the folder is shared with.
+> NOTE: Some theaters have no kneeboard pages of their own and read another theater's. In Israel, OFM KTO and the six Korea 2012 theaters, some aircraft read the theater's own pages and others read Korea's, so a page is printed in both folders. A page printed there also shows in Korea, and the printer says which theater the folder is shared with.
 
 ### The Noteboard {#noteboard}
 

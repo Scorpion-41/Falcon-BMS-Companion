@@ -59,7 +59,7 @@ the PC's, so every device shows the same:
   right leg only, gets them on that page and the next. Moved to another page, the page they leave gets BMS's own
   picture back (where the theater keeps BMS's originals).
 
-They go into the folder the jet's own pilot model names, for every theater, F-16 and F-15C.
+They go into every folder a flyable jet of the theater reads its kneeboard from, F-16 and F-15C pages alike.
 
 ## Seeing them: the Kneeboards page
 
@@ -97,9 +97,12 @@ all there is), a tap opening the large viewer.
 | **BMS Companion pages** | phone, tablet, browser, PC | this app | the same |
 
 **How the cockpit pages work.** Falcon BMS shows the F-16's kneeboard from sixteen texture files, `7982.dds` to
-`7997.dds`, in the `KoreaObj` folder the jet's pilot model names (several theaters share one: Israel's F-16 and both
-jets of the Korea 2012 theaters and OFM KTO read Korea's, so a page printed there shows in Korea too; Upd Kneeboard's
-window names the folder and the theater it is shared with). The left half of each
+`7997.dds`, in the `KoreaObj` folder the jet's pilot model reads. Most theaters have one such folder, some share
+another theater's (EF2000 the Balkans', Korea TvT and Mideast Korea's). **Israel, OFM KTO and the six Korea 2012
+theaters have two**: their newer F-16s (F-16CM-50, the ROKAF's…) read Korea's pages, the others (every Israeli F-16,
+the F-16AM, F/A-18C, Mirage 2000…) the theater's own. Since 1.5.3 a page is written in both, each file in its own
+format; Upd Kneeboard's window names the folders, and the theater one of them is shared with, where the page shows too.
+Aircraft whose pilot model has no kneeboard (most F/A-18s, the EA-18G) show none. The left half of each
 file is the left knee's page *n*, the right half the right knee's. BMS reads them **as you enter the cockpit**: a page
 written while you are in it shows the next time you enter. Whichever tool wrote a page last is what you see. Upd
 Kneeboard's window shows who made each page now (BMS, HTML Briefing, WDP, this app or another tool), worked out from

@@ -83,18 +83,55 @@ object TheaterTest {
         val kto = listOf("Korea TvT", "KTO 80s Revamp 4.38", "LKTO 4.38 + Papa", "LKTO 4.38 - Mike")
         check("Korea TvT, KTO 80s, LKTO + and - -> Korea KTO's 3ddatadir", kto.all { same3d(it, "Korea KTO") },
             kto.joinToString { "$it ${rel(set.threeDDataDir(set.byName(it)))}" })
-        // the page folder is the one the jet's pilot model names, not always the theater's own (Israel's F-16, Korea 2012
-        // and OFM KTO read Korea's)
+        // the page folders are the ones the jets' pilot models read: two in Israel, OFM KTO and the Korea 2012 theaters
         appendLine("     pages read from:")
         for (t in set.all) for (ac in com.bmscompanion.app.data.mission.KbAircraft.ALL) {
             val at = KneeboardPrint.place(root, t.name, ac)
-            appendLine("     %-22s %-5s %-46s %-22s shipped %s".format(t.name, ac, rel(at.dir), at.sharedWith?.let { "shared: $it" } ?: "",
-                if (at.shipped != null) "yes" else "no"))
+            for (p in at.all) appendLine("     %-22s %-5s %-46s %-22s shipped %s".format(t.name, ac, rel(p.dir), p.sharedWith?.let { "shared: $it" } ?: "",
+                if (p.shipped != null) "yes" else "no"))
+        }
+        // every cockpit of every theater: the page files its pilot model shows, read out of the model itself, are written
+        val models = HashMap<String, BmlModel?>()
+        for (t in set.all) {
+            val base = Theaters.resolveDir(set.data, "TerrData\\Objects")
+            val roots = listOfNotNull(set.threeDDataDir(t), set.objectDir(t), base)
+            val kobj = listOfNotNull(set.threeDDataDir(t), base).mapNotNull { Theaters.resolveDir(it, "KoreaObj") }
+            val written = com.bmscompanion.app.data.mission.KbAircraft.ALL.flatMap { ac ->
+                KneeboardPrint.place(root, t.name, ac).all.flatMap { p -> (1..16).mapNotNull { n -> p.page(n)?.takeIf { it.isFile } } }
+            }.map { Theaters.canonical(it) }.toSet()
+            val count = HashMap<String, Int>()
+            val missed = ArrayList<String>()
+            val seen = HashSet<String>()
+            // a cockpit of the theater's own wins over the base's of the same name; both are held here
+            for (dir in set.cockpitDirs(t)) for ((jet, model) in set.cockpits(dir)) {
+                if (model == null) { count.merge("no pilot model", 1, Int::plus); continue }
+                val home = roots.firstNotNullOfOrNull { r -> Theaters.resolveDir(r, "Models\\$model")?.takeIf { File(it, "Model_0.bml").isFile } }
+                if (home == null) { count.merge("$model not in this root", 1, Int::plus); continue }
+                val m = models.getOrPut(Theaters.canonical(home)) { BmlModel.read(File(home, "Model_0.bml")) }
+                if (m == null) { missed += "$jet: model $model unreadable"; continue }
+                val numbers = (7982..7997) + (1403..1418)
+                val pages = if (m.version == 1) numbers.filter { it in m.textures }.takeIf { it.size >= 16 }.orEmpty()
+                    .mapNotNull { n -> kobj.firstNotNullOfOrNull { k -> File(k, "$n.dds").takeIf { it.isFile } } }
+                else {
+                    val mtl = File(home, "Materials.mtl").takeIf { it.isFile }?.readText(Charsets.ISO_8859_1).orEmpty()
+                    numbers.filter { "$it" in m.materials }.takeIf { it.size >= 16 }.orEmpty().mapNotNull { n ->
+                        Regex("\"([^\"]+[/\\\\]$n\\.dds)\"", RegexOption.IGNORE_CASE).find(mtl)?.groupValues?.get(1)?.let { Theaters.resolveFile(root, it.replace('/', '\\')) }
+                    }
+                }
+                count.merge(if (pages.isEmpty()) "$model without a kneeboard" else "$model", 1, Int::plus)
+                seen += pages.map { Theaters.canonical(it) }
+                pages.filter { Theaters.canonical(it) !in written }.ifEmpty { null }?.let { missed += "$jet ($model): ${rel(it.first())} and ${it.size - 1} more" }
+            }
+            check("${t.name}: every page file a cockpit shows is written", missed.isEmpty() && seen.isNotEmpty(),
+                "${seen.size} files shown, ${written.size} written; cockpits by pilot model: ${count.toSortedMap()}" + missed.take(5).joinToString("") { "; MISSED $it" })
         }
         val korea = set.kneeboardDir(set.byName("Korea KTO"))?.let { Theaters.canonical(it) }
-        val likeKorea = listOf("Israel", "Korea 2012", "Carrier War", "OFM KTO").filter { set.byName(it) != null && set.threeDDataDir(set.byName(it)) != null }
-        check("Israel's F-16, Korea 2012 and OFM KTO read Korea's pages", korea != null && likeKorea.all { Theaters.canonical(set.kneeboardDir(set.byName(it))!!) == korea },
-            likeKorea.joinToString { "$it ${rel(set.kneeboardDir(set.byName(it)))}" })
+        val twoFolders = listOf("Israel", "Korea 2012", "Carrier War", "EuroWar", "MigAlley", "Carrier Redux", "X-Plane", "OFM KTO")
+            .mapNotNull { set.byName(it) }.filter { set.threeDDataDir(it) != null }
+        check("Israel, OFM KTO and the Korea 2012 theaters: Korea's pages and their own", korea != null && twoFolders.all { t ->
+            set.kneeboardDirs(t).map { Theaters.canonical(it) }.let { d -> d.size == 2 && korea in d && d.any { it.startsWith(Theaters.canonical(set.threeDDataDir(t)!!)) } }
+        }, twoFolders.joinToString { t -> "${t.name} ${set.kneeboardDirs(t).joinToString("+") { rel(it) }}" })
+        check("every other theater has one folder", set.all.filter { it !in twoFolders }.all { set.kneeboardDirs(it).size == 1 })
         val full = listOf("Korea KTO", "Hellas", "Balkans")
         check("Korea KTO, Hellas and Balkans have all 16 pages", full.all { set.kneeboardPages(set.byName(it)).size == 16 },
             full.joinToString { "$it ${set.kneeboardPages(set.byName(it)).size}" })

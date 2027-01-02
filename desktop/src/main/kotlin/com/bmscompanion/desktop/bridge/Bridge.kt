@@ -350,7 +350,7 @@ object Bridge {
             if (go) {
                 val run = makePages(auto = true)
                 // the file was in use or locked for a moment: three more tries, five seconds apart
-                if (run.ok) pagesRetries = 0
+                if (run.ok && !PageMaker.refused) pagesRetries = 0
                 else if (PageMaker.refused && pagesRetries < 3) { pagesRetries++; pagesHold = System.currentTimeMillis() + 5_000; pagesWanted.set(true) }
             }
         }

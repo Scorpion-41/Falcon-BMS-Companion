@@ -19,7 +19,7 @@ android {
         applicationId = "com.bmscompanion.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
+        versionCode = 23
         versionName = "${appVersionConst("NAME")} (BMS ${appVersionConst("BMS")})"
     }
 

@@ -40,6 +40,7 @@ object Theaters {
         val threeDDataDir: String?,
         val terrainDir: String?,
         val artDir: String?,
+        val cockpitDir: String? = null,
     ) {
         /** the app's own theater id (`data/index.json`), made from the name the way the extractor makes it */
         val appId: String get() = slug(name)
@@ -75,34 +76,91 @@ object Theaters {
             objectDir(t)?.let { resolveDir(it, "ObjectiveRelatedData") } ?: resolveDir(data, "TerrData\\Objects\\ObjectiveRelatedData")
 
         /**
-         * Where the cockpit reads the kneeboard pages in [t]: the folder the jet's pilot model names, whose
-         * `Materials.mtl` lists the sixteen files by path ("Data/TerrData/Objects/KoreaObj/7982.dds"; `Models\4387` for
-         * the F-16, `Models\4394` for the F-15C, looked for in the `3ddatadir`, the `objectdir`, then the base theater).
-         * It is not always the theater's own `KoreaObj`: Israel has no F-16 pilot of its own and Korea 2012's names
-         * Korea's pages, so a page written beside them never showed. A model that cannot be read, or one naming a folder
-         * without the pages, leaves `<3ddatadir>/KoreaObj`.
+         * Every folder a flyable jet of [t] reads its kneeboard pages from, the one most of them read first. The pages
+         * belong to the **pilot model** the jet's cockpit names (`cockpitlegsmodel` in `3dCkpit.dat`), and the models
+         * find them in two ways, so one theater can have two folders of pages:
+         * - by path, in the model's `Materials.mtl` ("Data/TerrData/Objects/KoreaObj/7982.dds": 4387, the newer F-16s;
+         *   4394, the F-15C), the model looked for in the `3ddatadir`, the `objectdir`, then the base theater. Israel has
+         *   no 4387 of its own and Korea 2012's names Korea's pages;
+         * - by number, the older models (2015, most F-16s; 1913, the F/A-18C, the Mirage 2000…; 4258, an F-15):
+         *   `<3ddatadir>/KoreaObj`, and the base theater's for a page that folder lacks.
+         * In Israel the F-16CM-50 reads Korea's pages and every Israeli F-16 Israel's: a page written in one folder alone
+         * never showed in the other's jets.
          */
-        fun kneeboardDir(t: Theater?, ac: String = KbAircraft.F16): File? {
-            if (t == null) return null
+        fun kneeboardDirs(t: Theater?, ac: String = KbAircraft.F16): List<File> {
+            if (t == null) return emptyList()
+            val f15 = KbAircraft.rightOnly(ac)
+            val files = (1..KneeboardPrint.PAGES).map { KbAircraft.fileOf(ac, it) }
+            val base = resolveDir(data, "TerrData\\Objects")
+            val weight = LinkedHashMap<String, Int>()
+            val dirs = HashMap<String, File>()
+            fun add(d: File, jets: Int) {
+                val k = canonical(d)
+                dirs.putIfAbsent(k, d)
+                weight[k] = (weight[k] ?: 0) + jets
+            }
+            val models = pilotModels(t)
+            // the pages by number, read by the older models: always among them, whatever the cockpits name
+            val older = if (f15) BY_NUMBER_F15 else BY_NUMBER_F16
             val own = threeDDataDir(t)?.let { resolveDir(it, "KoreaObj") }
-            val model = if (KbAircraft.rightOnly(ac)) 4394 else 4387
-            val first = KbAircraft.fileOf(ac, 1)
+            val baseDir = base?.let { resolveDir(it, "KoreaObj") }
+            own?.let { add(it, older.sumOf { m -> models[m] ?: 0 }) }
+            if (baseDir != null && (own == null || files.any { !File(own, it).isFile })) add(baseDir, 0)
+            // the pages by path
+            for (m in models.keys + (if (f15) 4394 else 4387)) namedDir(t, m, files.first())?.let { add(it, models[m] ?: 0) }
+            return weight.keys.map { dirs.getValue(it) to weight.getValue(it) }
+                .map { (d, w) -> Triple(d, w, files.count { File(d, it).isFile }) }
+                .filter { it.third > 0 }
+                .sortedWith(compareByDescending<Triple<File, Int, Int>> { it.third }.thenByDescending { it.second })
+                .map { it.first }
+                .ifEmpty { listOfNotNull(own) }
+        }
+
+        /** The folder the pilot model [model] of [t] names for the page file [first] in its `Materials.mtl`; null when it names none that exists. */
+        private fun namedDir(t: Theater, model: Int, first: String): File? {
             val mtl = listOfNotNull(threeDDataDir(t), objectDir(t), resolveDir(data, "TerrData\\Objects"))
-                .firstNotNullOfOrNull { dir -> File(dir, "Models\\$model\\Materials.mtl").takeIf { it.isFile } } ?: return own
-            val key = "${mtl.path}|${mtl.lastModified()}|${mtl.length()}"
-            val named = pageFolders.getOrPut(key) {
+                .firstNotNullOfOrNull { dir -> File(dir, "Models\\$model\\Materials.mtl").takeIf { it.isFile } } ?: return null
+            val named = pageFolders.getOrPut("${mtl.path}|${mtl.lastModified()}|${mtl.length()}|$first") {
                 attempt("") {
                     Regex("\"([^\"]*)[/\\\\]" + Regex.escape(first) + "\"", RegexOption.IGNORE_CASE)
                         .find(mtl.readText(Charsets.ISO_8859_1))?.groupValues?.get(1).orEmpty()
                 }
             }
-            if (named.isEmpty()) return own
-            return resolveDir(root, named.replace('/', '\\'))?.takeIf { File(it, first).isFile } ?: own
+            if (named.isEmpty()) return null
+            return resolveDir(root, named.replace('/', '\\'))?.takeIf { File(it, first).isFile }
         }
 
-        /** The `_HiRes` twin beside [kneeboardDir] that some theaters keep. */
-        fun kneeboardHiResDir(t: Theater?, ac: String = KbAircraft.F16): File? =
-            kneeboardDir(t, ac)?.let { d -> d.parentFile?.let { resolveDir(it, d.name + "_HiRes") } }
+        /** The folders [t]'s cockpits may come from: its `cockpitdir`, its art folder's `CkptArt`, and the base theater's. */
+        internal fun cockpitDirs(t: Theater): List<File> = listOfNotNull(
+            t.cockpitDir?.let { resolveDir(data, it) },
+            t.artDir?.let { resolveDir(data, it) }?.let { resolveDir(it, "CkptArt") ?: resolveDir(it, "Art\\CkptArt") },
+            resolveDir(data, "Art\\CkptArt"),
+        ).distinctBy { canonical(it) }
+
+        /** The pilot models the cockpits of [t] name, each with how many cockpits name it. Read again after ten minutes. */
+        private fun pilotModels(t: Theater): Map<Int, Int> {
+            val out = HashMap<Int, Int>()
+            for (dir in cockpitDirs(t)) {
+                val key = canonical(dir)
+                val now = System.currentTimeMillis()
+                val of = pilotCache[key]?.takeIf { now - it.first < 600_000L }?.second
+                    ?: cockpits(dir).mapNotNull { it.second }.groupingBy { it }.eachCount().also { pilotCache[key] = now to it }
+                of.forEach { (m, n) -> out[m] = (out[m] ?: 0) + n }
+            }
+            return out
+        }
+
+        /** Every cockpit under [dir], by folder name, with the pilot model its `3dCkpit.dat` names (null: none). */
+        internal fun cockpits(dir: File): List<Pair<String, Int?>> = listing(dir).filter { it.isDirectory }.mapNotNull { d ->
+            val f = File(d, "3dCkpit.dat").takeIf { it.isFile } ?: return@mapNotNull null
+            d.name to attempt(null) { PILOT.find(f.readText(Charsets.ISO_8859_1))?.groupValues?.get(1)?.toIntOrNull() }
+        }
+
+        /** The first of [kneeboardDirs]: the folder most of the theater's jets read their pages from. */
+        fun kneeboardDir(t: Theater?, ac: String = KbAircraft.F16): File? = kneeboardDirs(t, ac).firstOrNull()
+
+        /** The `_HiRes` twin some theaters keep beside a page folder. */
+        fun hiResOf(dir: File): File? = dir.parentFile?.let { resolveDir(it, dir.name + "_HiRes") }
 
         /** The F-16 kneeboard page files that exist for [t]: page n (1-16) is `798{1+n}.dds`. */
         fun kneeboardPages(t: Theater?): List<File> {
@@ -195,6 +253,11 @@ object Theaters {
     private val sets = HashMap<String, Pair<String, TheaterSet>>()
     private val stringCache = java.util.concurrent.ConcurrentHashMap<String, Map<Int, String>>()
     private val pageFolders = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val pilotCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<Int, Int>>>()
+    private val PILOT = Regex("""^[ \t]*cockpitlegsmodel[ \t]+(\d+)""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+    /** the pilot models that read their kneeboard pages by number (`KoreaObj/<n>.dds`), found in every theater's models */
+    private val BY_NUMBER_F16 = setOf(2015, 1913, 6113)
+    private val BY_NUMBER_F15 = setOf(4258, 3844)
     private val startCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     /** The theaters of the BMS folder [root] (the folder holding `Data`). */
@@ -270,7 +333,7 @@ object Theaters {
         Theater(
             name = raw.trim(), rawName = raw, listed = listed, index = index, tdf = tdf,
             campaignDir = dir("campaigndir"), objectDir = dir("objectdir"), threeDDataDir = dir("3ddatadir"),
-            terrainDir = dir("terraindir"), artDir = dir("artdir"),
+            terrainDir = dir("terraindir"), artDir = dir("artdir"), cockpitDir = dir("cockpitdir"),
         )
     }
 
